@@ -1152,7 +1152,8 @@
         .lp-caption { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; font-weight: bold; }
         .lp-count { flex: 0 0 auto; font-weight: normal; opacity: 0.7; }
         .lp-strip { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
-        .lp-thumbs { position: relative; flex: 1; min-width: 0; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+        .lp-thumbs { position: relative; flex: 1; min-width: 0; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+        .lp-thumbs button { scroll-snap-align: start; }
         .lp-thumbs::-webkit-scrollbar { display: none; }
         .lp-strip-nav { display: none; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: rgba(233, 226, 216, 0.14); color: var(--cream); cursor: pointer; place-items: center; transition: background-color 0.2s ease, opacity 0.2s ease; }
         .lp-strip.is-scrollable .lp-strip-nav { display: grid; }
@@ -6293,7 +6294,12 @@
             lp('strip-prev').disabled = s.scrollLeft <= 1;
             lp('strip-next').disabled = s.scrollLeft >= max - 1;
         }
-        const stripScroll = dir => lp('thumbs').scrollBy({ left: dir * lp('thumbs').clientWidth * 0.8, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+        // One thumbnail per click (the distance from one thumbnail to the next)
+        const stripScroll = dir => {
+            const t = lp('thumbs').children;
+            const step = t.length > 1 ? t[1].offsetLeft - t[0].offsetLeft : lp('thumbs').clientWidth;
+            lp('thumbs').scrollBy({ left: dir * step, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+        };
         lp('strip-prev').addEventListener('click', () => stripScroll(-1));
         lp('strip-next').addEventListener('click', () => stripScroll(1));
         lp('thumbs').addEventListener('scroll', stripArrows, { passive: true });
