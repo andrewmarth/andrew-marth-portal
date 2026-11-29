@@ -902,16 +902,16 @@
         }
         .picker-count { padding: 6px 14px 4px 14px; font-size: 0.78rem; font-weight: bold; opacity: 0.6; text-align: right; }
 
-        :is(#loan-card, #home-card, #listing-card, #photos-card) .field + .field { margin-top: 22px; }
+        :is(#loan-card, #home-card, #photos-card) .field + .field { margin-top: 22px; }
         /* Settings: each value on its own row with an edit (pencil) button */
-        :is(#loan-card, #home-card, #listing-card, #photos-card) .field.editable { margin-top: 0; padding: 12px 2px; border-bottom: 1px solid rgba(78, 81, 62, 0.15); }
-        :is(#loan-card, #home-card, #listing-card, #photos-card) .settings-section .field.editable:last-child { border-bottom: none; }
+        :is(#loan-card, #home-card, #photos-card) .field.editable { margin-top: 0; padding: 12px 2px; border-bottom: 1px solid rgba(78, 81, 62, 0.15); }
+        :is(#loan-card, #home-card, #photos-card) .settings-section .field.editable:last-child { border-bottom: none; }
         .view-row { display: flex; align-items: center; gap: 14px; }
         .view-row .vk { font-weight: bold; flex: 0 1 auto; }
         .view-row .vv { flex: 1; min-width: 0; text-align: right; overflow-wrap: anywhere; }
         .view-row .vv.is-empty { font-style: italic; opacity: 0.55; }
         .edited-tag { display: none; flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; background: rgba(192, 144, 80, 0.2); color: var(--rust); font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
-        :is(#loan-card, #home-card, #listing-card, #photos-card) .field.editable.is-changed { box-shadow: inset 4px 0 0 var(--gold); padding-left: 16px; background: linear-gradient(90deg, rgba(192, 144, 80, 0.08), transparent 60%); }
+        :is(#loan-card, #home-card, #photos-card) .field.editable.is-changed { box-shadow: inset 4px 0 0 var(--gold); padding-left: 16px; background: linear-gradient(90deg, rgba(192, 144, 80, 0.08), transparent 60%); }
         .field.editable.is-changed .edited-tag { display: inline-block; }
         .field.editable.is-changed .view-row .vv { color: var(--rust); font-weight: bold; }
         .field.editable:not(.is-editing) > .field-label,
@@ -949,7 +949,7 @@
         .settings-section .money-section-title { margin-bottom: 4px; }
         .settings-grid { display: grid; grid-template-columns: 1fr; gap: 0; margin-top: 0; }
         .settings-section > .money-section-title + .settings-grid { margin-top: 0; }
-        :is(#loan-card, #home-card, #listing-card, #photos-card) .settings-grid .field + .field { margin-top: 0; }
+        :is(#loan-card, #home-card, #photos-card) .settings-grid .field + .field { margin-top: 0; }
         .settings-grid .span-2 { grid-column: 1 / -1; }
         .input-wrap { position: relative; }
         .set-input {
@@ -1126,15 +1126,15 @@
         .problem-card .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
 
         /* Settings card (and the admin-only cards): brown with soft gold and rust glows (same as the home page's My Buyers card) */
-        :is(#loan-card, #home-card, #listing-card, #photos-card), #math-card, #buyer-card, #photos-card, #delete-card { position: relative; overflow: hidden; overflow: clip; background: var(--brown); color: var(--cream); }
-        :is(#loan-card, #home-card, #listing-card, #photos-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before,
-        :is(#loan-card, #home-card, #listing-card, #photos-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
-        :is(#loan-card, #home-card, #listing-card, #photos-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before { width: 420px; height: 420px; top: -220px; right: -120px; background: radial-gradient(circle, rgba(192, 144, 80, 0.35), transparent 70%); }
-        :is(#loan-card, #home-card, #listing-card, #photos-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { width: 360px; height: 360px; bottom: -200px; left: -100px; background: radial-gradient(circle, rgba(154, 93, 64, 0.4), transparent 70%); }
-        :is(#loan-card, #home-card, #listing-card, #photos-card) > *, #math-card > *, #buyer-card > *, #photos-card > *, #delete-card > * { position: relative; z-index: 1; }
-        :is(#loan-card, #home-card, #listing-card, #photos-card) .card-eyebrow, #math-card .card-eyebrow, #buyer-card .card-eyebrow, #photos-card .card-eyebrow, #delete-card .card-eyebrow { color: var(--gold); }
-        :is(#loan-card, #home-card, #listing-card, #photos-card) h2, #math-card h2, #buyer-card h2, #photos-card h2, #delete-card h2 { color: var(--cream); }
-        :is(#loan-card, #home-card, #listing-card, #photos-card) .money-section-title, #math-card .money-section-title, #buyer-card .money-section-title { color: var(--gold); border-bottom-color: rgba(233, 226, 216, 0.35); }
+        :is(#loan-card, #home-card, #photos-card), #math-card, #buyer-card, #photos-card, #delete-card { position: relative; overflow: hidden; overflow: clip; background: var(--brown); color: var(--cream); }
+        :is(#loan-card, #home-card, #photos-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before,
+        :is(#loan-card, #home-card, #photos-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
+        :is(#loan-card, #home-card, #photos-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before { width: 420px; height: 420px; top: -220px; right: -120px; background: radial-gradient(circle, rgba(192, 144, 80, 0.35), transparent 70%); }
+        :is(#loan-card, #home-card, #photos-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { width: 360px; height: 360px; bottom: -200px; left: -100px; background: radial-gradient(circle, rgba(154, 93, 64, 0.4), transparent 70%); }
+        :is(#loan-card, #home-card, #photos-card) > *, #math-card > *, #buyer-card > *, #photos-card > *, #delete-card > * { position: relative; z-index: 1; }
+        :is(#loan-card, #home-card, #photos-card) .card-eyebrow, #math-card .card-eyebrow, #buyer-card .card-eyebrow, #photos-card .card-eyebrow, #delete-card .card-eyebrow { color: var(--gold); }
+        :is(#loan-card, #home-card, #photos-card) h2, #math-card h2, #buyer-card h2, #photos-card h2, #delete-card h2 { color: var(--cream); }
+        :is(#loan-card, #home-card, #photos-card) .money-section-title, #math-card .money-section-title, #buyer-card .money-section-title { color: var(--gold); border-bottom-color: rgba(233, 226, 216, 0.35); }
         /* Seller Net's Buyer Side, on the same brown: lighter green and red, and the buyer's cash in a darker panel */
         #buyer-card .money-list li { border-bottom-color: rgba(233, 226, 216, 0.15); }
         /* Delete This Page: a red button (on the card and in its confirmation) */
@@ -1151,7 +1151,27 @@
         .lp-next { right: 12px; }
         .lp-caption { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; font-weight: bold; }
         .lp-count { flex: 0 0 auto; font-weight: normal; opacity: 0.7; }
-        .lp-thumbs { display: flex; gap: 8px; margin-top: 12px; padding-bottom: 4px; overflow-x: auto; }
+        .lp-strip { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+        .lp-thumbs { position: relative; flex: 1; min-width: 0; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+        .lp-thumbs::-webkit-scrollbar { display: none; }
+        .lp-strip-nav { display: none; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: rgba(233, 226, 216, 0.14); color: var(--cream); cursor: pointer; place-items: center; transition: background-color 0.2s ease, opacity 0.2s ease; }
+        .lp-strip.is-scrollable .lp-strip-nav { display: grid; }
+        .lp-strip-nav svg { width: 20px; height: 20px; }
+        .lp-strip-nav:disabled { opacity: 0.3; cursor: default; }
+        .lp-strip-nav:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+        @media (hover: hover) { .lp-strip-nav:not(:disabled):hover { background: rgba(233, 226, 216, 0.26); } }
+        /* Listing Settings: only Property Status while the home is Nurturing */
+        #photos-card.is-nurturing .ls-listed { display: none; }
+        .set-textarea { display: block; min-height: 150px; border-radius: 18px; line-height: 1.5; resize: vertical; }
+        /* How The Numbers Work and Buyer Side: folded until their title is pressed */
+        .fold-btn { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .fold-btn svg { flex: none; width: 28px; height: 28px; color: var(--gold); transition: transform 0.35s ease; }
+        .fold-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+        .fold-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; border-radius: 6px; }
+        .card-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.35s ease; }
+        .card-fold.is-open { grid-template-rows: 1fr; }
+        .card-fold > div { min-height: 0; overflow: hidden; }
+        @media (prefers-reduced-motion: reduce) { .card-fold, .fold-btn svg { transition: none; } }
         .lp-thumbs button { flex: 0 0 auto; width: 72px; height: 54px; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: rgba(0, 0, 0, 0.28); opacity: 0.6; cursor: pointer; }
         .lp-thumbs button.is-current { border-color: var(--gold); opacity: 1; }
         .lp-thumbs img, .lp-thumb { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -1221,10 +1241,10 @@
         #math-card .math-group-v { margin-left: auto; font-size: 0.92rem; letter-spacing: 0; text-transform: none; color: var(--cream); font-variant-numeric: tabular-nums; white-space: nowrap; }
         #math-card .math-group > .math-intro { margin: 10px 0 4px 0; }
         @media (hover: hover) { #math-card .math-group > summary:hover { color: var(--cream); } }
-        :is(#loan-card, #home-card, #listing-card, #photos-card) .field.editable { border-bottom-color: rgba(233, 226, 216, 0.15); }
-        :is(#loan-card, #home-card, #listing-card, #photos-card) .field.editable.is-changed { background: linear-gradient(90deg, rgba(192, 144, 80, 0.18), transparent 60%); }
-        :is(#loan-card, #home-card, #listing-card, #photos-card) .field.editable.is-changed .view-row .vv { color: var(--gold); }
-        :is(#loan-card, #home-card, #listing-card, #photos-card) .edited-tag { background: rgba(192, 144, 80, 0.25); color: var(--gold); }
+        :is(#loan-card, #home-card, #photos-card) .field.editable { border-bottom-color: rgba(233, 226, 216, 0.15); }
+        :is(#loan-card, #home-card, #photos-card) .field.editable.is-changed { background: linear-gradient(90deg, rgba(192, 144, 80, 0.18), transparent 60%); }
+        :is(#loan-card, #home-card, #photos-card) .field.editable.is-changed .view-row .vv { color: var(--gold); }
+        :is(#loan-card, #home-card, #photos-card) .edited-tag { background: rgba(192, 144, 80, 0.25); color: var(--gold); }
         /* Missing (Seller Net): the same look as Edited, in red */
         .missing-tag { display: none; flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; background: rgba(224, 96, 79, 0.25); color: #f2b8a8; font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
         .field.editable.is-missing .missing-tag { display: inline-block; }
@@ -1232,13 +1252,13 @@
         .client-tag { display: none; flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; background: rgba(233, 226, 216, 0.18); color: var(--cream); font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
         .field.editable.is-client-locked .client-tag { display: inline-flex; }
         .field.editable.is-client-locked > .view-row .edit-btn { opacity: 0.35; cursor: not-allowed; }
-        :is(#loan-card, #home-card, #listing-card, #photos-card) .field.editable.is-missing { box-shadow: inset 4px 0 0 #e0604f; padding-left: 16px; background: linear-gradient(90deg, rgba(224, 96, 79, 0.18), transparent 60%); }
-        :is(#loan-card, #home-card, #listing-card, #photos-card) .field.editable.is-missing .view-row .vv { color: #f2b8a8; font-weight: bold; }
+        :is(#loan-card, #home-card, #photos-card) .field.editable.is-missing { box-shadow: inset 4px 0 0 #e0604f; padding-left: 16px; background: linear-gradient(90deg, rgba(224, 96, 79, 0.18), transparent 60%); }
+        :is(#loan-card, #home-card, #photos-card) .field.editable.is-missing .view-row .vv { color: #f2b8a8; font-weight: bold; }
         /* The open editor stays light, so its inputs read the same as before */
-        /* (the :is(#loan-card, #home-card, #listing-card, #photos-card) row padding would otherwise win over the editor's own padding) */
-        :is(#loan-card, #home-card, #listing-card, #photos-card) .field.editable.is-editing { color: var(--brown); background: #fbf9f6; padding: 18px 18px; margin: 8px -6px; }
-        :is(#loan-card, #home-card, #listing-card, #photos-card) .access-message.is-error { color: #f2b8a8; }
-        :is(#loan-card, #home-card, #listing-card, #photos-card) .access-message.is-success { color: var(--gold); }
+        /* (the :is(#loan-card, #home-card, #photos-card) row padding would otherwise win over the editor's own padding) */
+        :is(#loan-card, #home-card, #photos-card) .field.editable.is-editing { color: var(--brown); background: #fbf9f6; padding: 18px 18px; margin: 8px -6px; }
+        :is(#loan-card, #home-card, #photos-card) .access-message.is-error { color: #f2b8a8; }
+        :is(#loan-card, #home-card, #photos-card) .access-message.is-success { color: var(--gold); }
         button.btn { font-family: inherit; font-size: 1rem; cursor: pointer; gap: 8px; }
         button.btn:disabled { opacity: 0.55; cursor: default; transform: none; }
         .btn .btn-spinner { display: none; width: 16px; height: 16px; border-radius: 50%; border: 3px solid rgba(233, 226, 216, 0.35); border-top-color: var(--cream); animation: spin 0.8s linear infinite; }
@@ -1425,20 +1445,82 @@
             </div>
         </section>
 
-        <!-- Seller Net, admins only: where the listing stands (saves together with the other settings cards) -->
-        <section class="main-card reveal" id="listing-card" hidden>
+        <!-- Seller Net, admins only: Listing Settings, the same on every version. Property Status and General Settings
+             (Listing Price and Description; saved like the other settings cards, and rebuilt with them); then the home's
+             az-ho.me listing pages and its listing photos (in Drive, linked to the address), as a carousel, or a list to
+             name, order and add them. Everything but Property Status is hidden while the home is Nurturing (or has no
+             status yet). -->
+        <section class="main-card reveal" id="photos-card" hidden>
             <span class="card-eyebrow">Admin Only</span>
-            <h2>Property Status</h2>
-            <p class="card-intro">Where this listing stands. The same on every version of this net sheet.</p>
-            <div class="settings-section">
-                <div class="settings-grid" id="listing-fields"></div>
+            <h2>Listing Settings</h2>
+            <p class="card-intro">The same on every version of this net sheet. The listing pages show these and the Global Settings.</p>
+            <div id="listing-settings">
+                <div class="settings-section">
+                    <h3 class="money-section-title">Property Status</h3>
+                    <div class="settings-grid" id="listing-fields"></div>
+                </div>
+                <div class="settings-section ls-listed">
+                    <h3 class="money-section-title">General Settings</h3>
+                    <div class="settings-grid" id="ls-general-fields"></div>
+                </div>
+                <div class="access-actions">
+                    <p class="access-message" id="listing-message" role="status"></p>
+                    <button type="button" class="btn" id="listing-save" disabled>
+                        <span class="btn-spinner" aria-hidden="true"></span>
+                        Save Settings
+                    </button>
+                </div>
             </div>
-            <div class="access-actions">
-                <p class="access-message" id="listing-message" role="status"></p>
-                <button type="button" class="btn" id="listing-save" disabled>
-                    <span class="btn-spinner" aria-hidden="true"></span>
-                    Save Status
-                </button>
+            <div class="settings-section ls-listed">
+                <h3 class="money-section-title">Listing Pages</h3>
+                <p class="field-help ls-pages-help" id="ls-pages-help"></p>
+                <ul class="ls-links" id="ls-links" hidden></ul>
+                <div class="access-actions" id="ls-create-row" hidden>
+                    <p class="access-message" id="ls-create-message" role="status"></p>
+                    <button type="button" class="btn" id="ls-create">
+                        <span class="btn-spinner" aria-hidden="true"></span>
+                        Create Listing Pages
+                    </button>
+                </div>
+            </div>
+            <div class="settings-section ls-listed">
+            <h3 class="money-section-title">Listing Photos</h3>
+            <p class="field-help ls-pages-help">Saved in this order to Google Drive.</p>
+            <p id="lp-loading" role="status">Loading photos…</p>
+            <div id="lp-view" hidden>
+                <div class="lp-carousel">
+                    <img id="lp-image" alt="">
+                    <button type="button" class="lp-nav lp-prev" id="lp-prev" aria-label="Previous photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+                    <button type="button" class="lp-nav lp-next" id="lp-next" aria-label="Next photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+                </div>
+                <div class="lp-caption"><span id="lp-name"></span><span class="lp-count" id="lp-count"></span></div>
+                <!-- The thumbnails: a strip with arrows (no scroll bar) when they don't all fit -->
+                <div class="lp-strip" id="lp-strip">
+                    <button type="button" class="lp-strip-nav" id="lp-strip-prev" aria-label="Scroll thumbnails left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+                    <div class="lp-thumbs" id="lp-thumbs"></div>
+                    <button type="button" class="lp-strip-nav" id="lp-strip-next" aria-label="Scroll thumbnails right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+                </div>
+                <div class="access-actions">
+                    <button type="button" class="btn" id="lp-edit">Edit Photos</button>
+                </div>
+            </div>
+            <div id="lp-editor" hidden>
+                <ol class="lp-list" id="lp-list"></ol>
+                <label class="lp-drop" id="lp-drop">
+                    <input type="file" class="sr-only" id="lp-file" accept="image/*,.heic,.heif" multiple>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+                    <span class="lp-drop-text" id="lp-drop-text">Choose photos</span>
+                    <span class="lp-drop-sub">JPG, PNG or HEIC, up to 20 MB each</span>
+                </label>
+                <div class="access-actions">
+                    <p class="access-message" id="lp-message" role="status"></p>
+                    <button type="button" class="btn lp-cancel" id="lp-cancel">Cancel</button>
+                    <button type="button" class="btn" id="lp-save">
+                        <span class="btn-spinner" aria-hidden="true"></span>
+                        <span id="lp-save-text">Upload Photos</span>
+                    </button>
+                </div>
+            </div>
             </div>
         </section>
 
@@ -1517,84 +1599,21 @@
              which ones credits can pay. -->
         <section class="main-card reveal" id="math-card" hidden>
             <span class="card-eyebrow">Admin Only</span>
-            <h2>How The Numbers Work</h2>
-            <p class="math-intro" id="math-intro">Step by step, for the escrow breakdown lines that are calculated. Includes any unsaved settings edits.</p>
-            <div id="math-list"></div>
+            <h2><button type="button" class="fold-btn" aria-expanded="false" aria-controls="math-fold">How The Numbers Work<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
+            <div class="card-fold" id="math-fold" inert><div>
+                <p class="math-intro" id="math-intro">Step by step, for the escrow breakdown lines that are calculated. Includes any unsaved settings edits.</p>
+                <div id="math-list"></div>
+            </div></div>
         </section>
 
         <!-- 7. Seller Net, admins only: the buyer's side of the escrow breakdown (the client sees only the seller's side) -->
         <section class="main-card reveal" id="buyer-card" hidden>
             <span class="card-eyebrow">Admin Only</span>
-            <h2>Buyer Side</h2>
-            <p class="math-intro" id="buyer-card-sub"></p>
-            <div id="buyer-card-list"></div>
-        </section>
-
-        <!-- Seller Net, admins only, while the home is Prelisting, Listed or Under Contract: Listing Settings, the same on
-             every version. General Settings (List Price, saved like the other settings cards) and the home's az-ho.me
-             listing pages; then its listing photos (in Drive, linked to the address), as a carousel, or a list to name,
-             order and add them. -->
-        <section class="main-card reveal" id="photos-card" hidden>
-            <span class="card-eyebrow">Admin Only</span>
-            <h2>Listing Settings</h2>
-            <p class="card-intro">The same on every version of this net sheet. The listing pages show these and the Global Settings.</p>
-            <div class="settings-section">
-                <h3 class="money-section-title">General Settings</h3>
-                <div class="settings-grid" id="ls-general-fields"></div>
-                <div class="access-actions">
-                    <p class="access-message" id="ls-message" role="status"></p>
-                    <button type="button" class="btn" id="ls-save" disabled>
-                        <span class="btn-spinner" aria-hidden="true"></span>
-                        Save Settings
-                    </button>
-                </div>
-            </div>
-            <div class="settings-section">
-                <h3 class="money-section-title">Listing Pages</h3>
-                <p class="field-help ls-pages-help" id="ls-pages-help"></p>
-                <ul class="ls-links" id="ls-links" hidden></ul>
-                <div class="access-actions" id="ls-create-row" hidden>
-                    <p class="access-message" id="ls-create-message" role="status"></p>
-                    <button type="button" class="btn" id="ls-create">
-                        <span class="btn-spinner" aria-hidden="true"></span>
-                        Create Listing Pages
-                    </button>
-                </div>
-            </div>
-            <div class="settings-section">
-            <h3 class="money-section-title">Listing Photos</h3>
-            <p class="field-help ls-pages-help">Saved in this order to Google Drive.</p>
-            <p id="lp-loading" role="status">Loading photos…</p>
-            <div id="lp-view" hidden>
-                <div class="lp-carousel">
-                    <img id="lp-image" alt="">
-                    <button type="button" class="lp-nav lp-prev" id="lp-prev" aria-label="Previous photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-                    <button type="button" class="lp-nav lp-next" id="lp-next" aria-label="Next photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
-                </div>
-                <div class="lp-caption"><span id="lp-name"></span><span class="lp-count" id="lp-count"></span></div>
-                <div class="lp-thumbs" id="lp-thumbs"></div>
-                <div class="access-actions">
-                    <button type="button" class="btn" id="lp-edit">Edit Photos</button>
-                </div>
-            </div>
-            <div id="lp-editor" hidden>
-                <ol class="lp-list" id="lp-list"></ol>
-                <label class="lp-drop" id="lp-drop">
-                    <input type="file" class="sr-only" id="lp-file" accept="image/*,.heic,.heif" multiple>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
-                    <span class="lp-drop-text" id="lp-drop-text">Choose photos</span>
-                    <span class="lp-drop-sub">JPG, PNG or HEIC, up to 20 MB each</span>
-                </label>
-                <div class="access-actions">
-                    <p class="access-message" id="lp-message" role="status"></p>
-                    <button type="button" class="btn lp-cancel" id="lp-cancel">Cancel</button>
-                    <button type="button" class="btn" id="lp-save">
-                        <span class="btn-spinner" aria-hidden="true"></span>
-                        <span id="lp-save-text">Upload Photos</span>
-                    </button>
-                </div>
-            </div>
-            </div>
+            <h2><button type="button" class="fold-btn" aria-expanded="false" aria-controls="buyer-fold">Buyer Side<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
+            <div class="card-fold" id="buyer-fold" inert><div>
+                <p class="math-intro" id="buyer-card-sub"></p>
+                <div id="buyer-card-list"></div>
+            </div></div>
         </section>
 
         <!-- 8. Admins only, always last: moves this version (or every version) to the trash (asked twice), then back to the
@@ -1637,7 +1656,7 @@
         const propertyCard = document.getElementById('property-card');
         const loanCard = document.getElementById('loan-card');
         const homeCard = document.getElementById('home-card');
-        const listingCard = document.getElementById('listing-card');
+        const listingCard = document.getElementById('listing-settings');   // Listing Settings' Property Status and General Settings
         const escrowCard = document.getElementById('escrow-card');
         const paymentCard = document.getElementById('payment-card');
         const signOutBtn = document.getElementById('sign-out');
@@ -4044,9 +4063,9 @@
         }
         function setupAccessPickers() {
             const accounts = data.accounts || [];
-            // Settings and (Seller Net) Global Settings, Property Status and Listing Settings each have a Save button; each saves every edit
-            const saveBtns = ['access-save', 'home-save', 'listing-save', 'ls-save'].map(id => document.getElementById(id));
-            const messages = ['access-message', 'home-message', 'listing-message', 'ls-message'].map(id => document.getElementById(id));
+            // Settings and (Seller Net) Global Settings and Listing Settings each have a Save button; each saves every edit
+            const saveBtns = ['access-save', 'home-save', 'listing-save'].map(id => document.getElementById(id));
+            const messages = ['access-message', 'home-message', 'listing-message'].map(id => document.getElementById(id));
             const setMessage = (msg, kind) => messages.forEach(m => { m.textContent = msg; m.className = 'access-message' + (msg ? ' is-' + kind : ''); });
             const setSaveDisabled = off => saveBtns.forEach(b => { b.disabled = off; });
 
@@ -4306,6 +4325,25 @@
                 onInput: i => { const d = percentToDecimal(i.value); fieldBad(column, d === null ? 'Please enter a number.' : ''); if (d !== null) setDraft(column, d); else settingsEdited(); },
             });
             f.body.append(box.wrap);
+            parent.append(f.wrap);
+        }
+        // A long text with line breaks (the Listing Description); its closed row shows how it starts and its length (so a
+        // change further on still marks it Edited)
+        function paragraphsField(parent, label, column, opts = {}) {
+            const f = fieldShell(label, { span: true, ...opts });
+            const box = el('textarea', 'set-input set-textarea');
+            box.rows = 6;
+            box.maxLength = 5000;
+            box.value = text(current(column));
+            box.setAttribute('aria-labelledby', f.labelId);
+            box.addEventListener('input', () => setDraft(column, box.value));
+            f.body.append(box);
+            f.wrap.dataset.display = 'group';
+            f.wrap.groupDisplay = () => {
+                const t = text(current(column));
+                const start = t.replace(/\s+/g, ' ');
+                return t ? (start.length > 40 ? start.slice(0, 40).trim() + '…' : start) + ' · ' + t.length.toLocaleString('en-US') + ' characters' : '';
+            };
             parent.append(f.wrap);
         }
         function choiceField(parent, label, column, items, opts = {}) {
@@ -5394,11 +5432,13 @@
             document.getElementById('purchase-title').textContent = 'Sale';
             document.getElementById('loan-title').textContent = 'Payoff Fees';
 
-            // Listing Status has its own card
+            // Listing Settings: Property Status
             choiceField(document.getElementById('listing-fields'), 'Listing Status', 'LISTING STATUS',
                 ['Nurturing', 'Prelisting', 'Listed', 'Under Contract', 'Closed'].map(v => ({ value: v, main: v, icon: 'home' })));
-            // Listing Settings' General Settings (a Global Setting: blank until it's set)
+            // Listing Settings' General Settings (Global Settings: blank until they're set)
             moneyField(document.getElementById('ls-general-fields'), 'List Price', 'LIST PRICE', { help: 'Shown on the listing pages. Blank shows “Price coming soon.”' });
+            paragraphsField(document.getElementById('ls-general-fields'), 'Listing Description', 'LISTING DESCRIPTION',
+                { help: 'Shown on the listing pages as About This Home. A blank line starts a new paragraph.' });
             const home = document.getElementById('property-fields');
             choiceField(home, 'Property Type', 'PROPERTY TYPE', ['Single Family', 'Townhome', 'Condo', 'Manufactured'].map(v => ({ value: v, main: v, icon: 'home' })));
             wholeField(home, 'Year Built', 'YEAR BUILT', { key: 'YEAR BUILT' });
@@ -5521,7 +5561,6 @@
             validateSettings();
             makeEditable(homeCard);
             makeEditable(listingCard);
-            makeEditable(document.getElementById('ls-general-fields'));
             makeEditable(loanCard);
         }
 
@@ -6095,19 +6134,18 @@
             document.body.classList.add('house-view');
             [document.getElementById('house-card'), escrowCard].forEach(c => { c.hidden = false; });
             homeCard.hidden = !data.isAdmin;
-            listingCard.hidden = !data.isAdmin;
             loanCard.hidden = !data.isAdmin;
             document.getElementById('math-card').hidden = !data.isAdmin;
             setupDeleteCard();
             initReveal();
         }
 
-        // --- Listing Photos (Seller Net, admins, while the home is Prelisting, Listed or Under Contract) ---
-        // The home's photos (the API links them to its address) as a carousel with Edit Photos, or, with none yet, the list
-        // to add them to: each photo named ("[date] Listing Photo (Name)" in Drive) and put in order. Uploading sends the new
-        // photos one at a time, then the order, names and removals together.
+        // --- Listing Settings (Seller Net, admins). Its Listing Pages and Listing Photos, and General Settings, show once
+        // the home has a status past Nurturing ---
+        // Listing Photos: the home's photos (the API links them to its address) as a carousel with Edit Photos, or, with
+        // none yet, the list to add them to: each photo named ("[date] Listing Photo (Name)" in Drive) and put in order.
+        // Uploading sends the new photos one at a time, then the order, names and removals together.
         const photosCard = document.getElementById('photos-card');
-        const PHOTO_STATUSES = ['Prelisting', 'Listed', 'Under Contract'];
         const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'];
         const PHOTO_MAX = 20 * 1024 * 1024;
         const lp = id => document.getElementById('lp-' + id);
@@ -6120,8 +6158,11 @@
         const lpImages = {};   // "id|width" -> a promise of the photo as a data URL
 
         function setupPhotosCard() {
-            const show = data.isAdmin && PHOTO_STATUSES.includes(text(col(data.page, 'LISTING STATUS')));
-            photosCard.hidden = !show;
+            photosCard.hidden = !data.isAdmin;
+            // (by the saved status, so the sections appear once it's saved; a class, so it outlasts the settings rebuilding)
+            const status = text(col(data.page, 'LISTING STATUS'));
+            const show = data.isAdmin && Boolean(status) && status !== 'Nurturing';
+            photosCard.classList.toggle('is-nurturing', !show);
             const key = ['STREET ADDRESS', 'CITY', 'ZIP'].map(c => text(col(data.page, c)).toLowerCase()).join('|');
             if (show && key !== lpKey && !lpBusy) { lpKey = key; loadPhotos(); }
             if (show) showListingPages();
@@ -6225,6 +6266,7 @@
             });
             lp('prev').hidden = lp('next').hidden = lpPhotos.length < 2;
             showPhoto(index);
+            stripArrows();
         }
         function showPhoto(index) {
             lpIndex = (index + lpPhotos.length) % lpPhotos.length;
@@ -6232,6 +6274,7 @@
             lp('name').textContent = p.name;
             lp('count').textContent = (lpIndex + 1) + ' of ' + lpPhotos.length;
             [...lp('thumbs').children].forEach((b, i) => b.classList.toggle('is-current', i === lpIndex));
+            stripToCurrent();
             const img = lp('image');
             img.removeAttribute('src');
             img.alt = p.name;
@@ -6240,6 +6283,39 @@
         }
         lp('prev').addEventListener('click', () => showPhoto(lpIndex - 1));
         lp('next').addEventListener('click', () => showPhoto(lpIndex + 1));
+
+        // The thumbnail strip: arrows instead of a scroll bar, shown only when the thumbnails don't all fit, each dimmed at
+        // its end. (Swiping still scrolls it.)
+        function stripArrows() {
+            const s = lp('thumbs');
+            const max = s.scrollWidth - s.clientWidth;
+            lp('strip').classList.toggle('is-scrollable', max > 1);
+            lp('strip-prev').disabled = s.scrollLeft <= 1;
+            lp('strip-next').disabled = s.scrollLeft >= max - 1;
+        }
+        const stripScroll = dir => lp('thumbs').scrollBy({ left: dir * lp('thumbs').clientWidth * 0.8, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+        lp('strip-prev').addEventListener('click', () => stripScroll(-1));
+        lp('strip-next').addEventListener('click', () => stripScroll(1));
+        lp('thumbs').addEventListener('scroll', stripArrows, { passive: true });
+        new ResizeObserver(stripArrows).observe(lp('thumbs'));
+
+        // How The Numbers Work and Buyer Side start folded: the title (with its arrow) opens and closes them
+        document.querySelectorAll('.fold-btn').forEach(btn => btn.addEventListener('click', () => {
+            const open = btn.getAttribute('aria-expanded') !== 'true';
+            const fold = document.getElementById(btn.getAttribute('aria-controls'));
+            btn.setAttribute('aria-expanded', String(open));
+            fold.classList.toggle('is-open', open);
+            fold.inert = !open;
+        }));
+        // Keeps the current photo's thumbnail in view (without scrolling the page)
+        function stripToCurrent() {
+            const s = lp('thumbs');
+            const b = s.children[lpIndex];
+            if (!b) return;
+            if (b.offsetLeft < s.scrollLeft || b.offsetLeft + b.offsetWidth > s.scrollLeft + s.clientWidth) {
+                s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+            }
+        }
 
         // The editor
         const lpMessage = (msg, kind) => { lp('message').textContent = msg; lp('message').className = 'access-message' + (msg ? ' is-' + kind : ''); };

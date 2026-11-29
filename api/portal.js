@@ -59,7 +59,7 @@ const HOA_DUES_INTERVALS = ['Monthly', 'Quarterly', 'Bi-Annually', 'Annually'];
 //   date: m/d/yyyy   payer: Buyer or Seller   text: any short text   [list]: one of those values
 //   cents: a number that may have up to 2 decimals (like 2.5 baths)
 const PAGE_SETTING_FIELDS = {
-  'PURCHASE PRICE': 'money', 'LIST PRICE': 'money', 'SELLER CREDIT': 'rate', 'PROPERTY TYPE': ['Single Family', 'Townhome', 'Condo', 'Manufactured'],
+  'PURCHASE PRICE': 'money', 'LIST PRICE': 'money', 'LISTING DESCRIPTION': 'paragraphs', 'SELLER CREDIT': 'rate', 'PROPERTY TYPE': ['Single Family', 'Townhome', 'Condo', 'Manufactured'],
   'SQFT': 'int', 'BEDS': 'int', 'BATHS': 'cents', 'YEAR BUILT': 'int', 'HAS POOL': 'bool', 'YEARLY TAXES': 'money',
   'CENSUS DESIGNATION': ['Low', 'Moderate', 'Middle', 'Upper'], 'OFFER ACCEPTANCE DATE': 'date', 'ESCROW DURATION': 'int',
   'EARNEST MONEY DEPOSIT': 'money', 'GIFT FUNDS': 'money',
@@ -167,13 +167,18 @@ const PAGE_SETTING_FIELDS = {
 };
 
 // Checks one submitted setting. Returns the value to write, or null if it isn't allowed. Blank is always allowed.
-function cleanSetting_(kind, value) {
+export function cleanSetting_(kind, value) {
   const raw = String(value === null || value === undefined ? '' : value).trim();
   if (raw === '') return '';
   if (Array.isArray(kind)) return kind.filter(k => k.toLowerCase() === raw.toLowerCase())[0] || null;
   if (kind === 'bool') return /^true$/i.test(raw) ? true : /^false$/i.test(raw) ? false : null;
   if (kind === 'payer') return /^buyer$/i.test(raw) ? 'Buyer' : /^seller$/i.test(raw) ? 'Seller' : null;
   if (kind === 'text') return cleanText_(raw, 100);
+  // A long text with line breaks (the Listing Description): each line tidied, at most one blank line in a row
+  if (kind === 'paragraphs') {
+    return raw.replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/\s+/g, ' ').trim()).join('\n')
+      .replace(/\n{3,}/g, '\n\n').replace(/^[=+\-@]+/, '').trim().slice(0, 5000);
+  }
   // A document ID, or a list of names joined by " | "
   if (kind === 'id') return /^[A-Za-z0-9_-]{1,64}$/.test(raw) ? raw : null;
   if (kind === 'list') return cleanText_(raw, 1000);
@@ -962,7 +967,7 @@ async function updatePageAccess_(id, account, body) {
 // Versions of a Seller Net page are the pages with the same PAGE TYPE, the same home (addressKey_) and the same
 // sellers. Global Settings (the home, the seller's loan and HOA, and the sellers) are kept the same on all of them;
 // everything else (Version Settings) belongs to one version.
-const SELLER_NET_GLOBAL_FIELDS = () => ['SELLER TYPE', 'LLC NAME', 'TRUST NAME', 'FOREIGN SELLER', 'SELLER NON PROFIT', 'HAS SEPTIC', 'SEWER SYSTEM', 'LISTING STATUS', 'LIST PRICE', 'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES',
+const SELLER_NET_GLOBAL_FIELDS = () => ['SELLER TYPE', 'LLC NAME', 'TRUST NAME', 'FOREIGN SELLER', 'SELLER NON PROFIT', 'HAS SEPTIC', 'SEWER SYSTEM', 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION', 'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES',
   'ORIGINAL LOAN AMOUNT', 'ORIGINAL LOAN DATE', 'LOAN TERM MONTHS', 'LOAN TYPE', 'DAILY INTEREST BASIS', 'CLIENT ANSWERED'].concat(CLIENT_INPUT_FIELDS);
 
 // The page's sellers (everyone on it who isn't a collaborator), sorted, as one string
@@ -2627,7 +2632,7 @@ async function publicListing_(body) {
     if (/^true$/i.test(v('HAS MASTER ASSOCIATION')) && v('HOA MASTER MONTHLY DUES')) hoa.push({ name: 'Master Association', dues: v('HOA MASTER MONTHLY DUES'), interval: v('HOA MASTER DUES INTERVAL') || 'Monthly' });
   }
   return { ok: true, listing: {
-    status: v('LISTING STATUS'), street: v('STREET ADDRESS'), city: v('CITY'), zip: v('ZIP'), price: v('LIST PRICE'),
+    status: v('LISTING STATUS'), street: v('STREET ADDRESS'), city: v('CITY'), zip: v('ZIP'), price: v('LIST PRICE'), description: v('LISTING DESCRIPTION'),
     propertyType: v('PROPERTY TYPE'), beds: v('BEDS'), baths: v('BATHS'), sqft: v('SQFT'), yearBuilt: v('YEAR BUILT'),
     yearlyTaxes: v('YEARLY TAXES'), sewer: v('SEWER SYSTEM') || (/^true$/i.test(v('HAS SEPTIC')) ? 'Septic' : ''), hoa,
     photos: (await listingPhotoRows_(addressKey_(page))).map(r => ({ id: r._id, name: r['PHOTO NAME'] })),
