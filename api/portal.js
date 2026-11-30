@@ -2550,6 +2550,11 @@ async function listingPhotoImage_(account, body) {
 const LISTING_SITE = 'https://az-ho.me';
 const LISTING_REPO = process.env.LISTING_REPO || 'andrewmarth/az-ho.me';
 const LISTING_STATUSES = ['Prelisting', 'Listed', 'Under Contract'];
+// A branded page's fonts (andrewmarth.com's), linked in its <head> so they load with the page
+const LISTING_FONTS = `    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Familjen+Grotesk:wght@400..700&display=swap">
+`;
 const STREET_SUFFIXES = new Set(('st street rd road ave av avenue dr drive ln lane way blvd boulevard ct court pl place cir circle pkwy parkway ' +
   'ter terrace trl trail loop hwy highway sq square pt point xing crossing aly alley walk cv cove pike plz plaza expy fwy freeway').split(' '));
 const STREET_DIRECTIONS = new Set('n s e w ne nw se sw north south east west northeast northwest southeast southwest'.split(' '));
@@ -2583,7 +2588,7 @@ function listingStub_(page, slug, branded) {
     <meta name="seller-page" content="${escHtml_(page['PAGE ID'])}">
     <title>${escHtml_(address)}</title>
     <meta property="og:title" content="${escHtml_(address)}">
-    <link rel="stylesheet" href="/listing.css">
+${branded ? LISTING_FONTS : ''}    <link rel="stylesheet" href="/listing.css">
     <script src="/listing.js" defer></script>
 </head>
 <body></body>
