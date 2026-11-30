@@ -4,7 +4,7 @@
 // Mortgage News Daily's rate; it's only run for a Google-signed token from the portal-api service account.
 import functions from '@google-cloud/functions-framework';
 import { OAuth2Client } from 'google-auth-library';
-import { handle, checkTodayRate } from './portal.js';
+import { handle, checkTodayRate, listingImageFile } from './portal.js';
 import { inRequest } from './lib/store.js';
 
 // The scheduled rate check's caller: an OIDC token Cloud Scheduler makes for this account, with this audience
@@ -35,6 +35,16 @@ functions.http('portalApi', async (req, res) => {
     res.set('Access-Control-Allow-Methods', 'POST');
     res.set('Access-Control-Allow-Headers', 'Content-Type');
     res.status(204).send('');
+    return;
+  }
+  // A listed home's photo as a plain image (az-ho.me's <img> tags): GET ?listingImage&slug=&id=&w=. Browsers keep it a day.
+  if (req.method === 'GET' && req.query && req.query.listingImage !== undefined) {
+    const image = await inRequest(() => listingImageFile(req.query));
+    if (!image) { res.set('Cache-Control', 'no-store'); res.status(404).send('Not found'); return; }
+    res.set('Content-Type', image.type);
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.status(200).send(image.bytes);
     return;
   }
   if (req.method !== 'POST') { res.status(405).json({ ok: false, error: 'method_not_allowed' }); return; }

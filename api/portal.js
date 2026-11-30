@@ -2588,6 +2588,8 @@ function listingStub_(page, slug, branded) {
     <meta name="seller-page" content="${escHtml_(page['PAGE ID'])}">
     <title>${escHtml_(address)}</title>
     <meta property="og:title" content="${escHtml_(address)}">
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/${branded ? 'brand' : 'home'}-32.png">
+    <link rel="apple-touch-icon" href="/icons/${branded ? 'brand' : 'home'}-180.png">
 ${branded ? LISTING_FONTS : ''}    <link rel="stylesheet" href="/listing.css">
     <script src="/listing.js" defer></script>
 </head>
@@ -2651,6 +2653,30 @@ async function publicListingImage_(body) {
   const photo = (await listingPhotoRows_(addressKey_(page))).find(r => r._id === String(body.id || ''));
   if (!photo) return { ok: false, error: 'not_found' };
   return wholesaleImage_(photo['DRIVE FILE ID'], Math.min(1600, Math.max(200, Number(body.width) || 1200)));
+}
+
+// The same photo as a plain image for az-ho.me's <img> tags (index.js serves it to GET ?listingImage&slug=&id=&w=, which
+// browsers can load side by side and keep): { type, bytes }, or null when the home isn't listed or the photo isn't its.
+// shortcut: each listed home's photo files are remembered for 5 minutes by each copy of the API, so a page's thumbnails
+// read the pages about once instead of once each; a photo removed or a home taken off the market can still load for up
+// to 5 minutes (and from a viewer's browser for a day, by the Cache-Control index.js sends)
+export async function listingImageFile(query) {
+  const slug = String(query.slug || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 60);
+  const id = String(query.id || '');
+  if (!slug || !id) return null;
+  const key = photoId => 'LISTING_FILE|' + slug + '|' + photoId;
+  let fileId = memoGet(key(id));
+  if (fileId === null) {
+    const page = await listingPage_(slug);
+    const photos = page ? await listingPhotoRows_(addressKey_(page)) : [];
+    photos.forEach(r => memoPut(key(r._id), String(r['DRIVE FILE ID'] || ''), 300));
+    fileId = String((photos.find(r => r._id === id) || {})['DRIVE FILE ID'] || '');
+    if (!fileId) memoPut(key(id), '', 60);
+  }
+  if (!fileId) return null;
+  const image = await wholesaleImage_(fileId, Math.min(1600, Math.max(200, Number(query.w) || 1200)));
+  if (!image.ok) return null;
+  return { type: /^image\//.test(image.type) ? image.type : 'image/jpeg', bytes: Buffer.from(image.data, 'base64') };
 }
 
 function canSeeWholesale_(account) {
