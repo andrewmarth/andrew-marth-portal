@@ -615,6 +615,16 @@
         .flip-card .flip-line small { grid-column: 1 / -1; opacity: 0.7; margin-top: -4px; }
         .flip-card .flip-summary { margin-bottom: 8px; }
         .flip-card .is-past { color: var(--rust); }
+        .flip-card .flip-status { margin: 0 0 12px 0; opacity: 0.75; }
+        /* The Proforma: a row per number, a column each for Original, Spent To Date and Projected */
+        .proforma { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+        .proforma th, .proforma td { padding: 12px 6px; text-align: right; border-bottom: 1px solid rgba(78, 81, 62, 0.12); white-space: nowrap; }
+        .proforma th:first-child, .proforma td:first-child { text-align: left; white-space: normal; padding-left: 0; }
+        .proforma thead th { font-size: 0.72rem; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.7; }
+        .proforma tr.is-total td { font-weight: bold; border-bottom: none; border-top: 2px solid var(--navy); font-size: 1.05rem; }
+        .proforma .is-tbd { opacity: 0.5; letter-spacing: 1px; }
+        .proforma .is-loss { color: var(--rust); }
+        @media (max-width: 560px) { .proforma th, .proforma td { padding: 10px 3px; font-size: 0.85rem; } .proforma thead th { font-size: 0.62rem; letter-spacing: 0.5px; } }
         @media (max-width: 560px) { .flip-card .flip-line { grid-template-columns: 1fr 120px auto; } }
         .flip-mode[hidden] { display: none; }
         @media (max-width: 560px) {
@@ -1402,6 +1412,13 @@
             </div>
         </section>
 
+        <!-- 1b. Flip: the Proforma (Original, Spent To Date, Projected) -->
+        <section class="main-card reveal" id="proforma-card" hidden>
+            <span class="card-eyebrow">The Numbers</span>
+            <h2>Proforma</h2>
+            <div id="proforma-body"></div>
+        </section>
+
         <!-- 2. Escrow breakdown -->
         <section class="main-card reveal" id="escrow-card" hidden>
             <span class="card-eyebrow" id="escrow-eyebrow">Cash To Close</span>
@@ -1664,6 +1681,23 @@
                     Save Settings
                 </button>
             </div>
+        </section>
+
+        <!-- 5b. Flip: Original Projections (admins), then Rehab and Financing Projections (flippers, collaborators, admins) -->
+        <section class="main-card reveal flip-card" id="orig-card" hidden>
+            <span class="card-eyebrow">Admin Only</span>
+            <h2>Original Projections</h2>
+            <div id="orig-body"></div>
+        </section>
+        <section class="main-card reveal flip-card" id="rehabp-card" hidden>
+            <span class="card-eyebrow">Projections</span>
+            <h2>Rehab Projections</h2>
+            <div id="rehabp-body"></div>
+        </section>
+        <section class="main-card reveal flip-card" id="finp-card" hidden>
+            <span class="card-eyebrow">Projections</span>
+            <h2>Financing Projections</h2>
+            <div id="finp-body"></div>
         </section>
 
         <!-- 6. Admins only: how the numbers are worked out. Seller Net: the loan payoff, HOA dues prorations and property
@@ -3789,6 +3823,11 @@
         const pastNote = x => (x.STATUS === 'Projected' && x.DATE < todayIso() ? '<small class="is-past">Was ' + escapeHtml(shortDay(x.DATE)) + ': shown as today until it’s updated</small>' : '');
 
         function renderFlipCards() {
+            const model = { purchase: flipPurchase, sale: flipSale };
+            renderProforma(model);
+            renderOriginals(model);
+            renderRehabProjections();
+            renderFinancingProjections();
             renderTransactions();
             const hm = Boolean(flipPurchase && flipPurchase.result.hm);
             document.getElementById('draws-card').hidden = !hm;
@@ -3840,13 +3879,13 @@
         }
 
         // Draws: the original draw items and fee (the loan's rehab), the construction holdback, the draw fee holdback, and each draw
-        function flipDrawsState() {
-            const { result, page } = flipPurchase;
+        function flipDrawsState(purchase = flipPurchase) {
+            const { result, page } = purchase;
             const t = result.hm.terms;
             const items = flipList(page, 'FLIP DRAW ITEMS');
             const draws = flipList(page, 'FLIP DRAWS');
             const itemsTotal = items.reduce((s, x) => s + num(x.AMOUNT), 0);
-            const fee = flipDrawFee(page, data.loanProducts[loanIndex] || {});
+            const fee = flipDrawFee(page, purchase.product || {});
             return { t, items, draws, itemsTotal, fee, holdback: itemsTotal * (t.maxRehab || 0),
                 drawTotal: d => Object.values(d.LINES || {}).reduce((s, a) => s + num(a), 0) };
         }
@@ -3985,15 +4024,28 @@
 
         // Financing: the loan's schedule (hard-money.js financingSchedule) from the purchase closing to the sale closing.
         // null while the loan is TBD or there's no closing date for either.
-        function flipSchedule() {
-            if (!flipPurchase || !flipPurchase.result.hm || flipPurchase.result.tbd || !flipSale || !flipSale.closing || !flipPurchase.result.closing) return null;
-            const { result, page } = flipPurchase;
+        function flipSchedule() { return flipScheduleOf(flipPurchase, flipSale && flipSale.closing); }
+        // purchase: { result, page, product }; saleClose: the sale's closing date. withSet: the payments saved on the page.
+        function flipScheduleOf(purchase, saleClose, withSet = true) {
+            if (!purchase || !purchase.result.hm || purchase.result.tbd || !saleClose || !purchase.result.closing) return null;
+            const { result, page } = purchase;
             const sized = result.hm.sized;
-            const st = flipDrawsState();
+            const st = flipDrawsState(purchase);
             const set = {};
-            flipList(page, 'FLIP PAYMENTS').forEach(p => { set[p.DATE] = num(p.AMOUNT); });
+            if (withSet) flipList(page, 'FLIP PAYMENTS').forEach(p => { set[p.DATE] = num(p.AMOUNT); });
             return financingSchedule(result.hm.terms, { amount: sized.loan, holdback: sized.holdback, reserve: sized.reserve, drawFeeHoldback: sized.drawFeeHoldback },
-                result.closing, flipSale.closing, st.draws.map(d => ({ date: dateOfIso(shownDate(d)), amount: st.drawTotal(d), fee: st.fee })), set);
+                result.closing, saleClose, st.draws.map(d => ({ date: dateOfIso(shownDate(d)), amount: st.drawTotal(d), fee: st.fee })), set);
+        }
+        // The Financing card's payments with their status: saved as completed, or (with a reserve) due already and paid in full by it
+        function paymentsWithStatus(purchase, sched) {
+            const saved = flipList(purchase.page, 'FLIP PAYMENTS');
+            const today = todayIso();
+            const hasReserve = purchase.result.hm.sized.reserve > 0;
+            return sched.payments.map(p => {
+                const s = saved.find(x => x.DATE === p.key);
+                const status = (s && s.STATUS === 'Completed') || (hasReserve && p.key <= today && p.flippers < 0.005) ? 'Completed' : 'Projected';
+                return { ...p, ID: p.key, DATE: p.key, STATUS: status, overwritten: Boolean(s), auto: !s && status === 'Completed' };
+            });
         }
         function renderFinancing() {
             const body = document.getElementById('fin-body');
@@ -4005,15 +4057,8 @@
             const { result } = flipPurchase;
             const t = result.hm.terms, sized = result.hm.sized;
             const saved = flipList(flipPurchase.page, 'FLIP PAYMENTS');
-            const savedOf = key => saved.find(p => p.DATE === key);
             const today = todayIso();
-            const hasReserve = sized.reserve > 0;
-            const payments = sched.payments.map(p => {
-                const s = savedOf(p.key);
-                // Completed: saved as completed, or (with a reserve) due already and paid in full by the reserve
-                const status = (s && s.STATUS === 'Completed') || (hasReserve && p.key <= today && p.flippers < 0.005) ? 'Completed' : 'Projected';
-                return { ...p, ID: p.key, DATE: p.key, STATUS: status, overwritten: Boolean(s), auto: !s && status === 'Completed' };
-            });
+            const payments = paymentsWithStatus(flipPurchase, sched);
             const monthBefore = d => new Date(d.getFullYear(), d.getMonth() - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
             const row = p => (flipEdit && flipEdit.card === 'fin' && flipEdit.key === p.key ? '<li class="flip-form-row"></li>'
                 : '<li><span class="k">' + escapeHtml(shortDay(p.key)) + '<small>' + escapeHtml('Interest for ' + monthBefore(p.date)
@@ -4051,7 +4096,7 @@
             return form;
         }
         // Edit and Add buttons (one row at a time)
-        ['tx', 'draws', 'fin'].forEach(name => {
+        ['tx', 'draws', 'fin', 'rehabp', 'finp', 'orig'].forEach(name => {
             const card = document.getElementById(name + '-card');
             card.addEventListener('click', e => {
                 const edit = e.target.closest('[data-edit]');
@@ -4065,23 +4110,8 @@
         });
         function renderFlipSale() {
             document.getElementById('sale-card').hidden = false;
-            const page = saleView({ ...data.page, ...(saleMode ? toSaleFields(draft) : {}) });
-            const buyer = buyerSide(page);
-            const result = calculateSellerNet(page, buyer);
-            result.buyer = buyer;
+            const { result, page } = flipSaleOf({ ...data.page, ...(saleMode ? toSaleFields(draft) : {}) }, flipPurchase);
             flipSale = result;
-            // The payoff: from the hard money loan's schedule (TBD until the loan is known; another kind of loan: TBD)
-            const sched = page['LOAN TYPE'] === 'Hard Money' ? flipSchedule() : null;
-            if (sched) {
-                const p = sched.payoff;
-                const set = { 'Principal Balance': [-p.principal, result.closing ? 'The loan amount, paid off ' + fmtDate(result.closing) : ''],
-                    'Remaining Interest': [-p.interest, p.interestDays ? p.interestDays + (p.interestDays === 1 ? ' day' : ' days') + ' of interest in the closing month' : ''],
-                    'Construction Holdback': [p.holdbackLeft, 'Not yet drawn, credited back'], 'Interest Reserve': [p.reserveLeft, 'Left in the reserve, credited back'],
-                    'Draw Fee Holdback': [p.drawFeeHoldbackLeft, 'Left in the draw fee holdback, credited back'] };
-                result.lines.forEach(l => { if (l.section === 'Payoffs' && set[l.label]) { l.amount = round2(set[l.label][0]); l.note = set[l.label][1]; } });
-                result.payoffs = round2(result.lines.filter(l => l.payoff).reduce((t, l) => t + l.amount, 0));
-                result.net = round2(result.lines.reduce((t, l) => t + l.amount, 0));
-            } else if (page['LOAN TYPE'] !== 'No Loan') result.tbd = { lines: new Set(FLIP_PAYOFF_TBD.map(l => 'Payoffs|' + l)), cash: false, payoffs: true, notes: { 'Principal Balance': FLIP_PAYOFF_NOTE } };
             // While anything the sale needs is missing, the numbers wait (admins see what's missing)
             const missing = sellerNetMissing(page).agent;
             const waiting = missing.length > 0;
@@ -4092,6 +4122,348 @@
                 ? '<p>Still needed in Version Settings: ' + escapeHtml(listText(missing)) + '.</p>'
                 : '<p class="net-waiting-agent">Waiting on Andrew Marth</p>');
             renderEscrow(result, { list: 'sale-escrow-list', total: 'sale-total-list' });
+        }
+        // The sale (a Seller Net's math on the sale's view of the page) for a purchase ({ result, page, product }), with the
+        // payoff from the hard money loan's schedule (TBD until the loan is known; another kind of loan: TBD).
+        // → { result (with .missing: what the sale still needs), page }
+        function flipSaleOf(pageWithSale, purchase) {
+            const page = saleView(pageWithSale);
+            const buyer = buyerSide(page);
+            const result = calculateSellerNet(page, buyer);
+            result.buyer = buyer;
+            result.missing = sellerNetMissing(page).agent;
+            const sched = page['LOAN TYPE'] === 'Hard Money' ? flipScheduleOf(purchase, result.closing) : null;
+            if (sched) {
+                const p = sched.payoff;
+                const set = { 'Principal Balance': [-p.principal, result.closing ? 'The loan amount, paid off ' + fmtDate(result.closing) : ''],
+                    'Remaining Interest': [-p.interest, p.interestDays ? p.interestDays + (p.interestDays === 1 ? ' day' : ' days') + ' of interest in the closing month' : ''],
+                    'Construction Holdback': [p.holdbackLeft, 'Not yet drawn, credited back'], 'Interest Reserve': [p.reserveLeft, 'Left in the reserve, credited back'],
+                    'Draw Fee Holdback': [p.drawFeeHoldbackLeft, 'Left in the draw fee holdback, credited back'] };
+                result.lines.forEach(l => { if (l.section === 'Payoffs' && set[l.label]) { l.amount = round2(set[l.label][0]); l.note = set[l.label][1]; } });
+                result.payoffs = round2(result.lines.filter(l => l.payoff).reduce((t, l) => t + l.amount, 0));
+                result.net = round2(result.lines.reduce((t, l) => t + l.amount, 0));
+            } else if (page['LOAN TYPE'] !== 'No Loan') result.tbd = { lines: new Set(FLIP_PAYOFF_TBD.map(l => 'Payoffs|' + l)), cash: false, payoffs: true, notes: { 'Principal Balance': FLIP_PAYOFF_NOTE } };
+            result.sched = sched;
+            return { result, page };
+        }
+
+        // --- Flip: projections and the Proforma ---
+        // Another version's purchase and sale, worked out as the page would show them (for freezing its Original Projections)
+        function flipModelOf(vpage) {
+            const name = text(col(vpage, 'RETAIL LOAN PRODUCT NAME'));
+            const idx = data.loanProducts.findIndex(p => !isDpaProduct(p) && text(col(p, 'LOAN PRODUCT NAME')) === name);
+            const product = data.loanProducts[idx >= 0 ? idx : Math.max(0, data.loanProducts.findIndex(p => !isDpaProduct(p)))] || {};
+            const sources = flipSources(vpage);
+            const page = { ...vpage, 'HM REHAB BUDGET': sources.rehab ?? '', 'HM AFTER REPAIR VALUE': sources.arv ?? '', 'HM EXPECTED DRAWS': String(flipExpectedDraws(vpage)) };
+            const fp = { ...product, 'DRAW FEE': String(flipDrawFee(vpage, product)) };
+            const credit = purchaserCreditScore();
+            const opts = { vaUse: purchaserVaUse(), dpaBuyers: dpaBuyers() };
+            const result = calculate(page, fp, data.interestRate || {}, String(credit.score), null, opts);
+            if (result.hm) result.tbd = flipTbd(page, fp, credit, opts, sources);
+            const purchase = { result, page, product: fp };
+            return { purchase, sale: flipSaleOf(vpage, purchase).result };
+        }
+        // The purchase escrow as costs (positive: paid): Buying Costs and Financing Costs (the loan's fees and credits, and prepaid
+        // interest). Not costs: the price (its own row), the money paid toward it (earnest money, deposits, gift funds, cash to
+        // close), the loan, the holdbacks and any assistance. null: TBD (the loan isn't known yet).
+        const LOAN_NOT_COSTS = ['Loan Amount', 'Construction Holdback', 'Interest Reserve', 'Draw Fee Holdback'];
+        function purchaseSplit(result) {
+            let buying = 0, financing = 0, tbd = false;
+            result.lines.forEach(l => {
+                if (l.hidden || l.dpa || l.financed) return;
+                if (l.section === 'Financial' && !/^Seller Credit/.test(l.label)) return;
+                if (l.section === 'Loan' && LOAN_NOT_COSTS.includes(l.label)) return;
+                if (result.tbd && result.tbd.lines.has(lineId(l))) { if (l.section === 'Loan') tbd = true; else buying = null; return; }
+                if (l.section === 'Loan') financing += -l.amount;
+                else if (buying !== null) buying += -l.amount;
+            });
+            return { buying: buying === null ? null : round2(buying), financing: tbd ? null : round2(financing) };
+        }
+        // The sale escrow as cost lines: Financing (the payoff's interest and fees) and Selling (everything else but the sale
+        // price, the loan's principal and what the lender credits back). [{ LABEL, AMOUNT }] (AMOUNT: paid), or null while TBD.
+        function saleSplit(result) {
+            if (result.missing && result.missing.length) return { financing: null, selling: null };
+            const financing = [], selling = [];
+            result.lines.forEach(l => {
+                if (l.hidden || l.label === 'Sale Price') return;
+                const paid = round2(-l.amount);
+                if (l.section === 'Payoffs') {
+                    if (l.label === 'Principal Balance' || l.amount > 0) return;
+                    if (result.tbd && result.tbd.lines.has(lineId(l))) { financing.tbd = true; return; }
+                    if (paid) financing.push({ LABEL: l.label, AMOUNT: paid });
+                } else if (paid) selling.push({ LABEL: l.label, AMOUNT: paid });
+            });
+            return { financing: financing.tbd ? null : financing, selling };
+        }
+        const sumOf = list => (list === null ? null : round2(list.reduce((t, x) => t + num(x.AMOUNT), 0)));
+        const addUp = (...parts) => (parts.some(p => p === null) ? null : round2(parts.reduce((t, p) => t + p, 0)));
+
+        // Financing Projections: the hold time (months); its interest lines are the schedule with the sale at the purchase
+        // closing + the hold time and the Draws card's draws, its draw-fee lines one per draw. Lines can be overwritten
+        // (FINANCING PROJECTIONS' SET). → { months, lines: [{ key, label, amount, calc, kind: 'pay' | 'fee' }], tbd }
+        const flipJson = (page, column) => { try { const x = JSON.parse(text(col(page, column)) || '{}'); return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; } catch (e) { return {}; } };
+        function finProjection(purchase) {
+            const fp = flipJson(purchase.page, 'FINANCING PROJECTIONS');
+            const set = fp.SET || {};
+            const months = num(fp['HOLD MONTHS']);
+            if (!purchase.result.hm) return { months, lines: [], tbd: false };
+            const st = flipDrawsState(purchase);
+            const line = (key, label, calc, kind) => ({ key, label, calc, amount: key in set ? num(set[key]) : calc, kind, overwritten: key in set });
+            const fees = st.draws.slice().sort((a, b) => shownDate(a).localeCompare(shownDate(b))).map(d => line('fee:' + d.ID, 'Draw fee, ' + shortDay(shownDate(d)), st.fee, 'fee'));
+            const closing = purchase.result.closing;
+            if (!months || purchase.result.tbd || !closing) return { months, lines: fees, tbd: Boolean(months) };
+            const end = new Date(closing.getFullYear(), closing.getMonth() + months, closing.getDate());
+            const sched = flipScheduleOf(purchase, end, false);
+            const pays = sched.payments.map(p => line('pay:' + p.key, 'Interest, ' + shortDay(p.key), p.amount, 'pay'));
+            return { months, end, lines: pays.concat(fees), tbd: false };
+        }
+
+        // Original Projections, as they follow their sources (while Searching or Under Contract For Purchase, or re-synced)
+        function originalsLive(model) {
+            const { purchase, sale } = model;
+            const fin = finProjection(purchase);
+            const split = saleSplit(sale);
+            const arv = num(col(purchase.page, 'SALE PURCHASE PRICE'));
+            return {
+                purchasePrice: num(col(purchase.page, 'PURCHASE PRICE')),
+                rehab: flipList(purchase.page, 'REHAB PROJECTIONS').map(x => ({ ID: x.ID, DESCRIPTION: x.DESCRIPTION, AMOUNT: num(x.AMOUNT) })),
+                interest: fin.tbd ? null : fin.lines.filter(l => l.kind === 'pay').map(l => ({ KEY: l.key, LABEL: l.label, AMOUNT: l.amount })),
+                drawFees: fin.lines.filter(l => l.kind === 'fee').map(l => ({ KEY: l.key, LABEL: l.label, AMOUNT: l.amount })),
+                saleFinancing: split.financing, selling: split.selling, arv: arv > 0 ? arv : null,
+            };
+        }
+        // This version's Original Projections: frozen (saved) ones, or as they follow their sources
+        const frozenOriginals = page => { const o = flipJson(page, 'ORIGINAL PROJECTIONS'); return Object.keys(o).length ? o : null; };
+        // The Proforma: Original, Spent To Date and Projected, by row. Each number: a value, null (TBD) or undefined (blank).
+        function flipProforma(model) {
+            const { purchase, sale } = model;
+            const page = purchase.page;
+            const building = !flipBefore();
+            const closed = text(col(data.page, 'LISTING STATUS')) === 'Closed';
+            const p = purchaseSplit(purchase.result);
+            const s = saleSplit(sale);
+            const price = num(col(page, 'PURCHASE PRICE'));
+            const arv = num(col(page, 'SALE PURCHASE PRICE'));
+            const tx = flipList(page, 'FLIP TRANSACTIONS');
+            const txOf = (cat, done) => round2(tx.filter(x => x.CATEGORY === cat && (!done || x.STATUS === 'Completed')).reduce((t, x) => t + num(x.AMOUNT), 0));
+            const hm = Boolean(purchase.result.hm);
+            const st = hm ? flipDrawsState(purchase) : null;
+            const draws = st ? st.draws : [];
+            const drawsOf = done => round2(draws.filter(d => !done || d.STATUS === 'Completed').reduce((t, d) => t + st.drawTotal(d), 0));
+            const feesOf = done => round2(draws.filter(d => !done || d.STATUS === 'Completed').length * (st ? st.fee : 0));
+            const sched = sale.sched || null;
+            const pays = sched ? paymentsWithStatus(purchase, sched) : [];
+            const interestOf = done => (hm && !sched && !done ? null : round2(pays.filter(x => !done || x.STATUS === 'Completed').reduce((t, x) => t + x.amount, 0)));
+            const profitOf = row => (row.arv === undefined ? undefined : addUp(row.arv, ...[row.purchasePrice, row.buying, row.rehab, row.financing, row.selling].map(v => (v === null ? null : -(v || 0)))));
+            // Original: the frozen (or following) projections; buying costs and the purchase's lender fees always follow the escrow
+            const o = frozenOriginals(page) || originalsLive(model);
+            const original = {
+                purchasePrice: num(o.purchasePrice), buying: p.buying, rehab: sumOf(o.rehab || []),
+                financing: addUp(p.financing, sumOf(o.interest ?? null), sumOf(o.drawFees || []), sumOf(o.saleFinancing ?? null)),
+                selling: sumOf(o.selling ?? null), arv: o.arv === null || o.arv === undefined ? null : num(o.arv),
+            };
+            const spent = {
+                purchasePrice: building ? price : 0,
+                buying: addUp(building ? p.buying : 0, txOf('Buying Cost', true)),
+                rehab: addUp(txOf('Rehab Cost', true), drawsOf(true)),
+                financing: addUp(building ? p.financing : 0, feesOf(true), interestOf(true), closed ? sumOf(s.financing) : 0),
+                selling: addUp(txOf('Selling Cost', true), closed ? sumOf(s.selling) : 0),
+                arv: closed ? arv : undefined,
+            };
+            const projected = {
+                purchasePrice: price, buying: addUp(p.buying, txOf('Buying Cost', false)),
+                rehab: addUp(txOf('Rehab Cost', false), drawsOf(false)),
+                financing: addUp(p.financing, feesOf(false), interestOf(false), sumOf(s.financing)),
+                selling: addUp(txOf('Selling Cost', false), sumOf(s.selling)),
+                arv: arv > 0 ? arv : null,
+            };
+            [original, spent, projected].forEach(c => { c.profit = profitOf(c); });
+            return { original, spent, projected };
+        }
+        function renderProforma(model) {
+            document.getElementById('proforma-card').hidden = false;
+            const f = flipProforma(model);
+            const cell = (v, loss) => (v === undefined ? '<td>—</td>' : v === null ? '<td class="is-tbd">TBD</td>'
+                : '<td' + (loss && v < 0 ? ' class="is-loss"' : '') + '>' + (v < 0 ? '−' : '') + wholeMoney.format(Math.abs(v)) + '</td>');
+            const ROWS = [['Purchase Price', 'purchasePrice'], ['Buying Costs', 'buying'], ['Rehab Costs', 'rehab'], ['Financing Costs', 'financing'], ['Selling Costs', 'selling'], ['After Repair Value', 'arv']];
+            document.getElementById('proforma-body').innerHTML = '<table class="proforma"><thead><tr><th scope="col"><span class="sr-only">Row</span></th><th scope="col">Original</th><th scope="col">Spent To Date</th><th scope="col">Projected</th></tr></thead><tbody>'
+                + ROWS.map(([label, key]) => '<tr><th scope="row">' + label + '</th>' + cell(f.original[key]) + cell(f.spent[key]) + cell(f.projected[key]) + '</tr>').join('')
+                + '<tr class="is-total"><td>Profit</td>' + cell(f.original.profit, true) + cell(f.spent.profit, true) + cell(f.projected.profit, true) + '</tr></tbody></table>'
+                + '<p class="fine-note">Profit = After Repair Value − Purchase Price − Buying, Rehab, Financing and Selling Costs. Spent To Date shows the After Repair Value and Profit once the sale is Closed.</p>';
+        }
+
+        // Rehab Projections: line items, description and amount (this version's own)
+        function renderRehabProjections() {
+            const card = document.getElementById('rehabp-card');
+            card.hidden = false;
+            const items = flipList(data.page, 'REHAB PROJECTIONS');
+            const row = x => (flipEdit && flipEdit.card === 'rehabp' && flipEdit.key === x.ID ? '<li class="flip-form-row"></li>'
+                : '<li><span class="k">' + escapeHtml(x.DESCRIPTION) + '</span><span class="v-wrap"><span class="v">' + wholeMoney.format(num(x.AMOUNT)) + '</span>' + editButton('rehabp', x.ID) + '</span></li>');
+            document.getElementById('rehabp-body').innerHTML = (items.length ? '<ul class="money-list">' + items.map(row).join('')
+                + '<li class="is-total"><span class="k">Projected Rehab</span><span class="v">' + wholeMoney.format(sumOf(items)) + '</span></li></ul>' : '<p class="flip-empty">No rehab projections yet.</p>')
+                + (flipEdit && flipEdit.card === 'rehabp' && flipEdit.key === 'new' ? '<div class="flip-form-row"></div>' : '')
+                + (canEditFlip() ? '<button type="button" class="btn flip-add" data-add' + (flipEdit ? ' disabled' : '') + '>Add A Line</button>' : '');
+            const slot = card.querySelector('.flip-form-row');
+            if (!slot) return;
+            const x = items.find(i => i.ID === flipEdit.key) || null;
+            slot.append(simpleLineForm({ description: x ? x.DESCRIPTION : '', amount: x ? x.AMOUNT : '', canDelete: Boolean(x),
+                save: (d, a, form) => saveFlip({ rehabProjections: items.filter(i => !x || i.ID !== x.ID).concat([{ ID: x ? x.ID : newId(), DESCRIPTION: d, AMOUNT: a }]) }, form),
+                remove: form => saveFlip({ rehabProjections: items.filter(i => i.ID !== x.ID) }, form) }));
+        }
+        // A description-and-amount form (description: null asks only the amount). save(description, amount, form)
+        function simpleLineForm({ description, amount, canDelete, save, remove, reset }) {
+            const form = el('div', 'flip-form');
+            form.innerHTML = (description === null ? '' : formField('Description', '<input type="text" name="desc" maxlength="120" value="' + escapeHtml(description) + '" autocomplete="off">'))
+                + formField('Amount', moneyBox('amount', amount))
+                + '<div class="form-row"><p class="flip-msg" role="alert"></p>' + (reset ? '<button type="button" class="btn btn-secondary" data-reset>Use The Calculated Amount</button>' : '')
+                + (canDelete ? '<button type="button" class="btn btn-secondary" data-delete>Delete</button>' : '')
+                + '<button type="button" class="btn btn-secondary" data-cancel>Cancel</button><button type="button" class="btn" data-save>Save</button></div>';
+            form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
+            if (canDelete) form.querySelector('[data-delete]').addEventListener('click', () => { if (confirm('Delete this line?')) remove(form); });
+            if (reset) form.querySelector('[data-reset]').addEventListener('click', () => reset(form));
+            form.querySelector('[data-save]').addEventListener('click', () => {
+                const msg = form.querySelector('.flip-msg');
+                const d = description === null ? null : form.querySelector('[name="desc"]').value.trim();
+                const a = moneyIn(form.querySelector('[name="amount"]').value);
+                if (d === '') { msg.textContent = 'Please add a description.'; return; }
+                if (a === null) { msg.textContent = 'Please enter the amount.'; return; }
+                save(d, a, form);
+            });
+            return form;
+        }
+
+        // Financing Projections: the hold time, then its interest and draw-fee lines (each can be overwritten)
+        function renderFinancingProjections() {
+            const card = document.getElementById('finp-card');
+            card.hidden = !flipPurchase.result.hm;
+            if (card.hidden) return;
+            const fp = flipJson(flipPurchase.page, 'FINANCING PROJECTIONS');
+            const set = { ...(fp.SET || {}) };
+            const fin = finProjection(flipPurchase);
+            const saveSet = (nextSet, months, form) => saveFlip({ financingProjections: { 'HOLD MONTHS': months, SET: nextSet } }, form);
+            const months = text(fp['HOLD MONTHS']);
+            const editingHold = flipEdit && flipEdit.card === 'finp' && flipEdit.key === 'hold';
+            const row = l => (flipEdit && flipEdit.card === 'finp' && flipEdit.key === l.key ? '<li class="flip-form-row"></li>'
+                : '<li><span class="k">' + escapeHtml(l.label) + (l.overwritten ? '<small>Set by hand (calculated: ' + escapeHtml(wholeMoney.format(l.calc)) + ')</small>' : '') + '</span>'
+                    + '<span class="v-wrap"><span class="v">' + wholeMoney.format(l.amount) + '</span>' + editButton('finp', l.key) + '</span></li>');
+            document.getElementById('finp-body').innerHTML = '<ul class="money-list">' + (editingHold ? '<li class="flip-form-row" data-slot="hold"></li>'
+                    : '<li><span class="k">Expected Hold Time<small>' + escapeHtml(fin.end ? 'From the purchase closing to ' + fmtDate(fin.end) : 'From the purchase closing to the sale') + '</small></span>'
+                        + '<span class="v-wrap"><span class="v">' + (months ? escapeHtml(months) + (num(months) === 1 ? ' month' : ' months') : '—') + '</span>' + editButton('finp', 'hold') + '</span></li>') + '</ul>'
+                + (fin.tbd ? '<p class="flip-empty">The interest lines show once the loan amount is known and the purchase has a closing date.</p>' : '')
+                + (!months && !fin.tbd ? '<p class="flip-empty">Add the expected hold time to project the interest payments.</p>' : '')
+                + (fin.lines.length ? '<ul class="money-list">' + fin.lines.map(row).join('')
+                    + '<li class="is-total"><span class="k">Projected Interest & Draw Fees</span><span class="v">' + wholeMoney.format(sumOf(fin.lines.map(l => ({ AMOUNT: l.amount })))) + '</span></li></ul>' : '');
+            const slot = card.querySelector('.flip-form-row');
+            if (!slot) return;
+            if (editingHold) {
+                const form = el('div', 'flip-form');
+                form.innerHTML = formField('Expected Hold Time (Months)', '<input type="text" inputmode="numeric" name="n" value="' + escapeHtml(months) + '" placeholder="6">') + formButtons(false);
+                form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
+                form.querySelector('[data-save]').addEventListener('click', () => {
+                    const v = form.querySelector('[name="n"]').value.trim();
+                    if (v !== '' && !(/^\d{1,2}$/.test(v) && Number(v) <= 60)) { form.querySelector('.flip-msg').textContent = 'Please enter the months (up to 60), or leave it blank.'; return; }
+                    // (the interest lines are new for a new hold time: what was set by hand on them goes)
+                    const kept = Object.fromEntries(Object.entries(set).filter(([k]) => !k.startsWith('pay:') || v === months));
+                    saveSet(kept, v, form);
+                });
+                slot.append(form);
+                return;
+            }
+            const l = fin.lines.find(x => x.key === flipEdit.key);
+            slot.append(simpleLineForm({ description: null, amount: l.amount,
+                save: (d, a, form) => saveSet({ ...set, [l.key]: a }, months, form),
+                reset: l.overwritten ? form => { const next = { ...set }; delete next[l.key]; saveSet(next, months, form); } : null }));
+        }
+
+        // Original Projections (admins): while Searching or Under Contract For Purchase (or once re-synced) they follow their
+        // sources; once the status moves on they're frozen (saved), and only edited here
+        function renderOriginals(model) {
+            const card = document.getElementById('orig-card');
+            card.hidden = !data.isAdmin;
+            if (card.hidden) return;
+            const frozen = frozenOriginals(data.page);
+            const o = frozen || originalsLive(model);
+            const p = purchaseSplit(model.purchase.result);
+            const money = v => (v === null || v === undefined ? 'TBD' : wholeMoney.format(num(v)));
+            const editable = Boolean(frozen);
+            const lineRow = (group, i, label, amount) => {
+                const key = group + ':' + i;
+                return flipEdit && flipEdit.card === 'orig' && flipEdit.key === key ? '<li class="flip-form-row"></li>'
+                    : '<li><span class="k">' + escapeHtml(label) + '</span><span class="v-wrap"><span class="v">' + money(amount) + '</span>' + (editable ? editButton('orig', key) : '') + '</span></li>';
+            };
+            const list = (group, items, empty) => (items === null || items === undefined ? '<p class="flip-empty">TBD</p>'
+                : items.length ? '<ul class="money-list">' + items.map((x, i) => lineRow(group, i, x.LABEL || x.DESCRIPTION, x.AMOUNT)).join('') + '</ul>' : '<p class="flip-empty">' + empty + '</p>');
+            const section = (title, html) => '<section class="money-section"><h3 class="money-section-title">' + title + '</h3>' + html + '</section>';
+            document.getElementById('orig-body').innerHTML = '<p class="flip-status">' + (frozen
+                    ? 'Frozen: these are the plan as it stood when the purchase went through. Edit them here.'
+                    : 'Following their sources while it’s Searching or Under Contract For Purchase. They freeze once it moves on.') + '</p>'
+                + section('Purchase Price', '<ul class="money-list"><li><span class="k">Purchase Price</span><span class="v">' + money(o.purchasePrice) + '</span></li></ul>')
+                + section('Buying Costs', '<ul class="money-list"><li><span class="k">From the Purchase Escrow Breakdown<small>Every cost and credit but the lender fees</small></span><span class="v">' + money(p.buying) + '</span></li></ul>')
+                + section('Rehab Costs', list('rehab', o.rehab, frozen ? 'No lines.' : 'From Rehab Projections: none yet.')
+                    + (editable && !flipEdit ? '<button type="button" class="btn flip-add" data-add>Add A Rehab Line</button>' : '')
+                    + (flipEdit && flipEdit.card === 'orig' && flipEdit.key === 'new' ? '<div class="flip-form-row"></div>' : ''))
+                + section('Financing Costs', '<ul class="money-list"><li><span class="k">The Purchase’s Lender Fees<small>From the Purchase Escrow Breakdown</small></span><span class="v">' + money(p.financing) + '</span></li></ul>'
+                    + list('interest', o.interest, 'No interest projected yet (Financing Projections).') + list('drawFees', o.drawFees || [], 'No draw fees.')
+                    + list('saleFinancing', o.saleFinancing, 'No lender fees on the sale.'))
+                + section('Selling Costs', list('selling', o.selling, 'None.'))
+                + section('After Repair Value', '<ul class="money-list">' + lineRow('arv', 0, 'After Repair Value', o.arv) + '</ul>');
+            const slot = card.querySelector('.flip-form-row');
+            if (!slot) return;
+            const save = (next, form) => saveOriginalsNow(next, form);
+            if (flipEdit.key === 'new') {
+                slot.append(simpleLineForm({ description: '', amount: '', save: (d, a, form) => save({ ...o, rehab: (o.rehab || []).concat([{ ID: newId(), DESCRIPTION: d, AMOUNT: a }]) }, form) }));
+                return;
+            }
+            const [group, i] = flipEdit.key.split(':');
+            if (group === 'arv') { slot.append(simpleLineForm({ description: null, amount: o.arv ?? '', save: (d, a, form) => save({ ...o, arv: a }, form) })); return; }
+            const items = (o[group] || []).slice();
+            const x = items[Number(i)];
+            slot.append(simpleLineForm({ description: group === 'rehab' ? x.DESCRIPTION : null, amount: x.AMOUNT, canDelete: group === 'rehab',
+                save: (d, a, form) => { items[Number(i)] = { ...x, ...(group === 'rehab' ? { DESCRIPTION: d } : {}), AMOUNT: a }; save({ ...o, [group]: items }, form); },
+                remove: form => { items.splice(Number(i), 1); save({ ...o, [group]: items }, form); } }));
+        }
+        async function saveOriginalsNow(next, form) {
+            const msg = form && form.querySelector('.flip-msg');
+            try {
+                const json = await api({ action: 'saveOriginals', pageId, originals: next });
+                if (!json.ok) throw new Error(json.error);
+                data.page = json.page;
+                flipEdit = null;
+                update();
+            } catch (err) {
+                console.error(err);
+                if (msg) msg.textContent = 'We couldn’t save that. Please try again.';
+            }
+        }
+        // Freezing: every version's Original Projections, worked out with its own page (after a move past Under Contract For
+        // Purchase, with the chosen purchase), for any version that doesn't have them yet
+        async function freezeOriginals() {
+            for (const v of data.versions || [{ page: data.page }]) {
+                if (frozenOriginals(v.page)) continue;
+                const id = text(col(v.page, 'PAGE ID'));
+                const model = id === pageId && flipPurchase ? { purchase: flipPurchase, sale: flipSale } : flipModelOf(v.page);
+                const json = await api({ action: 'saveOriginals', pageId: id, originals: originalsLive(model) }).catch(() => null);
+                if (json && json.ok && id === pageId) data.page = json.page;
+            }
+        }
+        // Moving the status back to Searching or Under Contract For Purchase: re-sync the frozen Original Projections?
+        // Resolves to 'resync', 'keep', or '' (cancel)
+        function askResync() {
+            ensureDialogStyles();
+            const dialog = document.createElement('dialog');
+            dialog.className = 'income-dialog delete-dialog';
+            dialog.setAttribute('aria-labelledby', 'resync-title');
+            dialog.innerHTML = '<form class="income-form" novalidate><div class="dialog-head"><h2 id="resync-title">Re-sync The Original Projections?</h2><button type="button" class="close-btn" data-answer="" aria-label="Close">' + CLOSE_ICON + '</button></div>'
+                + '<div class="dialog-scroll"><p class="delete-text">They’re frozen from when the purchase went through. Re-syncing makes every version’s follow its sources again, which replaces any edits made in Original Projections.</p></div>'
+                + '<div class="dialog-foot"><div class="form-actions"><button type="button" class="btn btn-secondary" data-answer="keep">Keep Them</button><button type="button" class="btn" data-answer="resync">Re-sync</button></div></div></form>';
+            document.body.append(dialog);
+            return new Promise(resolve => {
+                let answer = '';
+                dialog.querySelectorAll('[data-answer]').forEach(b => b.addEventListener('click', () => { answer = b.dataset.answer; dialog.close(); }));
+                dialog.addEventListener('close', () => { dialog.remove(); resolve(answer); });
+                dialog.showModal();
+                lockPageScroll(dialog);
+            });
         }
         const listText = names => (names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
 
@@ -4234,7 +4606,7 @@
             renderProperty(page, result);
             if (isFlip()) renderFlipHouse(page);
             renderEscrow(result);
-            if (isFlip()) { flipPurchase = { result, page }; renderFlipSale(); renderFlipCards(); }
+            if (isFlip()) { flipPurchase = { result, page, product: flipProduct }; renderFlipSale(); renderFlipCards(); }
             if (!isFlip()) renderPayment(result, product);
             if (data.isAdmin) renderBuyerMath(result, product);
             if (isFlip()) setupPhotosCard();
@@ -4856,9 +5228,18 @@
                 // whose purchase every version gets
                 let purchaseFrom = '';
                 const before = isFlip() ? listingStatuses().before : [];
-                if (isFlip() && (data.versions || []).length > 1 && before.includes(text(col(data.page, 'LISTING STATUS'))) && !before.includes(current('LISTING STATUS'))) {
+                const wasBefore = before.includes(text(col(data.page, 'LISTING STATUS')));
+                const movingOn = isFlip() && wasBefore && !before.includes(current('LISTING STATUS'));
+                const movingBack = isFlip() && !wasBefore && before.includes(current('LISTING STATUS'));
+                if (movingOn && (data.versions || []).length > 1) {
                     purchaseFrom = await pickPurchaseVersion();
                     if (!purchaseFrom) return;
+                }
+                // (moving back with frozen Original Projections: re-sync them?)
+                let resync = '';
+                if (movingBack && [{ page: data.page }].concat(data.versions || []).some(v => frozenOriginals(v.page))) {
+                    resync = await askResync();
+                    if (!resync) return;
                 }
                 setSaveDisabled(true);
                 saveBtn.classList.add('is-loading');
@@ -4874,6 +5255,9 @@
                     // Reload the people list so incomes and credit scores match the new purchasers
                     const fresh = await api({ action: 'page', pageId });
                     if (fresh.ok) { data.page = fresh.page; data.clients = fresh.clients; data.sellers = fresh.sellers; data.inspectors = fresh.inspectors; data.versions = fresh.versions || data.versions; }
+                    // Flip: freeze every version's Original Projections (with the purchase every version now has), or re-sync them
+                    if (resync === 'resync') { const r = await api({ action: 'saveOriginals', pageId, originals: '', allVersions: true }).catch(() => null); if (r && r.ok) data.page = r.page; }
+                    if (movingOn) { draft = {}; update(); await freezeOriginals(); }
                     draft = {};
                     setTimeout(markSaved, 0);
                     if (!isSellerNet()) applyPickedLoan();
@@ -6989,6 +7373,7 @@
             paymentCard.hidden = true;
             if (data.isAdmin) { setupListingFields(); setupFlipMode(); }
             update();
+            if (data.isAdmin && !flipBefore() && !frozenOriginals(data.page)) freezeOriginals().then(update);
         }
 
         // PAGE TYPE "Seller Net": property details, the seller's escrow breakdown, and the admin settings card

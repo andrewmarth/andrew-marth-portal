@@ -712,6 +712,8 @@ export async function handle(body, query) {
     if (body.action === 'saveClientInput') return await saveClientInput_(id, account, body);
     // pages.html, Flip pages: the Transactions, Draws and Financing cards (the flippers, collaborators and admins)
     if (body.action === 'saveFlip') return await saveFlip_(id, account, body);
+    // pages.html, Flip pages (admins): a version's frozen Original Projections (or, with allVersions and blank, re-syncing every version's)
+    if (body.action === 'saveOriginals') return await saveOriginals_(account, body);
 
     // Settings page: a client's own details (professions / groups, VA loan used, last owned a home, homebuyer education,
     // LLCs) and credit score
@@ -1103,7 +1105,7 @@ const FLIP_GLOBAL_FIELDS = ['BUYER ENTITY TYPE', 'BUYER ENTITY NAME', PAGE_LENDE
 const FLIP_BEFORE_PURCHASE = ['Searching', 'Under Contract For Purchase'];
 // What's never part of a Flip page's shared purchase: its version's name and date, its people (shared on their own), and
 // the sale (SALE ..., step 4c: each version's own)
-const flipVersionOnly_ = c => ['VERSION TITLE', 'VERSION DATE', PAGE_MORE_COLLABORATORS].includes(c) || c.startsWith('SALE ')
+const flipVersionOnly_ = c => ['VERSION TITLE', 'VERSION DATE', PAGE_MORE_COLLABORATORS, 'ORIGINAL PROJECTIONS', 'REHAB PROJECTIONS', 'FINANCING PROJECTIONS'].includes(c) || c.startsWith('SALE ')
   || PAGE_PEOPLE_COLUMNS.includes(c) || PAGE_ROLE_COLUMNS.includes(c) || PAGE_SIGNER_COLUMNS.includes(c);
 const SELLER_NET_GLOBAL_FIELDS = () => ['SELLER TYPE', 'LLC NAME', 'TRUST NAME', 'FOREIGN SELLER', 'SELLER NON PROFIT', 'HAS SEPTIC', 'SEWER SYSTEM', 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION', 'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES',
   'ORIGINAL LOAN AMOUNT', 'ORIGINAL LOAN DATE', 'LOAN TERM MONTHS', 'LOAN TYPE', 'DAILY INTEREST BASIS', 'CLIENT ANSWERED'].concat(CLIENT_INPUT_FIELDS);
@@ -1243,6 +1245,31 @@ async function saveFlip_(id, account, body) {
       fields['FLIP DRAW FEE'] = v;
     }
   }
+  // Rehab Projections: [{ ID, DESCRIPTION, AMOUNT }]. Financing Projections: { HOLD MONTHS, SET: { line key: amount } }
+  // (a line key: "pay:YYYY-MM-DD" or "fee:" + a draw's ID). Both are this version's own.
+  if ('rehabProjections' in body) {
+    const out = [];
+    for (const r of Array.isArray(body.rehabProjections) ? body.rehabProjections : [null]) {
+      const item = { ID: cleanSetting_('id', r && r.ID), DESCRIPTION: cleanText_(r && r.DESCRIPTION, 120), AMOUNT: money(r && r.AMOUNT) };
+      if (!item.ID || !item.DESCRIPTION || item.AMOUNT === null || out.some(x => x.ID === item.ID)) return { ok: false, error: 'invalid_rehab_projection' };
+      out.push(item);
+    }
+    if (out.length > 100) return { ok: false, error: 'too_many' };
+    fields['REHAB PROJECTIONS'] = out.length ? JSON.stringify(out) : '';
+  }
+  if ('financingProjections' in body) {
+    const f = body.financingProjections || {};
+    const months = cleanSetting_('int', f['HOLD MONTHS']);
+    if (months === null || (months !== '' && months > 60)) return { ok: false, error: 'invalid_hold_months' };
+    const set = {};
+    for (const [k, v] of Object.entries(f.SET || {})) {
+      const a = money(v);
+      if (a === null || !/^(pay:\d{4}-\d{2}-01|fee:[A-Za-z0-9_-]{1,64})$/.test(k)) return { ok: false, error: 'invalid_financing_projection' };
+      set[k] = a;
+    }
+    if (Object.keys(set).length > 200) return { ok: false, error: 'too_many' };
+    fields['FINANCING PROJECTIONS'] = months === '' && !Object.keys(set).length ? '' : JSON.stringify({ 'HOLD MONTHS': months, SET: set });
+  }
   if ('expectedDraws' in body) {
     const v = cleanSetting_('int', body.expectedDraws);
     if (v === null || (v !== '' && v > 100)) return { ok: false, error: 'invalid_expected_draws' };
@@ -1316,6 +1343,23 @@ async function saveFlip_(id, account, body) {
     if (!beforePurchase) purchaseKeys.forEach(c => { own[c] = fields[c]; });
     if (Object.keys(own).length) await update('pages', p._id, own);
   }
+  return { ok: true, page: (await findPage_(body.pageId)).row };
+}
+
+// Admins: a Flip version's Original Projections, frozen (JSON, as the page works them out; see pages.html), or blank to follow
+// their sources again. body: { pageId, originals (an object, or '' to re-sync), allVersions (with '': every version) }
+async function saveOriginals_(account, body) {
+  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
+  const found = await findPage_(body.pageId);
+  if (!found || isTrashed_(found.row) || pageTypeOf_(found.row) !== 'flip') return { ok: false, error: 'page_not_found' };
+  let value = '';
+  if (body.originals !== '' && body.originals != null) {
+    if (typeof body.originals !== 'object' || Array.isArray(body.originals)) return { ok: false, error: 'invalid_originals' };
+    value = JSON.stringify(body.originals);
+    if (value.length > 30000) return { ok: false, error: 'invalid_originals' };
+  }
+  const targets = value === '' && body.allVersions === true ? (await sellerNetVersions_(found.row)).filter(p => !isTrashed_(p)) : [found.row];
+  for (const p of targets) await update('pages', p._id, { 'ORIGINAL PROJECTIONS': value });
   return { ok: true, page: (await findPage_(body.pageId)).row };
 }
 
