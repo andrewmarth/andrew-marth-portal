@@ -1865,7 +1865,7 @@
         // agent's copy is locked: Agent Loan Input's Loan Term and DSCR and Hard Money questions, and the HOA section's HOA
         // yes / no and dues.
         const CLIENT_LOCKS = ['LOAN TYPE', 'LOAN TERM MONTHS', 'INTEREST ONLY PERIOD', 'DUE AFTER INTEREST ONLY', 'INTEREST ONLY MONTHS', 'OUTSTANDING CONSTRUCTION HOLDBACK',
-            'OUTSTANDING INTEREST RESERVE', 'HAS OTHER HOLDBACKS', 'HAS HOA', 'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES'];
+            'OUTSTANDING INTEREST RESERVE', 'OUTSTANDING DRAW FEE HOLDBACK', 'HAS OTHER HOLDBACKS', 'HAS HOA', 'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES'];
         const clientAnswered = (get, column) => listOf(get('CLIENT ANSWERED')).includes(column);
         // Agent Loan Input's copy of a seller's loan question is locked when CLIENT ANSWERED lists it, or once the seller's own
         // loan details are in (their statement's balance) and it has an answer: answers from before a question could lock
@@ -2577,6 +2577,7 @@
             const holdbackLines = !hardMoney ? [] : [
                 { section: 'Payoffs', payoff: true, label: 'Construction Holdback', amount: num(col(page, 'OUTSTANDING CONSTRUCTION HOLDBACK')), note: creditNote },
                 { section: 'Payoffs', payoff: true, label: 'Interest Reserve', amount: num(col(page, 'OUTSTANDING INTEREST RESERVE')), note: creditNote },
+                { section: 'Payoffs', payoff: true, label: 'Draw Fee Holdback', amount: num(col(page, 'OUTSTANDING DRAW FEE HOLDBACK')), note: creditNote },
                 ...otherHoldbacks(c => col(page, c)).map(h => ({ section: 'Payoffs', payoff: true, label: h.name, amount: h.amount, note: creditNote })),
             ];
             const payoffFee = column => (noLoan ? 0 : num(col(page, column)));
@@ -3278,7 +3279,8 @@
             'PREPAYMENT PENALTY $': ['How much is the penalty?', ''],
             'OUTSTANDING CONSTRUCTION HOLDBACK': ['How much is the lender holding back for construction?', 'What’s left of the construction holdback. Enter 0 if there isn’t one.'],
             'OUTSTANDING INTEREST RESERVE': ['How much is the lender holding back for interest payments?', 'What’s left of the interest reserve. Enter 0 if there isn’t one.'],
-            'HAS OTHER HOLDBACKS': ['Is the lender holding back money for anything else?', 'Like a draw fee holdback. Add each one with its amount.'],
+            'OUTSTANDING DRAW FEE HOLDBACK': ['How much is the lender holding back for draw fees?', 'What’s left of the draw fee holdback. Enter 0 if there isn’t one.'],
+            'HAS OTHER HOLDBACKS': ['Is the lender holding back money for anything else?', 'Anything besides construction, interest and draw fees. Add each one with its amount.'],
             'HAS HOA': ['Is the home in an HOA?', ''],
             'HOA PRIMARY DUES INTERVAL': ['How often do you pay the HOA dues?', ''],
             'HOA PRIMARY MONTHLY DUES': ['How much is each HOA dues payment?', ''],
@@ -5388,6 +5390,7 @@
             return [
                 { label: 'Construction Holdback', column: 'OUTSTANDING CONSTRUCTION HOLDBACK', kind: 'money', short: 'Construction Holdback', show: hardMoney, extra: true, lock: lock('OUTSTANDING CONSTRUCTION HOLDBACK') },
                 { label: 'Interest Reserve', column: 'OUTSTANDING INTEREST RESERVE', kind: 'money', short: 'Interest Reserve', show: hardMoney, extra: true, lock: lock('OUTSTANDING INTEREST RESERVE') },
+                { label: 'Draw Fee Holdback', column: 'OUTSTANDING DRAW FEE HOLDBACK', kind: 'money', short: 'Draw Fee Holdback', show: hardMoney, extra: true, lock: lock('OUTSTANDING DRAW FEE HOLDBACK') },
                 // (saving the lines clears a page's old Draw Fee Holdback and Other Holdback, which they replace)
                 { label: 'Other Holdbacks', column: 'HAS OTHER HOLDBACKS', kind: 'lines', listColumn: 'OTHER HOLDBACKS', noun: 'Holdback', rowsOf: otherHoldbackRows, answerOf: otherHoldbackAnswer,
                     onWrite: put => { put('DRAW FEE HOLDBACK', ''); put('OTHER HOLDBACK', ''); }, short: 'Other Holdbacks:', show: hardMoney, wide: true, extra: true, lock: lock('HAS OTHER HOLDBACKS') },

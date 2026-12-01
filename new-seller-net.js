@@ -194,6 +194,7 @@ function build() {
             show: () => ioPeriod() && a.dueAfter === 'No', answered: has('ioYears') },
         { id: 'construction', group: 'Loan Payoff', title: 'How much is the lender holding back for construction?', help: 'What’s left of the construction holdback, credited back at closing. Enter 0 for none.', kind: 'number', key: 'construction', format: 'money', placeholder: '0', show: isHardMoney, answered: has('construction') },
         { id: 'reserve', group: 'Loan Payoff', title: 'How much is in the interest reserve?', help: 'Money the lender is holding for interest payments, credited back at closing. Enter 0 for none.', kind: 'number', key: 'reserve', format: 'money', placeholder: '0', show: isHardMoney, answered: has('reserve') },
+        { id: 'drawFeeHoldback', group: 'Loan Payoff', title: 'How much is in the draw fee holdback?', help: 'Money the lender is holding for draw fees, credited back at closing. Enter 0 for none.', kind: 'number', key: 'drawFeeHoldback', format: 'money', placeholder: '0', show: isHardMoney, answered: has('drawFeeHoldback') },
         { id: 'holdbacks', group: 'Loan Payoff', title: 'Any other holdbacks?', help: 'Anything else the lender is holding back, each with its amount.', kind: 'holdbacks', show: isHardMoney, answered: has('hasOtherHoldbacks') },
         // (its choices are the title companies in Settings, filled in when the form opens)
         { id: 'titleCompany', group: 'Costs', title: 'Which title company?', help: 'Its filed rates price the escrow fee, recording and owner’s title policy. You can change it on the page.', kind: 'choice', key: 'titleCompanyName', options: [], answered: has('titleCompanyName') },
@@ -642,6 +643,7 @@ function build() {
                 ...(isHardMoney() ? [
                     ['Construction Holdback', money(a.construction), 'construction'],
                     ['Interest Reserve', money(a.reserve), 'reserve'],
+                    ['Draw Fee Holdback', money(a.drawFeeHoldback), 'drawFeeHoldback'],
                     ['Other Holdbacks', a.hasOtherHoldbacks === 'Yes' ? (a.otherHoldbacks || []).map(h => h.name + ' ' + money(h.amount)).join(', ') : 'None', 'holdbacks'],
                 ] : []),
                 ['Costs'],
@@ -747,7 +749,7 @@ function build() {
                 ...(a.ioPeriod === 'Yes' && a.dueAfter === 'No' ? { 'INTEREST ONLY MONTHS': String(Math.round(Number(a.ioYears) * 12)) } : {}),
             } : {}),
             ...(isHardMoney() ? {
-                'OUTSTANDING CONSTRUCTION HOLDBACK': a.construction, 'OUTSTANDING INTEREST RESERVE': a.reserve,
+                'OUTSTANDING CONSTRUCTION HOLDBACK': a.construction, 'OUTSTANDING INTEREST RESERVE': a.reserve, 'OUTSTANDING DRAW FEE HOLDBACK': a.drawFeeHoldback,
                 'HAS OTHER HOLDBACKS': a.hasOtherHoldbacks,
                 ...(a.hasOtherHoldbacks === 'Yes' ? { 'OTHER HOLDBACKS': JSON.stringify((a.otherHoldbacks || []).map(h => ({ NAME: h.name, AMOUNT: Number(h.amount || 0) }))) } : {}),
             } : {}),
