@@ -621,10 +621,25 @@
         .proforma th, .proforma td { padding: 12px 6px; text-align: right; border-bottom: 1px solid rgba(78, 81, 62, 0.12); white-space: nowrap; }
         .proforma th:first-child, .proforma td:first-child { text-align: left; white-space: normal; padding-left: 0; }
         .proforma thead th { font-size: 0.72rem; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.7; }
-        .proforma tr.is-total td { font-weight: bold; border-bottom: none; border-top: 2px solid var(--navy); font-size: 1.05rem; }
+        .proforma tr.is-total :is(th, td) { font-weight: bold; border-bottom: none; border-top: 2px solid var(--navy); font-size: 1.05rem; }
         .proforma .is-tbd { opacity: 0.5; letter-spacing: 1px; }
         .proforma .is-loss { color: var(--rust); }
-        @media (max-width: 560px) { .proforma th, .proforma td { padding: 10px 3px; font-size: 0.85rem; } .proforma thead th { font-size: 0.62rem; letter-spacing: 0.5px; } }
+        .proforma .is-gain { color: #2f7d4a; }
+        /* The rows read in three groups: what it's bought for, what it costs (indented, lighter), what it sells for; then the profit */
+        .proforma tbody th { font-weight: 600; }
+        .proforma tr.is-cost th { font-weight: normal; padding-left: 14px; }
+        .proforma tr.is-arv th, .proforma tr.is-arv td { padding-top: 20px; font-weight: bold; }
+        .proforma .n-short, .proforma .l-short { display: none; }
+        @media (max-width: 560px) { .proforma th, .proforma td { padding: 12px 4px; font-size: 0.92rem; } .proforma thead th { font-size: 0.66rem; letter-spacing: 1px; } }
+        /* Phones: no Spent To Date column, one-line row names, and room for full amounts */
+        @media (max-width: 480px) {
+            .proforma .c-spent { display: none; }
+            .proforma .l-full { display: none; }
+            .proforma .l-short { display: inline; }
+            .proforma tr.is-cost th { padding-left: 10px; }
+        }
+        /* (the smallest phones: shortened amounts, like $557.5K) */
+        @media (max-width: 350px) { .proforma .n-full { display: none; } .proforma .n-short { display: inline; } }
         @media (max-width: 560px) { .flip-card .flip-line { grid-template-columns: 1fr 120px auto; } }
         .flip-mode[hidden] { display: none; }
         @media (max-width: 560px) {
@@ -1325,6 +1340,327 @@
             .view-row .edit-btn { grid-column: 2; grid-row: 1 / span 3; }
             .view-row .edited-tag, .view-row .missing-tag, .view-row .client-tag { grid-column: 1; justify-self: start; }
         }
+
+        /* ===================================================================================================================
+           Flip pages: neumorphism (soft UI). A trial of the look the rest of the site may take on later, so it lives only
+           under body.flip-page. One warm stone surface (the site's cream, a shade deeper) that everything is carved from:
+           raised for cards and buttons, pressed in for fields, wells and totals, lit from the top left. The site's navy,
+           olive, rust and gold stay as ink and accents.
+           =================================================================================================================== */
+        body.flip-page {
+            --nm-bg: #e6dfd5;
+            --nm-hi: rgba(255, 251, 245, 0.92);
+            --nm-lo: rgba(146, 125, 101, 0.42);
+            --nm-lo-soft: rgba(146, 125, 101, 0.26);
+            --nm-raise: 10px 10px 24px var(--nm-lo), -10px -10px 24px var(--nm-hi);
+            --nm-raise-sm: 5px 5px 12px var(--nm-lo), -5px -5px 12px var(--nm-hi);
+            --nm-raise-xs: 3px 3px 7px var(--nm-lo), -3px -3px 7px var(--nm-hi);
+            --nm-inset: inset 6px 6px 14px var(--nm-lo), inset -6px -6px 14px var(--nm-hi);
+            --nm-inset-sm: inset 3px 3px 7px var(--nm-lo), inset -3px -3px 7px var(--nm-hi);
+            --nm-groove: 0 1px 0 var(--nm-hi);
+            --nm-line: rgba(146, 125, 101, 0.28);
+            --nm-accent: linear-gradient(145deg, #5d614b, #464939);
+            /* The room inside every pressed-in box (the Proforma, the escrow summaries and breakdowns, the totals) */
+            --nm-well-y: 14px;
+            --nm-well-x: 28px;
+            /* Motion: springs that overshoot a touch, and a long soft settle */
+            --nm-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+            --nm-settle: cubic-bezier(0.16, 1, 0.3, 1);
+            background: var(--nm-bg);
+        }
+        html:has(body.flip-page) { background-color: #e6dfd5; }
+        html:has(body.flip-page)::before { display: none; }
+
+        /* The hero: a raised window with rounded corners, floating on the surface */
+        body.flip-page header { margin: 14px 14px 0 14px; border-radius: 34px; box-shadow: var(--nm-raise); }
+        body.flip-page .sign-out { border: none; background: rgba(233, 226, 216, 0.16); box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.18), 0 6px 16px rgba(14, 42, 59, 0.25); }
+        body.flip-page main { gap: var(--nm-gap, 36px); padding-bottom: 70px; }
+        body.flip-page footer { margin: 0 14px 14px 14px; border-radius: 30px; box-shadow: var(--nm-raise); }
+
+        /* Cards: raised from the surface */
+        body.flip-page .main-card {
+            width: 100%;
+            border: none;
+            border-radius: 32px;
+            background: var(--nm-bg);
+            box-shadow: var(--nm-raise);
+            padding: 32px 30px 28px 30px;
+        }
+        body.flip-page .main-card h2 { color: var(--navy); letter-spacing: -0.3px; }
+        body.flip-page .card-eyebrow { color: var(--rust); }
+        body.flip-page .card-eyebrow::before { width: 8px; height: 8px; border-radius: 50%; background: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
+        @media (max-width: 560px) { body.flip-page .main-card { padding: 26px 20px 22px 20px; border-radius: 28px; } body.flip-page { --nm-well-y: 12px; --nm-well-x: 18px; } }
+
+        /* The Property card: the address, and its stats as raised chips */
+        body.flip-page .house-card::before { opacity: 0.1; }
+        body.flip-page .house-stats { gap: 12px; margin-top: 20px; }
+        body.flip-page .house-stats span { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-xs); padding: 8px 16px; }
+
+        /* Section titles and list rows: engraved lines instead of drawn ones */
+        body.flip-page .money-section-title { border-bottom: 2px solid var(--nm-line); box-shadow: var(--nm-groove); color: var(--olive); }
+        body.flip-page .detail-list li, body.flip-page .money-list li { border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
+        body.flip-page .money-section .money-list li:last-child { box-shadow: none; }
+        body.flip-page .money-list li.is-total { border-bottom: none; box-shadow: none; margin-top: 6px; padding: 14px 18px; border-radius: 18px; background: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
+        body.flip-page .money-list li.is-total .k, body.flip-page .money-list li.is-total .v { font-family: 'Bricolage Grotesque', sans-serif; color: var(--navy); }
+        body.flip-page .money-list .k small.is-warning, body.flip-page .cash-list .k small.is-warning { border: none; background: #ece2cf; box-shadow: var(--nm-inset-sm); }
+
+        /* Totals (Cash Breakdown, Net Proceeds) and the approval: pressed-in wells */
+        body.flip-page .total-box, body.flip-page .pay-grand { background: var(--nm-bg); color: var(--brown); box-shadow: var(--nm-inset); border-radius: 26px; padding: calc(var(--nm-well-y) + 8px) var(--nm-well-x); }
+        body.flip-page .total-box .label, body.flip-page .pay-grand .label { color: var(--navy); }
+        body.flip-page .cash-group-title { color: var(--rust); border-bottom: 2px solid var(--nm-line); box-shadow: var(--nm-groove); }
+        body.flip-page .cash-list li { border-bottom: 1px solid var(--nm-line); }
+        body.flip-page .cash-list li.is-total .v { color: var(--navy); }
+        body.flip-page .status-pill { box-shadow: var(--nm-raise-xs); }
+        body.flip-page .approval-box .status-pill.is-pending { background: var(--nm-bg); }
+        body.flip-page .net-waiting, body.flip-page .dual-empty { border: none; background: var(--nm-bg); box-shadow: var(--nm-inset); padding: calc(var(--nm-well-y) + 10px) var(--nm-well-x); }
+
+        /* The Proforma: a pressed-in well, with Profit set in the display face */
+        body.flip-page #proforma-body .proforma { border-collapse: separate; border-spacing: 0; }
+        body.flip-page #proforma-body { padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; box-shadow: var(--nm-inset); }
+        body.flip-page .proforma th, body.flip-page .proforma td { border-bottom: 1px solid var(--nm-line); }
+        body.flip-page .proforma thead th { color: var(--olive); opacity: 1; }
+        body.flip-page .proforma tr.is-total :is(th, td) { border-top: none; border-bottom: none; color: var(--navy); font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.12rem; padding-top: 18px; }
+        body.flip-page .proforma tr.is-total td.is-loss { color: var(--rust); }
+        body.flip-page .proforma tr.is-total td.is-gain { color: #2f7d4a; }
+        body.flip-page .proforma tr.is-cost th, body.flip-page .proforma tr.is-cost td { color: rgba(79, 45, 44, 0.82); }
+        body.flip-page .proforma tr.is-arv th, body.flip-page .proforma tr.is-arv td { border-top: 2px solid var(--nm-line); color: var(--navy); }
+        body.flip-page .proforma tr:has(+ tr.is-arv) th, body.flip-page .proforma tr:has(+ tr.is-arv) td { border-bottom: none; }
+
+        /* Buttons: raised pills that press in. The main one is olive; the others the surface */
+        body.flip-page .btn {
+            border: none;
+            background: var(--nm-accent);
+            color: var(--cream);
+            box-shadow: var(--nm-raise-sm);
+            transition: transform 0.22s var(--nm-spring);
+        }
+        body.flip-page .btn-secondary, body.flip-page .btn-danger { background: var(--nm-bg); color: var(--olive); }
+        body.flip-page .btn-danger { color: #a8382e; }
+        @media (hover: hover) {
+            body.flip-page .btn:hover { background: var(--nm-accent); transform: translateY(-2px); box-shadow: 7px 7px 16px var(--nm-lo), -7px -7px 16px var(--nm-hi); }
+            body.flip-page .btn-secondary:hover, body.flip-page .btn-danger:hover { background: var(--nm-bg); color: var(--rust); }
+        }
+        body.flip-page .btn:active:not(:disabled) { transform: scale(0.96); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
+        body.flip-page .btn:disabled { opacity: 0.55; box-shadow: var(--nm-raise-xs); }
+        body.flip-page .done-btn { border: none; background: var(--nm-accent); box-shadow: var(--nm-raise-xs); }
+        body.flip-page .edit-btn, body.flip-page .flip-card .row-edit {
+            border: none;
+            background: var(--nm-bg);
+            color: var(--olive);
+            box-shadow: var(--nm-raise-xs);
+            transition: transform 0.22s var(--nm-spring);
+        }
+        @media (hover: hover) {
+            body.flip-page .edit-btn:hover, body.flip-page .flip-card .row-edit:hover:not(:disabled) { background: var(--nm-bg); color: var(--rust); transform: translateY(-2px); box-shadow: var(--nm-raise-sm); }
+        }
+        body.flip-page .edit-btn:active, body.flip-page .flip-card .row-edit:active:not(:disabled) { transform: scale(0.92); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
+        body.flip-page .field.editable.is-locked > .view-row .edit-btn { box-shadow: none; }
+
+        /* Fields: pressed into the surface; focus rings in gold */
+        body.flip-page .set-input, body.flip-page .picker-btn,
+        body.flip-page .flip-card .flip-form input[type="text"], body.flip-page .flip-card .flip-form input[type="date"] {
+            border: none;
+            background-color: var(--nm-bg);
+            box-shadow: var(--nm-inset-sm);
+        }
+        body.flip-page .set-input:focus, body.flip-page .picker-btn:focus-visible, body.flip-page .picker.is-open .picker-btn,
+        body.flip-page .flip-card .flip-form input:focus {
+            outline: none;
+            background-color: var(--nm-bg);
+            box-shadow: var(--nm-inset-sm), 0 0 0 3px rgba(192, 144, 80, 0.55);
+        }
+        body.flip-page .picker-list { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); border-radius: 22px; }
+        body.flip-page .picker-option.is-active, body.flip-page .picker-option:active { background-color: rgba(146, 125, 101, 0.12); }
+        /* Choices: a pressed-in track with the picked one raised out of it */
+        body.flip-page .seg { background: var(--nm-bg); box-shadow: var(--nm-inset-sm); gap: 8px; padding: 6px; }
+        body.flip-page .seg button { transition: transform 0.22s var(--nm-spring); }
+        body.flip-page .seg button:active { transform: scale(0.94); transition-duration: 0.08s; }
+        body.flip-page .seg button.is-on { background: var(--nm-bg); color: var(--rust); box-shadow: var(--nm-raise-xs); animation: nm-pop 0.42s var(--nm-spring); }
+
+        /* Settings rows and the cards' edit forms: open ones lift out of the card, so their fields read as pressed in */
+        body.flip-page :is(#loan-card, #home-card, #photos-card) .field.editable { border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
+        body.flip-page :is(#loan-card, #home-card, #photos-card) .field.editable.is-editing,
+        body.flip-page .flip-card .flip-form { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); border-radius: 24px; }
+        body.flip-page :is(#loan-card, #home-card, #photos-card) .field.editable.is-changed { background: linear-gradient(90deg, rgba(192, 144, 80, 0.12), transparent 60%); }
+
+        /* Admin cards: the same light style, on a light terracotta (warm clay red) surface of their own (with the shadows and highlights to match),
+           and an Admin badge in the corner, so they read as apart from what clients see. The shared variables are redefined
+           here, so their fields, choices, wells and buttons follow the red. */
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) {
+            --nm-bg: #e7cdbd;
+            --nm-hi: rgba(255, 246, 238, 0.88);
+            --nm-lo: rgba(150, 92, 66, 0.42);
+            --nm-lo-soft: rgba(150, 92, 66, 0.26);
+            --nm-line: rgba(128, 70, 46, 0.24);
+            --nm-groove: 0 1px 0 rgba(255, 246, 238, 0.8);
+            /* (the combined shadows are worked out where they're declared, so they're declared again here with the red tones) */
+            --nm-raise-sm: 5px 5px 12px var(--nm-lo), -5px -5px 12px var(--nm-hi);
+            --nm-raise-xs: 3px 3px 7px var(--nm-lo), -3px -3px 7px var(--nm-hi);
+            --nm-inset: inset 6px 6px 14px var(--nm-lo), inset -6px -6px 14px var(--nm-hi);
+            --nm-inset-sm: inset 3px 3px 7px var(--nm-lo), inset -3px -3px 7px var(--nm-hi);
+            position: relative;
+            background: var(--nm-bg);
+            color: var(--brown);
+            box-shadow: 10px 10px 24px rgba(146, 125, 101, 0.5), -10px -10px 24px rgba(255, 251, 245, 0.92);
+        }
+        /* (no glows; the corner badge instead) */
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card)::before { display: none; }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card)::after {
+            content: 'Admin'; position: absolute; top: 24px; right: 24px; left: auto; bottom: auto; width: auto; height: auto; z-index: 2;
+            display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 30px; border-radius: 999px;
+            background: var(--nm-bg) no-repeat 11px center / 13px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a5d40' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/%3E%3C/svg%3E");
+            box-shadow: var(--nm-raise-xs);
+            font-size: 0.72rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--rust);
+        }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .card-eyebrow { color: var(--rust); }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) h2 { color: var(--navy); padding-right: 96px; }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-section-title { color: var(--rust); border-bottom-color: var(--nm-line); }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list li, body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable { border-bottom-color: var(--nm-line); }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-credit, body.flip-page #math-card .math-list li .v.is-credit { color: #2f7d4a; }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-debit, body.flip-page #math-card .math-list li .v.is-debit { color: #b3392f; }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable.is-changed .view-row .vv { color: var(--rust); }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .edited-tag { background: rgba(154, 93, 64, 0.14); color: var(--rust); }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable.is-missing .view-row .vv { color: #b3392f; }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-error { color: #b3392f; }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-success { color: var(--olive); }
+        body.flip-page #buyer-card .total-box { background: var(--nm-bg); border: none; box-shadow: var(--nm-inset); }
+        body.flip-page #buyer-card .total-box .label, body.flip-page #buyer-card .cash-list li.is-total .v { color: var(--navy); }
+        body.flip-page #buyer-card .dual-empty { color: var(--brown); }
+        body.flip-page #math-card :is(.math-schedule summary, .math-sub) { color: var(--rust); }
+        body.flip-page #math-card .math-group-v { color: var(--navy); }
+        @media (hover: hover) { body.flip-page #math-card .math-group > summary:hover { color: var(--rust); } }
+        body.flip-page #math-card .math-list li.is-result { border-top-color: var(--nm-line); }
+        body.flip-page #math-card .math-table-wrap { border-color: var(--nm-line); }
+        body.flip-page #math-card .math-table th { background: #dcbba7; color: var(--rust); }
+        body.flip-page #math-card .math-table th, body.flip-page #math-card .math-table td { border-bottom-color: var(--nm-line); }
+        body.flip-page #math-card .cc-tag.is-yes { background: rgba(47, 125, 74, 0.12); color: #2f7d4a; }
+        body.flip-page #math-card .cc-tag.is-no { background: rgba(179, 57, 47, 0.1); color: #b3392f; }
+
+        /* The chain from the purchase to the sale: each card after the purchase escrow is joined to the one above it by a
+           bridge, the same surface as the cards, filling the gap between them edge to edge so the three read as one piece.
+           It sits on top of both cards' shadows (none of them fall across it), meets each card with a curved fillet on
+           either side, and casts its own shadow only to its sides: light on the left, dark on the right, clipped at the
+           cards' edges so nothing spills onto them. An arrow flows down it.
+           (--nm-gap: the gap between cards; the fillets are the corner squares, each a quarter circle cut out) */
+        body.flip-page main { --nm-gap: 36px; }
+        body.flip-page :is(.flip-chain, .sub-chain) { position: relative; overflow: visible; }
+        body.flip-page :is(.flip-chain, .sub-chain)::before {
+            --w: 44px; --r: 14px;
+            content: ''; position: absolute; z-index: 1; left: 50%; top: calc(-1 * var(--nm-gap)); height: var(--nm-gap);
+            width: calc(var(--w) + 2 * var(--r)); margin-left: calc(-0.5 * (var(--w) + 2 * var(--r)));
+            background:
+                radial-gradient(circle at 0 100%, transparent var(--r), var(--nm-bg) calc(var(--r) + 0.5px)) left top / var(--r) var(--r) no-repeat,
+                radial-gradient(circle at 100% 100%, transparent var(--r), var(--nm-bg) calc(var(--r) + 0.5px)) right top / var(--r) var(--r) no-repeat,
+                radial-gradient(circle at 0 0, transparent var(--r), var(--nm-bg) calc(var(--r) + 0.5px)) left bottom / var(--r) var(--r) no-repeat,
+                radial-gradient(circle at 100% 0, transparent var(--r), var(--nm-bg) calc(var(--r) + 0.5px)) right bottom / var(--r) var(--r) no-repeat,
+                linear-gradient(var(--nm-bg), var(--nm-bg)) center / var(--w) 100% no-repeat;
+            filter: drop-shadow(5px 0 5px var(--nm-lo-soft)) drop-shadow(-4px 0 5px var(--nm-hi));
+            clip-path: inset(0 -24px);
+        }
+        body.flip-page :is(.flip-chain, .sub-chain)::after {
+            content: ''; position: absolute; z-index: 2; left: 50%; top: -27px; width: 18px; height: 18px; margin-left: -9px;
+            background: no-repeat center / 18px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a5d40' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+            animation: nm-flow 1.8s ease-in-out infinite;
+        }
+        @keyframes nm-flow { 0% { transform: translateY(-7px); opacity: 0; } 35% { opacity: 1; } 75% { opacity: 1; } 100% { transform: translateY(9px); opacity: 0; } }
+
+        /* A card's Completed and Projected sections (Transactions): each its own raised box, the Projected one linked to the
+           Completed one by the same bridge as the cards (its gap is the bridge's height) */
+        body.flip-page .status-box { padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); }
+        body.flip-page .status-box .money-section-title { padding-top: 4px; }
+        body.flip-page .status-box.is-completed .money-section-title { color: var(--olive); }
+        body.flip-page .status-box.is-projected .money-section-title { color: var(--rust); }
+        body.flip-page .money-section.status-box + .money-section.status-box { --nm-gap: 30px; margin-top: var(--nm-gap); }
+        body.flip-page .status-box .flip-empty { margin: 10px 0 12px 0; }
+        body.flip-page :is(.draws-title, .flip-summary) + .status-box { margin-top: 18px; }
+        body.flip-page .status-box + .money-list { margin-top: 22px; }
+        body.flip-page .ci-status { white-space: nowrap; }
+        /* (phones: the Edit button under the amount, so the line's name and pill have the room) */
+        @media (max-width: 480px) { body.flip-page .status-box .v-wrap { flex-direction: column; align-items: flex-end; gap: 8px; } body.flip-page .status-box .row-edit { margin-left: 0; } }
+        body.flip-page .status-box + .flip-add { margin-top: 22px; }
+
+        /* The edit pop-up: its form sits right on the pop-up (no panel of its own), with room between its sections, and on
+           phones every button on its own full-width line */
+        body.flip-page .edit-dialog .flip-form { margin: 14px 0 18px 0; padding: 0; background: none; box-shadow: none; border-radius: 0; gap: 24px; animation: none; }
+        body.flip-page .edit-dialog .flip-form .flip-line { margin-bottom: 4px; }
+        body.flip-page .edit-dialog .flip-form .flip-line small { margin-top: 2px; }
+        body.flip-page .edit-dialog .flip-form .form-row { margin-top: 6px; }
+        body.flip-page .setting-dialog .field.editable.is-editing { margin: 14px 0 18px 0; padding: 0; border: none; background: none; box-shadow: none; }
+        body.flip-page .setting-dialog .field.editable.is-editing > .field-label { display: none; }
+        body.flip-page .setting-dialog .edit-done { margin-top: 22px; }
+        body.flip-page .setting-dialog .done-btn { min-height: 48px; padding: 10px 32px; font-size: 1rem; }
+        @media (max-width: 480px) {
+            body.flip-page .setting-dialog .edit-done .done-btn { width: 100%; }
+            body.flip-page .edit-dialog .flip-form .form-row { flex-direction: column; align-items: stretch; gap: 12px; }
+            body.flip-page .edit-dialog .flip-form .form-row .btn, body.flip-page .edit-dialog .flip-form [data-more] { width: 100%; }
+        }
+
+        /* The escrow breakdowns: the line items sit in their own pressed-in well, folded under the summary */
+        body.flip-page .escrow-well { margin-top: 18px; padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) + 4px); border-radius: 26px; box-shadow: var(--nm-inset); }
+        body.flip-page .escrow-well .money-section + .money-section { margin-top: 18px; }
+        body.flip-page .escrow-well .money-section:first-child .money-section-title { padding-top: 4px; }
+        body.flip-page #escrow-card.is-folded #escrow-list, body.flip-page #escrow-card.is-folded #cash-total, body.flip-page #escrow-card.is-folded #buyer-note,
+        body.flip-page #sale-card:has(#sale-escrow-list[hidden]) #sale-note { display: none; }
+        body.flip-page .escrow-well.is-opening, body.flip-page #escrow-card:not(.is-folded) #cash-total { animation: nm-open 0.42s var(--nm-settle) both; }
+        /* The summary: a short list in a well, Cash To Close at the bottom */
+        body.flip-page .escrow-summary { margin-top: 4px; padding: var(--nm-well-y) var(--nm-well-x); border-radius: 26px; box-shadow: var(--nm-inset); }
+        body.flip-page .escrow-summary li.is-total { margin: 4px -8px 10px -8px; }
+        /* From Building on, the purchase's lines are locked: a small padlock beside each amount, and a note above */
+        .line-lock { display: inline-flex; vertical-align: -2px; margin-right: 8px; color: var(--olive); opacity: 0.7; }
+        .line-lock svg { width: 14px; height: 14px; }
+        body.flip-page .locked-note { display: flex; align-items: center; gap: 10px; margin: 0 0 14px 0; padding: 10px 16px; border-radius: 999px; box-shadow: var(--nm-raise-xs); font-size: 0.88rem; font-weight: bold; color: var(--olive); }
+        body.flip-page .locked-note svg { width: 16px; height: 16px; flex-shrink: 0; }
+        /* The Proforma's cost details: each category in its own pressed-in box, each line Paid (locked) or Upcoming */
+        body.flip-page .cost-details.is-opening { animation: nm-open 0.42s var(--nm-settle) both; }
+        body.flip-page .cost-details .cost-cat-box { margin-top: 20px; padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; box-shadow: var(--nm-inset); }
+        body.flip-page .cost-details .cost-cat-box + .cost-cat-box { margin-top: 22px; }
+        body.flip-page .cost-details .cost-cat-box .money-section-title { padding-top: 4px; color: var(--rust); }
+        body.flip-page .ci-status { display: flex; align-items: center; gap: 6px; width: fit-content; margin-top: 5px; padding: 3px 11px; border-radius: 999px;
+            font-size: 0.76rem; font-weight: bold; opacity: 1; }
+        body.flip-page .ci-status svg { width: 13px; height: 13px; flex-shrink: 0; }
+        body.flip-page .is-done .ci-status { color: var(--olive); box-shadow: var(--nm-raise-xs); }
+        body.flip-page .is-upcoming .ci-status { color: var(--rust); box-shadow: var(--nm-inset-sm); }
+        /* Upcoming lines read as not yet real: lighter, the amount in italics */
+        body.flip-page .cost-item.is-upcoming > .k { color: rgba(79, 45, 44, 0.78); font-weight: 600; }
+        body.flip-page .cost-item.is-upcoming > .v { font-style: italic; opacity: 0.72; font-weight: 600; }
+        body.flip-page .cost-item.is-done > .v { color: var(--navy); }
+        /* The button that unfolds them */
+        body.flip-page .fold-toggle {
+            display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; margin-top: 18px;
+            border: none; border-radius: 999px; background: var(--nm-bg); box-shadow: var(--nm-raise-sm);
+            font-family: inherit; font-size: 0.95rem; font-weight: bold; color: var(--olive); cursor: pointer;
+            transition: transform 0.22s var(--nm-spring);
+        }
+        body.flip-page .fold-toggle[hidden] { display: none; }
+        body.flip-page .fold-toggle svg { width: 18px; height: 18px; transition: transform 0.35s var(--nm-settle); }
+        body.flip-page .fold-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+        @media (hover: hover) { body.flip-page .fold-toggle:hover { transform: translateY(-2px); color: var(--rust); } }
+        body.flip-page .fold-toggle:active { transform: scale(0.97); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
+        body.flip-page .fold-toggle:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+        /* Pop-ups (Which Purchase?, Re-sync): the same surface, lifted */
+        body.flip-page dialog.income-dialog { border: none; background: var(--nm-bg); box-shadow: 18px 18px 40px rgba(60, 45, 30, 0.35), -10px -10px 30px rgba(255, 251, 245, 0.35); border-radius: 30px; }
+        body.flip-page .purchase-pick-row { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-xs); }
+        body.flip-page .purchase-pick-row:has(input:checked) { background: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
+
+        /* --- Motion. Only transform and opacity move (the browser runs those off the main thread, at the screen's full
+           refresh rate: 120 frames a second on a 120Hz screen); shadows and colors switch without animating. --- */
+        @keyframes nm-pop { 0% { transform: scale(0.9); } 60% { transform: scale(1.04); } 100% { transform: none; } }
+        @keyframes nm-open { from { opacity: 0; transform: translateY(-10px) scale(0.985); } to { opacity: 1; transform: none; } }
+        /* Cards don't move as they scroll into view: they're always in place */
+        body.flip-page .reveal { opacity: 1; transform: none; transition: none; }
+        /* The Property card's stats lift on hover */
+        body.flip-page .house-stats span { transition: transform 0.22s var(--nm-spring); }
+        @media (hover: hover) { body.flip-page .house-stats span:hover { transform: translateY(-3px); } }
+        /* Edit forms and open settings unfold from their row */
+        body.flip-page .flip-card .flip-form,
+        body.flip-page :is(#loan-card, #home-card, #photos-card) .field.editable.is-editing > :not(.view-row) { animation: nm-open 0.38s var(--nm-settle) both; }
+        /* A pop-up lifts off the surface */
+        body.flip-page dialog.income-dialog[open] { animation: nm-open 0.45s var(--nm-settle); }
+        @media (prefers-reduced-motion: reduce) {
+            body.flip-page .reveal { transform: none; transition: opacity 0.3s ease; }
+            body.flip-page *, body.flip-page *::before, body.flip-page *::after { animation: none !important; transition-duration: 0s !important; }
+        }
     </style>
 </head>
 <body class="is-checking">
@@ -1417,12 +1753,16 @@
             <span class="card-eyebrow">The Numbers</span>
             <h2>Proforma</h2>
             <div id="proforma-body"></div>
+            <!-- Every cost behind it, by category (folded) -->
+            <div id="proforma-details"></div>
         </section>
 
         <!-- 2. Escrow breakdown -->
-        <section class="main-card reveal" id="escrow-card" hidden>
+        <section class="main-card reveal flip-chain" id="escrow-card" hidden>
             <span class="card-eyebrow" id="escrow-eyebrow">Cash To Close</span>
             <h2>Escrow Breakdown</h2>
+            <!-- Flip: the purchase in a few lines, the approval, and the button that unfolds the line items and cash breakdown -->
+            <div id="escrow-summary" hidden></div>
             <div id="escrow-list"></div>
             <!-- Seller Net: shown instead of the numbers while any input is missing -->
             <div class="net-waiting" id="net-waiting" hidden></div>
@@ -1455,41 +1795,43 @@
             </p>
         </section>
 
-        <!-- 2b. Flip: the sale (a Seller Net's math, with the purchase loan's payoff) -->
-        <section class="main-card reveal" id="sale-card" hidden>
+        <!-- 2c. Flip: costs paid and to come (flippers, collaborators and admins edit; the lender looks) -->
+        <section class="main-card reveal flip-card flip-chain" id="tx-card" hidden>
+            <span class="card-eyebrow">Costs</span>
+            <h2>Transactions</h2>
+            <div id="tx-body"></div>
+        </section>
+        <!-- 2d. Flip, hard money only: the rehab's draws from the construction holdback -->
+        <section class="main-card reveal flip-card flip-chain" id="draws-card" hidden>
+            <span class="card-eyebrow">Rehab</span>
+            <h2>Draws</h2>
+            <div id="draws-body"></div>
+        </section>
+        <!-- 2e. Flip, hard money only: the interest payments and the payoff -->
+        <section class="main-card reveal flip-card flip-chain" id="fin-card" hidden>
+            <span class="card-eyebrow">The Loan</span>
+            <h2>Financing</h2>
+            <div id="fin-body"></div>
+        </section>
+
+        <!-- 2f. Flip: the sale (a Seller Net's math, with the purchase loan's payoff), last in the chain from the purchase.
+             Its Net Proceeds are the summary; the full breakdown unfolds under them. -->
+        <section class="main-card reveal flip-chain" id="sale-card" hidden>
             <span class="card-eyebrow">Net Proceeds</span>
             <h2>Selling Escrow Breakdown</h2>
-            <div id="sale-escrow-list"></div>
             <div class="net-waiting" id="sale-waiting" hidden></div>
             <div class="total-box" id="sale-total">
                 <h3 class="label">Net Proceeds</h3>
                 <ul class="cash-list" id="sale-total-list"></ul>
             </div>
+            <button type="button" class="fold-toggle" id="sale-fold" aria-expanded="false" aria-controls="sale-escrow-list"><span>Show The Full Breakdown</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+            <div class="escrow-well" id="sale-escrow-list" hidden></div>
             <p class="fine-note" id="sale-note">
                 These are estimates. The loan payoff comes from the purchase loan, its draws and its interest payments. HOA
                 dues are credited from the closing date through the end of that month. The property tax line is the seller's
                 share of this year's taxes (January 1 through the day before closing), minus the first-half payment once it
                 comes due on October 1.
             </p>
-        </section>
-
-        <!-- 2c. Flip: costs paid and to come (flippers, collaborators and admins edit; the lender looks) -->
-        <section class="main-card reveal flip-card" id="tx-card" hidden>
-            <span class="card-eyebrow">Costs</span>
-            <h2>Transactions</h2>
-            <div id="tx-body"></div>
-        </section>
-        <!-- 2d. Flip, hard money only: the rehab's draws from the construction holdback -->
-        <section class="main-card reveal flip-card" id="draws-card" hidden>
-            <span class="card-eyebrow">Rehab</span>
-            <h2>Draws</h2>
-            <div id="draws-body"></div>
-        </section>
-        <!-- 2e. Flip, hard money only: the interest payments and the payoff -->
-        <section class="main-card reveal flip-card" id="fin-card" hidden>
-            <span class="card-eyebrow">The Loan</span>
-            <h2>Financing</h2>
-            <div id="fin-body"></div>
         </section>
 
         <!-- 3. Monthly payment -->
@@ -2803,6 +3145,8 @@
         function renderEscrow(result, ids = { list: 'escrow-list', total: 'seller-total-list' }) {
             // (Flip: a line that depends on the loan's missing rehab or After Repair Value is TBD, with no warnings)
             const isTbd = l => Boolean(result.tbd && result.tbd.lines.has(lineId(l)));
+            // (a Flip's purchase, from Building on: each line locked, since it's happened)
+            const lineLock = isFlip() && ids.list === 'escrow-list' && !flipBefore() ? '<span class="line-lock" title="Final: the purchase has closed">' + LOCK_ICON + '</span>' : '';
             const lineHtml = l => {
                 const shown = toDollars(l.amount);
                 const tbd = isTbd(l);
@@ -2810,7 +3154,7 @@
                 const note = (l.note && !tbd ? '<small>' + escapeHtml(l.note) + '</small>' : '')
                     + (tbd && result.tbd.notes && result.tbd.notes[l.label] ? '<small>' + escapeHtml(result.tbd.notes[l.label]) + '</small>' : '')
                     + (tbd ? [] : l.warnings || []).map(w => '<small class="is-warning">' + CAUTION_ICON + '<span>' + escapeHtml(w) + '</span></small>').join('');
-                return '<li><span class="k">' + escapeHtml(l.label) + note + '</span><span class="v' + cls + '">' + (tbd ? 'TBD' : signedMoney(l.amount)) + '</span></li>'
+                return '<li><span class="k">' + escapeHtml(l.label) + note + '</span><span class="v' + cls + '">' + lineLock + (tbd ? 'TBD' : signedMoney(l.amount)) + '</span></li>'
                     + (l.key === 'principal' && result.askClient ? clientAskHtml : '');
             };
             const clientAskHtml = '<li class="net-ask"><p>Have your mortgage statement handy? Add your loan details for an exact payoff.</p>'
@@ -2830,7 +3174,9 @@
                 + (result.askClient && !shownLines.some(l => l.key === 'principal') ? '<ul class="money-list">' + clientAskHtml.replace('Add your loan details for an exact payoff', 'Add your loan and HOA details to finish your net sheet') + '</ul>' : '');
             if (!result.sellerNet) {
                 // (Flip: the hard money approval goes in this card; there's no Payment & Approval card)
-                document.getElementById('escrow-list').innerHTML = sellerHtml + (isFlip() && result.hm ? hardMoneyApproval(result) : '');
+                document.getElementById('escrow-list').innerHTML = sellerHtml;
+                // (Flip: the purchase summed up, with the approval, above the line items, which unfold)
+                if (isFlip()) renderPurchaseSummary(result);
                 renderCashBreakdown(result);
                 return;
             }
@@ -3813,16 +4159,58 @@
         }
         const editButton = (card, key) => (canEditFlip() ? '<button type="button" class="row-edit" data-edit="' + escapeHtml(key) + '"' + (flipEdit ? ' disabled' : '') + '>Edit</button>' : '');
         // Lists in two sections, Completed then Projected, each in date order. row(x) → '<li>…</li>'
-        function flipSections(items, row) {
+        // (boxed: each section in its own raised box, the Projected one linked to the Completed one above it)
+        function flipSections(items, row, boxed) {
             return ['Completed', 'Projected'].map(st => {
                 const list = items.filter(x => x.STATUS === st).sort((a, b) => shownDate(a).localeCompare(shownDate(b)));
-                return '<section class="money-section"><h3 class="money-section-title">' + st + '</h3>'
+                return '<section class="money-section' + (boxed ? ' status-box is-' + st.toLowerCase() + (st === 'Projected' ? ' sub-chain' : '') : '') + '"><h3 class="money-section-title">' + st + '</h3>'
                     + (list.length ? '<ul class="money-list">' + list.map(row).join('') + '</ul>' : '<p class="flip-empty">None yet.</p>') + '</section>';
             }).join('');
         }
+        const statusPill = (done, date) => '<small class="ci-status">' + (done ? LOCK_ICON + 'Completed' : CLOCK_ICON + 'Upcoming') + ' · ' + escapeHtml(shortDay(date)) + '</small>';
+        const statusClass = done => 'cost-item ' + (done ? 'is-done' : 'is-upcoming');
         const pastNote = x => (x.STATUS === 'Projected' && x.DATE < todayIso() ? '<small class="is-past">Was ' + escapeHtml(shortDay(x.DATE)) + ': shown as today until it’s updated</small>' : '');
 
+        // The edit pop-up: over the whole page, like the delete confirmation. A card's render asks editSlot(card) whether to
+        // open it (only while that card has a line being edited, and only once per edit, so what's typed stays), then
+        // appends the line's form with a title. Cancel, Save, the X, Escape or a tap outside all close it.
+        let editDialog = null;   // { key, dialog }
+        function editSlot(card, title) {
+            if (!flipEdit || flipEdit.card !== card) return null;
+            const key = card + ':' + flipEdit.key;
+            if (editDialog && editDialog.key === key) return null;
+            return { append: (form, heading) => openEditDialog(key, heading || (title ? title() : 'Edit'), form) };
+        }
+        function openEditDialog(key, title, form) {
+            if (editDialog) editDialog.dialog.close();
+            ensureDialogStyles();
+            const dialog = document.createElement('dialog');
+            dialog.className = 'income-dialog edit-dialog flip-card';
+            dialog.setAttribute('aria-labelledby', 'edit-dialog-title');
+            dialog.innerHTML = '<div class="income-form"><div class="dialog-head"><h2 id="edit-dialog-title">' + escapeHtml(title) + '</h2><button type="button" class="close-btn" data-close aria-label="Close">' + CLOSE_ICON + '</button></div>'
+                + '<div class="dialog-scroll"></div></div>';
+            dialog.querySelector('.dialog-scroll').append(form);
+            document.body.append(dialog);
+            const mine = { key, dialog };
+            editDialog = mine;
+            const close = () => dialog.close();
+            dialog.querySelector('[data-close]').addEventListener('click', close);
+            dialog.addEventListener('click', e => { if (e.target === dialog) close(); });
+            dialog.addEventListener('close', () => {
+                dialog.remove();
+                if (editDialog !== mine) return;
+                editDialog = null;
+                // (closed some other way than Save or Cancel: nothing's being edited anymore)
+                if (flipEdit) { flipEdit = null; update(); }
+            });
+            dialog.showModal();
+            lockPageScroll(dialog);
+            const box = form.querySelector('input[type="text"], input[type="date"]');
+            if (box) setTimeout(() => box.focus({ preventScroll: true }), 50);
+        }
         function renderFlipCards() {
+            // (a save or a cancel: the pop-up closes)
+            if (editDialog && (!flipEdit || editDialog.key !== flipEdit.card + ':' + flipEdit.key)) editDialog.dialog.close();
             const model = { purchase: flipPurchase, sale: flipSale };
             renderProforma(model);
             renderOriginals(model);
@@ -3841,14 +4229,13 @@
             const card = document.getElementById('tx-card');
             card.hidden = false;
             const items = flipList(data.page, 'FLIP TRANSACTIONS');
-            const row = x => (flipEdit && flipEdit.card === 'tx' && flipEdit.key === x.ID ? '<li class="flip-form-row"></li>'
-                : '<li><span class="k">' + escapeHtml(x.DESCRIPTION) + '<small>' + escapeHtml(shortDay(shownDate(x)) + ' · ' + x.CATEGORY) + '</small>' + pastNote(x) + '</span>'
+            const row = x => ('<li class="' + statusClass(x.STATUS === 'Completed') + '"><span class="k">' + escapeHtml(x.DESCRIPTION) + '<small>' + escapeHtml(x.CATEGORY) + '</small>'
+                    + statusPill(x.STATUS === 'Completed', shownDate(x)) + pastNote(x) + '</span>'
                     + '<span class="v-wrap"><span class="v is-debit">' + signedMoney(-num(x.AMOUNT)) + '</span>' + editButton('tx', x.ID) + '</span></li>');
-            document.getElementById('tx-body').innerHTML = flipSections(items, row)
-                + (flipEdit && flipEdit.card === 'tx' && flipEdit.key === 'new' ? '<div class="flip-form-row"></div>' : '')
+            document.getElementById('tx-body').innerHTML = flipSections(items, row, true)
                 + (canEditFlip() ? '<button type="button" class="btn flip-add" data-add' + (flipEdit ? ' disabled' : '') + '>Add Transaction</button>' : '');
-            const slot = card.querySelector('.flip-form-row');
-            if (slot) slot.append(transactionForm(items, items.find(x => x.ID === flipEdit.key) || null));
+            const slot = editSlot('tx');
+            if (slot) { const x = items.find(i => i.ID === flipEdit.key) || null; slot.append(transactionForm(items, x), x ? 'Edit Transaction' : 'New Transaction'); }
         }
         function transactionForm(items, x) {
             const form = el('div', 'flip-form');
@@ -3862,7 +4249,7 @@
             const others = () => items.filter(y => !x || y.ID !== x.ID).map(y => ({ ...y, DATE: shownDate(y) }));
             form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
             const del = form.querySelector('[data-delete]');
-            if (del) del.addEventListener('click', () => { if (confirm('Delete this transaction?')) saveFlip({ transactions: others() }, form); });
+            if (del) del.addEventListener('click', async () => { if (await askConfirm('Delete This Transaction?', 'It’s removed from every version that has it.', 'Delete It')) saveFlip({ transactions: others() }, form); });
             form.querySelector('[data-save]').addEventListener('click', () => {
                 const v = n => form.querySelector('[name="' + n + '"]').value.trim();
                 const status = form.querySelector('[data-seg="status"]').dataset.value;
@@ -3907,33 +4294,31 @@
             const expected = flipExpectedDraws(flipPurchase.page);
             const typedExpected = text(col(flipPurchase.page, 'HM EXPECTED DRAWS')) !== '';
             const top = '<section class="money-section"><h3 class="money-section-title">Original Draw Items</h3>'
-                + (editingItems ? '<div class="flip-form-row" data-slot="items"></div>' : (st.items.length
+                + ((st.items.length
                     ? '<ul class="money-list">' + st.items.map(x => '<li><span class="k">' + escapeHtml(x.NAME) + '</span><span class="v">' + wholeMoney.format(num(x.AMOUNT)) + '</span></li>').join('')
                         + '<li class="is-total"><span class="k">Total Rehab</span><span class="v">' + wholeMoney.format(st.itemsTotal) + '</span></li></ul>'
                     : '<p class="flip-empty">No draw items yet. They set the rehab the loan finances.</p>')
                     + '<ul class="money-list"><li><span class="k">Draw Fee<small>Per draw, a financing cost</small></span><span class="v-wrap"><span class="v">' + wholeMoney.format(st.fee) + '</span>'
                     + (canItems ? '<button type="button" class="row-edit" data-edit="items"' + (flipEdit ? ' disabled' : '') + '>Edit</button>' : '') + '</span></li>'
                     + '<li><span class="k">Construction Holdback<small>' + escapeHtml(percent(st.t.maxRehab || 0)) + ' of the draw items, held back for the draws</small></span><span class="v">' + wholeMoney.format(st.holdback) + '</span></li>'
-                    + (editingExpected ? '<li class="flip-form-row" data-slot="expected"></li>'
-                        : '<li><span class="k">Draw Fee Holdback<small>' + (dfh ? escapeHtml(wholeMoney.format(st.fee) + ' × ' + expected + (expected === 1 ? ' draw' : ' draws') + (typedExpected ? ' (typed)' : ' (the draws entered)')) : 'This loan doesn’t hold the draw fees back') + '</small></span>'
+                    + ('<li><span class="k">Draw Fee Holdback<small>' + (dfh ? escapeHtml(wholeMoney.format(st.fee) + ' × ' + expected + (expected === 1 ? ' draw' : ' draws') + (typedExpected ? ' (typed)' : ' (the draws entered)')) : 'This loan doesn’t hold the draw fees back') + '</small></span>'
                         + '<span class="v-wrap"><span class="v">' + wholeMoney.format(dfh ? st.fee * expected : 0) + '</span>' + (dfh && canEditFlip() ? '<button type="button" class="row-edit" data-edit="expected"' + (flipEdit ? ' disabled' : '') + '>Edit</button>' : '') + '</span></li>')
                     + '</ul>')
                 + (!canItems && canEditFlip() ? '<p class="field-help">The draw items and fee are set once it’s Building; ask Andrew to change them.</p>' : '')
                 + '</section>';
-            const row = d => (flipEdit && flipEdit.card === 'draws' && flipEdit.key === d.ID ? '<li class="flip-form-row"></li>'
-                : '<li><span class="k">' + escapeHtml(shortDay(shownDate(d))) + '<small>' + escapeHtml(st.items.filter(x => (d.LINES || {})[x.ID]).map(x => x.NAME + ' ' + wholeMoney.format(d.LINES[x.ID])).join(' · ') || 'No lines') + '</small>' + pastNote(d) + '</span>'
+            const row = d => ('<li class="' + statusClass(d.STATUS === 'Completed') + '"><span class="k">Draw<small>' + escapeHtml(st.items.filter(x => (d.LINES || {})[x.ID]).map(x => x.NAME + ' ' + wholeMoney.format(d.LINES[x.ID])).join(' · ') || 'No lines') + '</small>'
+                    + statusPill(d.STATUS === 'Completed', shownDate(d)) + pastNote(d) + '</span>'
                     + '<span class="v-wrap"><span class="v">' + wholeMoney.format(st.drawTotal(d)) + '</span>' + editButton('draws', d.ID) + '</span></li>');
             const drawn = st.draws.reduce((s, d) => s + st.drawTotal(d), 0);
             document.getElementById('draws-body').innerHTML = top
-                + '<h3 class="money-section-title">Draws</h3>' + flipSections(st.draws, row)
+                + '<h3 class="money-section-title draws-title">Draws</h3>' + flipSections(st.draws, row, true)
                 + '<ul class="money-list"><li class="is-total"><span class="k">Drawn Or Projected<small>Of the ' + escapeHtml(wholeMoney.format(st.holdback)) + ' construction holdback</small></span><span class="v">' + wholeMoney.format(drawn) + '</span></li></ul>'
-                + (flipEdit && flipEdit.card === 'draws' && flipEdit.key === 'new' ? '<div class="flip-form-row"></div>' : '')
                 + (canEditFlip() && st.items.length ? '<button type="button" class="btn flip-add" data-add' + (flipEdit ? ' disabled' : '') + '>Add Draw</button>' : '');
-            const slot = card.querySelector('.flip-form-row');
+            const slot = editSlot('draws');
             if (!slot) return;
-            if (editingItems) slot.append(drawItemsForm(st));
-            else if (editingExpected) slot.append(expectedForm());
-            else slot.append(drawForm(st, st.draws.find(d => d.ID === flipEdit.key) || null));
+            if (editingItems) slot.append(drawItemsForm(st), 'Draw Items & Draw Fee');
+            else if (editingExpected) slot.append(expectedForm(), 'Draws Expected');
+            else { const d = st.draws.find(x => x.ID === flipEdit.key) || null; slot.append(drawForm(st, d), d ? 'Edit Draw' : 'New Draw'); }
         }
         function drawItemsForm(st) {
             const form = el('div', 'flip-form');
@@ -3945,7 +4330,12 @@
                     + formField('Draw Fee', moneyBox('fee', text(col(flipPurchase.page, 'FLIP DRAW FEE')) || st.fee)) + formButtons(false);
                 form.querySelectorAll('[data-name]').forEach(i => i.addEventListener('input', () => { rows[i.dataset.name].NAME = i.value; }));
                 rows.forEach((x, i) => form.querySelector('[name="amt' + i + '"]').addEventListener('input', e => { x.AMOUNT = e.target.value; }));
-                form.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => { rows.splice(Number(b.dataset.remove), 1); draw(); }));
+                form.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', async () => {
+                    const name = String(rows[Number(b.dataset.remove)].NAME || '').trim();
+                    if (!await askConfirm('Remove This Draw Item?', (name ? name + ' comes' : 'It comes') + ' off the list when you save.', 'Remove It')) return;
+                    rows.splice(Number(b.dataset.remove), 1);
+                    draw();
+                }));
                 form.querySelector('[data-more]').addEventListener('click', () => { rows.push({ ID: newId(), NAME: '', AMOUNT: '' }); draw(); });
                 form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
                 form.querySelector('[data-save]').addEventListener('click', () => {
@@ -3994,7 +4384,7 @@
             const others = () => st.draws.filter(y => !d || y.ID !== d.ID).map(y => ({ ...y, DATE: shownDate(y) }));
             form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
             const del = form.querySelector('[data-delete]');
-            if (del) del.addEventListener('click', () => { if (confirm('Delete this draw?')) saveFlip({ draws: others() }, form); });
+            if (del) del.addEventListener('click', async () => { if (await askConfirm('Delete This Draw?', 'It’s removed from every version that has it.', 'Delete It')) saveFlip({ draws: others() }, form); });
             form.querySelector('[data-save]').addEventListener('click', () => {
                 const msg = form.querySelector('.flip-msg');
                 const date = dateBox.value;
@@ -4060,10 +4450,10 @@
             const today = todayIso();
             const payments = paymentsWithStatus(flipPurchase, sched);
             const monthBefore = d => new Date(d.getFullYear(), d.getMonth() - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-            const row = p => (flipEdit && flipEdit.card === 'fin' && flipEdit.key === p.key ? '<li class="flip-form-row"></li>'
-                : '<li><span class="k">' + escapeHtml(shortDay(p.key)) + '<small>' + escapeHtml('Interest for ' + monthBefore(p.date)
-                    + (p.reserve > 0 && p.flippers > 0.004 ? ' · the reserve pays ' + wholeMoney.format(p.reserve) + ', the flippers ' + wholeMoney.format(p.flippers)
-                        : p.reserve > 0 ? ' · paid from the interest reserve' : '') + (p.overwritten ? ' · amount set by hand' : '')) + '</small>'
+            const row = p => ('<li class="' + statusClass(p.STATUS === 'Completed') + '"><span class="k">' + escapeHtml('Interest for ' + monthBefore(p.date))
+                    + ((p.reserve > 0) || p.overwritten ? '<small>' + escapeHtml([p.reserve > 0 && p.flippers > 0.004 ? 'The reserve pays ' + wholeMoney.format(p.reserve) + ', the flippers ' + wholeMoney.format(p.flippers)
+                        : p.reserve > 0 ? 'Paid from the interest reserve' : '', p.overwritten ? 'amount set by hand' : ''].filter(Boolean).join(' · ')) + '</small>' : '')
+                    + statusPill(p.STATUS === 'Completed', p.key)
                     + (p.STATUS === 'Projected' && p.key < today ? '<small class="is-past">Due ' + escapeHtml(shortDay(p.key)) + ': mark it completed once it’s paid</small>' : '') + '</span>'
                     + '<span class="v-wrap"><span class="v is-debit">' + signedMoney(-p.amount) + '</span>' + editButton('fin', p.key) + '</span></li>');
             const sale = flipSale.closing;
@@ -4071,9 +4461,9 @@
                 + '<li><span class="k">Loan Amount<small>' + escapeHtml(ratePct(t.rate) + (t.dutch ? ', Dutch: interest on the full loan' : ', non-Dutch: interest on what’s been released') + ', day by day at ' + (t.dailyBasis || 360) + ' days a year') + '</small></span><span class="v">' + wholeMoney.format(sized.loan) + '</span></li>'
                 + '<li><span class="k">Interest Reserve<small>Held back at closing; pays the payments until it runs out</small></span><span class="v">' + wholeMoney.format(sized.reserve) + '</span></li>'
                 + '<li><span class="k">Payoff<small>' + escapeHtml('At the sale, ' + fmtDate(sale) + ': the loan plus ' + sched.payoff.interestDays + ' days of interest, less what’s still held back') + '</small></span><span class="v">' + wholeMoney.format(sched.payoff.total) + '</span></li></ul>'
-                + (payments.length ? flipSections(payments, row) : '<p class="flip-empty">No interest payments: the sale closes before the first one is due.</p>');
-            const slot = body.querySelector('.flip-form-row');
-            if (slot) slot.append(paymentForm(payments.find(p => p.key === flipEdit.key), saved));
+                + (payments.length ? flipSections(payments, row, true) : '<p class="flip-empty">No interest payments: the sale closes before the first one is due.</p>');
+            const slot = editSlot('fin');
+            if (slot) { const p = payments.find(x => x.key === flipEdit.key); slot.append(paymentForm(p, saved), 'Interest For ' + monthBefore(p.date)); }
         }
         function paymentForm(p, saved) {
             const form = el('div', 'flip-form');
@@ -4104,8 +4494,6 @@
                 if ((!edit && !add) || flipEdit) return;
                 flipEdit = { card: name, key: edit ? edit.dataset.edit : 'new' };
                 update();
-                const box = card.querySelector('.flip-form input');
-                if (box) box.focus({ preventScroll: true });
             });
         });
         function renderFlipSale() {
@@ -4115,7 +4503,8 @@
             // While anything the sale needs is missing, the numbers wait (admins see what's missing)
             const missing = sellerNetMissing(page).agent;
             const waiting = missing.length > 0;
-            ['sale-escrow-list', 'sale-total', 'sale-note'].forEach(id => { document.getElementById(id).hidden = waiting; });
+            ['sale-total', 'sale-note', 'sale-fold'].forEach(id => { document.getElementById(id).hidden = waiting; });
+            document.getElementById('sale-escrow-list').hidden = waiting || !flipOpen.sale;
             const box = document.getElementById('sale-waiting');
             box.hidden = !waiting;
             box.innerHTML = !waiting ? '' : '<h3>The Sale Isn’t Ready Yet</h3>' + (data.isAdmin
@@ -4147,6 +4536,59 @@
             return { result, page };
         }
 
+        // --- Flip: the escrow breakdowns, summed up, with the line items folded under them ---
+        const flipOpen = { purchase: false, sale: false, proforma: false };
+        // The purchase in a few lines (each a group of the line items, signed as they are), then Cash To Close
+        const HELD_BACK = ['Construction Holdback', 'Interest Reserve', 'Draw Fee Holdback'];
+        const PAID_AHEAD = ['Earnest Money Deposit', 'Appraisal Deposit', 'Gift Funds'];
+        function renderPurchaseSummary(result) {
+            const box = document.getElementById('escrow-summary');
+            box.hidden = false;
+            const groups = { price: { amount: 0, tbd: false }, loan: { amount: 0, tbd: false }, held: { amount: 0, tbd: false, any: false }, costs: { amount: 0, tbd: false }, paid: { amount: 0, tbd: false } };
+            result.lines.forEach(l => {
+                if (l.hidden || l.label === result.cashLabel) return;
+                const g = l.label === 'Purchase Price' ? 'price' : l.label === 'Loan Amount' ? 'loan' : HELD_BACK.includes(l.label) ? 'held' : PAID_AHEAD.includes(l.label) ? 'paid' : 'costs';
+                if (result.tbd && result.tbd.lines.has(lineId(l))) groups[g].tbd = true;
+                groups[g].amount += l.amount;
+                if (g === 'held') groups.held.any = true;
+            });
+            // (from Building on the purchase has happened: each line is locked)
+            const lock = flipBefore() ? '' : '<span class="line-lock" title="Final: the purchase has closed">' + LOCK_ICON + '</span>';
+            const row = (label, g, note) => '<li><span class="k">' + label + (note ? '<small>' + note + '</small>' : '') + '</span><span class="v' + (g.tbd ? ' is-tbd' : '') + '">'
+                + lock + (g.tbd ? 'TBD' : signedMoney(round2(g.amount))) + '</span></li>';
+            const cashTbd = Boolean(result.tbd && result.tbd.cash);
+            box.innerHTML = (lock ? '<p class="locked-note">' + LOCK_ICON + '<span>The purchase has closed. These numbers are final.</span></p>' : '') + '<ul class="money-list escrow-summary">'
+                + row('Purchase Price', groups.price)
+                + (result.isCash ? '' : row('Loan Amount', groups.loan, groups.loan.tbd ? 'Known once the draw items and the sale price are in' : ''))
+                + (groups.held.any ? row('Held Back By The Lender', groups.held, 'For the rehab draws, the interest and the draw fees') : '')
+                + row('Closing Costs & Credits', groups.costs, 'Title, lender fees, prorations and credits')
+                + row('Already Paid', groups.paid, 'Earnest money and deposits')
+                + '<li class="is-total"><span class="k">' + escapeHtml(result.cashLabel) + '</span><span class="v' + (cashTbd ? ' is-tbd' : '') + '">'
+                + lock + (cashTbd ? 'TBD' : wholeMoney.format(Math.abs(toDollars(result.cashToClose)))) + '</span></li></ul>'
+                // (the approval is for buying it: once it's Building, it's bought)
+                + (result.hm && flipBefore() ? hardMoneyApproval(result) : '')
+                + '<button type="button" class="fold-toggle" id="escrow-fold" aria-expanded="' + flipOpen.purchase + '" aria-controls="escrow-list">'
+                + '<span>' + (flipOpen.purchase ? 'Hide The Full Breakdown' : 'Show The Full Breakdown') + '</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>';
+            document.getElementById('escrow-list').classList.add('escrow-well');
+            document.getElementById('escrow-card').classList.toggle('is-folded', !flipOpen.purchase);
+        }
+        // Show / hide the full breakdowns (the unfolding plays only when it opens)
+        document.getElementById('escrow-card').addEventListener('click', e => {
+            if (!e.target.closest('#escrow-fold')) return;
+            flipOpen.purchase = !flipOpen.purchase;
+            update();
+            if (flipOpen.purchase) document.getElementById('escrow-list').classList.add('is-opening');
+        });
+        document.getElementById('sale-fold').addEventListener('click', () => {
+            flipOpen.sale = !flipOpen.sale;
+            const btn = document.getElementById('sale-fold');
+            btn.setAttribute('aria-expanded', String(flipOpen.sale));
+            btn.querySelector('span').textContent = flipOpen.sale ? 'Hide The Full Breakdown' : 'Show The Full Breakdown';
+            const list = document.getElementById('sale-escrow-list');
+            list.hidden = !flipOpen.sale;
+            list.classList.toggle('is-opening', flipOpen.sale);
+        });
+
         // --- Flip: projections and the Proforma ---
         // Another version's purchase and sale, worked out as the page would show them (for freezing its Original Projections)
         function flipModelOf(vpage) {
@@ -4167,17 +4609,24 @@
         // interest). Not costs: the price (its own row), the money paid toward it (earnest money, deposits, gift funds, cash to
         // close), the loan, the holdbacks and any assistance. null: TBD (the loan isn't known yet).
         const LOAN_NOT_COSTS = ['Loan Amount', 'Construction Holdback', 'Interest Reserve', 'Draw Fee Holdback'];
-        function purchaseSplit(result) {
-            let buying = 0, financing = 0, tbd = false;
+        // → { buying, financing }: each [{ LABEL, AMOUNT }] (AMOUNT: paid; a credit is negative), or null while TBD
+        function purchaseItems(result) {
+            const buying = [], financing = [];
+            let buyingTbd = false, financingTbd = false;
             result.lines.forEach(l => {
                 if (l.hidden || l.dpa || l.financed) return;
                 if (l.section === 'Financial' && !/^Seller Credit/.test(l.label)) return;
                 if (l.section === 'Loan' && LOAN_NOT_COSTS.includes(l.label)) return;
-                if (result.tbd && result.tbd.lines.has(lineId(l))) { if (l.section === 'Loan') tbd = true; else buying = null; return; }
-                if (l.section === 'Loan') financing += -l.amount;
-                else if (buying !== null) buying += -l.amount;
+                const loan = l.section === 'Loan';
+                if (result.tbd && result.tbd.lines.has(lineId(l))) { if (loan) financingTbd = true; else buyingTbd = true; return; }
+                const paid = round2(-l.amount);
+                if (paid) (loan ? financing : buying).push({ LABEL: l.label, AMOUNT: paid });
             });
-            return { buying: buying === null ? null : round2(buying), financing: tbd ? null : round2(financing) };
+            return { buying: buyingTbd ? null : buying, financing: financingTbd ? null : financing };
+        }
+        function purchaseSplit(result) {
+            const i = purchaseItems(result);
+            return { buying: sumOf(i.buying), financing: sumOf(i.financing) };
         }
         // The sale escrow as cost lines: Financing (the payoff's interest and fees) and Selling (everything else but the sale
         // price, the loan's principal and what the lender credits back). [{ LABEL, AMOUNT }] (AMOUNT: paid), or null while TBD.
@@ -4249,7 +4698,6 @@
             const hm = Boolean(purchase.result.hm);
             const st = hm ? flipDrawsState(purchase) : null;
             const draws = st ? st.draws : [];
-            const drawsOf = done => round2(draws.filter(d => !done || d.STATUS === 'Completed').reduce((t, d) => t + st.drawTotal(d), 0));
             const feesOf = done => round2(draws.filter(d => !done || d.STATUS === 'Completed').length * (st ? st.fee : 0));
             const sched = sale.sched || null;
             const pays = sched ? paymentsWithStatus(purchase, sched) : [];
@@ -4265,14 +4713,15 @@
             const spent = {
                 purchasePrice: building ? price : 0,
                 buying: addUp(building ? p.buying : 0, txOf('Buying Cost', true)),
-                rehab: addUp(txOf('Rehab Cost', true), drawsOf(true)),
+                // (draws aren't costs: they're the lender's money coming in; the rehab is what's spent, the Rehab transactions)
+                rehab: txOf('Rehab Cost', true),
                 financing: addUp(building ? p.financing : 0, feesOf(true), interestOf(true), closed ? sumOf(s.financing) : 0),
                 selling: addUp(txOf('Selling Cost', true), closed ? sumOf(s.selling) : 0),
                 arv: closed ? arv : undefined,
             };
             const projected = {
                 purchasePrice: price, buying: addUp(p.buying, txOf('Buying Cost', false)),
-                rehab: addUp(txOf('Rehab Cost', false), drawsOf(false)),
+                rehab: txOf('Rehab Cost', false),
                 financing: addUp(p.financing, feesOf(false), interestOf(false), sumOf(s.financing)),
                 selling: addUp(txOf('Selling Cost', false), sumOf(s.selling)),
                 arv: arv > 0 ? arv : null,
@@ -4280,16 +4729,112 @@
             [original, spent, projected].forEach(c => { c.profit = profitOf(c); });
             return { original, spent, projected };
         }
+        // The Proforma's numbers count up the first time it comes into view (once: it's redrawn on every settings edit)
+        let proformaWatch = null;
+        function countUp(root) {
+            const cells = [...root.querySelectorAll('td[data-n]')];
+            const start = performance.now();
+            const tick = now => {
+                const k = Math.min(1, (now - start) / 1100);
+                const e = 1 - Math.pow(1 - k, 3);
+                cells.forEach(c => { c.innerHTML = proformaAmount(Number(c.dataset.n) * e); });
+                if (k < 1 && cells.some(c => c.isConnected)) requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+        }
+        // An amount in full, and shortened for phones ($557.5K, $1.4M)
+        function proformaAmount(v) {
+            const a = Math.abs(v), sign = v < 0 ? '−' : '';
+            const short = a >= 1e6 ? '$' + String(Math.round(a / 1e4) / 100) + 'M' : a >= 1e3 ? '$' + String(Math.round(a / 100) / 10) + 'K' : wholeMoney.format(Math.round(a));
+            return '<span class="n-full">' + sign + wholeMoney.format(Math.round(a)) + '</span><span class="n-short">' + sign + short + '</span>';
+        }
+        // Every cost behind the Proforma's Projected column, by category, each done (it's happened: locked) or upcoming.
+        // → [{ name, items: [{ label, date, amount (null: TBD), done }] }]
+        function flipCostItems(model) {
+            const { purchase, sale } = model;
+            const page = purchase.page;
+            const building = !flipBefore();
+            const closed = text(col(data.page, 'LISTING STATUS')) === 'Closed';
+            const bought = purchase.result.closing || null, sold = sale.closing || null;
+            const p = purchaseItems(purchase.result);
+            const sp = saleSplit(sale);
+            const fromEscrow = (list, date, done, tbdLabel) => (list === null ? [{ label: tbdLabel, date, amount: null, done }]
+                : list.map(x => ({ label: x.LABEL, date, amount: x.AMOUNT, done })));
+            const tx = cat => flipList(page, 'FLIP TRANSACTIONS').filter(x => x.CATEGORY === cat)
+                .map(x => ({ label: x.DESCRIPTION, date: dateOfIso(shownDate(x)), amount: num(x.AMOUNT), done: x.STATUS === 'Completed' }));
+            const st = purchase.result.hm ? flipDrawsState(purchase) : null;
+            const draws = st ? st.draws : [];
+            const drawDate = d => dateOfIso(shownDate(d));
+            const sched = sale.sched || null;
+            const monthBefore = d => new Date(d.getFullYear(), d.getMonth() - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+            const interest = !st ? [] : !sched ? [{ label: 'Interest payments', date: null, amount: null, done: false }]
+                : paymentsWithStatus(purchase, sched).map(x => ({ label: 'Interest for ' + monthBefore(x.date), date: x.date, amount: x.amount, done: x.STATUS === 'Completed' }));
+            const cats = [
+                { name: 'Purchase', items: [{ label: 'Purchase Price', date: bought, amount: num(col(page, 'PURCHASE PRICE')), done: building }] },
+                { name: 'Buying Costs', items: fromEscrow(p.buying, bought, building, 'Purchase escrow costs').concat(tx('Buying Cost')) },
+                { name: 'Rehab Costs', items: tx('Rehab Cost') },
+                { name: 'Financing Costs', items: fromEscrow(p.financing, bought, building, 'Purchase lender fees')
+                    .concat(draws.map(d => ({ label: 'Draw fee', date: drawDate(d), amount: st.fee, done: d.STATUS === 'Completed' })), interest,
+                        fromEscrow(sp.financing, sold, closed, 'Payoff interest and fees')) },
+                { name: 'Selling Costs', items: fromEscrow(sp.selling, sold, closed, 'Selling escrow costs').concat(tx('Selling Cost')) },
+            ];
+            cats.forEach(c => {
+                c.items = c.items.filter(i => i.amount === null || Math.abs(i.amount) >= 0.005)
+                    .sort((a, b) => (b.done - a.done) || ((a.date ? a.date.getTime() : Infinity) - (b.date ? b.date.getTime() : Infinity)));
+            });
+            return cats;
+        }
+        function renderCostDetails(model) {
+            const box = document.getElementById('proforma-details');
+            const open = flipOpen.proforma;
+            const shortDate = d => (d ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '');
+            const amount = v => (v === null ? 'TBD' : (v < 0 ? '−' : '') + wholeMoney.format(Math.abs(v)));
+            const item = i => '<li class="cost-item ' + (i.done ? 'is-done' : 'is-upcoming') + '"><span class="k">' + escapeHtml(i.label)
+                + '<small class="ci-status">' + (i.done ? LOCK_ICON + 'Paid' : CLOCK_ICON + 'Upcoming') + (i.date ? ' · ' + escapeHtml(shortDate(i.date)) : '') + '</small></span>'
+                + '<span class="v' + (i.amount === null ? ' is-tbd' : '') + '">' + amount(i.amount) + '</span></li>';
+            box.innerHTML = '<button type="button" class="fold-toggle" id="proforma-fold" aria-expanded="' + open + '" aria-controls="proforma-costs"><span>'
+                + (open ? 'Hide The Cost Details' : 'Show The Cost Details') + '</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>'
+                + '<div class="cost-details' + (open ? ' is-opening' : '') + '" id="proforma-costs"' + (open ? '' : ' hidden') + '>'
+                + (open ? flipCostItems(model).map(c => '<section class="money-section cost-cat-box"><h3 class="money-section-title">' + c.name + '</h3>'
+                    + (c.items.length ? '<ul class="money-list">' + c.items.map(item).join('') + '</ul>' : '<p class="flip-empty">None yet.</p>') + '</section>').join('') : '')
+                + '</div>';
+        }
+        // (the details are built only while open)
+        document.getElementById('proforma-card').addEventListener('click', e => {
+            if (!e.target.closest('#proforma-fold')) return;
+            flipOpen.proforma = !flipOpen.proforma;
+            update();
+        });
+        const CLOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M12 7v5l3 2"/></svg>';
         function renderProforma(model) {
-            document.getElementById('proforma-card').hidden = false;
+            const card = document.getElementById('proforma-card');
+            card.hidden = false;
             const f = flipProforma(model);
-            const cell = (v, loss) => (v === undefined ? '<td>—</td>' : v === null ? '<td class="is-tbd">TBD</td>'
-                : '<td' + (loss && v < 0 ? ' class="is-loss"' : '') + '>' + (v < 0 ? '−' : '') + wholeMoney.format(Math.abs(v)) + '</td>');
-            const ROWS = [['Purchase Price', 'purchasePrice'], ['Buying Costs', 'buying'], ['Rehab Costs', 'rehab'], ['Financing Costs', 'financing'], ['Selling Costs', 'selling'], ['After Repair Value', 'arv']];
-            document.getElementById('proforma-body').innerHTML = '<table class="proforma"><thead><tr><th scope="col"><span class="sr-only">Row</span></th><th scope="col">Original</th><th scope="col">Spent To Date</th><th scope="col">Projected</th></tr></thead><tbody>'
-                + ROWS.map(([label, key]) => '<tr><th scope="row">' + label + '</th>' + cell(f.original[key]) + cell(f.spent[key]) + cell(f.projected[key]) + '</tr>').join('')
-                + '<tr class="is-total"><td>Profit</td>' + cell(f.original.profit, true) + cell(f.spent.profit, true) + cell(f.projected.profit, true) + '</tr></tbody></table>'
-                + '<p class="fine-note">Profit = After Repair Value − Purchase Price − Buying, Rehab, Financing and Selling Costs. Spent To Date shows the After Repair Value and Profit once the sale is Closed.</p>';
+            // (cls: the Spent To Date column's cells are marked, so phones can leave the column out; a profit shows gain or loss)
+            const cell = (v, profit, cls = '') => {
+                const classes = [cls, v === null ? 'is-tbd' : '', profit && v < 0 ? 'is-loss' : '', profit && v > 0 ? 'is-gain' : ''].filter(Boolean).join(' ');
+                const attrs = (classes ? ' class="' + classes + '"' : '') + (typeof v === 'number' ? ' data-n="' + v + '"' : '');
+                return '<td' + attrs + '>' + (v === undefined ? '—' : v === null ? 'TBD' : proformaAmount(v)) + '</td>';
+            };
+            // Each row's name, and a shorter one for phones (so every row stays on one line)
+            const ROWS = [['Purchase Price', 'Purchase', 'purchasePrice'], ['Buying Costs', 'Buying', 'buying'], ['Rehab Costs', 'Rehab', 'rehab'],
+                ['Financing Costs', 'Financing', 'financing'], ['Selling Costs', 'Selling', 'selling'], ['After Repair Value', 'Sale (ARV)', 'arv']];
+            const label = (full, short) => '<span class="l-full">' + full + '</span><span class="l-short" aria-hidden="true">' + short + '</span>';
+            const row = (cls, head, key, profit) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row">' + head + '</th>'
+                + cell(f.original[key], profit) + cell(f.spent[key], profit, 'c-spent') + cell(f.projected[key], profit) + '</tr>';
+            document.getElementById('proforma-body').innerHTML = '<table class="proforma"><thead><tr><th scope="col"><span class="sr-only">Row</span></th><th scope="col">Original</th><th scope="col" class="c-spent">Spent To Date</th><th scope="col">Projected</th></tr></thead><tbody>'
+                + ROWS.map(([full, short, key]) => row(key === 'arv' ? 'is-arv' : key === 'purchasePrice' ? 'is-price' : 'is-cost', label(full, short), key, false)).join('')
+                + row('is-total', 'Profit', 'profit', true) + '</tbody></table>';
+            renderCostDetails(model);
+            // (the first time it scrolls into view, its numbers count up)
+            if (!proformaWatch && 'IntersectionObserver' in window) {
+                proformaWatch = new IntersectionObserver(entries => {
+                    if (!entries.some(e => e.isIntersecting)) return;
+                    proformaWatch.disconnect();
+                    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) countUp(document.getElementById('proforma-body'));
+                }, { threshold: 0.25 });
+                proformaWatch.observe(card);
+            }
         }
 
         // Rehab Projections: line items, description and amount (this version's own)
@@ -4297,13 +4842,11 @@
             const card = document.getElementById('rehabp-card');
             card.hidden = false;
             const items = flipList(data.page, 'REHAB PROJECTIONS');
-            const row = x => (flipEdit && flipEdit.card === 'rehabp' && flipEdit.key === x.ID ? '<li class="flip-form-row"></li>'
-                : '<li><span class="k">' + escapeHtml(x.DESCRIPTION) + '</span><span class="v-wrap"><span class="v">' + wholeMoney.format(num(x.AMOUNT)) + '</span>' + editButton('rehabp', x.ID) + '</span></li>');
+            const row = x => ('<li><span class="k">' + escapeHtml(x.DESCRIPTION) + '</span><span class="v-wrap"><span class="v">' + wholeMoney.format(num(x.AMOUNT)) + '</span>' + editButton('rehabp', x.ID) + '</span></li>');
             document.getElementById('rehabp-body').innerHTML = (items.length ? '<ul class="money-list">' + items.map(row).join('')
                 + '<li class="is-total"><span class="k">Projected Rehab</span><span class="v">' + wholeMoney.format(sumOf(items)) + '</span></li></ul>' : '<p class="flip-empty">No rehab projections yet.</p>')
-                + (flipEdit && flipEdit.card === 'rehabp' && flipEdit.key === 'new' ? '<div class="flip-form-row"></div>' : '')
                 + (canEditFlip() ? '<button type="button" class="btn flip-add" data-add' + (flipEdit ? ' disabled' : '') + '>Add A Line</button>' : '');
-            const slot = card.querySelector('.flip-form-row');
+            const slot = editSlot('rehabp', () => (flipEdit.key === 'new' ? 'New Rehab Line' : 'Edit Rehab Line'));
             if (!slot) return;
             const x = items.find(i => i.ID === flipEdit.key) || null;
             slot.append(simpleLineForm({ description: x ? x.DESCRIPTION : '', amount: x ? x.AMOUNT : '', canDelete: Boolean(x),
@@ -4319,7 +4862,7 @@
                 + (canDelete ? '<button type="button" class="btn btn-secondary" data-delete>Delete</button>' : '')
                 + '<button type="button" class="btn btn-secondary" data-cancel>Cancel</button><button type="button" class="btn" data-save>Save</button></div>';
             form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
-            if (canDelete) form.querySelector('[data-delete]').addEventListener('click', () => { if (confirm('Delete this line?')) remove(form); });
+            if (canDelete) form.querySelector('[data-delete]').addEventListener('click', async () => { if (await askConfirm('Delete This Line?', 'It can’t be brought back.', 'Delete It')) remove(form); });
             if (reset) form.querySelector('[data-reset]').addEventListener('click', () => reset(form));
             form.querySelector('[data-save]').addEventListener('click', () => {
                 const msg = form.querySelector('.flip-msg');
@@ -4343,17 +4886,15 @@
             const saveSet = (nextSet, months, form) => saveFlip({ financingProjections: { 'HOLD MONTHS': months, SET: nextSet } }, form);
             const months = text(fp['HOLD MONTHS']);
             const editingHold = flipEdit && flipEdit.card === 'finp' && flipEdit.key === 'hold';
-            const row = l => (flipEdit && flipEdit.card === 'finp' && flipEdit.key === l.key ? '<li class="flip-form-row"></li>'
-                : '<li><span class="k">' + escapeHtml(l.label) + (l.overwritten ? '<small>Set by hand (calculated: ' + escapeHtml(wholeMoney.format(l.calc)) + ')</small>' : '') + '</span>'
+            const row = l => ('<li><span class="k">' + escapeHtml(l.label) + (l.overwritten ? '<small>Set by hand (calculated: ' + escapeHtml(wholeMoney.format(l.calc)) + ')</small>' : '') + '</span>'
                     + '<span class="v-wrap"><span class="v">' + wholeMoney.format(l.amount) + '</span>' + editButton('finp', l.key) + '</span></li>');
-            document.getElementById('finp-body').innerHTML = '<ul class="money-list">' + (editingHold ? '<li class="flip-form-row" data-slot="hold"></li>'
-                    : '<li><span class="k">Expected Hold Time<small>' + escapeHtml(fin.end ? 'From the purchase closing to ' + fmtDate(fin.end) : 'From the purchase closing to the sale') + '</small></span>'
+            document.getElementById('finp-body').innerHTML = '<ul class="money-list">' + ('<li><span class="k">Expected Hold Time<small>' + escapeHtml(fin.end ? 'From the purchase closing to ' + fmtDate(fin.end) : 'From the purchase closing to the sale') + '</small></span>'
                         + '<span class="v-wrap"><span class="v">' + (months ? escapeHtml(months) + (num(months) === 1 ? ' month' : ' months') : '—') + '</span>' + editButton('finp', 'hold') + '</span></li>') + '</ul>'
                 + (fin.tbd ? '<p class="flip-empty">The interest lines show once the loan amount is known and the purchase has a closing date.</p>' : '')
                 + (!months && !fin.tbd ? '<p class="flip-empty">Add the expected hold time to project the interest payments.</p>' : '')
                 + (fin.lines.length ? '<ul class="money-list">' + fin.lines.map(row).join('')
                     + '<li class="is-total"><span class="k">Projected Interest & Draw Fees</span><span class="v">' + wholeMoney.format(sumOf(fin.lines.map(l => ({ AMOUNT: l.amount })))) + '</span></li></ul>' : '');
-            const slot = card.querySelector('.flip-form-row');
+            const slot = editSlot('finp', () => (flipEdit.key === 'hold' ? 'Expected Hold Time' : 'Edit ' + ((fin.lines.find(x => x.key === flipEdit.key) || {}).label || 'Line')));
             if (!slot) return;
             if (editingHold) {
                 const form = el('div', 'flip-form');
@@ -4388,8 +4929,7 @@
             const editable = Boolean(frozen);
             const lineRow = (group, i, label, amount) => {
                 const key = group + ':' + i;
-                return flipEdit && flipEdit.card === 'orig' && flipEdit.key === key ? '<li class="flip-form-row"></li>'
-                    : '<li><span class="k">' + escapeHtml(label) + '</span><span class="v-wrap"><span class="v">' + money(amount) + '</span>' + (editable ? editButton('orig', key) : '') + '</span></li>';
+                return '<li><span class="k">' + escapeHtml(label) + '</span><span class="v-wrap"><span class="v">' + money(amount) + '</span>' + (editable ? editButton('orig', key) : '') + '</span></li>';
             };
             const list = (group, items, empty) => (items === null || items === undefined ? '<p class="flip-empty">TBD</p>'
                 : items.length ? '<ul class="money-list">' + items.map((x, i) => lineRow(group, i, x.LABEL || x.DESCRIPTION, x.AMOUNT)).join('') + '</ul>' : '<p class="flip-empty">' + empty + '</p>');
@@ -4400,14 +4940,13 @@
                 + section('Purchase Price', '<ul class="money-list"><li><span class="k">Purchase Price</span><span class="v">' + money(o.purchasePrice) + '</span></li></ul>')
                 + section('Buying Costs', '<ul class="money-list"><li><span class="k">From the Purchase Escrow Breakdown<small>Every cost and credit but the lender fees</small></span><span class="v">' + money(p.buying) + '</span></li></ul>')
                 + section('Rehab Costs', list('rehab', o.rehab, frozen ? 'No lines.' : 'From Rehab Projections: none yet.')
-                    + (editable && !flipEdit ? '<button type="button" class="btn flip-add" data-add>Add A Rehab Line</button>' : '')
-                    + (flipEdit && flipEdit.card === 'orig' && flipEdit.key === 'new' ? '<div class="flip-form-row"></div>' : ''))
+                    + (editable && !flipEdit ? '<button type="button" class="btn flip-add" data-add>Add A Rehab Line</button>' : ''))
                 + section('Financing Costs', '<ul class="money-list"><li><span class="k">The Purchase’s Lender Fees<small>From the Purchase Escrow Breakdown</small></span><span class="v">' + money(p.financing) + '</span></li></ul>'
                     + list('interest', o.interest, 'No interest projected yet (Financing Projections).') + list('drawFees', o.drawFees || [], 'No draw fees.')
                     + list('saleFinancing', o.saleFinancing, 'No lender fees on the sale.'))
                 + section('Selling Costs', list('selling', o.selling, 'None.'))
                 + section('After Repair Value', '<ul class="money-list">' + lineRow('arv', 0, 'After Repair Value', o.arv) + '</ul>');
-            const slot = card.querySelector('.flip-form-row');
+            const slot = editSlot('orig', () => (flipEdit.key === 'new' ? 'New Rehab Line' : flipEdit.key.startsWith('arv') ? 'After Repair Value' : 'Edit Line'));
             if (!slot) return;
             const save = (next, form) => saveOriginalsNow(next, form);
             if (flipEdit.key === 'new') {
@@ -4445,6 +4984,24 @@
                 const json = await api({ action: 'saveOriginals', pageId: id, originals: originalsLive(model) }).catch(() => null);
                 if (json && json.ok && id === pageId) data.page = json.page;
             }
+        }
+        // Before deleting anything: a pop-up that asks (Cancel, or the red button). Resolves to true when confirmed.
+        function askConfirm(title, text, yes) {
+            ensureDialogStyles();
+            const dialog = document.createElement('dialog');
+            dialog.className = 'income-dialog delete-dialog';
+            dialog.setAttribute('aria-labelledby', 'confirm-title');
+            dialog.innerHTML = '<form class="income-form" novalidate><div class="dialog-head"><h2 id="confirm-title">' + escapeHtml(title) + '</h2><button type="button" class="close-btn" data-answer="" aria-label="Close">' + CLOSE_ICON + '</button></div>'
+                + '<div class="dialog-scroll"><p class="delete-text">' + escapeHtml(text) + '</p></div>'
+                + '<div class="dialog-foot"><div class="form-actions"><button type="button" class="btn btn-secondary" data-answer="">Cancel</button><button type="button" class="btn btn-danger" data-answer="yes">' + escapeHtml(yes) + '</button></div></div></form>';
+            document.body.append(dialog);
+            return new Promise(resolve => {
+                let answer = false;
+                dialog.querySelectorAll('[data-answer]').forEach(b => b.addEventListener('click', () => { answer = b.dataset.answer === 'yes'; dialog.close(); }));
+                dialog.addEventListener('close', () => { dialog.remove(); resolve(answer); });
+                dialog.showModal();
+                lockPageScroll(dialog);
+            });
         }
         // Moving the status back to Searching or Under Contract For Purchase: re-sync the frozen Original Projections?
         // Resolves to 'resync', 'keep', or '' (cancel)
@@ -6797,12 +7354,15 @@
                     // A group re-reads its values (another group may have changed one they share)
                     if (field.groupSync) field.groupSync();
                     refreshDisplays();
+                    if (isFlip()) { field.classList.add('is-editing'); openFieldDialog(field, label.textContent); lockRows(); return; }
                     animateRow(field, () => field.classList.add('is-editing'));
                     lockRows();
                     const first = field.querySelector('.set-input, .picker-btn, .seg button');
                     if (first) first.focus({ preventScroll: true });
                 });
                 doneBtn.addEventListener('click', () => {
+                    // (Flip: the pop-up closes, and that puts the setting back)
+                    if (field.closeDialog) { field.closeDialog(); return; }
                     animateRow(field, () => {
                         field.classList.remove('is-editing');
                         refreshDisplays();
@@ -6818,6 +7378,39 @@
             });
             refreshDisplays();
             markSaved();
+        }
+
+        // Flip: a setting opened in the edit pop-up. It's moved into the pop-up (with its events) and back to its place when
+        // the pop-up closes; what was changed stays in the draft, saved with Save Settings, as when it's edited in place.
+        function openFieldDialog(field, title) {
+            const spot = document.createComment('setting');
+            field.before(spot);
+            ensureDialogStyles();
+            const dialog = document.createElement('dialog');
+            dialog.className = 'income-dialog edit-dialog flip-card setting-dialog';
+            dialog.setAttribute('aria-labelledby', 'setting-dialog-title');
+            dialog.innerHTML = '<div class="income-form"><div class="dialog-head"><h2 id="setting-dialog-title">' + escapeHtml(title) + '</h2><button type="button" class="close-btn" data-close aria-label="Close">' + CLOSE_ICON + '</button></div>'
+                + '<div class="dialog-scroll"></div></div>';
+            dialog.querySelector('.dialog-scroll').append(field);
+            document.body.append(dialog);
+            const close = () => dialog.close();
+            field.closeDialog = close;
+            dialog.querySelector('[data-close]').addEventListener('click', close);
+            dialog.addEventListener('click', e => { if (e.target === dialog) close(); });
+            dialog.addEventListener('close', () => {
+                field.classList.remove('is-editing');
+                field.closeDialog = null;
+                spot.replaceWith(field);
+                dialog.remove();
+                refreshDisplays();
+                lockRows();
+                const pencil = field.querySelector(':scope > .view-row .edit-btn');
+                if (pencil) pencil.focus({ preventScroll: true });
+            });
+            dialog.showModal();
+            lockPageScroll(dialog);
+            const first = field.querySelector('.set-input, .picker-btn, .seg button');
+            if (first) setTimeout(() => first.focus({ preventScroll: true }), 50);
         }
 
         // The setting that's open (at most one), or null
