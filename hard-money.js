@@ -130,6 +130,67 @@ export function monthlyInterest(terms, sized, released) {
     return Math.max(0, base) * terms.rate / 12;
 }
 
+/**
+ * A Flip's loan from the purchase closing to the sale closing: the interest payments, the draws' fees and the payoff.
+ * Interest is day by day: each day's balance × the rate ÷ the daily basis. Dutch: the balance is the full loan. Non-Dutch:
+ * the loan less the construction holdback not yet drawn, the interest reserve left and the draw fee holdback left (a draw
+ * counts from its date; the reserve and the draw fee holdback go down when they pay).
+ * Payments are on the 1st, each for the month before: the first on the 1st of the second month after the purchase closes
+ * (the closing month's interest is prepaid at closing), the last on the sale's closing day or the 1st before it. The rest
+ * (the 1st of the sale's month through its closing day) is in the payoff.
+ * The reserve pays each payment until it runs out (one it only partly covers is split: the flippers pay the rest). Draw
+ * fees come out of the draw fee holdback until it runs out (then the flippers pay them).
+ *
+ * terms: hardMoneyTerms(). loan: { amount, holdback, reserve, drawFeeHoldback }. purchaseClose, saleClose: Dates.
+ * draws: [{ date: Date, amount, fee }]. set: { 'YYYY-MM-DD': amount } for payments whose amount is saved (overwritten or
+ * completed); later payments and the reserve follow it.
+ * → { payments: [{ date, key, amount, reserve, flippers }], fees: [{ date, fee, holdback, flippers }],
+ *     payoff: { principal, interest, interestDays, holdbackLeft, reserveLeft, drawFeeHoldbackLeft, total } }
+ */
+export function financingSchedule(terms, loan, purchaseClose, saleClose, draws = [], set = {}) {
+    const cents = n => Math.round(n * 100) / 100;
+    const dayOf = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const keyOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const daily = terms.rate / (terms.dailyBasis || 360);
+    let holdbackLeft = num(loan.holdback), reserveLeft = num(loan.reserve), feeLeft = num(loan.drawFeeHoldback);
+    const amount = num(loan.amount);
+    const payments = [], fees = [];
+    const queue = draws.filter(d => d && d.date && !isNaN(d.date)).map(d => ({ ...d, date: dayOf(d.date) })).sort((a, b) => a.date - b.date);
+    const takeDraw = d => {
+        holdbackLeft = Math.max(0, holdbackLeft - num(d.amount));
+        const fee = num(d.fee);
+        const fromHoldback = Math.min(feeLeft, fee);
+        feeLeft = cents(feeLeft - fromHoldback);
+        fees.push({ date: d.date, fee, holdback: cents(fromHoldback), flippers: cents(fee - fromHoldback) });
+    };
+    const empty = { payments, fees, payoff: { principal: amount, interest: 0, interestDays: 0, holdbackLeft, reserveLeft, drawFeeHoldbackLeft: feeLeft, total: amount - holdbackLeft - reserveLeft - feeLeft } };
+    if (!purchaseClose || !saleClose || isNaN(purchaseClose) || isNaN(saleClose)) return empty;
+    const start = new Date(purchaseClose.getFullYear(), purchaseClose.getMonth() + 1, 1);
+    const end = dayOf(saleClose);
+    // (draws before interest starts: in the closing month)
+    while (queue.length && queue[0].date < start) takeDraw(queue.shift());
+    let accrued = 0, days = 0;
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+        if (d.getDate() === 1 && d > start) {
+            const key = keyOf(d);
+            const due = key in set ? num(set[key]) : cents(accrued);
+            const fromReserve = cents(Math.min(reserveLeft, due));
+            reserveLeft = cents(reserveLeft - fromReserve);
+            payments.push({ date: new Date(d), key, amount: due, reserve: fromReserve, flippers: cents(due - fromReserve) });
+            accrued = 0;
+            days = 0;
+        }
+        while (queue.length && queue[0].date <= d) takeDraw(queue.shift());
+        const balance = terms.dutch ? amount : amount - holdbackLeft - reserveLeft - feeLeft;
+        accrued += Math.max(0, balance) * daily;
+        days++;
+    }
+    while (queue.length) takeDraw(queue.shift());
+    const interest = cents(accrued);
+    return { payments, fees, payoff: { principal: amount, interest, interestDays: days, holdbackLeft: cents(holdbackLeft), reserveLeft, drawFeeHoldbackLeft: feeLeft,
+        total: cents(amount + interest - holdbackLeft - reserveLeft - feeLeft) } };
+}
+
 // Experience: each flipper's Real Estate Owned (lists of { STREET, CITY, ZIP, PURCHASED, SOLD, USE, INVESTMENT }), counting
 // Investment properties typed Fix & Flip or Fix & Rent. Sold ones are the experience; ones still owned are noted. The same
 // property on two flippers' lists (the same address, bought within a month of each other) counts once.

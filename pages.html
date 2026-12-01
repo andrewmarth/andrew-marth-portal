@@ -596,6 +596,26 @@
         body.flip-page .proceeds-panel { display: none; }
         .money-list .v.is-tbd { opacity: 0.55; letter-spacing: 1px; font-weight: bold; }
         .flip-mode { margin-bottom: 8px; }
+        /* Flip: Transactions, Draws and Financing */
+        .flip-card .money-list li { align-items: center; }
+        .flip-card .row-edit { margin-left: 12px; padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(78, 81, 62, 0.3); background: var(--white); color: var(--olive); font: inherit; font-size: 0.85rem; font-weight: bold; cursor: pointer; min-height: 36px; }
+        @media (hover: hover) { .flip-card .row-edit:hover { background: var(--olive); color: var(--cream); } }
+        .flip-card .row-edit:disabled { opacity: 0.35; cursor: default; }
+        .flip-card .v-wrap { display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0; }
+        .flip-card .flip-empty { margin: 6px 0 14px 0; opacity: 0.65; }
+        .flip-card .flip-add { margin-top: 14px; }
+        .flip-card .flip-form { display: grid; gap: 14px; margin: 10px 0 16px 0; padding: 18px; border-radius: 20px; background: #f7f4f0; border: 1px solid rgba(78, 81, 62, 0.15); }
+        .flip-card .flip-form .field { margin: 0; }
+        .flip-card .flip-form input[type="text"], .flip-card .flip-form input[type="date"] { width: 100%; box-sizing: border-box; padding: 12px 16px; border-radius: 14px; border: 1px solid rgba(78, 81, 62, 0.25); font: inherit; font-size: 1rem; background: var(--white); color: var(--brown); }
+        .flip-card .flip-form .form-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; align-items: center; }
+        .flip-card .flip-form .form-row .btn { min-height: 44px; }
+        .flip-card .flip-form .flip-msg { flex: 1 1 100%; margin: 0; color: var(--rust); font-weight: bold; font-size: 0.9rem; }
+        .flip-card .flip-form .flip-msg:empty { display: none; }
+        .flip-card .flip-line { display: grid; grid-template-columns: 1fr 150px auto; gap: 8px; align-items: center; }
+        .flip-card .flip-line small { grid-column: 1 / -1; opacity: 0.7; margin-top: -4px; }
+        .flip-card .flip-summary { margin-bottom: 8px; }
+        .flip-card .is-past { color: var(--rust); }
+        @media (max-width: 560px) { .flip-card .flip-line { grid-template-columns: 1fr 120px auto; } }
         .flip-mode[hidden] { display: none; }
         @media (max-width: 560px) {
             body.house-view header { padding-bottom: 120px; }
@@ -1436,6 +1456,25 @@
             </p>
         </section>
 
+        <!-- 2c. Flip: costs paid and to come (flippers, collaborators and admins edit; the lender looks) -->
+        <section class="main-card reveal flip-card" id="tx-card" hidden>
+            <span class="card-eyebrow">Costs</span>
+            <h2>Transactions</h2>
+            <div id="tx-body"></div>
+        </section>
+        <!-- 2d. Flip, hard money only: the rehab's draws from the construction holdback -->
+        <section class="main-card reveal flip-card" id="draws-card" hidden>
+            <span class="card-eyebrow">Rehab</span>
+            <h2>Draws</h2>
+            <div id="draws-body"></div>
+        </section>
+        <!-- 2e. Flip, hard money only: the interest payments and the payoff -->
+        <section class="main-card reveal flip-card" id="fin-card" hidden>
+            <span class="card-eyebrow">The Loan</span>
+            <h2>Financing</h2>
+            <div id="fin-body"></div>
+        </section>
+
         <!-- 3. Monthly payment -->
         <section class="main-card reveal" id="payment-card" hidden>
             <span class="card-eyebrow">Monthly Cost</span>
@@ -1679,7 +1718,7 @@
         import { loanMi, productMiKind, MI_REQUIRED_ABOVE } from '/mortgage-insurance.js';
         import { dpaInfo, dpaMax, dpaDisclaimers, dpaKindText, productGroups, groupsDisclaimer, PROFESSION_GROUPS } from '/dpa.js';
         import { productLenderCredits, creditCheck, creditAmount, creditTerms, conditionText } from '/lender-credits.js';
-        import { isHardMoney, hardMoneyTerms, sizeHardMoney, monthlyInterest, borrowerChecks, experienceCount } from '/hard-money.js';
+        import { isHardMoney, hardMoneyTerms, sizeHardMoney, monthlyInterest, borrowerChecks, experienceCount, financingSchedule } from '/hard-money.js';
 
         const params = new URLSearchParams(location.search);
         // Switching versions changes which page this is (and the ?page= in the link)
@@ -3684,17 +3723,365 @@
                 'OUTSTANDING CONSTRUCTION HOLDBACK': '0', 'OUTSTANDING INTEREST RESERVE': '0', 'OUTSTANDING DRAW FEE HOLDBACK': '0', 'HAS OTHER HOLDBACKS': 'No' });
             return out;
         }
-        // The payoff's lines, TBD until the Draws and Financing cards (step 5) give the loan, its draws and its interest
-        // shortcut: always TBD with a loan until step 5 works the payoff out
+        // The payoff's lines: TBD while the purchase loan is (or for a loan that isn't hard money: only its payoff is worked out)
         const FLIP_PAYOFF_TBD = ['Principal Balance', 'Remaining Interest', 'Construction Holdback', 'Interest Reserve', 'Draw Fee Holdback'];
-        const FLIP_PAYOFF_NOTE = 'TBD until the purchase loan, its draws and its interest payments are known.';
+        const FLIP_PAYOFF_NOTE = 'TBD until the purchase loan is known.';
+
+        // --- Flip: Transactions, Draws and Financing ---
+        // The lists are on the page (JSON); see the API's saveFlip_. Completed ones are shared by every version; projected ones
+        // are this version's. Flippers, collaborators and admins edit them (one row at a time); the lender only looks.
+        let flipPurchase = null;   // { result, page }: the purchase as last worked out
+        let flipSale = null;       // the sale as last worked out
+        let flipEdit = null;       // the row being edited: { card, key } (key: an ID, 'new', 'items', 'expected' or a payment's date)
+        const flipList = (page, column) => { try { const x = JSON.parse(text(col(page, column)) || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } };
+        const flipDrawFee = (page, product) => (text(col(page, 'FLIP DRAW FEE')) !== '' ? num(col(page, 'FLIP DRAW FEE')) : num(col(product, 'DRAW FEE')));
+        const flipExpectedDraws = page => (text(col(page, 'HM EXPECTED DRAWS')) !== '' ? num(col(page, 'HM EXPECTED DRAWS')) : flipList(page, 'FLIP DRAWS').length);
+        const isoOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        const dateOfIso = v => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? new Date(v + 'T12:00:00') : null);
+        const todayIso = () => isoOf(new Date());
+        const shortDay = v => { const d = dateOfIso(v); return d ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''; };
+        const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+        // Flippers, collaborators and admins (not the lender)
+        const canEditFlip = () => data.isAdmin || PEOPLE_COLUMNS.some(c => idOf(col(data.page, c)) === data.viewerId) || idList(col(data.page, 'MORE COLLABORATORS')).includes(data.viewerId);
+        const flipBefore = () => listingStatuses().before.includes(text(col(data.page, 'LISTING STATUS')));
+        // A projected one dated before today shows (and is next saved) as today
+        const shownDate = x => (x.STATUS === 'Projected' && x.DATE < todayIso() ? todayIso() : x.DATE);
+
+        async function saveFlip(body, form) {
+            const msg = form && form.querySelector('.flip-msg');
+            const btns = form ? [...form.querySelectorAll('button')] : [];
+            btns.forEach(b => { b.disabled = true; });
+            try {
+                const json = await api({ action: 'saveFlip', pageId, ...body });
+                if (!json.ok) throw new Error(json.error);
+                data.page = json.page;
+                flipEdit = null;
+                update();
+            } catch (err) {
+                console.error(err);
+                const ERRORS = { bad_date: 'Completed ones are dated today or earlier, projected ones today or later.', over_draw_line: 'A draw line can’t take more than its original amount.',
+                    draw_items_locked: 'Only an admin can change the draw items once it’s Building.', not_allowed: 'You can look at this, but not change it.' };
+                if (msg) msg.textContent = ERRORS[err.message] || 'We couldn’t save that. Please try again.';
+                btns.forEach(b => { b.disabled = false; });
+            }
+        }
+        // A labeled box for the forms
+        const formField = (label, inner) => '<div class="field"><span class="field-label">' + escapeHtml(label) + '</span>' + inner + '</div>';
+        const moneyBox = (name, value) => '<div class="money-wrap"><input type="text" inputmode="decimal" class="money" name="' + name + '" value="' + escapeHtml(value === '' || value == null ? '' : String(value)) + '" autocomplete="off"></div>';
+        const moneyIn = v => { const n = Number(String(v).replace(/[$,\s]/g, '')); return String(v).trim() === '' || !isFinite(n) || n < 0 ? null : Math.round(n * 100) / 100; };
+        const formButtons = canDelete => '<div class="form-row"><p class="flip-msg" role="alert"></p>'
+            + (canDelete ? '<button type="button" class="btn btn-secondary" data-delete>Delete</button>' : '')
+            + '<button type="button" class="btn btn-secondary" data-cancel>Cancel</button><button type="button" class="btn" data-save>Save</button></div>';
+        function segInto(form, name, options, selected) {
+            const mount = form.querySelector('[data-seg="' + name + '"]');
+            mount.dataset.value = selected;
+            mount.append(segToggle(options.map(o => [o, o]), selected, v => { mount.dataset.value = v; }, name));
+        }
+        const editButton = (card, key) => (canEditFlip() ? '<button type="button" class="row-edit" data-edit="' + escapeHtml(key) + '"' + (flipEdit ? ' disabled' : '') + '>Edit</button>' : '');
+        // Lists in two sections, Completed then Projected, each in date order. row(x) → '<li>…</li>'
+        function flipSections(items, row) {
+            return ['Completed', 'Projected'].map(st => {
+                const list = items.filter(x => x.STATUS === st).sort((a, b) => shownDate(a).localeCompare(shownDate(b)));
+                return '<section class="money-section"><h3 class="money-section-title">' + st + '</h3>'
+                    + (list.length ? '<ul class="money-list">' + list.map(row).join('') + '</ul>' : '<p class="flip-empty">None yet.</p>') + '</section>';
+            }).join('');
+        }
+        const pastNote = x => (x.STATUS === 'Projected' && x.DATE < todayIso() ? '<small class="is-past">Was ' + escapeHtml(shortDay(x.DATE)) + ': shown as today until it’s updated</small>' : '');
+
+        function renderFlipCards() {
+            renderTransactions();
+            const hm = Boolean(flipPurchase && flipPurchase.result.hm);
+            document.getElementById('draws-card').hidden = !hm;
+            document.getElementById('fin-card').hidden = !hm;
+            if (hm) { renderDraws(); renderFinancing(); }
+        }
+
+        // Transactions: description, date, amount, Completed / Projected, and Buying, Rehab or Selling Cost
+        const TX_CATEGORIES = ['Buying Cost', 'Rehab Cost', 'Selling Cost'];
+        function renderTransactions() {
+            const card = document.getElementById('tx-card');
+            card.hidden = false;
+            const items = flipList(data.page, 'FLIP TRANSACTIONS');
+            const row = x => (flipEdit && flipEdit.card === 'tx' && flipEdit.key === x.ID ? '<li class="flip-form-row"></li>'
+                : '<li><span class="k">' + escapeHtml(x.DESCRIPTION) + '<small>' + escapeHtml(shortDay(shownDate(x)) + ' · ' + x.CATEGORY) + '</small>' + pastNote(x) + '</span>'
+                    + '<span class="v-wrap"><span class="v is-debit">' + signedMoney(-num(x.AMOUNT)) + '</span>' + editButton('tx', x.ID) + '</span></li>');
+            document.getElementById('tx-body').innerHTML = flipSections(items, row)
+                + (flipEdit && flipEdit.card === 'tx' && flipEdit.key === 'new' ? '<div class="flip-form-row"></div>' : '')
+                + (canEditFlip() ? '<button type="button" class="btn flip-add" data-add' + (flipEdit ? ' disabled' : '') + '>Add Transaction</button>' : '');
+            const slot = card.querySelector('.flip-form-row');
+            if (slot) slot.append(transactionForm(items, items.find(x => x.ID === flipEdit.key) || null));
+        }
+        function transactionForm(items, x) {
+            const form = el('div', 'flip-form');
+            form.innerHTML = formField('Description', '<input type="text" name="desc" maxlength="120" value="' + escapeHtml(x ? x.DESCRIPTION : '') + '" autocomplete="off">')
+                + formField('Date', '<input type="date" name="date" value="' + escapeHtml(x ? shownDate(x) : todayIso()) + '">')
+                + formField('Amount', moneyBox('amount', x ? x.AMOUNT : ''))
+                + formField('Status', '<div data-seg="status"></div>') + formField('Category', '<div data-seg="category"></div>')
+                + formButtons(Boolean(x));
+            segInto(form, 'status', ['Completed', 'Projected'], x ? x.STATUS : 'Projected');
+            segInto(form, 'category', TX_CATEGORIES, x ? x.CATEGORY : 'Rehab Cost');
+            const others = () => items.filter(y => !x || y.ID !== x.ID).map(y => ({ ...y, DATE: shownDate(y) }));
+            form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
+            const del = form.querySelector('[data-delete]');
+            if (del) del.addEventListener('click', () => { if (confirm('Delete this transaction?')) saveFlip({ transactions: others() }, form); });
+            form.querySelector('[data-save]').addEventListener('click', () => {
+                const v = n => form.querySelector('[name="' + n + '"]').value.trim();
+                const status = form.querySelector('[data-seg="status"]').dataset.value;
+                const msg = form.querySelector('.flip-msg');
+                const amount = moneyIn(v('amount'));
+                if (!v('desc')) { msg.textContent = 'Please add a description.'; return; }
+                if (!dateOfIso(v('date'))) { msg.textContent = 'Please pick the date.'; return; }
+                if (amount === null) { msg.textContent = 'Please enter the amount.'; return; }
+                if (status === 'Completed' ? v('date') > todayIso() : v('date') < todayIso()) { msg.textContent = status === 'Completed' ? 'A completed transaction is dated today or earlier.' : 'A projected transaction is dated today or later.'; return; }
+                const item = { ID: x ? x.ID : newId(), DESCRIPTION: v('desc'), DATE: v('date'), AMOUNT: amount, CATEGORY: form.querySelector('[data-seg="category"]').dataset.value, STATUS: status };
+                saveFlip({ transactions: others().concat([item]) }, form);
+            });
+            return form;
+        }
+
+        // Draws: the original draw items and fee (the loan's rehab), the construction holdback, the draw fee holdback, and each draw
+        function flipDrawsState() {
+            const { result, page } = flipPurchase;
+            const t = result.hm.terms;
+            const items = flipList(page, 'FLIP DRAW ITEMS');
+            const draws = flipList(page, 'FLIP DRAWS');
+            const itemsTotal = items.reduce((s, x) => s + num(x.AMOUNT), 0);
+            const fee = flipDrawFee(page, data.loanProducts[loanIndex] || {});
+            return { t, items, draws, itemsTotal, fee, holdback: itemsTotal * (t.maxRehab || 0),
+                drawTotal: d => Object.values(d.LINES || {}).reduce((s, a) => s + num(a), 0) };
+        }
+        // What's left on a line for a draw: its original amount less every draw on it dated before this one (earlier on the same day)
+        function lineAvailable(st, itemId, draw) {
+            const item = st.items.find(x => x.ID === itemId);
+            const at = draw ? shownDate(draw) : '9999-12-31';
+            const order = st.draws.map(d => d.ID);
+            const before = st.draws.filter(d => (!draw || d.ID !== draw.ID) && (shownDate(d) < at || (shownDate(d) === at && draw && order.indexOf(d.ID) < order.indexOf(draw.ID))));
+            return num(item && item.AMOUNT) - before.reduce((s, d) => s + num((d.LINES || {})[itemId]), 0);
+        }
+        function renderDraws() {
+            const card = document.getElementById('draws-card');
+            const st = flipDrawsState();
+            const canItems = canEditFlip() && (data.isAdmin || flipBefore());
+            const editingItems = flipEdit && flipEdit.card === 'draws' && flipEdit.key === 'items';
+            const editingExpected = flipEdit && flipEdit.card === 'draws' && flipEdit.key === 'expected';
+            const dfh = st.t.drawFeeHoldbackAllowed;
+            const expected = flipExpectedDraws(flipPurchase.page);
+            const typedExpected = text(col(flipPurchase.page, 'HM EXPECTED DRAWS')) !== '';
+            const top = '<section class="money-section"><h3 class="money-section-title">Original Draw Items</h3>'
+                + (editingItems ? '<div class="flip-form-row" data-slot="items"></div>' : (st.items.length
+                    ? '<ul class="money-list">' + st.items.map(x => '<li><span class="k">' + escapeHtml(x.NAME) + '</span><span class="v">' + wholeMoney.format(num(x.AMOUNT)) + '</span></li>').join('')
+                        + '<li class="is-total"><span class="k">Total Rehab</span><span class="v">' + wholeMoney.format(st.itemsTotal) + '</span></li></ul>'
+                    : '<p class="flip-empty">No draw items yet. They set the rehab the loan finances.</p>')
+                    + '<ul class="money-list"><li><span class="k">Draw Fee<small>Per draw, a financing cost</small></span><span class="v-wrap"><span class="v">' + wholeMoney.format(st.fee) + '</span>'
+                    + (canItems ? '<button type="button" class="row-edit" data-edit="items"' + (flipEdit ? ' disabled' : '') + '>Edit</button>' : '') + '</span></li>'
+                    + '<li><span class="k">Construction Holdback<small>' + escapeHtml(percent(st.t.maxRehab || 0)) + ' of the draw items, held back for the draws</small></span><span class="v">' + wholeMoney.format(st.holdback) + '</span></li>'
+                    + (editingExpected ? '<li class="flip-form-row" data-slot="expected"></li>'
+                        : '<li><span class="k">Draw Fee Holdback<small>' + (dfh ? escapeHtml(wholeMoney.format(st.fee) + ' × ' + expected + (expected === 1 ? ' draw' : ' draws') + (typedExpected ? ' (typed)' : ' (the draws entered)')) : 'This loan doesn’t hold the draw fees back') + '</small></span>'
+                        + '<span class="v-wrap"><span class="v">' + wholeMoney.format(dfh ? st.fee * expected : 0) + '</span>' + (dfh && canEditFlip() ? '<button type="button" class="row-edit" data-edit="expected"' + (flipEdit ? ' disabled' : '') + '>Edit</button>' : '') + '</span></li>')
+                    + '</ul>')
+                + (!canItems && canEditFlip() ? '<p class="field-help">The draw items and fee are set once it’s Building; ask Andrew to change them.</p>' : '')
+                + '</section>';
+            const row = d => (flipEdit && flipEdit.card === 'draws' && flipEdit.key === d.ID ? '<li class="flip-form-row"></li>'
+                : '<li><span class="k">' + escapeHtml(shortDay(shownDate(d))) + '<small>' + escapeHtml(st.items.filter(x => (d.LINES || {})[x.ID]).map(x => x.NAME + ' ' + wholeMoney.format(d.LINES[x.ID])).join(' · ') || 'No lines') + '</small>' + pastNote(d) + '</span>'
+                    + '<span class="v-wrap"><span class="v">' + wholeMoney.format(st.drawTotal(d)) + '</span>' + editButton('draws', d.ID) + '</span></li>');
+            const drawn = st.draws.reduce((s, d) => s + st.drawTotal(d), 0);
+            document.getElementById('draws-body').innerHTML = top
+                + '<h3 class="money-section-title">Draws</h3>' + flipSections(st.draws, row)
+                + '<ul class="money-list"><li class="is-total"><span class="k">Drawn Or Projected<small>Of the ' + escapeHtml(wholeMoney.format(st.holdback)) + ' construction holdback</small></span><span class="v">' + wholeMoney.format(drawn) + '</span></li></ul>'
+                + (flipEdit && flipEdit.card === 'draws' && flipEdit.key === 'new' ? '<div class="flip-form-row"></div>' : '')
+                + (canEditFlip() && st.items.length ? '<button type="button" class="btn flip-add" data-add' + (flipEdit ? ' disabled' : '') + '>Add Draw</button>' : '');
+            const slot = card.querySelector('.flip-form-row');
+            if (!slot) return;
+            if (editingItems) slot.append(drawItemsForm(st));
+            else if (editingExpected) slot.append(expectedForm());
+            else slot.append(drawForm(st, st.draws.find(d => d.ID === flipEdit.key) || null));
+        }
+        function drawItemsForm(st) {
+            const form = el('div', 'flip-form');
+            let rows = st.items.map(x => ({ ...x }));
+            const draw = () => {
+                form.innerHTML = rows.map((x, i) => '<div class="flip-line"><input type="text" data-name="' + i + '" maxlength="100" placeholder="Roof" value="' + escapeHtml(x.NAME) + '" aria-label="Draw item ' + (i + 1) + '">'
+                    + moneyBox('amt' + i, x.AMOUNT) + '<button type="button" class="row-edit" data-remove="' + i + '" aria-label="Remove draw item ' + (i + 1) + '">Remove</button></div>').join('')
+                    + '<button type="button" class="btn btn-secondary" data-more>Add A Draw Item</button>'
+                    + formField('Draw Fee', moneyBox('fee', text(col(flipPurchase.page, 'FLIP DRAW FEE')) || st.fee)) + formButtons(false);
+                form.querySelectorAll('[data-name]').forEach(i => i.addEventListener('input', () => { rows[i.dataset.name].NAME = i.value; }));
+                rows.forEach((x, i) => form.querySelector('[name="amt' + i + '"]').addEventListener('input', e => { x.AMOUNT = e.target.value; }));
+                form.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => { rows.splice(Number(b.dataset.remove), 1); draw(); }));
+                form.querySelector('[data-more]').addEventListener('click', () => { rows.push({ ID: newId(), NAME: '', AMOUNT: '' }); draw(); });
+                form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
+                form.querySelector('[data-save]').addEventListener('click', () => {
+                    const msg = form.querySelector('.flip-msg');
+                    const kept = rows.filter(x => String(x.NAME).trim() || String(x.AMOUNT).trim());
+                    if (kept.some(x => !String(x.NAME).trim() || moneyIn(x.AMOUNT) === null)) { msg.textContent = 'Each draw item needs a name and an amount.'; return; }
+                    const fee = moneyIn(form.querySelector('[name="fee"]').value);
+                    if (fee === null) { msg.textContent = 'Please enter the draw fee (0 for none).'; return; }
+                    // (a line can't go below what's already been drawn on it)
+                    const drawnOn = id => st.draws.reduce((s, d) => s + num((d.LINES || {})[id]), 0);
+                    const short = kept.find(x => moneyIn(x.AMOUNT) + 0.005 < drawnOn(x.ID)) || st.items.find(x => !kept.some(k => k.ID === x.ID) && drawnOn(x.ID) > 0);
+                    if (short) { msg.textContent = (short.NAME || 'A line') + ' already has draws on it, more than that.'; return; }
+                    saveFlip({ drawItems: kept.map(x => ({ ID: x.ID, NAME: String(x.NAME).trim(), AMOUNT: moneyIn(x.AMOUNT) })), drawFee: fee }, form);
+                });
+            };
+            draw();
+            return form;
+        }
+        function expectedForm() {
+            const form = el('div', 'flip-form');
+            form.innerHTML = formField('Draws Expected', '<input type="text" inputmode="numeric" name="n" value="' + escapeHtml(text(col(flipPurchase.page, 'HM EXPECTED DRAWS'))) + '" placeholder="' + flipList(flipPurchase.page, 'FLIP DRAWS').length + '">')
+                + '<p class="field-help">How many draws to hold the fee back for. Leave it blank to use the draws entered.</p>' + formButtons(false);
+            form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
+            form.querySelector('[data-save]').addEventListener('click', () => {
+                const v = form.querySelector('[name="n"]').value.trim();
+                if (v !== '' && !/^\d{1,2}$/.test(v)) { form.querySelector('.flip-msg').textContent = 'Please enter a whole number (or leave it blank).'; return; }
+                saveFlip({ expectedDraws: v }, form);
+            });
+            return form;
+        }
+        function drawForm(st, d) {
+            const form = el('div', 'flip-form');
+            form.innerHTML = formField('Date', '<input type="date" name="date" value="' + escapeHtml(d ? shownDate(d) : todayIso()) + '">') + formField('Status', '<div data-seg="status"></div>')
+                + '<div class="field"><span class="field-label">Amount Per Line</span>' + st.items.map(x => '<div class="flip-line"><span>' + escapeHtml(x.NAME) + '</span>'
+                    + moneyBox('line-' + x.ID, d && d.LINES && d.LINES[x.ID] ? d.LINES[x.ID] : '') + '<span></span><small data-avail="' + escapeHtml(x.ID) + '"></small></div>').join('') + '</div>'
+                + formButtons(Boolean(d));
+            segInto(form, 'status', ['Completed', 'Projected'], d ? d.STATUS : 'Projected');
+            const dateBox = form.querySelector('[name="date"]');
+            // Available on each line: its amount less the draws on it before this one (by this one's date)
+            const showAvail = () => st.items.forEach(x => {
+                const at = { ID: d ? d.ID : '__new', DATE: dateBox.value || todayIso(), STATUS: 'Completed' };
+                form.querySelector('[data-avail="' + x.ID + '"]').textContent = 'Available: ' + wholeMoney.format(lineAvailable(st, x.ID, at));
+            });
+            dateBox.addEventListener('input', showAvail);
+            showAvail();
+            const others = () => st.draws.filter(y => !d || y.ID !== d.ID).map(y => ({ ...y, DATE: shownDate(y) }));
+            form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
+            const del = form.querySelector('[data-delete]');
+            if (del) del.addEventListener('click', () => { if (confirm('Delete this draw?')) saveFlip({ draws: others() }, form); });
+            form.querySelector('[data-save]').addEventListener('click', () => {
+                const msg = form.querySelector('.flip-msg');
+                const date = dateBox.value;
+                const status = form.querySelector('[data-seg="status"]').dataset.value;
+                if (!dateOfIso(date)) { msg.textContent = 'Please pick the date.'; return; }
+                if (status === 'Completed' ? date > todayIso() : date < todayIso()) { msg.textContent = status === 'Completed' ? 'A completed draw is dated today or earlier.' : 'A projected draw is dated today or later.'; return; }
+                const lines = {};
+                for (const x of st.items) {
+                    const raw = form.querySelector('[name="line-' + x.ID + '"]').value;
+                    if (raw.trim() === '') continue;
+                    const a = moneyIn(raw);
+                    if (a === null) { msg.textContent = 'Please check the amount for ' + x.NAME + '.'; return; }
+                    if (a > 0) lines[x.ID] = a;
+                }
+                if (!Object.keys(lines).length) { msg.textContent = 'Please enter an amount on at least one line.'; return; }
+                const item = { ID: d ? d.ID : newId(), DATE: date, STATUS: status, LINES: lines };
+                const all = others().concat([item]);
+                // Each line's draws, in date order, stay within the line; all of them within the construction holdback
+                const over = st.items.find(x => all.reduce((s, y) => s + num((y.LINES || {})[x.ID]), 0) > num(x.AMOUNT) + 0.005);
+                if (over) { msg.textContent = 'That’s more than ' + over.NAME + ' has (' + wholeMoney.format(num(over.AMOUNT)) + ' in all).'; return; }
+                const total = all.reduce((s, y) => s + st.drawTotal(y), 0);
+                if (total > st.holdback + 0.005) { msg.textContent = 'The draws would come to ' + wholeMoney.format(total) + ', more than the ' + wholeMoney.format(st.holdback) + ' construction holdback.'; return; }
+                saveFlip({ draws: all }, form);
+            });
+            return form;
+        }
+
+        // Financing: the loan's schedule (hard-money.js financingSchedule) from the purchase closing to the sale closing.
+        // null while the loan is TBD or there's no closing date for either.
+        function flipSchedule() {
+            if (!flipPurchase || !flipPurchase.result.hm || flipPurchase.result.tbd || !flipSale || !flipSale.closing || !flipPurchase.result.closing) return null;
+            const { result, page } = flipPurchase;
+            const sized = result.hm.sized;
+            const st = flipDrawsState();
+            const set = {};
+            flipList(page, 'FLIP PAYMENTS').forEach(p => { set[p.DATE] = num(p.AMOUNT); });
+            return financingSchedule(result.hm.terms, { amount: sized.loan, holdback: sized.holdback, reserve: sized.reserve, drawFeeHoldback: sized.drawFeeHoldback },
+                result.closing, flipSale.closing, st.draws.map(d => ({ date: dateOfIso(shownDate(d)), amount: st.drawTotal(d), fee: st.fee })), set);
+        }
+        function renderFinancing() {
+            const body = document.getElementById('fin-body');
+            const sched = flipSchedule();
+            if (!sched) {
+                body.innerHTML = '<p class="flip-empty">The interest schedule shows once the loan amount is known (it needs the draw items and the sale price) and both closings have dates.</p>';
+                return;
+            }
+            const { result } = flipPurchase;
+            const t = result.hm.terms, sized = result.hm.sized;
+            const saved = flipList(flipPurchase.page, 'FLIP PAYMENTS');
+            const savedOf = key => saved.find(p => p.DATE === key);
+            const today = todayIso();
+            const hasReserve = sized.reserve > 0;
+            const payments = sched.payments.map(p => {
+                const s = savedOf(p.key);
+                // Completed: saved as completed, or (with a reserve) due already and paid in full by the reserve
+                const status = (s && s.STATUS === 'Completed') || (hasReserve && p.key <= today && p.flippers < 0.005) ? 'Completed' : 'Projected';
+                return { ...p, ID: p.key, DATE: p.key, STATUS: status, overwritten: Boolean(s), auto: !s && status === 'Completed' };
+            });
+            const monthBefore = d => new Date(d.getFullYear(), d.getMonth() - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+            const row = p => (flipEdit && flipEdit.card === 'fin' && flipEdit.key === p.key ? '<li class="flip-form-row"></li>'
+                : '<li><span class="k">' + escapeHtml(shortDay(p.key)) + '<small>' + escapeHtml('Interest for ' + monthBefore(p.date)
+                    + (p.reserve > 0 && p.flippers > 0.004 ? ' · the reserve pays ' + wholeMoney.format(p.reserve) + ', the flippers ' + wholeMoney.format(p.flippers)
+                        : p.reserve > 0 ? ' · paid from the interest reserve' : '') + (p.overwritten ? ' · amount set by hand' : '')) + '</small>'
+                    + (p.STATUS === 'Projected' && p.key < today ? '<small class="is-past">Due ' + escapeHtml(shortDay(p.key)) + ': mark it completed once it’s paid</small>' : '') + '</span>'
+                    + '<span class="v-wrap"><span class="v is-debit">' + signedMoney(-p.amount) + '</span>' + editButton('fin', p.key) + '</span></li>');
+            const sale = flipSale.closing;
+            body.innerHTML = '<ul class="money-list flip-summary">'
+                + '<li><span class="k">Loan Amount<small>' + escapeHtml(ratePct(t.rate) + (t.dutch ? ', Dutch: interest on the full loan' : ', non-Dutch: interest on what’s been released') + ', day by day at ' + (t.dailyBasis || 360) + ' days a year') + '</small></span><span class="v">' + wholeMoney.format(sized.loan) + '</span></li>'
+                + '<li><span class="k">Interest Reserve<small>Held back at closing; pays the payments until it runs out</small></span><span class="v">' + wholeMoney.format(sized.reserve) + '</span></li>'
+                + '<li><span class="k">Payoff<small>' + escapeHtml('At the sale, ' + fmtDate(sale) + ': the loan plus ' + sched.payoff.interestDays + ' days of interest, less what’s still held back') + '</small></span><span class="v">' + wholeMoney.format(sched.payoff.total) + '</span></li></ul>'
+                + (payments.length ? flipSections(payments, row) : '<p class="flip-empty">No interest payments: the sale closes before the first one is due.</p>');
+            const slot = body.querySelector('.flip-form-row');
+            if (slot) slot.append(paymentForm(payments.find(p => p.key === flipEdit.key), saved));
+        }
+        function paymentForm(p, saved) {
+            const form = el('div', 'flip-form');
+            const due = p.key <= todayIso();
+            form.innerHTML = formField('Amount', moneyBox('amount', p.amount))
+                + (due ? formField('Status', '<div data-seg="status"></div>') : '<p class="field-help">It can be marked completed once it’s due.</p>')
+                + '<div class="form-row"><p class="flip-msg" role="alert"></p>' + (p.overwritten ? '<button type="button" class="btn btn-secondary" data-reset>Use The Calculated Amount</button>' : '')
+                + '<button type="button" class="btn btn-secondary" data-cancel>Cancel</button><button type="button" class="btn" data-save>Save</button></div>';
+            if (due) segInto(form, 'status', ['Completed', 'Projected'], p.STATUS);
+            const others = () => saved.filter(x => x.DATE !== p.key);
+            form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
+            const reset = form.querySelector('[data-reset]');
+            if (reset) reset.addEventListener('click', () => saveFlip({ payments: others() }, form));
+            form.querySelector('[data-save]').addEventListener('click', () => {
+                const amount = moneyIn(form.querySelector('[name="amount"]').value);
+                if (amount === null) { form.querySelector('.flip-msg').textContent = 'Please enter the amount.'; return; }
+                const status = due ? form.querySelector('[data-seg="status"]').dataset.value : 'Projected';
+                saveFlip({ payments: others().concat([{ DATE: p.key, AMOUNT: amount, STATUS: status }]) }, form);
+            });
+            return form;
+        }
+        // Edit and Add buttons (one row at a time)
+        ['tx', 'draws', 'fin'].forEach(name => {
+            const card = document.getElementById(name + '-card');
+            card.addEventListener('click', e => {
+                const edit = e.target.closest('[data-edit]');
+                const add = e.target.closest('[data-add]');
+                if ((!edit && !add) || flipEdit) return;
+                flipEdit = { card: name, key: edit ? edit.dataset.edit : 'new' };
+                update();
+                const box = card.querySelector('.flip-form input');
+                if (box) box.focus({ preventScroll: true });
+            });
+        });
         function renderFlipSale() {
             document.getElementById('sale-card').hidden = false;
             const page = saleView({ ...data.page, ...(saleMode ? toSaleFields(draft) : {}) });
             const buyer = buyerSide(page);
             const result = calculateSellerNet(page, buyer);
             result.buyer = buyer;
-            if (page['LOAN TYPE'] !== 'No Loan') result.tbd = { lines: new Set(FLIP_PAYOFF_TBD.map(l => 'Payoffs|' + l)), cash: false, payoffs: true, notes: { 'Principal Balance': FLIP_PAYOFF_NOTE } };
+            flipSale = result;
+            // The payoff: from the hard money loan's schedule (TBD until the loan is known; another kind of loan: TBD)
+            const sched = page['LOAN TYPE'] === 'Hard Money' ? flipSchedule() : null;
+            if (sched) {
+                const p = sched.payoff;
+                const set = { 'Principal Balance': [-p.principal, result.closing ? 'The loan amount, paid off ' + fmtDate(result.closing) : ''],
+                    'Remaining Interest': [-p.interest, p.interestDays ? p.interestDays + (p.interestDays === 1 ? ' day' : ' days') + ' of interest in the closing month' : ''],
+                    'Construction Holdback': [p.holdbackLeft, 'Not yet drawn, credited back'], 'Interest Reserve': [p.reserveLeft, 'Left in the reserve, credited back'],
+                    'Draw Fee Holdback': [p.drawFeeHoldbackLeft, 'Left in the draw fee holdback, credited back'] };
+                result.lines.forEach(l => { if (l.section === 'Payoffs' && set[l.label]) { l.amount = round2(set[l.label][0]); l.note = set[l.label][1]; } });
+                result.payoffs = round2(result.lines.filter(l => l.payoff).reduce((t, l) => t + l.amount, 0));
+                result.net = round2(result.lines.reduce((t, l) => t + l.amount, 0));
+            } else if (page['LOAN TYPE'] !== 'No Loan') result.tbd = { lines: new Set(FLIP_PAYOFF_TBD.map(l => 'Payoffs|' + l)), cash: false, payoffs: true, notes: { 'Principal Balance': FLIP_PAYOFF_NOTE } };
             // While anything the sale needs is missing, the numbers wait (admins see what's missing)
             const missing = sellerNetMissing(page).agent;
             const waiting = missing.length > 0;
@@ -3817,8 +4204,11 @@
                 ...(sources ? { 'HM REHAB BUDGET': sources.rehab ?? '', 'HM AFTER REPAIR VALUE': sources.arv ?? '' } : {}) };
             const vaUse = purchaserVaUse();
             const opts = { vaUse, dpaBuyers: dpaBuyers() };
-            let result = calculate(page, product, data.interestRate || {}, String(credit.score), null, opts);
-            if (sources && result.hm) result.tbd = flipTbd(page, product, credit, opts, sources);
+            // (Flip: the Draws card's draw fee and the draws it holds the fees back for)
+            const flipProduct = isFlip() ? { ...product, 'DRAW FEE': String(flipDrawFee(page, product)) } : product;
+            if (isFlip()) page['HM EXPECTED DRAWS'] = String(flipExpectedDraws(page));
+            let result = calculate(page, flipProduct, data.interestRate || {}, String(credit.score), null, opts);
+            if (sources && result.hm) result.tbd = flipTbd(page, flipProduct, credit, opts, sources);
             if (sources) result.flipArv = sources.arv;
             // Quoted rates (and quoted mortgage insurance): the DTI markup depends on the payment, which depends on the rate,
             // so work it out again with the buyer's DTI until the payment settles. Each round changes it less: a few rounds
@@ -3844,7 +4234,7 @@
             renderProperty(page, result);
             if (isFlip()) renderFlipHouse(page);
             renderEscrow(result);
-            if (isFlip()) renderFlipSale();
+            if (isFlip()) { flipPurchase = { result, page }; renderFlipSale(); renderFlipCards(); }
             if (!isFlip()) renderPayment(result, product);
             if (data.isAdmin) renderBuyerMath(result, product);
             if (isFlip()) setupPhotosCard();
@@ -3853,10 +4243,10 @@
         // --- Flip: the purchase's hard money loan ---
         // Its rehab and After Repair Value come only from their real sources: the Draws card's original draw items and the
         // Selling Escrow Breakdown's sale price ({ rehab, arv }, null while missing).
-        // shortcut: the rehab is null until the Draws card is built (step 5), so the loan is TBD until then
         function flipSources(page) {
             const arv = num(col(page, 'SALE PURCHASE PRICE'));
-            return { rehab: null, arv: arv > 0 ? arv : null };
+            const rehab = flipList(page, 'FLIP DRAW ITEMS').reduce((t, x) => t + num(x.AMOUNT), 0);
+            return { rehab: rehab > 0 ? rehab : null, arv: arv > 0 ? arv : null };
         }
         // While either is missing, every amount that depends on them or on the loan is TBD: found by working the purchase
         // out with two different stand-ins and seeing which lines move. → { lines: Set of "section|label", cash } or null

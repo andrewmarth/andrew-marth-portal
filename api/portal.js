@@ -115,6 +115,9 @@ const PAGE_SETTING_FIELDS = {
   'BUYER ENTITY TYPE': BUYER_ENTITY_TYPES, 'BUYER ENTITY NAME': 'text',
   // Flip: the purchase's loan product (a Buyer Breakdown's is picked in the link instead)
   'RETAIL LOAN PRODUCT NAME': 'text', 'RETAIL LOAN PRODUCT ID': 'text',
+  // Flip: the Draws card's original draw items (JSON [{ ID, NAME, AMOUNT }]) and the lender's fee per draw (blank: the loan
+  // product's). Saved from the Draws card (saveFlip_); part of the purchase.
+  'FLIP DRAW ITEMS': 'drawItems', 'FLIP DRAW FEE': 'money',
   'HOA TRANSFER FEE': 'money', 'WHO PAYS TRANSFER FEE': 'payer', 'HOA CAP FEE': 'money', 'WHO PAYS CAP FEE': 'payer',
   'HOA DISCLOSURE FEE': 'money', 'HOA OTHER FEE': 'money', 'WHO PAYS OTHER FEE': 'payer',
   // HOA Other Fees: Yes / No, then each fee's name, amount and who pays it (replacing the single HOA OTHER FEE above,
@@ -215,6 +218,21 @@ export function cleanSetting_(kind, value) {
   }
   // A page's fee lines (HOA other fees, the seller's other fees, other loan payoff fees): JSON [{ NAME, AMOUNT, PAYER,
   // STATUS }] (up to 30, each named, $0 to $100,000,000, paid by the Buyer, the Seller or blank, Estimated, Final or blank)
+  // Flip: the original draw items, [{ ID, NAME, AMOUNT }] (up to 50, each named, $0 to $100,000,000)
+  if (kind === 'drawItems') {
+    let list;
+    try { list = JSON.parse(raw); } catch (e) { return null; }
+    if (!Array.isArray(list) || list.length > 50) return null;
+    const out = [];
+    for (const f of list) {
+      const id = cleanSetting_('id', f && f.ID);
+      const name = cleanText_(f && f.NAME, 100);
+      const amount = Number(f && f.AMOUNT);
+      if (!id || !name || !isFinite(amount) || amount < 0 || amount > 100000000 || out.some(x => x.ID === id)) return null;
+      out.push({ ID: id, NAME: name, AMOUNT: Math.round(amount * 100) / 100 });
+    }
+    return JSON.stringify(out);
+  }
   if (kind === 'feeLines') {
     let list;
     try { list = JSON.parse(raw); } catch (e) { return null; }
@@ -692,6 +710,8 @@ export async function handle(body, query) {
     if (body.action === 'trashPage') return await trashPage_(account, body);
     if (body.action === 'restorePage') return await restorePage_(account, body);
     if (body.action === 'saveClientInput') return await saveClientInput_(id, account, body);
+    // pages.html, Flip pages: the Transactions, Draws and Financing cards (the flippers, collaborators and admins)
+    if (body.action === 'saveFlip') return await saveFlip_(id, account, body);
 
     // Settings page: a client's own details (professions / groups, VA loan used, last owned a home, homebuyer education,
     // LLCs) and credit score
@@ -1171,6 +1191,130 @@ async function saveClientInput_(id, account, body) {
     const siblings = await otherVersions_(found);
     await update('pages', found.docId, fields);
     if (siblings.length) await shareGlobalSettings_(siblings, fields, null);
+  }
+  return { ok: true, page: (await findPage_(body.pageId)).row };
+}
+
+// --- Flip: Transactions, Draws and Financing ---
+// Each is a list on the page (JSON). Completed ones are shared by every version (the version saving has the whole shared
+// list); projected ones are each version's own, and one completed on any version leaves the others' projections.
+//   FLIP TRANSACTIONS [{ ID, DESCRIPTION, DATE (YYYY-MM-DD), AMOUNT, CATEGORY, STATUS }]
+//   FLIP DRAWS        [{ ID, DATE, STATUS, LINES: { draw item ID: amount } }]
+//   FLIP PAYMENTS     [{ DATE (a payment's 1st), AMOUNT, STATUS }]: completed payments, and projected ones whose amount was overwritten
+// Completed must be dated today or earlier, projected today or later (Arizona time).
+// The original draw items and draw fee (FLIP DRAW ITEMS, FLIP DRAW FEE) and the draws expected (HM EXPECTED DRAWS) are the
+// purchase's: each version's own before Building, shared from Building on. Flippers and collaborators can change the draw
+// items and fee only while Searching or Under Contract For Purchase; admins any time.
+const FLIP_CATEGORIES = ['Buying Cost', 'Rehab Cost', 'Selling Cost'];
+const FLIP_STATUSES = ['Completed', 'Projected'];
+const FLIP_LISTS = { transactions: 'FLIP TRANSACTIONS', draws: 'FLIP DRAWS', payments: 'FLIP PAYMENTS' };
+const flipList_ = (page, column) => { try { const x = JSON.parse(String(page[column] || '').trim() || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } };
+const flipItemKey_ = (column, item) => (column === 'FLIP PAYMENTS' ? item.DATE : item.ID);
+
+async function saveFlip_(id, account, body) {
+  const found = await findPage_(body.pageId);
+  if (!found || !canSeePage_(found.row, id, account) || isTrashed_(found.row)) return { ok: false, error: 'page_not_found' };
+  if (pageTypeOf_(found.row) !== 'flip') return { ok: false, error: 'not_allowed' };
+  // (the lender can only look)
+  const page = found.row;
+  const isAdmin = isAdmin_(account);
+  const onPage = PAGE_PEOPLE_COLUMNS.some(c => phoneToId_(page[c]) === id) || moreCollaborators_(page).includes(id);
+  if (!isAdmin && !onPage) return { ok: false, error: 'not_allowed' };
+  const today = phoenixToday_();
+  const day = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !isNaN(new Date(v + 'T12:00:00')) ? String(v) : null);
+  const money = v => { const n = Number(v); return isFinite(n) && n >= 0 && n <= 100000000 ? Math.round(n * 100) / 100 : null; };
+  const status = v => FLIP_STATUSES.find(x => x === v) || null;
+  const datedOk = (st, date) => (st === 'Completed' ? date <= today : date >= today);
+  const fields = {};
+
+  // The purchase's: the original draw items and fee, and the draws expected
+  const status_ = String(page['LISTING STATUS'] || '').trim();
+  const beforePurchase = FLIP_BEFORE_PURCHASE.includes(status_);
+  if ('drawItems' in body || 'drawFee' in body) {
+    if (!isAdmin && !beforePurchase) return { ok: false, error: 'draw_items_locked' };
+    if ('drawItems' in body) {
+      const v = cleanSetting_('drawItems', JSON.stringify(body.drawItems || []));
+      if (v === null) return { ok: false, error: 'invalid_draw_items' };
+      fields['FLIP DRAW ITEMS'] = v === '[]' ? '' : v;
+    }
+    if ('drawFee' in body) {
+      const v = cleanSetting_('money', body.drawFee);
+      if (v === null) return { ok: false, error: 'invalid_draw_fee' };
+      fields['FLIP DRAW FEE'] = v;
+    }
+  }
+  if ('expectedDraws' in body) {
+    const v = cleanSetting_('int', body.expectedDraws);
+    if (v === null || (v !== '' && v > 100)) return { ok: false, error: 'invalid_expected_draws' };
+    fields['HM EXPECTED DRAWS'] = v;
+  }
+
+  // The lists
+  const lists = {};
+  if ('transactions' in body) {
+    const out = [];
+    for (const t of Array.isArray(body.transactions) ? body.transactions : [null]) {
+      const item = { ID: cleanSetting_('id', t && t.ID), DESCRIPTION: cleanText_(t && t.DESCRIPTION, 120), DATE: day(t && t.DATE),
+        AMOUNT: money(t && t.AMOUNT), CATEGORY: FLIP_CATEGORIES.find(c => c === (t && t.CATEGORY)) || null, STATUS: status(t && t.STATUS) };
+      if (Object.values(item).some(v => v === null || v === '') || out.some(x => x.ID === item.ID)) return { ok: false, error: 'invalid_transaction' };
+      if (!datedOk(item.STATUS, item.DATE)) return { ok: false, error: 'bad_date', id: item.ID };
+      out.push(item);
+    }
+    if (out.length > 300) return { ok: false, error: 'too_many' };
+    lists['FLIP TRANSACTIONS'] = out;
+  }
+  if ('draws' in body) {
+    const items = flipList_({ x: 'drawItems' in body ? fields['FLIP DRAW ITEMS'] : page['FLIP DRAW ITEMS'] }, 'x');
+    const out = [];
+    for (const d of Array.isArray(body.draws) ? body.draws : [null]) {
+      const item = { ID: cleanSetting_('id', d && d.ID), DATE: day(d && d.DATE), STATUS: status(d && d.STATUS), LINES: {} };
+      if (!item.ID || !item.DATE || !item.STATUS || out.some(x => x.ID === item.ID)) return { ok: false, error: 'invalid_draw' };
+      for (const [line, amount] of Object.entries((d && d.LINES) || {})) {
+        const a = money(amount);
+        if (a === null || !items.some(x => x.ID === line)) return { ok: false, error: 'invalid_draw' };
+        if (a > 0) item.LINES[line] = a;
+      }
+      if (!datedOk(item.STATUS, item.DATE)) return { ok: false, error: 'bad_date', id: item.ID };
+      out.push(item);
+    }
+    if (out.length > 100) return { ok: false, error: 'too_many' };
+    // Each line's draws, in date order, can't add up to more than the line's original amount
+    // shortcut: the cap at the construction holdback (a share of the items when Max Rehab % is under 100%) is the page's check
+    const byLine = {};
+    out.slice().sort((a, b) => a.DATE.localeCompare(b.DATE)).forEach(x => Object.entries(x.LINES).forEach(([l, a]) => { byLine[l] = (byLine[l] || 0) + a; }));
+    if (items.some(x => (byLine[x.ID] || 0) > x.AMOUNT + 0.005)) return { ok: false, error: 'over_draw_line' };
+    lists['FLIP DRAWS'] = out;
+  }
+  if ('payments' in body) {
+    const out = [];
+    for (const p of Array.isArray(body.payments) ? body.payments : [null]) {
+      const item = { DATE: day(p && p.DATE), AMOUNT: money(p && p.AMOUNT), STATUS: status(p && p.STATUS) };
+      if (Object.values(item).some(v => v === null) || !item.DATE.endsWith('-01') || out.some(x => x.DATE === item.DATE)) return { ok: false, error: 'invalid_payment' };
+      // (a payment's date is set by the schedule; only a completed one must be due already)
+      if (item.STATUS === 'Completed' && item.DATE > today) return { ok: false, error: 'bad_date', id: item.DATE };
+      out.push(item);
+    }
+    if (out.length > 120) return { ok: false, error: 'too_many' };
+    lists['FLIP PAYMENTS'] = out;
+  }
+  Object.entries(lists).forEach(([c, list]) => { fields[c] = list.length ? JSON.stringify(list) : ''; });
+  if (!Object.keys(fields).length) return { ok: false, error: 'nothing_to_save' };
+
+  // Every other version: the completed lists (and, from Building on, the purchase's) are theirs too
+  const siblings = await otherVersions_(found);
+  await update('pages', found.docId, fields);
+  const purchaseKeys = ['FLIP DRAW ITEMS', 'FLIP DRAW FEE', 'HM EXPECTED DRAWS'].filter(c => c in fields);
+  for (const p of siblings) {
+    const own = {};
+    Object.entries(lists).forEach(([c, list]) => {
+      const done = list.filter(x => x.STATUS === 'Completed');
+      const doneKeys = new Set(done.map(x => flipItemKey_(c, x)));
+      const mine = flipList_(p, c).filter(x => x && x.STATUS !== 'Completed' && !doneKeys.has(flipItemKey_(c, x)));
+      const next = done.concat(mine);
+      own[c] = next.length ? JSON.stringify(next) : '';
+    });
+    if (!beforePurchase) purchaseKeys.forEach(c => { own[c] = fields[c]; });
+    if (Object.keys(own).length) await update('pages', p._id, own);
   }
   return { ok: true, page: (await findPage_(body.pageId)).row };
 }

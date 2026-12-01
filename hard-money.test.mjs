@@ -1,7 +1,7 @@
 // Checks for /hard-money.js. Run: node --test hard-money.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hardMoneyTerms, sizeHardMoney, roundLoan, stubDays, monthlyInterest, flipExperience, experienceCount, borrowerChecks, isHardMoney } from './hard-money.js';
+import { hardMoneyTerms, sizeHardMoney, roundLoan, stubDays, monthlyInterest, flipExperience, experienceCount, borrowerChecks, isHardMoney, financingSchedule } from './hard-money.js';
 
 // Genesis Capital's product, as saved
 const genesis = {
@@ -116,4 +116,42 @@ test('borrower minimums', () => {
     const pctTerms = { ...terms, liquidityType: '% Of Cash To Close', minLiquidityPct: 1 };
     assert.deepEqual(keys(borrowerChecks(pctTerms, { score: 800, experience: 0, liquidity: 148711, cashToClose: 148711 })), []);
     assert.deepEqual(keys(borrowerChecks(pctTerms, { score: 800, experience: 0, liquidity: 100000, cashToClose: 148711 })), ['liquidity']);
+});
+
+test('financing: Dutch, payments on the 1st for the month before, the rest in the payoff', () => {
+    const t = { rate: 0.12, dutch: true, dailyBasis: 360 };
+    const s = financingSchedule(t, { amount: 100000, holdback: 0, reserve: 0, drawFeeHoldback: 0 }, new Date(2027, 0, 15), new Date(2027, 3, 10));
+    // February (28 days) is paid March 1, March (31) April 1; April 1-10 is in the payoff
+    assert.deepEqual(s.payments.map(p => [p.key, p.amount]), [['2027-03-01', 933.33], ['2027-04-01', 1033.33]]);
+    assert.equal(s.payoff.interestDays, 10);
+    assert.equal(s.payoff.interest, 333.33);
+    assert.equal(s.payoff.total, 100333.33);
+    // Closing on the 1st: that day's payment, and one day in the payoff
+    const first = financingSchedule(t, { amount: 100000 }, new Date(2027, 0, 15), new Date(2027, 3, 1));
+    assert.deepEqual(first.payments.map(p => p.key), ['2027-03-01', '2027-04-01']);
+    assert.equal(first.payoff.interestDays, 1);
+});
+
+test('financing: non-Dutch day by day, draws, the reserve split, draw fees, overwrites', () => {
+    const t = { rate: 0.12, dutch: false, dailyBasis: 360 };
+    const loan = { amount: 100000, holdback: 40000, reserve: 1000, drawFeeHoldback: 500 };
+    const draws = [{ date: new Date(2027, 1, 15), amount: 20000, fee: 500 }, { date: new Date(2027, 2, 10), amount: 10000, fee: 500 }];
+    const s = financingSchedule(t, loan, new Date(2027, 0, 20), new Date(2027, 4, 20), draws);
+    const daily = 0.12 / 360;
+    // February: the 1st-14th on 100,000 - 40,000 - 1,000 - 500; from the 15th the draw is out and its fee came from the holdback
+    const feb = Math.round((14 * 58500 + 14 * 79000) * daily * 100) / 100;
+    assert.equal(s.payments[0].amount, feb);
+    // The reserve pays March 1 in full; April 1 only partly (split: the flippers pay the rest)
+    assert.equal(s.payments[0].reserve, feb);
+    assert.equal(s.payments[1].reserve, Math.round((1000 - feb) * 100) / 100);
+    assert.ok(s.payments[1].flippers > 0);
+    assert.equal(s.payoff.reserveLeft, 0);
+    // The second draw's fee: the holdback ran out, so the flippers pay it
+    assert.deepEqual(s.fees.map(f => [f.holdback, f.flippers]), [[500, 0], [0, 500]]);
+    assert.equal(s.payoff.holdbackLeft, 10000);
+    assert.equal(s.payoff.total, Math.round((100000 + s.payoff.interest - 10000) * 100) / 100);
+    // An overwritten payment: the reserve follows
+    const o = financingSchedule(t, loan, new Date(2027, 0, 20), new Date(2027, 4, 20), draws, { '2027-03-01': 100 });
+    assert.equal(o.payments[0].amount, 100);
+    assert.equal(o.payments[1].reserve, Math.min(900, o.payments[1].amount));
 });
