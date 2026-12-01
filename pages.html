@@ -2296,7 +2296,7 @@
                 { section: 'Loan', label: 'Loan Amount', amount: loan, warnings: loanWarnings,
                     how: hm ? (text(col(page, 'HM LOAN AMOUNT')) === '' ? 'The largest loan this product’s limits allow' : 'Entered on this page (the limits allow up to ' + $(hmSized.maxLoan) + ')')
                         + ': LTC ' + percent(hmSized.ltc) + ' (max ' + percent(hmTerms.maxLtc) + '), LTAIV ' + percent(hmSized.ltaiv) + ' (max ' + percent(hmTerms.maxLtaiv) + '), LTARV '
-                        + percent(hmSized.ltarv) + ' (max ' + percent(hmTerms.maxLtarv) + ')' + (hmTerms.rounding !== 'No Rounding' && hmTerms.roundTo ? '; ' + hmTerms.rounding.toLowerCase() + ' to the nearest ' + $(hmTerms.roundTo) : '')
+                        + (num(col(page, 'HM AFTER REPAIR VALUE')) > 0 ? percent(hmSized.ltarv) + ' (max ' + percent(hmTerms.maxLtarv) + ')' : 'not checked yet (no after repair value)') + (hmTerms.rounding !== 'No Rounding' && hmTerms.roundTo ? '; ' + hmTerms.rounding.toLowerCase() + ' to the nearest ' + $(hmTerms.roundTo) : '')
                         + '. The limits count ' + hmSized.reserveMonths + ' months of the interest reserve'
                     : $(price) + ' × ' + percent(ltv) + ' loan-to-value = ' + $(baseLoan) + (enteredLtv > maxLtv ? ' (' + percent(enteredLtv) + ' entered, but this loan allows ' + percent(maxLtv) + ')' : '')
                         + (miFinanced && prepaidMI ? ', + ' + $(prepaidMI) + ' ' + upfrontName + ' financed into the loan' : '') },
@@ -3839,12 +3839,15 @@
             lines.push('<li><strong>Liquidity</strong>: ' + wholeMoney.format(liquidity) + mark(liq.ok) + ' (min ' + wholeMoney.format(Math.ceil(liq.need))
                 + (t.liquidityType === '% Of Cash To Close' ? ', ' + percent(t.minLiquidityPct) + ' of the cash to close' : '') + ')</li>');
             const limit = (label, have, max) => (max ? '<li><strong>' + label + '</strong>: ' + percent(have) + mark(have <= max + 1e-9) + ' (max ' + percent(max) + ')</li>' : '');
-            lines.push(limit('LTC', s.ltc, t.maxLtc), limit('LTAIV', s.ltaiv, t.maxLtaiv), limit('LTARV', s.ltarv, t.maxLtarv));
+            // (LTARV can't be checked until there's an after repair value: TBD, not a pass)
+            const noArv = !(num(col(data.page, 'HM AFTER REPAIR VALUE')) > 0);
+            lines.push(limit('LTC', s.ltc, t.maxLtc), limit('LTAIV', s.ltaiv, t.maxLtaiv),
+                t.maxLtarv && noArv ? '<li><strong>LTARV</strong>: TBD (needs the after repair value; max ' + percent(t.maxLtarv) + ')</li>' : limit('LTARV', s.ltarv, t.maxLtarv));
             if (s.over.includes('maxLoan')) lines.push('<li><strong>Loan Amount</strong>: over the ' + wholeMoney.format(t.maxLoan) + ' maximum ✗</li>');
             if (s.over.includes('minLoan')) lines.push('<li><strong>Loan Amount</strong>: under the ' + wholeMoney.format(t.minLoan) + ' minimum ✗</li>');
             const failed = checks.some(c => !c.ok && !(c.key === 'score' && !result.hasScore)) || s.over.length > 0;
             const status = failed ? '<span class="status-pill is-fail">Not Approved</span>'
-                : !result.hasScore && t.minScore > 300 ? '<span class="status-pill is-pending">TBD</span>'
+                : (!result.hasScore && t.minScore > 300) || (t.maxLtarv && noArv) ? '<span class="status-pill is-pending">TBD</span>'
                 : '<span class="status-pill is-pass">Approved</span>';
             return '<div class="pay-grand approval-box">'
                 + '<div class="approval-head"><span class="label">Estimated Approval</span>' + status + '</div>'
