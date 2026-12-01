@@ -167,10 +167,19 @@ const PAGE_SETTING_FIELDS = {
   // Seller Net: Commission Credit To Client, credited back to the seller out of the listing agent's split: a percent of
   // that split (%: 1 credits all of it) or a dollar amount ($)
   'COMMISSION CREDIT TYPE': ['%', '$'], 'COMMISSION CREDIT %': 'rate', 'COMMISSION CREDIT $': 'money',
-  'LISTING STATUS': ['Nurturing', 'Prelisting', 'Listed', 'Under Contract', 'Closed'],
+  'LISTING STATUS': [...new Set(['Nurturing', 'Searching', 'Under Contract For Purchase', 'Building', 'Prelisting', 'Listed', 'Under Contract', 'Closed'])],
   // Seller Net: who is selling (each seller's signer title comes from their own profile)
   'SELLER TYPE': ['Individual(s)', 'LLC', 'Trust'], 'LLC NAME': 'text', 'TRUST NAME': 'text',
 };
+
+// Each page type's own LISTING STATUS list (a Flip page: looking to buy, buying, rehabbing, then selling)
+const LISTING_STATUS_LISTS = {
+  'seller net': ['Nurturing', 'Prelisting', 'Listed', 'Under Contract', 'Closed'],
+  'flip': ['Searching', 'Under Contract For Purchase', 'Building', 'Prelisting', 'Listed', 'Under Contract', 'Closed'],
+};
+const pageTypeOf_ = p => String(p['PAGE TYPE'] || '').trim().toLowerCase();
+// Seller Net and Flip pages have versions that share Global Settings (versionKey_), and a listing (Listing Settings)
+const hasListing_ = p => pageTypeOf_(p) in LISTING_STATUS_LISTS;
 
 // Checks one submitted setting. Returns the value to write, or null if it isn't allowed. Blank is always allowed.
 export function cleanSetting_(kind, value) {
@@ -635,7 +644,7 @@ export async function handle(body, query) {
     if (body.action === 'roadhouseAssignments') return await roadhouseAssignments(id);
     if (body.action === 'completeRoadhouseAssignment') return await completeRoadhouseAssignment(id, body);
     if (body.action === 'undoRoadhouseAssignment') return await undoRoadhouseAssignment(id, body);
-    // flip-portal.html: wholesale properties with map positions (admins and FLIPPER BUYER accounts)
+    // flip-portal.html: wholesale properties with map positions (admins and FLIPPER accounts)
     if (body.action === 'wholesaleProperties') return await wholesaleProperties_(account);
     if (body.action === 'wholesalePhotos') return await wholesalePhotos_(account, body);
     if (body.action === 'wholesalePhoto') return await wholesalePhoto_(account, body);
@@ -769,7 +778,7 @@ async function addRoadhouseUser_(account, body) {
   const { values, error } = roadhouseUserValues_(body);
   if (error) return { ok: false, error };
   if (await findAccount_(id)) return { ok: false, error: 'exists' };
-  const roleOff = ['BUYER', 'SELLER', 'PREFLIPPER', 'FLIPPER BUYER', 'FLIPPER SELLER', 'LANDLORD', 'LENDER', 'WHOLESALER', 'ADMIN', 'CUM', 'ROADHOUSE ADMIN'];
+  const roleOff = ['BUYER', 'SELLER', 'PREFLIPPER', 'FLIPPER', 'LANDLORD', 'LENDER', 'WHOLESALER', 'ADMIN', 'CUM', 'ROADHOUSE ADMIN'];
   try {
     // (the document ID is the phone number, so a double tap can't add two accounts)
     await add('accounts', { 'ACCOUNT ID': id, ...values, ...Object.fromEntries(roleOff.map(r => [r, false])), 'ROADHOUSE': true }, id);
@@ -878,7 +887,7 @@ function canSeePage_(page, id, account) {
   return isAdmin_(account) || isOnPage_(page, id);
 }
 
-// Roles are TRUE/FALSE columns in ACCOUNT LIST (BUYER, SELLER, LANDLORD, FLIPPER BUYER, FLIPPER SELLER, ADMIN, LENDER).
+// Roles are TRUE/FALSE columns in ACCOUNT LIST (BUYER, SELLER, LANDLORD, FLIPPER, ADMIN, LENDER).
 // Someone can have several at once.
 function hasRole_(account, role) {
   return String(account[role] || '').trim().toUpperCase() === 'TRUE';
@@ -951,6 +960,10 @@ async function updatePageAccess_(id, account, body) {
     fields[column] = value;
   }
   if (Object.prototype.hasOwnProperty.call(fields, 'HOA DISCLOSURE FEE')) fields['WHO PAYS DISCLOSURE FEE'] = 'Seller';
+  // (a Flip page is bought with an LLC or as individuals, never a trust)
+  if (pageTypeOf_(found.row) === 'flip' && fields['BUYER ENTITY TYPE'] === 'Trust') return { ok: false, error: 'invalid_value', field: 'BUYER ENTITY TYPE' };
+  // (a status from the page's own list)
+  if (fields['LISTING STATUS'] && !(LISTING_STATUS_LISTS[pageTypeOf_(found.row)] || []).includes(fields['LISTING STATUS'])) return { ok: false, error: 'invalid_value', field: 'LISTING STATUS' };
 
   // The Buyer Type (Seller Net: Seller Type): an LLC or trust has to be on every buyer's (or seller's) own list (checked
   // when it, or the buyers, change). Individual(s) has no name.
@@ -1000,9 +1013,9 @@ async function updatePageAccess_(id, account, body) {
   });
   if (!isSellerNet) fields[PAGE_LENDER_COLUMN] = lender || '';
   // Seller Net: the other versions (found before saving, while they still have the same sellers as this one)
-  const siblings = isSellerNet ? await otherVersions_(found) : [];
+  const siblings = hasListing_(found.row) ? await otherVersions_(found) : [];
   await update('pages', found.docId, fields);
-  if (siblings.length) await shareGlobalSettings_(siblings, fields, people.filter(p => p.type === 'Seller'));
+  if (siblings.length) await shareGlobalSettings_(siblings, fields, buyers);
   return { ok: true, page: (await findPage_(body.pageId)).row };
 }
 
@@ -1010,6 +1023,10 @@ async function updatePageAccess_(id, account, body) {
 // Versions of a Seller Net page are the pages with the same PAGE TYPE, the same home (addressKey_) and the same
 // sellers. Global Settings (the home, the seller's loan and HOA, and the sellers) are kept the same on all of them;
 // everything else (Version Settings) belongs to one version.
+// A Flip page's: the people (the flippers and their LLC, the lender), the status and listing, and the property's details.
+// (The purchase is each version's own while Searching or Under Contract For Purchase.)
+const FLIP_GLOBAL_FIELDS = ['BUYER ENTITY TYPE', 'BUYER ENTITY NAME', PAGE_LENDER_COLUMN, 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION',
+  'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL'];
 const SELLER_NET_GLOBAL_FIELDS = () => ['SELLER TYPE', 'LLC NAME', 'TRUST NAME', 'FOREIGN SELLER', 'SELLER NON PROFIT', 'HAS SEPTIC', 'SEWER SYSTEM', 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION', 'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES',
   'ORIGINAL LOAN AMOUNT', 'ORIGINAL LOAN DATE', 'LOAN TERM MONTHS', 'LOAN TYPE', 'DAILY INTEREST BASIS', 'CLIENT ANSWERED'].concat(CLIENT_INPUT_FIELDS);
 
@@ -1036,7 +1053,7 @@ async function otherVersions_(found) {
 // COLLABORATORS.
 async function shareGlobalSettings_(siblings, fields, sellers) {
   const shared = {};
-  SELLER_NET_GLOBAL_FIELDS().forEach(c => { if (Object.prototype.hasOwnProperty.call(fields, c)) shared[c] = fields[c]; });
+  (siblings.length && pageTypeOf_(siblings[0]) === 'flip' ? FLIP_GLOBAL_FIELDS : SELLER_NET_GLOBAL_FIELDS()).forEach(c => { if (Object.prototype.hasOwnProperty.call(fields, c)) shared[c] = fields[c]; });
   for (const p of siblings) {
     const own = Object.assign({}, shared);
     if (sellers) {
@@ -1051,7 +1068,7 @@ async function shareGlobalSettings_(siblings, fields, sellers) {
       PAGE_PEOPLE_COLUMNS.forEach((col, i) => {
         own[col] = people[i] ? people[i].id : '';
         own[PAGE_ROLE_COLUMNS[i]] = people[i] ? people[i].type : '';
-        own[PAGE_SIGNER_COLUMNS[i]] = people[i] && people[i].type === 'Seller' ? people[i].title || '' : '';
+        if (pageTypeOf_(p) === 'seller net') own[PAGE_SIGNER_COLUMNS[i]] = people[i] && people[i].type === 'Seller' ? people[i].title || '' : '';
       });
     }
     if (Object.keys(own).length) await update('pages', p._id, own);
@@ -1104,7 +1121,7 @@ const isTrashed_ = p => p['TRASHED'] === true || /^true$/i.test(String(p['TRASHE
 // (sellerNetVersions_), a Buyer Breakdown's the same address, as its version dropdown lists them
 async function pageVersions_(page) {
   const type = String(page['PAGE TYPE'] || '').trim().toLowerCase();
-  if (type === 'seller net') return sellerNetVersions_(page);
+  if (hasListing_(page)) return sellerNetVersions_(page);
   const key = addressKey_(page);
   return (await rows('pages')).filter(p => String(p['PAGE ID'] || '').trim() && String(p['PAGE TYPE'] || '').trim().toLowerCase() === type && addressKey_(p) === key);
 }
@@ -1936,6 +1953,8 @@ async function wholesaleProperties_(account) {
     const property = {
       row: newest.row,
       address,
+      // (its parts, for New Flip from the map)
+      parts: { street: line1, city: newest.city, state: newest.state, zip: newest.zip },
       date: newest.date,
       price: prices.length ? Math.min.apply(null, prices) : null,
       bed: pick('bed'),
@@ -2499,7 +2518,7 @@ const listingPhotoName_ = value => cleanText_(value, 60).replace(/[\\/:*?"<>|()[
 async function listingPhotosPage_(account, body) {
   if (!isAdmin_(account)) return { error: 'not_admin' };
   const found = await findPage_(body.pageId);
-  if (!found || String(found.row['PAGE TYPE'] || '').trim().toLowerCase() !== 'seller net') return { error: 'page_not_found' };
+  if (!found || !hasListing_(found.row)) return { error: 'page_not_found' };
   const key = addressKey_(found.row);
   if (!key.replace(/\|/g, '')) return { error: 'missing_address' };
   return { page: found.row, key };
@@ -2615,7 +2634,6 @@ export function listingSlug_(street) {
   while (words.length > 1 && STREET_DIRECTIONS.has(words[0])) words.shift();
   return number && words.length ? number + words.join('') + unit : '';
 }
-const isSellerNet_ = p => String(p['PAGE TYPE'] || '').trim().toLowerCase() === 'seller net';
 const listingSlugOf_ = p => String(p['LISTING SLUG'] || '').trim().toLowerCase();
 
 const escHtml_ = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -2649,7 +2667,7 @@ async function createListingPages_(account, body) {
   if (String(at.page['LISTING STATUS'] || '').trim() !== 'Prelisting') return { ok: false, error: 'not_prelisting' };
   const slug = listingSlug_(at.page['STREET ADDRESS']);
   if (!slug) return { ok: false, error: 'missing_address' };
-  const pages = (await rows('pages')).filter(isSellerNet_);
+  const pages = (await rows('pages')).filter(hasListing_);
   // shortcut: two homes with the same slug (123 Main St in Mesa and in Phoenix) can't both have pages; add the city if it happens
   if (pages.some(p => listingSlugOf_(p) === slug && addressKey_(p) !== at.key && !isTrashed_(p))) return { ok: false, error: 'slug_taken' };
   if (!process.env.GITHUB_TOKEN) return { ok: false, error: 'github_not_set_up' };
@@ -2665,7 +2683,7 @@ async function listingPage_(slug) {
   const wanted = String(slug || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 60);
   if (!wanted) return null;
   // shortcut: reads every page per view, fine for a few listings' traffic; index LISTING SLUG if views grow
-  return (await rows('pages')).find(p => isSellerNet_(p) && !isTrashed_(p) && listingSlugOf_(p) === wanted
+  return (await rows('pages')).find(p => hasListing_(p) && !isTrashed_(p) && listingSlugOf_(p) === wanted
     && LISTING_STATUSES.includes(String(p['LISTING STATUS'] || '').trim())) || null;
 }
 
@@ -2723,7 +2741,7 @@ export async function listingImageFile(query) {
 }
 
 function canSeeWholesale_(account) {
-  return isAdmin_(account) || hasRole_(account, 'FLIPPER BUYER');
+  return isAdmin_(account) || hasRole_(account, 'FLIPPER');
 }
 
 // The ready deals, one list per property (same street, unit, city, state and zip, however they're spelled), each list
@@ -2940,8 +2958,7 @@ async function signup_(id, found, body) {
     'SELLER': has('sell'),
     // Investors start as PREFLIPPER; the flipper and landlord roles stay off for now
     'PREFLIPPER': has('invest'),
-    'FLIPPER BUYER': false,
-    'FLIPPER SELLER': false,
+    'FLIPPER': false,
     'LANDLORD': false,
     'LENDER': roles.indexOf('mortgage') >= 0,
     'WHOLESALER': roles.indexOf('wholesaler') >= 0,
@@ -2985,7 +3002,7 @@ const CLIENT_FIELDS = [
   { col: 'FIRST NAME', type: 'text', required: true }, { col: 'LAST NAME', type: 'text', required: true },
   { col: 'PREFERRED NAME', type: 'text' }, { col: 'EMAIL', type: 'email' },
   { col: 'BUYER', type: 'bool' }, { col: 'SELLER', type: 'bool' }, { col: 'LANDLORD', type: 'bool' },
-  { col: 'FLIPPER BUYER', type: 'bool' }, { col: 'FLIPPER SELLER', type: 'bool' },
+  { col: 'FLIPPER', type: 'bool' },
   { col: 'LENDER', type: 'bool' }, { col: 'LENDER BANK', type: 'text' }, { col: 'WHOLESALER', type: 'bool' },
   { col: 'PREFLIPPER', type: 'bool' },
   // The LLCs and trusts a buyer, flipper buyer, flipper seller or landlord buys or holds property through (JSON
@@ -3031,7 +3048,7 @@ function groupsSaved_(next) {
   next['VETERAN'] = '';
   if (!clientGroups_(next['PROFESSION GROUPS'], '').includes(VA_GROUP)) next['VA LOAN USED'] = false;
 }
-const LLC_ROLES = ['BUYER', 'FLIPPER BUYER', 'FLIPPER SELLER', 'LANDLORD'];
+const LLC_ROLES = ['BUYER', 'FLIPPER', 'LANDLORD'];
 const MAX_LLCS = 20;
 // Saving the LLCs list replaces the old single LLC
 const OLD_LLC_CLEARED = { 'FLIPPER LLC': '', 'FLIPPER TITLE': '' };
@@ -3041,7 +3058,7 @@ const OLD_LLC_CLEARED = { 'FLIPPER LLC': '', 'FLIPPER TITLE': '' };
 // LLC's or trust's name); PURCHASED and SOLD (YYYY-MM-DD; SOLD blank while they still own it); USE ('Primary Residence',
 // 'Secondary Residence' or 'Investment'); INVESTMENT (an investment's kind, else blank). Buyers, sellers, flipper buyers,
 // flipper sellers and landlords answer it.
-const REO_ROLES = ['BUYER', 'SELLER', 'FLIPPER BUYER', 'FLIPPER SELLER', 'LANDLORD'];
+const REO_ROLES = ['BUYER', 'SELLER', 'FLIPPER', 'LANDLORD'];
 const REO_USES = ['Primary Residence', 'Secondary Residence', 'Investment'];
 const REO_INVESTMENTS = ['Fix & Flip', 'Fix & Rent', 'Turn-Key Rental'];
 const REO_OWNERSHIP = ['Personal', 'LLC', 'Trust'];
@@ -3857,9 +3874,10 @@ async function nextPageId_() {
 const PROPERTY_TYPES = ['Single Family', 'Townhome', 'Condo', 'Manufactured'];
 const CENSUS_DESIGNATIONS = ['Low', 'Moderate', 'Middle', 'Upper'];
 
-// Admins: what the property APIs know about an address (body.address: { street, city, state, zip })
+// Admins and flippers (New Seller Net, New Flip): what the property APIs know about an address (body.address: { street,
+// city, state, zip })
 async function propertyFacts_(account, body) {
-  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
+  if (!isAdmin_(account) && !hasRole_(account, 'FLIPPER')) return { ok: false, error: 'not_allowed' };
   const a = body.address || {};
   const address = { street: cleanText_(a.street, 120), city: cleanText_(a.city, 120), state: cleanText_(a.state, 20), zip: cleanText_(a.zip, 10) };
   if (!address.street || !address.zip) return { ok: false, error: 'missing_address' };
@@ -3906,9 +3924,13 @@ async function sellerNetBuyerProductName_() {
 // The buyer (seller) goes in PRIMARY, then any other purchasers (sellers), then collaborators (six people at most).
 // Everything the form doesn't ask for starts at a standard placeholder; every other column stays blank.
 async function createProperty_(account, body) {
-  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
   const isSellerNet = String(body.pageType || '').trim().toLowerCase() === 'seller net';
-  const role = isSellerNet ? 'SELLER' : 'BUYER';
+  // Flip (New Flip): admins, or a flipper for themselves alone (an admin adds anyone else later)
+  const isFlip = String(body.pageType || '').trim().toLowerCase() === 'flip';
+  const isAdmin = isAdmin_(account);
+  if (!isAdmin && !(isFlip && hasRole_(account, 'FLIPPER'))) return { ok: false, error: 'not_admin' };
+  if (!isAdmin) body = Object.assign({}, body, { clientId: account['ACCOUNT ID'], purchasers: [], collaborators: [] });
+  const role = isSellerNet ? 'SELLER' : isFlip ? 'FLIPPER' : 'BUYER';
   const byId = {};
   (await rows('accounts')).forEach(r => { const aid = phoneToId_(r['ACCOUNT ID']); if (aid) byId[aid] = r; });
 
@@ -3927,6 +3949,17 @@ async function createProperty_(account, body) {
   addPeople(body.purchasers, isSellerNet ? 'Seller' : 'Purchaser', true);
   addPeople(body.collaborators, 'Collaborator', false);
   if (people.length > PAGE_PEOPLE_COLUMNS.length) return { ok: false, error: 'too_many_people' };
+  // Flip: up to four flippers, buying with an LLC on every one's own list, or as individuals
+  const flippers = people.filter(p => p.type === 'Purchaser');
+  let entity = null;
+  if (isFlip) {
+    if (flippers.length > MAX_BUYERS) return { ok: false, error: 'too_many_buyers' };
+    const llc = cleanText_(body.llc, 100);
+    if (body.individual === true) entity = { 'BUYER ENTITY TYPE': 'Individual(s)', 'BUYER ENTITY NAME': '' };
+    else if (!llc) return { ok: false, error: 'missing_buyer_entity' };
+    else if (!flippers.every(f => holdingNames_(byId[f.id]['LLCS'], byId[f.id]['FLIPPER LLC']).some(n => n.toLowerCase() === llc.toLowerCase()))) return { ok: false, error: 'buyer_entity_not_shared' };
+    else entity = { 'BUYER ENTITY TYPE': 'LLC', 'BUYER ENTITY NAME': llc };
+  }
 
   // Answers
   const text = (v, max) => cleanText_(v, max || 120);
@@ -3943,6 +3976,7 @@ async function createProperty_(account, body) {
   if (!(price > 0)) return { ok: false, error: 'missing_price' };
   const product = isSellerNet ? null : (await rows('loanProducts'))[Number(body.loanProduct)];
   if (!isSellerNet && !product) return { ok: false, error: 'bad_loan_product' };
+  if (isFlip && String(product['PRODUCT TYPE'] || '').trim().toLowerCase() !== LOAN_HM.toLowerCase()) return { ok: false, error: 'bad_loan_product' };
   const census = CENSUS_DESIGNATIONS.filter(c => c === body.census)[0] || '';
   const pool = body.hasPool === true || String(body.hasPool).toUpperCase() === 'TRUE';
   const hoa = body.hoa || {};
@@ -4065,6 +4099,8 @@ async function createProperty_(account, body) {
     'SELLER PAID BUYER COMMISSION %': 0.03,
     'VERSION TITLE': 'Initial Version',
     'VERSION DATE': dayOnly(today, 0),
+    // Flip: a Buyer Breakdown's purchase, always starting out Searching, with the property's beds and baths too
+    ...(isFlip ? { 'PAGE TYPE': 'Flip', 'LISTING STATUS': 'Searching', 'BEDS': whole(body.beds), 'BATHS': cleanSetting_('cents', body.baths) || '', ...entity } : {}),
   };
   people.forEach((p, i) => {
     values[PAGE_PEOPLE_COLUMNS[i]] = p.id;
@@ -4099,14 +4135,14 @@ async function pageData_(id, account, pageId) {
     // Admins get the account list for the access pickers
     accounts: isAdmin ? await accountChoices_() : null,
   };
-  if (result.pageType.toLowerCase() === 'buyer breakdown') await addBuyerBreakdownData_(result, page);
+  if (['buyer breakdown', 'flip'].includes(result.pageType.toLowerCase())) await addBuyerBreakdownData_(result, page);
   // Seller Net: each seller's Professions & Groups and when they owned property (dates only), for a title company's
   // escrow and owner's policy discounts. Kept apart from "clients" so the buyer's side never counts the sellers.
   if (result.pageType.toLowerCase() === 'seller net') {
     result.sellers = (await pageClients_(page)).filter(p => p.type !== 'Collaborator').map(({ id, groups, owned }) => ({ id, groups, owned }));
   }
   // Buyer Breakdown and Seller Net: every title company's filed rates (they're public filings)
-  if (['buyer breakdown', 'seller net'].includes(result.pageType.toLowerCase())) {
+  if (['buyer breakdown', 'seller net', 'flip'].includes(result.pageType.toLowerCase())) {
     try {
       result.titleCompanies = (await titleCompanyList_()).map(({ notes, order, ...c }) => c);
     } catch (err) {
@@ -4152,7 +4188,7 @@ async function myPagesData_(id, account) {
   });
   const accounts = await rows('accounts');
   const result = { ok: true, pages: pages.filter(p => isOnPage_(p, id)).map(summary) };
-  // The Flips card: this account's "Flip" pages (the card itself is only shown to FLIPPER BUYER accounts)
+  // The Flips card: this account's "Flip" pages (the card itself is only shown to FLIPPER accounts)
   result.flipPages = pagesOfType('flip').filter(p => isOnPage_(p, id)).map(summary);
   // The Seller Net Sheets card: this account's "Seller Net" pages (the card itself is only shown to SELLER accounts)
   result.sellerNetPages = pagesOfType('seller net').filter(p => isOnPage_(p, id)).map(summary);
@@ -4176,12 +4212,18 @@ async function myPagesData_(id, account) {
     result.myLoanProducts = await rebaseLenderProducts_(await lenderLoanProducts_(id));
     result.loanProductFields = loanProductFields_(await columns('loanProducts'), await todayRates_(), await miSettingsRow_());
   }
-  if (isAdmin_(account)) {
-    // For the New Property form: everyone (collaborators can be anyone) and the loan products, by row
-    result.accounts = (await accountChoices_()).map(a => ({ id: a.id, name: a.name }));
+  // For the New Property and New Flip forms: the loan products, by row (a flipper: only Hard Money Loans, for New Flip),
+  // and (New Flip) this account's name and LLCs
+  if (isAdmin_(account) || hasRole_(account, 'FLIPPER')) {
+    result.me = { id, name: fullName_(account), llcs: holdingNames_(account['LLCS'], account['FLIPPER LLC']), flipper: hasRole_(account, 'FLIPPER') };
     result.loanProducts = (await rows('loanProducts')).map((p, i) => ({
       index: i, name: String(p['LOAN PRODUCT NAME'] || '').trim(), lender: String(p['LENDER NAME'] || '').trim(),
-    }));
+      type: String(p['PRODUCT TYPE'] || '').trim(),
+    })).filter(p => isAdmin_(account) || p.type.toLowerCase() === LOAN_HM.toLowerCase());
+  }
+  if (isAdmin_(account)) {
+    // Everyone (collaborators can be anyone), with their LLCs (New Flip's LLC must be on every flipper's list)
+    result.accounts = (await accountChoices_()).map(a => ({ id: a.id, name: a.name, llcs: a.llcs }));
     // Every account with a role, by name
     const withRole = role => accounts
       .filter(r => hasRole_(r, role))
@@ -4199,8 +4241,8 @@ async function myPagesData_(id, account) {
     // "My Sellers": every SELLER account and every Seller Net page
     result.sellers = withRole('SELLER');
     result.sellerPages = pagesOfType('seller net').map(withPeople);
-    // "My Flippers": every FLIPPER BUYER account and every Flip page
-    result.flippers = withRole('FLIPPER BUYER');
+    // "My Flippers": every FLIPPER account and every Flip page
+    result.flippers = withRole('FLIPPER');
     result.flipperPages = pagesOfType('flip').map(withPeople);
     // The Trash card: every trashed page (newest trash first), with who is on it, its type and version, when it was
     // trashed, and its versions' group (pages trashed together restore together)
@@ -4209,7 +4251,7 @@ async function myPagesData_(id, account) {
       type: String(p['PAGE TYPE'] || '').trim(),
       versionTitle: String(p['VERSION TITLE'] || '').trim(),
       trashedDate: dayText(p['TRASHED DATE']),
-      group: String(p['PAGE TYPE'] || '').trim().toLowerCase() === 'seller net' ? versionKey_(p) : String(p['PAGE TYPE'] || '').trim().toLowerCase() + '#' + addressKey_(p),
+      group: hasListing_(p) ? versionKey_(p) : String(p['PAGE TYPE'] || '').trim().toLowerCase() + '#' + addressKey_(p),
     })).reverse();
     // (anyone on a trashed page, by name, for the Trash card's dropdown)
     const onTrash = new Set(result.trashedPages.flatMap(p => p.people));
@@ -4767,13 +4809,8 @@ async function addBuyerBreakdownData_(result, page) {
   result.creditScore = own.creditScore;
   result.clients = own.clients;
   result.inspectors = own.inspectors;
-  // Every version of this address the viewer can see (this one included), for the version dropdown
-  const key = addressKey_(page);
-  const versions = (await rows('pages')).filter(p => String(p['PAGE ID'] || '').trim()
-    && String(p['PAGE TYPE'] || '').trim().toLowerCase() === 'buyer breakdown'
-    && addressKey_(p) === key
-    && !isTrashed_(p)
-    && (result.isAdmin || isOnPage_(p, result.viewerId)));
+  // Every version the viewer can see (this one included), for the version dropdown
+  const versions = (await pageVersions_(page)).filter(p => !isTrashed_(p) && (result.isAdmin || isOnPage_(p, result.viewerId)));
   result.versions = [];
   for (const p of versions) result.versions.push(await versionData_(p));
   // Admins get every inspector's price list, for the Settings dropdowns and to preview a new pick

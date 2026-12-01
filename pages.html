@@ -3591,6 +3591,14 @@
 
         // Seller Net pages share the Settings card (and its save) with buyer breakdowns
         const isSellerNet = () => text(data && data.pageType).toLowerCase() === 'seller net';
+        // Flip pages: a Buyer Breakdown's purchase (with the hard money loan), plus versions and a listing like a Seller Net's
+        const isFlip = () => text(data && data.pageType).toLowerCase() === 'flip';
+        // Each page type's Listing Status list, and the statuses its Listing Settings' listing sections stay hidden for
+        const LISTING_STATUSES = {
+            'seller net': { all: ['Nurturing', 'Prelisting', 'Listed', 'Under Contract', 'Closed'], before: ['Nurturing'] },
+            'flip': { all: ['Searching', 'Under Contract For Purchase', 'Building', 'Prelisting', 'Listed', 'Under Contract', 'Closed'], before: ['Searching', 'Under Contract For Purchase'] },
+        };
+        const listingStatuses = () => LISTING_STATUSES[text(data && data.pageType).toLowerCase()];
 
         // Seller Net: the home card. Sale price and proceeds are "TBD" until the net sheet is ready; then the proceeds
         // panel lights up and (the first time) the numbers count up.
@@ -3676,6 +3684,7 @@
             renderEscrow(result);
             renderPayment(result, product);
             if (data.isAdmin) renderBuyerMath(result, product);
+            if (isFlip()) setupPhotosCard();
         }
 
         // Principal & Interest line: the rate and term, plus a disclaimer (*) when a credit score had to be estimated
@@ -4114,12 +4123,12 @@
             field.querySelector('.field-help').after(box);
             const accountOf = id => (data.accounts || []).find(a => a.id === id) || {};
             const same = (a, b) => a.toLowerCase() === b.toLowerCase();
-            // The LLCs and trusts on every buyer's list ([{ type, name }])
+            // The LLCs and trusts on every buyer's list ([{ type, name }]; a Flip page: LLCs only)
             function shared() {
                 const ids = buyers();
                 if (!ids.length) return [];
                 const out = [];
-                [['LLC', 'llcs'], ['Trust', 'trusts']].forEach(([type, key]) => {
+                [['LLC', 'llcs'], ['Trust', 'trusts']].filter(([type]) => !isFlip() || type === 'LLC').forEach(([type, key]) => {
                     (accountOf(ids[0])[key] || []).forEach(name => {
                         if (out.some(o => o.type === type && same(o.name, name))) return;
                         if (ids.every(id => (accountOf(id)[key] || []).some(n => same(n, name)))) out.push({ type, name });
@@ -4188,7 +4197,7 @@
             const onPageBuyers = onPage.filter(p => !p.collaborator).map(p => p.id);
             // (a Seller Net saved before the limit can have more sellers: they all show, and one has to go before saving)
             const maxBuyers = isSellerNet() ? Math.max(MAX_BUYERS, onPageBuyers.length) : MAX_BUYERS;
-            people = makeSlotList({ mount: document.getElementById('people-picker'), noun: isSellerNet() ? 'Seller' : 'Buyer', items: accountItems,
+            people = makeSlotList({ mount: document.getElementById('people-picker'), noun: isSellerNet() ? 'Seller' : isFlip() ? 'Flipper' : 'Buyer', items: accountItems,
                 selected: onPageBuyers.slice(0, maxBuyers), min: 1, max: maxBuyers,
                 taken: v => takenBy(collaborators)(v), onChange: changed });
             collaborators = makeSlotList({ mount: document.getElementById('collab-picker'), noun: 'Collaborator', items: accountItems,
@@ -4202,6 +4211,11 @@
                 document.getElementById('people-label').textContent = 'Buyers';
                 document.getElementById('people-help').textContent = 'Buyer 1 is the primary buyer. Up to ' + MAX_BUYERS + ' buyers: their incomes count toward approval, and their credit scores are averaged for the rate.';
                 document.getElementById('collab-help').textContent = 'Collaborators can view this page but aren\u2019t part of the loan.';
+                if (isFlip()) {
+                    document.getElementById('people-label').textContent = 'Flippers';
+                    document.getElementById('people-help').textContent = 'Flipper 1 is the primary flipper. Up to ' + MAX_BUYERS + ' flippers, all buying with the same LLC (or all as individuals). The same on every version.';
+                    document.getElementById('collab-help').textContent = 'Collaborators can see and edit the same things as the flippers but aren\u2019t buying.';
+                }
                 const buyerField = document.getElementById('people-picker').closest('.field');
                 const buyerType = buyerTypeQuestion(buyerField, () => people.value());
                 buyerField.dataset.display = 'group';
@@ -4230,7 +4244,7 @@
                 validateSettings();
                 setMessage('', '');
                 setSaveDisabled(!people.value().length || Object.keys(fieldErrors).length > 0);
-                if (!people.value().length) setMessage(isSellerNet() ? 'Choose Seller 1.' : 'Choose Buyer 1.', 'error');
+                if (!people.value().length) setMessage(isSellerNet() ? 'Choose Seller 1.' : isFlip() ? 'Choose Flipper 1.' : 'Choose Buyer 1.', 'error');
                 else if (Object.keys(fieldErrors).length) setMessage('Please fix the highlighted settings before saving.', 'error');
             }
 
@@ -5570,6 +5584,17 @@
             };
         }
 
+        // Listing Settings (Seller Net and Flip): the Listing Status, then its General Settings (Global Settings: blank until
+        // they're set)
+        function setupListingFields() {
+            choiceField(document.getElementById('listing-fields'), 'Listing Status', 'LISTING STATUS',
+                listingStatuses().all.map(v => ({ value: v, main: v, icon: 'home' })));
+            moneyField(document.getElementById('ls-general-fields'), 'List Price', 'LIST PRICE', { help: 'Shown on the listing pages. Blank shows “Price coming soon.”' });
+            paragraphsField(document.getElementById('ls-general-fields'), 'Listing Description', 'LISTING DESCRIPTION',
+                { help: 'Shown on the listing pages as About This Home. A blank line starts a new paragraph.' });
+            if (isFlip()) document.querySelector('#photos-card .card-intro').textContent = 'The same on every version of this flip. The listing pages show these and the property’s details.';
+        }
+
         // --- Seller Net settings: Sellers, the sale, the seller's loan payoff, and the seller's costs ---
         function setupSellerFields() {
             document.getElementById('people-label').textContent = 'Sellers';
@@ -5583,13 +5608,7 @@
             document.getElementById('purchase-title').textContent = 'Sale';
             document.getElementById('loan-title').textContent = 'Payoff Fees';
 
-            // Listing Settings: Property Status
-            choiceField(document.getElementById('listing-fields'), 'Listing Status', 'LISTING STATUS',
-                ['Nurturing', 'Prelisting', 'Listed', 'Under Contract', 'Closed'].map(v => ({ value: v, main: v, icon: 'home' })));
-            // Listing Settings' General Settings (Global Settings: blank until they're set)
-            moneyField(document.getElementById('ls-general-fields'), 'List Price', 'LIST PRICE', { help: 'Shown on the listing pages. Blank shows “Price coming soon.”' });
-            paragraphsField(document.getElementById('ls-general-fields'), 'Listing Description', 'LISTING DESCRIPTION',
-                { help: 'Shown on the listing pages as About This Home. A blank line starts a new paragraph.' });
+            setupListingFields();
             const home = document.getElementById('property-fields');
             choiceField(home, 'Property Type', 'PROPERTY TYPE', ['Single Family', 'Townhome', 'Condo', 'Manufactured'].map(v => ({ value: v, main: v, icon: 'home' })));
             wholeField(home, 'Year Built', 'YEAR BUILT', { key: 'YEAR BUILT' });
@@ -5939,6 +5958,7 @@
         const PAGE_TYPES = {
             'buyer breakdown': showBuyerBreakdown,
             'seller net': showSellerNet,
+            'flip': showFlip,
         };
 
         async function load(user) {
@@ -6101,7 +6121,7 @@
             card.hidden = !data.isAdmin;
             if (!data.isAdmin) return;
             const n = versionCount();
-            document.getElementById('delete-card-sub').textContent = 'Hides this ' + (isSellerNet() ? 'net sheet' : 'buyer breakdown')
+            document.getElementById('delete-card-sub').textContent = 'Hides this ' + (isSellerNet() ? 'net sheet' : isFlip() ? 'flip' : 'buyer breakdown')
                 + ' from everyone on it and from every list. Nothing is deleted: restore it from the Trash card on the home page.'
                 + (n > 1 ? ' It has ' + n + ' versions: trash just the one you’re viewing, or all of them.' : '');
             document.getElementById('trash-all-btn').textContent = 'Trash All Versions' + (n > 1 ? ' (' + n + ')' : '');
@@ -6201,8 +6221,8 @@
             let chosen = (data.versions || []).find(v => text(col(v.page, 'PAGE ID')) === id);
             if (!chosen || id === pageId) return;
             if (!skipCheck && hasUnsavedSettings() && !confirm('Switch versions? Your unsaved settings changes will be lost.')) { setupVersionPicker(); return; }
-            // Seller Net: load it fresh (Global Settings saved since this page opened are on every version)
-            if (isSellerNet()) {
+            // Seller Net and Flip: load it fresh (Global Settings saved since this page opened are on every version)
+            if (isSellerNet() || isFlip()) {
                 const fresh = await api({ action: 'page', pageId: id }).catch(() => null);
                 if (fresh && fresh.ok) {
                     data.versions = fresh.versions || data.versions;
@@ -6245,6 +6265,7 @@
             setupLoanPicker();
             setupAccessPickers();
             setupSettingsFields();
+            if (isFlip()) setupListingFields();
         }
 
         // PAGE TYPE "Buyer Breakdown": property details, escrow breakdown, and the admin settings card
@@ -6273,6 +6294,15 @@
             document.getElementById('math-card').hidden = !data.isAdmin;
             setupDeleteCard();
             initReveal();
+        }
+
+        // PAGE TYPE "Flip" (step 4a of the flip build): for now, the Buyer Breakdown's purchase (with the hard money loan),
+        // versions sharing the people, status and property, and Listing Settings with the Flip statuses
+        function showFlip() {
+            showBuyerBreakdown();
+            if (!statusCard.hidden) return;
+            if (data.isAdmin) setupListingFields();
+            update();
         }
 
         // PAGE TYPE "Seller Net": property details, the seller's escrow breakdown, and the admin settings card
@@ -6321,7 +6351,7 @@
             photosCard.hidden = !data.isAdmin;
             // (by the saved status, so the sections appear once it's saved; a class, so it outlasts the settings rebuilding)
             const status = text(col(data.page, 'LISTING STATUS'));
-            const show = data.isAdmin && Boolean(status) && status !== 'Nurturing';
+            const show = data.isAdmin && Boolean(status) && !listingStatuses().before.includes(status);
             photosCard.classList.toggle('is-nurturing', !show);
             const key = ['STREET ADDRESS', 'CITY', 'ZIP'].map(c => text(col(data.page, c)).toLowerCase()).join('|');
             if (show && key !== lpKey && !lpBusy) { lpKey = key; loadPhotos(); }

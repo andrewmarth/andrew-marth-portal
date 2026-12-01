@@ -43,6 +43,8 @@ const CSS = `
 .snw-dialog .snw-other { max-width: 260px; }
 .snw-dialog .snw-other[hidden] { display: none; }
 .snw-dialog .snw-body { margin-top: 18px; display: grid; gap: 14px; }
+.snw-dialog .snw-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: bold; cursor: pointer; }
+.snw-dialog .snw-check input { width: 20px; height: 20px; accent-color: var(--olive); }
 /* One box per line, never side by side */
 .snw-dialog .snw-facts { display: grid; gap: 16px; }
 .snw-dialog .snw-facts .field-help { margin: 6px 0 0 8px; }
@@ -123,13 +125,23 @@ const listText = names => (names.length < 2 ? names.join('') : names.slice(0, -1
  * collaborators); titleCompanies: [{ id, name }]; lookup(address) resolves to { facts, sources } (the propertyFacts API);
  * submit(answers) resolves once the page is saved (or throws).
  */
-let built = null;
+const built = {};
 export function openNewSellerNetForm(ctx) {
-    if (!built) built = build();
-    built.open(ctx);
+    (built.sellerNet = built.sellerNet || build('sellerNet')).open(ctx);
 }
+/**
+ * New Flip: the same kind of form for a Flip page. client: { id, name, llcs }; alone: true when a flipper starts their
+ * own (no people questions); sellers: the other FLIPPER accounts ({ id, name, llcs }); accounts: everyone (for
+ * collaborators); loanProducts: the Hard Money Loans ([{ index, name, lender }]); prefill (from the flip map):
+ * { address, price, facts }; lookup and submit as above.
+ */
+export function openNewFlipForm(ctx) {
+    (built.flip = built.flip || build('flip')).open(ctx);
+}
+const MAX_FLIPPERS = 4;
 
-function build() {
+function build(mode) {
+    const isFlip = mode === 'flip';
     ensureDialogStyles();
     ensurePickerStyles();
     if (!document.getElementById('new-seller-net-css')) {
@@ -140,9 +152,9 @@ function build() {
     }
     const dialog = document.createElement('dialog');
     dialog.className = 'income-dialog property-dialog snw-dialog';
-    dialog.setAttribute('aria-labelledby', 'snw-title');
+    dialog.setAttribute('aria-labelledby', mode + '-title');
     dialog.innerHTML = '<form class="income-form" novalidate>'
-        + '<div class="dialog-head"><h2 id="snw-title">New Seller Net Sheet</h2><button type="button" class="close-btn" data-close aria-label="Close">' + CLOSE_ICON + '</button></div>'
+        + '<div class="dialog-head"><h2 id="' + mode + '-title">New Seller Net Sheet</h2><button type="button" class="close-btn" data-close aria-label="Close">' + CLOSE_ICON + '</button></div>'
         + '<div class="snw-progress"><div class="snw-bar"><span></span></div><span class="snw-count"></span></div>'
         + '<div class="dialog-scroll" aria-live="polite"></div>'
         + '<div class="dialog-foot"><p class="form-message" role="alert"></p><div class="form-actions">'
@@ -175,7 +187,22 @@ function build() {
     // --- The questions, in order. show(): asked only when it returns true. answered(): it has an answer (for going back
     // to the review after a change: a question that change opened and still needs one comes first). ---
     const has = key => () => a[key] !== undefined && a[key] !== '';
-    const STEPS = [
+    // New Flip (a.sellers holds the other flippers): who's buying, with what, then the property and the purchase
+    const notAlone = () => !ctx.alone;
+    const STEPS = isFlip ? [
+        // (an admin starting one from the flip map picks the flipper first)
+        { id: 'client', group: 'People', title: 'Who’s flipping it?', kind: 'client', show: () => Boolean(ctx.pickClient), answered: () => Boolean(ctx.client) },
+        { id: 'sellers', group: 'People', title: 'Who else is flipping it?', help: 'Other flippers buying it too (up to ' + MAX_FLIPPERS + ' in all). Leave it empty if it’s just them.', kind: 'people', which: 'sellers', show: notAlone },
+        { id: 'collaborators', group: 'People', title: 'Anyone else who should see this flip?', help: 'Collaborators can see and edit the page but aren’t buying. Up to six people in all.', kind: 'people', which: 'collaborators', show: notAlone },
+        { id: 'entity', group: 'People', title: 'Which LLC are they buying with?', kind: 'entity', answered: () => a.individual || has('llc')() },
+        { id: 'address', group: 'Property', title: 'What’s the property address?', help: 'Add the unit number for a condo, townhome or apartment.', kind: 'address' },
+        { id: 'facts', group: 'Property', title: 'Check the property details', help: 'Looked up from the property APIs. Change anything that’s wrong.', kind: 'facts',
+            answered: () => Boolean(a.propertyType) && FACTS.every(f => has(f.key)()) },
+        { id: 'price', group: 'Purchase', title: 'What’s the purchase price?', kind: 'number', key: 'price', format: 'money', placeholder: '450,000', answered: has('price') },
+        // (its choices are the Hard Money Loan products, filled in when the form opens)
+        { id: 'loanProduct', group: 'Purchase', title: 'Which hard money loan?', help: 'You can change it on the page.', kind: 'choice', key: 'loanProductName', options: [], answered: has('loanProductName') },
+        { id: 'review', group: 'Review', title: 'Look it over', kind: 'review' },
+    ] : [
         { id: 'sellers', group: 'People', title: 'Who else is selling?', help: 'Anyone else on the title. Leave it empty if it’s just the seller.', kind: 'people', which: 'sellers' },
         { id: 'collaborators', group: 'People', title: 'Anyone else who should see this sheet?', help: 'Collaborators can view the page but aren’t selling. Up to six people in all.', kind: 'people', which: 'collaborators' },
         { id: 'address', group: 'Property', title: 'What’s the property address?', help: 'Add the unit number for a condo, townhome or apartment.', kind: 'address' },
@@ -294,12 +321,12 @@ function build() {
                 items: () => step.which === 'sellers'
                     ? ctx.sellers.filter(s => s.id !== ctx.client.id)
                     : ctx.accounts.filter(p => p.id !== ctx.client.id && !(a.sellers || []).includes(p.id)),
-                canAdd: () => others() + picker.value().length < MAX_OTHERS,
+                canAdd: () => others() + picker.value().length < MAX_OTHERS && !(isFlip && step.which === 'sellers' && picker.value().length >= MAX_FLIPPERS - 1),
                 onChange: () => {},
             });
             // What was chosen before (Back, or changing it from the review)
             picker.set(a[step.which] || []);
-            return { read() { a[step.which] = picker.value(); if (step.which === 'sellers') a.collaborators = (a.collaborators || []).filter(id => !a.sellers.includes(id)); return ''; } };
+            return { read() { if (isFlip && step.which === 'sellers' && picker.value().join() !== (a.sellers || []).join()) a.llc = ''; a[step.which] = picker.value(); if (step.which === 'sellers') a.collaborators = (a.collaborators || []).filter(id => !a.sellers.includes(id)); return ''; } };
         },
         address(step, body) {
             const ad = a.address || {};
@@ -489,6 +516,42 @@ function build() {
                 },
             };
         },
+        // New Flip from the flip map (admins): the main flipper
+        client(step, body) {
+            body.innerHTML = choice('snw-client', ctx.sellers.map(s => s.id), ctx.client && ctx.client.id, ctx.sellers.map(nameOf));
+            return {
+                read() {
+                    const pick = ctx.sellers.find(s => s.id === picked('snw-client'));
+                    if (!pick) return 'Please choose the flipper.';
+                    if (!ctx.client || ctx.client.id !== pick.id) { a.sellers = (a.sellers || []).filter(id => id !== pick.id); a.collaborators = (a.collaborators || []).filter(id => id !== pick.id); a.llc = ''; }
+                    ctx.client = pick;
+                    $('#' + mode + '-title').textContent = 'New Flip for ' + nameOf(pick);
+                    return '';
+                },
+            };
+        },
+        // New Flip: an LLC on every flipper's own list, or a checkbox for buying as individuals
+        entity(step, body) {
+            const flippers = [ctx.client].concat((a.sellers || []).map(id => ctx.sellers.find(s => s.id === id)).filter(Boolean));
+            const lower = list => (list || []).map(n => n.toLowerCase());
+            const shared = (ctx.client.llcs || []).filter(n => flippers.every(f => lower(f.llcs).includes(n.toLowerCase())));
+            const names = listText(flippers.map(nameOf));
+            body.innerHTML = (shared.length ? choice('snw-llc', shared, shared.find(n => n.toLowerCase() === String(a.llc || '').toLowerCase()))
+                : '<div class="snw-found is-missing">' + INFO_ICON + '<span>No LLC is on ' + (flippers.length > 1 ? 'every flipper’s' : esc(names) + '’s') + ' list yet. Add it to '
+                    + (flippers.length > 1 ? 'each one’s' : 'their') + ' account first, or check the box below.</span></div>')
+                + '<label class="snw-check"><input type="checkbox" id="snw-individual"' + (a.individual ? ' checked' : '') + '> Buying as an individual, not an LLC</label>';
+            const box = body.querySelector('#snw-individual');
+            const radios = [...body.querySelectorAll('input[name="snw-llc"]')];
+            box.addEventListener('change', () => { if (box.checked) radios.forEach(r => { r.checked = false; }); });
+            radios.forEach(r => r.addEventListener('change', () => { box.checked = false; }));
+            return {
+                read() {
+                    a.individual = box.checked;
+                    a.llc = box.checked ? '' : picked('snw-llc');
+                    return box.checked || a.llc ? '' : shared.length ? 'Please choose the LLC, or check the box to buy as an individual.' : 'Please check the box to buy as an individual, or add the LLC to their account first.';
+                },
+            };
+        },
         choice(step, body) {
             body.innerHTML = choice('snw-' + step.id, step.options, a[step.key]);
             return {
@@ -514,10 +577,10 @@ function build() {
             return {
                 read() {
                     const bad = text => { el.classList.add('is-invalid'); return text; };
-                    const names = { price: 'sale price', loanAmount: 'original loan amount', estRate: 'interest rate', ioYears: 'number of years' };
+                    const names = { price: isFlip ? 'purchase price' : 'sale price', loanAmount: 'original loan amount', estRate: 'interest rate', ioYears: 'number of years' };
                     const { v, error } = readNumber(el.value, step.format, names[step.key] || 'amount');
                     if (error) return bad(error);
-                    if (step.key === 'price' && !(v > 0)) return bad('Please enter the sale price.');
+                    if (step.key === 'price' && !(v > 0)) return bad('Please enter the ' + names.price + '.');
                     if (step.key === 'loanAmount' && !(v > 0)) return bad('Please enter the original loan amount (or go back and choose No Loan).');
                     if (step.key === 'ioYears' && !(v > 0)) return bad('Please enter the number of years.');
                     a[step.key] = String(v);
@@ -621,7 +684,20 @@ function build() {
             const pct = r => (r === '' || r === undefined ? '' : pctOf(r) + '%');
             const ad = a.address || {};
             const ioText = a.ioPeriod !== 'Yes' ? 'No' : a.dueAfter === 'Yes' ? 'Yes, then the loan comes due' : 'Yes, ' + a.ioYears + (Number(a.ioYears) === 1 ? ' year' : ' years');
-            const rows = [
+            const product = (ctx.loanProducts || []).find(p => p.name === a.loanProductName);
+            const rows = isFlip ? [
+                ['People'],
+                ['Flippers', [nameOf(ctx.client), ppl(a.sellers)].filter(Boolean).join(', '), ctx.alone ? '' : 'sellers'],
+                ...(ctx.alone ? [] : [['Collaborators', ppl(a.collaborators) || 'None', 'collaborators']]),
+                ['Buying As', a.individual ? 'Individual(s), not an LLC' : a.llc, 'entity'],
+                ['Property'],
+                ['Address', [ad.street, ad.city, ((ad.state || '') + ' ' + (ad.zip || '')).trim()].filter(Boolean).join(', '), 'address'],
+                ['Details', [a.propertyType, a.beds + ' bd', a.baths + ' ba', commas(a.sqft) + ' sq ft', 'built ' + a.yearBuilt].join(' · '), 'facts'],
+                ['Yearly Taxes', money(a.taxes), 'facts'],
+                ['Purchase'],
+                ['Purchase Price', money(a.price), 'price'],
+                ['Hard Money Loan', product ? [product.name, product.lender].filter(Boolean).join(' · ') : a.loanProductName, 'loanProduct'],
+            ] : [
                 ['People'],
                 ['Sellers', [nameOf(ctx.client), ppl(a.sellers)].filter(Boolean).join(', '), 'sellers'],
                 ['Collaborators', ppl(a.collaborators) || 'None', 'collaborators'],
@@ -652,10 +728,11 @@ function build() {
             const accepted = new Date();
             accepted.setDate(accepted.getDate() + 60);
             body.innerHTML = '<ul class="snw-review">' + rows.map(r => r.length === 1 ? '<li class="snw-review-head">' + esc(r[0]) + '</li>'
-                : '<li><span class="k">' + esc(r[0]) + '</span><span class="v">' + esc(r[1]) + '</span><button type="button" data-go="' + r[2] + '" aria-label="Change ' + esc(r[0]) + '">Change</button></li>').join('') + '</ul>'
-                + '<p class="snw-defaults">Everything else starts at the usual defaults, which you can change on the page: no seller credit, the offer accepted '
+                : '<li><span class="k">' + esc(r[0]) + '</span><span class="v">' + esc(r[1]) + '</span>' + (r[2] ? '<button type="button" data-go="' + r[2] + '" aria-label="Change ' + esc(r[0]) + '">Change</button>' : '') + '</li>').join('') + '</ul>'
+                + (isFlip ? '<p class="snw-defaults">It starts out Searching. Everything else starts at the usual defaults, which you can change on the page.</p>'
+                : '<p class="snw-defaults">Everything else starts at the usual defaults, which you can change on the page: no seller credit, the offer accepted '
                 + esc(niceDate(isoDay(accepted))) + ' with a 30-day escrow, $0 payoff fees, 2.5% commissions, no HOA, and a conventional buyer loan at 80% of the price. '
-                + 'The seller adds their own loan and HOA details on the page.</p>';
+                + 'The seller adds their own loan and HOA details on the page.</p>');
             body.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
                 fromReview = true;
                 index = STEPS.findIndex(s => s.id === b.dataset.go);
@@ -679,7 +756,7 @@ function build() {
         current = KINDS[step.kind](step, scroll.querySelector('.snw-body'));
         backBtn.hidden = at === 0 && !fromReview;
         backBtn.textContent = fromReview && step.kind !== 'review' ? 'Back To Review' : 'Back';
-        $('[data-next-text]').textContent = step.kind === 'review' ? 'Create Seller Net Sheet' : fromReview ? 'Save' : 'Next';
+        $('[data-next-text]').textContent = step.kind === 'review' ? (isFlip ? 'Create Flip Page' : 'Create Seller Net Sheet') : fromReview ? 'Save' : 'Next';
         scroll.scrollTop = 0;
         // The one box a question asks for is ready to type in. (Not the property details: they're filled in from the
         // lookup, and opening the keyboard over them would hide them.)
@@ -735,6 +812,14 @@ function build() {
 
     async function save() {
         const ad = a.address;
+        if (isFlip) {
+            const product = (ctx.loanProducts || []).find(p => p.name === a.loanProductName);
+            return send({
+                pageType: 'Flip', clientId: ctx.client.id, purchasers: a.sellers || [], collaborators: a.collaborators || [],
+                address: ad, propertyType: a.propertyType, purchasePrice: a.price, beds: a.beds, baths: a.baths, sqft: a.sqft,
+                yearBuilt: a.yearBuilt, yearlyTaxes: a.taxes, loanProduct: product ? product.index : -1, llc: a.llc || '', individual: Boolean(a.individual),
+            }, 'We couldn’t create the flip page. Please try again.');
+        }
         const fields = {
             'BEDS': a.beds, 'BATHS': a.baths, 'SQFT': a.sqft, 'YEAR BUILT': a.yearBuilt, 'YEARLY TAXES': a.taxes,
             'LOAN TYPE': a.loanType,
@@ -755,19 +840,22 @@ function build() {
             } : {}),
             'TITLE COMPANY': ((ctx.titleCompanies || []).find(c => c.name === a.titleCompanyName) || {}).id || '',
         };
+        return send({
+            pageType: 'Seller Net', clientId: ctx.client.id, purchasers: a.sellers || [], collaborators: a.collaborators || [],
+            address: ad, propertyType: a.propertyType, purchasePrice: a.price, yearBuilt: a.yearBuilt, yearlyTaxes: a.taxes, fields,
+        }, 'We couldn’t create the seller net sheet. Please try again.');
+    }
+    async function send(body, failed) {
         saving = true;
         nextBtn.disabled = backBtn.disabled = true;
         nextBtn.classList.add('is-loading');
         try {
-            await ctx.submit({
-                pageType: 'Seller Net', clientId: ctx.client.id, purchasers: a.sellers || [], collaborators: a.collaborators || [],
-                address: ad, propertyType: a.propertyType, purchasePrice: a.price, yearBuilt: a.yearBuilt, yearlyTaxes: a.taxes, fields,
-            });
+            await ctx.submit(body);
             saving = false;
             dialog.close();
         } catch (err) {
             console.error(err);
-            message.textContent = 'We couldn’t create the seller net sheet. Please try again.';
+            message.textContent = failed;
         } finally {
             saving = false;
             nextBtn.disabled = backBtn.disabled = false;
@@ -783,13 +871,29 @@ function build() {
     return {
         open(next) {
             ctx = next;
-            STEPS.find(s => s.id === 'titleCompany').options = (ctx.titleCompanies || []).map(c => c.name);
-            a = { sellers: [], collaborators: [], titleCompanyName: ((ctx.titleCompanies || [])[0] || {}).name || '' };
             touched = {};
             lookup = null;
             index = 0;
             fromReview = false;
-            $('#snw-title').textContent = 'New Seller Net Sheet for ' + nameOf(ctx.client);
+            if (isFlip) {
+                STEPS.find(s => s.id === 'loanProduct').options = (ctx.loanProducts || []).map(p => p.name);
+                a = { sellers: [], collaborators: [], loanProductName: ctx.loanProducts.length === 1 ? ctx.loanProducts[0].name : '' };
+                // From the flip map: the wholesale deal's address, price and facts (the lookup fills in only what's missing)
+                const pre = ctx.prefill;
+                if (pre) {
+                    if (pre.address) a.address = { ...pre.address, line1: pre.address.street };
+                    if (pre.price) a.price = String(pre.price);
+                    Object.entries(pre.facts || {}).forEach(([k, v]) => { if (v !== '' && v !== null && v !== undefined) { a[k] = String(v); touched[k] = true; } });
+                    if (a.address) startLookup();
+                }
+                $('#' + mode + '-title').textContent = ctx.alone || !ctx.client ? 'New Flip' : 'New Flip for ' + nameOf(ctx.client);
+            } else {
+                STEPS.find(s => s.id === 'titleCompany').options = (ctx.titleCompanies || []).map(c => c.name);
+                a = { sellers: [], collaborators: [], titleCompanyName: ((ctx.titleCompanies || [])[0] || {}).name || '' };
+                $('#' + mode + '-title').textContent = 'New Seller Net Sheet for ' + nameOf(ctx.client);
+            }
+            // (the first question that's asked: New Flip skips the people questions for a flipper's own)
+            index = STEPS.indexOf(shown()[0]);
             draw(1);
             dialog.showModal();
             lockPageScroll(dialog);

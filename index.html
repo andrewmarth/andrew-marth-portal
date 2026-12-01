@@ -851,7 +851,7 @@
             </div>
         </section>
 
-        <!-- 2b. FLIPPER BUYER accounts only: the flip portal and this account's Flip proformas -->
+        <!-- 2b. FLIPPER accounts only: the flip portal and this account's Flip proformas -->
         <section class="main-card reveal" id="flips-card" hidden>
             <span class="card-eyebrow">Properties &amp; Proformas</span>
             <h2>Flips</h2>
@@ -1019,7 +1019,7 @@
     <script type="module">
         import { firebaseConfig, isConfigured, PORTAL_API_URL, FIREBASE_SDK, phoneToId } from '/firebase-config.js';
         import { openNewPropertyForm } from '/new-property.js';
-        import { openNewSellerNetForm } from '/new-seller-net.js';
+        import { openNewSellerNetForm, openNewFlipForm } from '/new-seller-net.js';
         import { openLoanProductForm } from '/loan-products.js';
         import { openTaskForm } from '/task-form.js';
 
@@ -1047,8 +1047,37 @@
             renderPageList(sellerNetListEl, pages, 'No seller net sheets yet. They’ll show up here once Andrew makes one for you.');
         }
         const flipListEl = document.getElementById('flip-list');
+        // A flipper starts their own Flip page (just them on it), with the Hard Money Loans from the last page-list load
+        let me = null;   // { id, name, llcs }
+        let flipLoanProducts = [];
         function renderFlips(pages) {
-            renderPageList(flipListEl, pages, 'No proformas yet. They’ll show up here once Andrew makes one for you.');
+            renderPageList(flipListEl, pages, 'No proformas yet. Start one with New Flip.');
+            if (me) addNewFlipRow(flipListEl, () => ({ client: me, alone: true }));
+        }
+        // "New Flip", the last row of a Flip list (above View Older). who() → the form's client and people; prefill: from
+        // the flip map. Not shown until there's a Hard Money Loan to pick.
+        function addNewFlipRow(listEl, who, sub) {
+            if (!flipLoanProducts.length) return;
+            const add = document.createElement('button');
+            add.type = 'button';
+            add.className = 'page-link page-link-add';
+            add.innerHTML = '<span class="page-link-icon">' + PLUS_ICON + '</span>'
+                + '<span class="page-link-text"><span class="page-link-street">New Flip</span><br><span class="page-link-sub"></span></span>';
+            add.querySelector('.page-link-sub').textContent = sub || 'Start a flip proforma';
+            add.addEventListener('click', () => openNewFlip(who()));
+            const toggle = listEl.querySelector('.view-older');
+            if (toggle) listEl.insertBefore(add, toggle); else listEl.append(add);
+        }
+        function openNewFlip(ctx, prefill) {
+            openNewFlipForm({
+                accounts: [], sellers: [], ...ctx, prefill, loanProducts: flipLoanProducts,
+                lookup: async address => {
+                    const json = await api({ action: 'propertyFacts', address });
+                    if (!json.ok) throw new Error(json.error || 'Lookup failed');
+                    return json;
+                },
+                submit: createProperty,
+            });
         }
         const RECENT_DAYS = 21;
         const CHEVRON_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -1307,8 +1336,7 @@
             { key: 'buyer', label: 'Buyer', col: 'BUYER', kind: 'bool' },
             { key: 'seller', label: 'Seller', col: 'SELLER', kind: 'bool' },
             { key: 'landlord', label: 'Landlord', col: 'LANDLORD', kind: 'bool' },
-            { key: 'flipper-buyer', label: 'Flipper Buyer', col: 'FLIPPER BUYER', kind: 'bool' },
-            { key: 'flipper-seller', label: 'Flipper Seller', col: 'FLIPPER SELLER', kind: 'bool' },
+            { key: 'flipper', label: 'Flipper', col: 'FLIPPER', kind: 'bool' },
             { key: 'lender', label: 'Lender', col: 'LENDER', kind: 'bool' },
             { key: 'lender-bank', label: 'Lender Bank', col: 'LENDER BANK', kind: 'text', when: v => v['LENDER'] },
             { key: 'wholesaler', label: 'Wholesaler', col: 'WHOLESALER', kind: 'bool' },
@@ -1319,8 +1347,7 @@
             'buyer': TILE_ICON('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>'),
             'seller': TILE_ICON('<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>'),
             'landlord': TILE_ICON('<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3"/><path d="m16 7 3 3"/><path d="m14 9 2 2"/>'),
-            'flipper-buyer': TILE_ICON('<path d="m15 12-8.5 8.5a2.1 2.1 0 0 1-3-3L12 9"/><path d="M17.6 15 22 10.6"/><path d="m20.9 11.7-1.3-1.3a2.4 2.4 0 0 1-.7-1.7V7.5l-2.2-2.3A6 6 0 0 0 12.6 3.6l-1 .1 1.5 1.5a2.4 2.4 0 0 1 .7 1.7v1.4l2.3 2.3h1.3a2.4 2.4 0 0 1 1.7.7l1.2 1.1"/>'),
-            'flipper-seller': TILE_ICON('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'),
+            'flipper': TILE_ICON('<path d="m15 12-8.5 8.5a2.1 2.1 0 0 1-3-3L12 9"/><path d="M17.6 15 22 10.6"/><path d="m20.9 11.7-1.3-1.3a2.4 2.4 0 0 1-.7-1.7V7.5l-2.2-2.3A6 6 0 0 0 12.6 3.6l-1 .1 1.5 1.5a2.4 2.4 0 0 1 .7 1.7v1.4l2.3 2.3h1.3a2.4 2.4 0 0 1 1.7.7l1.2 1.1"/>'),
             'lender': TILE_ICON('<path d="m3 10 9-6 9 6"/><path d="M5 10v9"/><path d="M19 10v9"/><path d="M9 10v9"/><path d="M15 10v9"/><path d="M3 21h18"/>'),
             'wholesaler': TILE_ICON('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>'),
             'preflipper': TILE_ICON('<path d="M12 3v3"/><path d="M18.4 5.6 16.3 7.7"/><path d="M21 12h-3"/><path d="M6 12H3"/><path d="M7.7 7.7 5.6 5.6"/><circle cx="12" cy="14" r="4"/><path d="M12 18v3"/>'),
@@ -1542,7 +1569,7 @@
             });
         }
 
-        // --- My Flippers (admins): a FLIPPER BUYER account's Flip proformas ---
+        // --- My Flippers (admins): a FLIPPER account's Flip proformas ---
         let selectedFlipperId = null;
         function renderFlippers(flippers, flipperPages) {
             const card = document.getElementById('flippers-card');
@@ -1550,9 +1577,11 @@
             const listEl = document.getElementById('flipper-page-list');
             card.hidden = false;
             if (!flippers.length) {
-                mount.innerHTML = '<p class="pages-empty">No accounts are marked as flipper buyers yet.</p>';
+                mount.innerHTML = '<p class="pages-empty">No accounts are marked as flippers yet.</p>';
                 return;
             }
+            // (each flipper with their LLCs: New Flip's LLC must be on every flipper's list)
+            const withLlcs = f => ({ ...f, llcs: ((adminData.accounts || []).find(a => a.id === f.id) || {}).llcs || [] });
             mountClientPicker(mount, flippers, {
                 idPrefix: 'flipper-picker', labelId: 'flipper-picker-label', placeholder: 'Choose a flipper...', selectedId: selectedFlipperId,
                 onPick(flipper) {
@@ -1560,6 +1589,8 @@
                     selectedFlipperId = flipper.id;
                     renderPageList(listEl, flipperPages.filter(p => (p.people || []).includes(flipper.id)),
                         'No proformas for ' + (flipper.name || formatPhone(flipper.id)) + ' yet.');
+                    addNewFlipRow(listEl, () => ({ client: withLlcs(flipper), sellers: flippers.map(withLlcs), accounts: adminData.accounts }),
+                        'For ' + (flipper.name || formatPhone(flipper.id)));
                 },
             });
         }
@@ -1819,6 +1850,8 @@
                 });
                 const data = await res.json();
                 if (data.ok) {
+                    flipLoanProducts = (data.loanProducts || []).filter(p => /^hard money loan$/i.test(p.type || ''));
+                    me = data.me || null;
                     renderPages(data.pages || []);
                     renderSellerNets(data.sellerNetPages || []);
                     renderFlips(data.flipPages || []);
@@ -1875,8 +1908,8 @@
                     document.getElementById('breakdowns-card').hidden = String((data.row || {}).BUYER || '').trim().toUpperCase() !== 'TRUE';
                     // The Selling A Property card is only for sellers
                     document.getElementById('seller-nets-card').hidden = String((data.row || {}).SELLER || '').trim().toUpperCase() !== 'TRUE';
-                    // The Flips card is only for accounts with FLIPPER BUYER = TRUE
-                    document.getElementById('flips-card').hidden = String((data.row || {})['FLIPPER BUYER'] || '').trim().toUpperCase() !== 'TRUE';
+                    // The Flips card is only for accounts with FLIPPER = TRUE
+                    document.getElementById('flips-card').hidden = String((data.row || {})['FLIPPER'] || '').trim().toUpperCase() !== 'TRUE';
                     // Admins don't need the "call or text Andrew" card
                     document.getElementById('contact-card').hidden = String((data.row || {}).ADMIN || '').trim().toUpperCase() === 'TRUE';
                     // The Cash Flow card is only for accounts with CUM = TRUE

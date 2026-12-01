@@ -1847,7 +1847,7 @@
         // through, each with the title they hold in it (LLCS / TRUSTS: JSON [{ NAME, TITLE }]; [] when they have none;
         // blank when not answered yet). Their own lines and Edit Clients' share one pop-up. Before LLCS is first saved,
         // the old Flipper LLC / Flipper Title show as one LLC. ---
-        const LLC_ROLES = ['BUYER', 'FLIPPER BUYER', 'FLIPPER SELLER', 'LANDLORD'];
+        const LLC_ROLES = ['BUYER', 'FLIPPER', 'LANDLORD'];
         const MAX_LLCS = 20;
         const HOLDINGS = {
             llcs: { col: 'LLCS', label: 'LLCs', add: 'Add an LLC', name: 'LLC Name', namePh: 'Sunrise Holdings LLC', titlePh: 'Managing Member', titles: 'llc-titles',
@@ -2091,7 +2091,7 @@
         // Clients' share it. It replaced Owned a Home Before (whose "Never" counts as never owned until it's saved).
         // When they last owned a home (first-time homebuyer programs) and whether they're an investor (title discounts)
         // come from it. ---
-        const REO_ROLES = ['BUYER', 'SELLER', 'FLIPPER BUYER', 'FLIPPER SELLER', 'LANDLORD'];
+        const REO_ROLES = ['BUYER', 'SELLER', 'FLIPPER', 'LANDLORD'];
         const REO_USES = ['Primary Residence', 'Secondary Residence', 'Investment'];
         const REO_INVESTMENTS = ['Fix & Flip', 'Fix & Rent', 'Turn-Key Rental'];
         const MAX_REO = 50;
@@ -2426,8 +2426,7 @@
             { key: 'buyer', label: 'Buyer', cols: ['BUYER'], kind: 'bool' },
             { key: 'seller', label: 'Seller', cols: ['SELLER'], kind: 'bool' },
             { key: 'landlord', label: 'Landlord', cols: ['LANDLORD'], kind: 'bool' },
-            { key: 'flipper-buyer', label: 'Flipper Buyer', cols: ['FLIPPER BUYER'], kind: 'bool' },
-            { key: 'flipper-seller', label: 'Flipper Seller', cols: ['FLIPPER SELLER'], kind: 'bool' },
+            { key: 'flipper', label: 'Flipper', cols: ['FLIPPER'], kind: 'bool' },
             { key: 'lender', label: 'Lender', cols: ['LENDER'], kind: 'bool' },
             { key: 'lender-bank', label: 'Lender Bank', cols: ['LENDER BANK'], kind: 'text', when: v => v['LENDER'] },
             { key: 'wholesaler', label: 'Wholesaler', cols: ['WHOLESALER'], kind: 'bool' },
@@ -4669,8 +4668,7 @@
             'buyer': TILE_ICON('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>'),
             'seller': TILE_ICON('<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>'),
             'landlord': TILE_ICON('<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3"/><path d="m16 7 3 3"/><path d="m14 9 2 2"/>'),
-            'flipper-buyer': TILE_ICON('<path d="m15 12-8.5 8.5a2.1 2.1 0 0 1-3-3L12 9"/><path d="M17.6 15 22 10.6"/><path d="m20.9 11.7-1.3-1.3a2.4 2.4 0 0 1-.7-1.7V7.5l-2.2-2.3A6 6 0 0 0 12.6 3.6l-1 .1 1.5 1.5a2.4 2.4 0 0 1 .7 1.7v1.4l2.3 2.3h1.3a2.4 2.4 0 0 1 1.7.7l1.2 1.1"/>'),
-            'flipper-seller': TILE_ICON('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'),
+            'flipper': TILE_ICON('<path d="m15 12-8.5 8.5a2.1 2.1 0 0 1-3-3L12 9"/><path d="M17.6 15 22 10.6"/><path d="m20.9 11.7-1.3-1.3a2.4 2.4 0 0 1-.7-1.7V7.5l-2.2-2.3A6 6 0 0 0 12.6 3.6l-1 .1 1.5 1.5a2.4 2.4 0 0 1 .7 1.7v1.4l2.3 2.3h1.3a2.4 2.4 0 0 1 1.7.7l1.2 1.1"/>'),
             'lender': TILE_ICON('<path d="m3 10 9-6 9 6"/><path d="M5 10v9"/><path d="M19 10v9"/><path d="M9 10v9"/><path d="M15 10v9"/><path d="M3 21h18"/>'),
             'wholesaler': TILE_ICON('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>'),
             'preflipper': TILE_ICON('<path d="M12 3v3"/><path d="M18.4 5.6 16.3 7.7"/><path d="M21 12h-3"/><path d="M6 12H3"/><path d="M7.7 7.7 5.6 5.6"/><circle cx="12" cy="14" r="4"/><path d="M12 18v3"/>'),
