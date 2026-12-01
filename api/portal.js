@@ -956,8 +956,11 @@ async function updatePageAccess_(id, account, body) {
   const submitted = body.fields || {};
   for (const key in submitted) {
     const column = String(key).trim().toUpperCase();
-    if (!Object.prototype.hasOwnProperty.call(PAGE_SETTING_FIELDS, column)) return { ok: false, error: 'invalid_field' };
-    const value = cleanSetting_(PAGE_SETTING_FIELDS[column], submitted[key]);
+    // (a Flip page's sale: SALE + a setting's column, checked as that setting)
+    const kindOf = Object.prototype.hasOwnProperty.call(PAGE_SETTING_FIELDS, column) ? PAGE_SETTING_FIELDS[column]
+      : pageTypeOf_(found.row) === 'flip' && column.startsWith('SALE ') && Object.prototype.hasOwnProperty.call(PAGE_SETTING_FIELDS, column.slice(5)) ? PAGE_SETTING_FIELDS[column.slice(5)] : undefined;
+    if (kindOf === undefined) return { ok: false, error: 'invalid_field' };
+    const value = cleanSetting_(kindOf, submitted[key]);
     if (value === null) return { ok: false, error: 'invalid_value', field: column };
     fields[column] = value;
   }
@@ -1074,7 +1077,7 @@ async function copyFlipPurchase_(fromDocId, docIds) {
 // with its HOA's facts (who pays each HOA fee is the purchase's: HOA OTHER FEES keep each version's own PAYER).
 // The purchase is each version's own while Searching or Under Contract For Purchase; from Building on, it's shared too.
 const FLIP_GLOBAL_FIELDS = ['BUYER ENTITY TYPE', 'BUYER ENTITY NAME', PAGE_LENDER_COLUMN, 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION',
-  'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL',
+  'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'SEWER SYSTEM',
   'HAS HOA', 'HAS MASTER ASSOCIATION', 'HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA OTHER FEE', 'HAS HOA OTHER FEES', 'HOA OTHER FEES',
   'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES', 'HOA PRIMARY DUES INTERVAL', 'HOA MASTER DUES INTERVAL', 'HOA PREPAID DUES MONTHS'];
 const FLIP_BEFORE_PURCHASE = ['Searching', 'Under Contract For Purchase'];
@@ -3978,6 +3981,24 @@ async function sellerNetBuyerProductName_() {
   return pick ? String(pick['LOAN PRODUCT NAME']).trim() : '';
 }
 
+// A new Flip page's sale (SALE ... columns): a new Seller Net's defaults, but the listing agent at 1%, no sale price (and so
+// no earnest money yet), and the purchase's title company
+async function flipSaleDefaults_(titleCompany, acceptance) {
+  const sale = {
+    'SELLER CREDIT': 0, 'OFFER ACCEPTANCE DATE': acceptance, 'ESCROW DURATION': 30, 'SALE TYPE': 'Standard',
+    ...(titleCompany ? { 'TITLE COMPANY': titleCompany } : {}),
+    'RECORDING FEE': 0, 'RECORDING FEE STATUS': 'Estimated', 'PAYOFF STATEMENT FEE': 0, 'PAYOFF STATEMENT FEE STATUS': 'Estimated',
+    'HAS OTHER LOAN PAYOFF FEES': 'No',
+    'SELLER PAID BUYER COMMISSION %': 0.025, 'SELLER PAID BUYER COMMISSION $': 0,
+    'LISTING AGENT COMMISSION %': 0.01, 'LISTING AGENT COMMISSION $': 0,
+    'CORPORATE RELOCATION': false, '1031 EXCHANGE': false, 'HOLDBACK AMOUNT': 0, 'ELECTRONIC SERVICE': true, 'HAS SELLER OTHER FEES': 'No',
+    'WHO PAYS TRANSFER FEE': 'Seller', 'WHO PAYS CAP FEE': 'Seller', 'WHO PAYS OTHER FEE': 'Seller',
+    'BUYER LOAN PRODUCT': await sellerNetBuyerProductName_(), 'RETAIL LTV': 0.8, 'LENDER POINTS PURCHASED': 0, 'BUYER CREDIT SCORE': 700,
+    'HOMEOWNERS INSURANCE RATE': 0.0035, 'GIFT FUNDS': 0, 'BUYERS AGENT COMMISSION %': 0, 'BUYERS AGENT COMMISSION $': 0,
+  };
+  return Object.fromEntries(Object.entries(sale).map(([c, v]) => ['SALE ' + c, v]));
+}
+
 // Admins only: a new Buyer Breakdown page for a buyer (or, with pageType "Seller Net", a Seller Net page for a seller),
 // from the home page's New Property form.
 // The buyer (seller) goes in PRIMARY, then any other purchasers (sellers), then collaborators (six people at most).
@@ -4159,7 +4180,8 @@ async function createProperty_(account, body) {
     'VERSION TITLE': 'Initial Version',
     'VERSION DATE': dayOnly(today, 0),
     // Flip: a Buyer Breakdown's purchase, always starting out Searching, with the property's beds and baths too
-    ...(isFlip ? { 'PAGE TYPE': 'Flip', 'LISTING STATUS': 'Searching', 'BEDS': whole(body.beds), 'BATHS': cleanSetting_('cents', body.baths) || '', ...entity } : {}),
+    ...(isFlip ? { 'PAGE TYPE': 'Flip', 'LISTING STATUS': 'Searching', 'BEDS': whole(body.beds), 'BATHS': cleanSetting_('cents', body.baths) || '', ...entity,
+      'SEWER SYSTEM': 'Sewer', ...await flipSaleDefaults_(defaultTitleCompany, dayOnly(today, 60)) } : {}),
   };
   people.forEach((p, i) => {
     values[PAGE_PEOPLE_COLUMNS[i]] = p.id;

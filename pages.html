@@ -595,6 +595,8 @@
         /* Flip: the home card is the Property card (no proceeds panel); a TBD escrow amount */
         body.flip-page .proceeds-panel { display: none; }
         .money-list .v.is-tbd { opacity: 0.55; letter-spacing: 1px; font-weight: bold; }
+        .flip-mode { margin-bottom: 8px; }
+        .flip-mode[hidden] { display: none; }
         @media (max-width: 560px) {
             body.house-view header { padding-bottom: 120px; }
             body.house-view main { margin-top: -90px; }
@@ -1416,6 +1418,24 @@
             </p>
         </section>
 
+        <!-- 2b. Flip: the sale (a Seller Net's math, with the purchase loan's payoff) -->
+        <section class="main-card reveal" id="sale-card" hidden>
+            <span class="card-eyebrow">Net Proceeds</span>
+            <h2>Selling Escrow Breakdown</h2>
+            <div id="sale-escrow-list"></div>
+            <div class="net-waiting" id="sale-waiting" hidden></div>
+            <div class="total-box" id="sale-total">
+                <h3 class="label">Net Proceeds</h3>
+                <ul class="cash-list" id="sale-total-list"></ul>
+            </div>
+            <p class="fine-note" id="sale-note">
+                These are estimates. The loan payoff comes from the purchase loan, its draws and its interest payments. HOA
+                dues are credited from the closing date through the end of that month. The property tax line is the seller's
+                share of this year's taxes (January 1 through the day before closing), minus the first-half payment once it
+                comes due on October 1.
+            </p>
+        </section>
+
         <!-- 3. Monthly payment -->
         <section class="main-card reveal" id="payment-card" hidden>
             <span class="card-eyebrow">Monthly Cost</span>
@@ -1539,6 +1559,8 @@
         <section class="main-card reveal" id="loan-card" hidden>
             <span class="card-eyebrow">The Inputs</span>
             <h2>Version Settings</h2>
+            <!-- Flip: the purchase's settings or the sale's -->
+            <div class="field flip-mode" id="flip-mode" hidden></div>
             <!-- People: who can see this page and the lender. Buyer Breakdown: Buyer 1-4 and any number of collaborators,
                  one per line. Seller Net: up to 6 sellers / collaborators. -->
 
@@ -2704,7 +2726,8 @@
         const LOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
         const CAUTION_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
 
-        function renderEscrow(result) {
+        // ids: where a Seller Net's lines and total go (a Flip's sale has its own card)
+        function renderEscrow(result, ids = { list: 'escrow-list', total: 'seller-total-list' }) {
             // (Flip: a line that depends on the loan's missing rehab or After Repair Value is TBD, with no warnings)
             const isTbd = l => Boolean(result.tbd && result.tbd.lines.has(lineId(l)));
             const lineHtml = l => {
@@ -2712,7 +2735,7 @@
                 const tbd = isTbd(l);
                 const cls = tbd ? ' is-tbd' : shown > 0 ? ' is-credit' : shown < 0 ? ' is-debit' : ' is-zero';
                 const note = (l.note && !tbd ? '<small>' + escapeHtml(l.note) + '</small>' : '')
-                    + (tbd && l.label === 'Loan Amount' ? '<small>' + escapeHtml(FLIP_TBD_NOTE) + '</small>' : '')
+                    + (tbd && result.tbd.notes && result.tbd.notes[l.label] ? '<small>' + escapeHtml(result.tbd.notes[l.label]) + '</small>' : '')
                     + (tbd ? [] : l.warnings || []).map(w => '<small class="is-warning">' + CAUTION_ICON + '<span>' + escapeHtml(w) + '</span></small>').join('');
                 return '<li><span class="k">' + escapeHtml(l.label) + note + '</span><span class="v' + cls + '">' + (tbd ? 'TBD' : signedMoney(l.amount)) + '</span></li>'
                     + (l.key === 'principal' && result.askClient ? clientAskHtml : '');
@@ -2740,8 +2763,8 @@
             }
             // Seller Net: the seller's side and the Net Proceeds box. Admins get the buyer's side in its own card under How
             // The Numbers Work (the client never sees it).
-            renderSellerTotal(result);
-            document.getElementById('escrow-list').innerHTML = sellerHtml;
+            renderSellerTotal(result, ids.total);
+            document.getElementById(ids.list).innerHTML = sellerHtml;
             const buyerCard = document.getElementById('buyer-card');
             buyerCard.hidden = !data.isAdmin;
             if (!data.isAdmin) return;
@@ -2765,13 +2788,15 @@
         function sellerTotalRows(result) {
             const row = (k, v) => '<li><span class="k">' + escapeHtml(k) + '</span><span class="v">' + signedMoney(v) + '</span></li>';
             const net = toDollars(result.net);
+            // (a Flip's sale: the payoff, and so the net, is TBD until it's worked out)
+            const tbd = Boolean(result.tbd && result.tbd.payoffs);
             return row('Sale Price', result.price)
                 + row('Closing Costs, Credits & Prorations', result.costs)
-                + row('Loan Payoffs', result.payoffs)
-                + '<li class="is-total"><span class="k">' + (net < 0 ? 'Seller Owes At Closing' : 'Estimated Net To Seller') + '</span><span class="v">'
-                + wholeMoney.format(Math.abs(net)) + '</span></li>';
+                + (tbd ? '<li><span class="k">Loan Payoffs</span><span class="v">TBD</span></li>' : row('Loan Payoffs', result.payoffs))
+                + '<li class="is-total"><span class="k">' + (tbd ? 'Estimated Net To Seller' : net < 0 ? 'Seller Owes At Closing' : 'Estimated Net To Seller') + '</span><span class="v">'
+                + (tbd ? 'TBD' : wholeMoney.format(Math.abs(net))) + '</span></li>';
         }
-        function renderSellerTotal(result) { document.getElementById('seller-total-list').innerHTML = sellerTotalRows(result); }
+        function renderSellerTotal(result, id = 'seller-total-list') { document.getElementById(id).innerHTML = sellerTotalRows(result); }
         const sellerTotalHtml = result => '<div class="total-box"><h3 class="label">Net Proceeds</h3><ul class="cash-list">' + sellerTotalRows(result) + '</ul></div>';
         // Seller Net: what the buyer pays during escrow and brings to closing (like a Buyer Breakdown's Cash Breakdown)
         function buyerTotalHtml(b) {
@@ -3616,6 +3641,121 @@
         };
         const listingStatuses = () => LISTING_STATUSES[text(data && data.pageType).toLowerCase()];
 
+        // --- Flip: the sale ---
+        // A Flip page keeps its sale in SALE ... columns (SALE PURCHASE PRICE is the sale price), beside the purchase's.
+        // saleView(page) is the page as a Seller Net sees it: the sale's columns under their own names, plus what the sale
+        // shares with the purchase (the property, its HOA's facts, the people, the listing). The Seller Type is the purchase's
+        // LLC or individuals, and the seller's loan is the purchase's (its payoff is worked out, not typed).
+        // Version Settings edits one or the other (saleMode), so the Seller Net settings work on the sale's view as they are.
+        let saleMode = false;
+        // (saved under their own names in Sale mode: they're shared, not the sale's)
+        const SALE_SHARED = ['SEWER SYSTEM', 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION'];
+        const SALE_KEEP = ['PAGE ID', 'PAGE TYPE', 'STREET ADDRESS', 'CITY', 'STATE', 'ZIP', 'VERSION TITLE', 'VERSION DATE', 'LISTING SLUG',
+            'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'LENDER ACCOUNT ID', 'MORE COLLABORATORS',
+            'HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA OTHER FEE', 'HAS HOA OTHER FEES', 'HOA OTHER FEES',
+            'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES', 'HOA PRIMARY DUES INTERVAL', 'HOA MASTER DUES INTERVAL', 'HOA PREPAID DUES MONTHS'].concat(SALE_SHARED);
+        const toSaleFields = fields => Object.fromEntries(Object.entries(fields).map(([k, v]) => [SALE_SHARED.includes(k) ? k : 'SALE ' + k, v]));
+        function saleView(page) {
+            const keep = new Set(SALE_KEEP.concat(PEOPLE_COLUMNS, TYPE_COLUMNS, SIGNER_COLUMNS));
+            const out = {};
+            Object.keys(page).forEach(k => { if (keep.has(k)) out[k] = page[k]; });
+            Object.keys(page).forEach(k => { if (k.startsWith('SALE ')) out[k.slice(5)] = page[k]; });
+            // The HOA's other fees are shared; who pays each one on the sale is the sale's (the seller, until it's set)
+            const salePayers = {};
+            feeLinesOf(text(col(page, 'SALE HOA OTHER FEES')) || '[]').forEach(f => { salePayers[f.name.toLowerCase()] = f.payer; });
+            out['HOA OTHER FEES'] = text(col(page, 'HOA OTHER FEES')) === '' ? '' : JSON.stringify(feeLinesOf(text(col(page, 'HOA OTHER FEES'))).map(f =>
+                ({ NAME: f.name, AMOUNT: f.amount, PAYER: salePayers[f.name.toLowerCase()] || 'Seller' })));
+            // The seller is the purchase's buyer: its LLC, or the flippers themselves
+            const entity = text(col(page, 'BUYER ENTITY TYPE'));
+            out['SELLER TYPE'] = entity === 'LLC' ? 'LLC' : 'Individual(s)';
+            out['LLC NAME'] = entity === 'LLC' ? text(col(page, 'BUYER ENTITY NAME')) : '';
+            // The HOA: there is one when it has dues or fees; the purchase doesn't keep Estimated / Final, so they're estimates
+            const hoaAmounts = ['HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES'].map(c => num(col(page, c)));
+            out['HAS HOA'] = hoaAmounts.some(n => n > 0) || hoaOtherFees(c => out[c]).length ? 'Yes' : 'No';
+            out['HAS MASTER ASSOCIATION'] = num(col(page, 'HOA MASTER MONTHLY DUES')) > 0 ? 'Yes' : 'No';
+            ['HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES'].forEach(c => { out[c + ' STATUS'] = 'Estimated'; });
+            // The seller's loan: the purchase's (none for a cash purchase). Its payoff is worked out (TBD for now), so the
+            // Seller Net loan questions get stand-ins that come to $0.
+            const cash = isTrue(col(page, 'CASH PURCHASE'));
+            const product = (data.loanProducts || []).find(p => text(col(p, 'LOAN PRODUCT NAME')) === text(col(page, 'RETAIL LOAN PRODUCT NAME')));
+            const hm = Boolean(product) && isHardMoney(c => col(product, c));
+            Object.assign(out, cash ? { 'LOAN TYPE': 'No Loan' } : { 'LOAN TYPE': hm ? 'Hard Money' : 'Other', 'ORIGINAL LOAN AMOUNT': '0',
+                'ORIGINAL LOAN DATE': text(col(page, 'OFFER ACCEPTANCE DATE')) || '1/1/2026', 'LOAN TERM MONTHS': '12', 'ESTIMATED INTEREST RATE': '0',
+                'OUTSTANDING CONSTRUCTION HOLDBACK': '0', 'OUTSTANDING INTEREST RESERVE': '0', 'OUTSTANDING DRAW FEE HOLDBACK': '0', 'HAS OTHER HOLDBACKS': 'No' });
+            return out;
+        }
+        // The payoff's lines, TBD until the Draws and Financing cards (step 5) give the loan, its draws and its interest
+        // shortcut: always TBD with a loan until step 5 works the payoff out
+        const FLIP_PAYOFF_TBD = ['Principal Balance', 'Remaining Interest', 'Construction Holdback', 'Interest Reserve', 'Draw Fee Holdback'];
+        const FLIP_PAYOFF_NOTE = 'TBD until the purchase loan, its draws and its interest payments are known.';
+        function renderFlipSale() {
+            document.getElementById('sale-card').hidden = false;
+            const page = saleView({ ...data.page, ...(saleMode ? toSaleFields(draft) : {}) });
+            const buyer = buyerSide(page);
+            const result = calculateSellerNet(page, buyer);
+            result.buyer = buyer;
+            if (page['LOAN TYPE'] !== 'No Loan') result.tbd = { lines: new Set(FLIP_PAYOFF_TBD.map(l => 'Payoffs|' + l)), cash: false, payoffs: true, notes: { 'Principal Balance': FLIP_PAYOFF_NOTE } };
+            // While anything the sale needs is missing, the numbers wait (admins see what's missing)
+            const missing = sellerNetMissing(page).agent;
+            const waiting = missing.length > 0;
+            ['sale-escrow-list', 'sale-total', 'sale-note'].forEach(id => { document.getElementById(id).hidden = waiting; });
+            const box = document.getElementById('sale-waiting');
+            box.hidden = !waiting;
+            box.innerHTML = !waiting ? '' : '<h3>The Sale Isn’t Ready Yet</h3>' + (data.isAdmin
+                ? '<p>Still needed in Version Settings: ' + escapeHtml(listText(missing)) + '.</p>'
+                : '<p class="net-waiting-agent">Waiting on Andrew Marth</p>');
+            renderEscrow(result, { list: 'sale-escrow-list', total: 'sale-total-list' });
+        }
+        const listText = names => (names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
+
+        // Version Settings: Purchase or Sale (unsaved edits are given up, as when switching versions)
+        function setupFlipMode() {
+            const box = document.getElementById('flip-mode');
+            box.hidden = false;
+            box.innerHTML = '<span class="field-label">Settings For</span>';
+            box.append(segToggle([['purchase', 'The Purchase'], ['sale', 'The Sale']], saleMode ? 'sale' : 'purchase', v => {
+                const on = v === 'sale';
+                if (on === saleMode) return;
+                if (hasUnsavedSettings() && !confirm('Switch to the ' + (on ? 'sale' : 'purchase') + '’s settings? Your unsaved settings changes will be lost.')) { setupFlipMode(); return; }
+                saleMode = on;
+                pickedLoanIndex = loanIndex;
+                pickedCash = cashSelected;
+                rebuildSettings();
+                update();
+            }, 'Settings For'));
+        }
+        // The sale's settings: a Seller Net's, without its sellers, home and loan (shared with the purchase, or worked out)
+        function setupFlipSaleFields() {
+            document.getElementById('loan-product-field').hidden = true;
+            document.getElementById('inspection-section').hidden = true;
+            document.getElementById('purchase-title').textContent = 'Sale';
+            document.getElementById('loan-title').textContent = 'Payoff Fees';
+            sellerVersionFields(true);
+            validateSettings();
+            makeEditable(loanCard);
+            setupListingFields();
+        }
+        // Flip, Sale: who pays each of the HOA's fees when it sells (the fees themselves are the purchase's settings)
+        function flipSaleHoaFields(parent) {
+            const BUYER_SELLER = [['Buyer', 'Buyer'], ['Seller', 'Seller']];
+            const payer = (label, column, amount) => {
+                if (!(amount > 0)) return;
+                toggleField(parent, label, column, BUYER_SELLER, { isOn: () => current(column) === 'Buyer', help: 'Who pays it when the property sells.' });
+            };
+            payer('HOA Transfer Fee', 'WHO PAYS TRANSFER FEE', num(current('HOA TRANSFER FEE')));
+            payer('HOA Cap Fee', 'WHO PAYS CAP FEE', num(current('HOA CAP FEE')));
+            payer('HOA Prepaid Dues', 'WHO PAYS PREPAID DUES', num(current('HOA PREPAID DUES MONTHS')));
+            // (each of the HOA's other fees: the sale's own copy of the list, for who pays it)
+            hoaOtherFees(current).forEach((f, i) => {
+                const shell = fieldShell(f.name, { help: 'Who pays it when the property sells.' });
+                shell.body.append(segToggle(BUYER_SELLER, f.payer === 'Buyer' ? 'Buyer' : 'Seller', p => {
+                    setDraft('HOA OTHER FEES', JSON.stringify(hoaOtherFees(current).map((x, j) => ({ NAME: x.name, AMOUNT: x.amount, PAYER: j === i ? p : x.payer || 'Seller' }))));
+                }, f.name));
+                parent.append(shell.wrap);
+            });
+            if (!parent.children.length) parent.append(el('p', 'field-help', 'No HOA fees to pay. The HOA’s fees and dues are in the purchase’s settings.'));
+        }
+
         // Seller Net: the home card. Sale price and proceeds are "TBD" until the net sheet is ready; then the proceeds
         // panel lights up and (the first time) the numbers count up.
         let houseCounted = false;
@@ -3672,13 +3812,14 @@
             const credit = purchaserCreditScore();
             // The Loan Product picker's "Cash" choice decides whether this is a cash purchase
             // (Flip: the rehab and After Repair Value come from their own sources, never typed)
-            const sources = isFlip() ? flipSources() : null;
-            const page = { ...data.page, ...draft, 'CASH PURCHASE': cashSelected ? 'TRUE' : 'FALSE',
+            const sources = isFlip() ? flipSources({ ...data.page, ...(saleMode ? toSaleFields(draft) : {}) }) : null;
+            const page = { ...data.page, ...(isFlip() && saleMode ? {} : draft), 'CASH PURCHASE': cashSelected ? 'TRUE' : 'FALSE',
                 ...(sources ? { 'HM REHAB BUDGET': sources.rehab ?? '', 'HM AFTER REPAIR VALUE': sources.arv ?? '' } : {}) };
             const vaUse = purchaserVaUse();
             const opts = { vaUse, dpaBuyers: dpaBuyers() };
             let result = calculate(page, product, data.interestRate || {}, String(credit.score), null, opts);
             if (sources && result.hm) result.tbd = flipTbd(page, product, credit, opts, sources);
+            if (sources) result.flipArv = sources.arv;
             // Quoted rates (and quoted mortgage insurance): the DTI markup depends on the payment, which depends on the rate,
             // so work it out again with the buyer's DTI until the payment settles. Each round changes it less: a few rounds
             // for a typical buyer, more the higher the DTI (around 160% DTI, each round only halves the change), so up to 30
@@ -3703,6 +3844,7 @@
             renderProperty(page, result);
             if (isFlip()) renderFlipHouse(page);
             renderEscrow(result);
+            if (isFlip()) renderFlipSale();
             if (!isFlip()) renderPayment(result, product);
             if (data.isAdmin) renderBuyerMath(result, product);
             if (isFlip()) setupPhotosCard();
@@ -3711,9 +3853,10 @@
         // --- Flip: the purchase's hard money loan ---
         // Its rehab and After Repair Value come only from their real sources: the Draws card's original draw items and the
         // Selling Escrow Breakdown's sale price ({ rehab, arv }, null while missing).
-        // shortcut: both are null until those cards are built (steps 5 and 4c), so the loan is TBD until then
-        function flipSources() {
-            return { rehab: null, arv: null };
+        // shortcut: the rehab is null until the Draws card is built (step 5), so the loan is TBD until then
+        function flipSources(page) {
+            const arv = num(col(page, 'SALE PURCHASE PRICE'));
+            return { rehab: null, arv: arv > 0 ? arv : null };
         }
         // While either is missing, every amount that depends on them or on the loan is TBD: found by working the purchase
         // out with two different stand-ins and seeing which lines move. → { lines: Set of "section|label", cash } or null
@@ -3727,9 +3870,9 @@
             const before = new Map(a.lines.map(l => [lineId(l), toDollars(l.amount)]));
             const lines = new Set(b.lines.filter(l => before.get(lineId(l)) !== toDollars(l.amount)).map(lineId));
             a.lines.forEach(l => { if (!b.lines.some(x => lineId(x) === lineId(l))) lines.add(lineId(l)); });
-            return { lines, cash: toDollars(a.cashToClose) !== toDollars(b.cashToClose) };
+            const needs = [sources.rehab === null ? 'the rehab’s original draw items (Draws)' : '', sources.arv === null ? 'the After Repair Value (the Selling Escrow Breakdown’s sale price)' : ''].filter(Boolean);
+            return { lines, cash: toDollars(a.cashToClose) !== toDollars(b.cashToClose), notes: { 'Loan Amount': 'TBD until ' + needs.join(' and ') + (sources.rehab === null ? ' are' : ' is') + ' entered.' } };
         }
-        const FLIP_TBD_NOTE = 'TBD until the rehab’s original draw items (Draws) and the After Repair Value (Selling Escrow Breakdown) are entered.';
 
         // Flip: the Property card (Seller Net's home card, without its proceeds panel)
         function renderFlipHouse(page) {
@@ -3909,7 +4052,7 @@
             const limit = (label, have, max) => (!max ? '' : loanTbd ? '<li><strong>' + label + '</strong>: TBD (max ' + percent(max) + ')</li>'
                 : '<li><strong>' + label + '</strong>: ' + percent(have) + mark(have <= max + 1e-9) + ' (max ' + percent(max) + ')</li>');
             // (LTARV can't be checked until there's an after repair value: TBD, not a pass)
-            const noArv = !(num(col({ ...data.page, ...(isFlip() ? { 'HM AFTER REPAIR VALUE': flipSources().arv ?? '' } : {}) }, 'HM AFTER REPAIR VALUE')) > 0);
+            const noArv = isFlip() ? result.flipArv === null : !(num(col(data.page, 'HM AFTER REPAIR VALUE')) > 0);
             lines.push(limit('LTC', s.ltc, t.maxLtc), limit('LTAIV', s.ltaiv, t.maxLtaiv),
                 t.maxLtarv && noArv && !loanTbd ? '<li><strong>LTARV</strong>: TBD (needs the after repair value; max ' + percent(t.maxLtarv) + ')</li>' : limit('LTARV', s.ltarv, t.maxLtarv));
             if (!loanTbd && s.over.includes('maxLoan')) lines.push('<li><strong>Loan Amount</strong>: over the ' + wholeMoney.format(t.maxLoan) + ' maximum ✗</li>');
@@ -4332,7 +4475,8 @@
                 setMessage('', '');
                 try {
                     // The API marks the HOA disclosure fee as seller-paid itself (and won't take that column from here)
-                    const fields = { ...draft };
+                    // (Flip, Sale mode: the sale's SALE ... columns)
+                    const fields = isFlip() && saleMode ? toSaleFields(draft) : { ...draft };
                     delete fields['WHO PAYS DISCLOSURE FEE'];
                     const json = await api({ action: 'updatePageAccess', pageId, purchasers: people.value(), collaborators: collaborators.value(), lender: lender.value() || '', cash: pickedCash, fields, purchaseFrom });
                     if (!json.ok) throw new Error(json.error);
@@ -4372,8 +4516,10 @@
         let fieldErrors = {};
         const settingsBlocks = [];
         // The page as it would look with the unsaved edits
-        const draftPage = () => ({ ...data.page, ...draft });
-        const current = column => (column in draft ? draft[column] : text(col(data.page, column)));
+        // (Flip, Sale mode: the sale's view of the page)
+        const settingsSource = () => (isFlip() && saleMode ? saleView(data.page) : data.page);
+        const draftPage = () => ({ ...settingsSource(), ...draft });
+        const current = column => (column in draft ? draft[column] : text(col(settingsSource(), column)));
 
         // Number formatting for the inputs (what's saved never has commas or symbols)
         const digits = v => String(v == null ? '' : v).replace(/[^0-9]/g, '');
@@ -4666,7 +4812,7 @@
             // (Seller Net's expected buyer has no approval estimate, so no liquidity)
             if (!noLiquidity) moneyField(parent, 'Liquidity', 'HM LIQUIDITY', { help: 'Cash and other liquid funds on hand, for the lender’s minimum.' });
             const wraps = [...parent.children].slice(start);
-            if (isFlip()) typedSources.forEach(w => { w.dataset.hm = 'never'; });
+            if (isFlip() && !saleMode) typedSources.forEach(w => { w.dataset.hm = 'never'; });
             // (the reserve's months and basis only with a reserve; the draws only with a draw fee holdback)
             wraps[4].dataset.hm = 'reserve';
             basis.dataset.hm = 'reserve';
@@ -5380,8 +5526,8 @@
                 { label: 'Other Fees That Apply', column: 'EXTRA TITLE FEES', kind: 'multi', one: 'other fee', many: 'other fees',
                     // Only fees with no setting of their own here ("Sometimes"; on a Buyer Breakdown, also the ones that follow
                     // a Seller Net's settings), and only when the company has any
-                    items: () => pickableFees(company(), feeConditions({ ...data.page, ...draft })).map(f => ({ value: f.name, main: f.name, secondary: wholeMoney.format(f.amount || 0) })),
-                    show: () => has() && pickableFees(company(), feeConditions({ ...data.page, ...draft })).length > 0 },
+                    items: () => pickableFees(company(), feeConditions(draftPage())).map(f => ({ value: f.name, main: f.name, secondary: wholeMoney.format(f.amount || 0) })),
+                    show: () => has() && pickableFees(company(), feeConditions(draftPage())).length > 0 },
             ];
             groupField(parent, 'Title & Escrow', parts, { lines: true,
                 help: (side === 'buyer'
@@ -5698,18 +5844,28 @@
             decimalField(home, 'Baths', 'BATHS');
             wholeField(home, 'Sqft', 'SQFT', { commas: true, suffix: 'sq ft' });
             moneyField(home, 'Yearly Taxes', 'YEARLY TAXES');
-            const YES_NO = [['TRUE', 'Yes'], ['FALSE', 'No']];
             const sewer = fieldShell('Sewer', { help: 'Septic or an alternate system adds the title company’s septic fee.' });
             sewer.body.append(segToggle(['Sewer', 'Septic', 'Alternate System'].map(v => [v, v]), sewerSystem(current), v => setDraft('SEWER SYSTEM', v), 'Sewer'));
             home.append(sewer.wrap);
 
+            sellerVersionFields(false);
+            validateSettings();
+            makeEditable(homeCard);
+            makeEditable(listingCard);
+            makeEditable(loanCard);
+        }
+        // A Seller Net's Version Settings: the sale, the payoff fees, the HOA, the seller's other costs and the expected buyer.
+        // flip: a Flip page's sale (no seller's loan questions: its payoff is worked out; the HOA's fees are the purchase's,
+        // only who pays them is the sale's; the sewer is here, with no home card)
+        function sellerVersionFields(flip) {
+            const YES_NO = [['TRUE', 'Yes'], ['FALSE', 'No']];
             const sale = document.getElementById('purchase-fields');
-            moneyField(sale, 'Sale Price', 'PURCHASE PRICE');
+            moneyField(sale, 'Sale Price', 'PURCHASE PRICE', flip ? { help: 'Also the After Repair Value for the purchase loan.' } : {});
             percentField(sale, 'Seller Credit To Buyer', 'SELLER CREDIT');
             dateField(sale, 'Offer Acceptance Date', 'OFFER ACCEPTANCE DATE');
             wholeField(sale, 'Escrow Duration', 'ESCROW DURATION', { suffix: 'days' });
 
-            loanPayoffFields(document.getElementById('loan-payoff-fields'));
+            if (!flip) loanPayoffFields(document.getElementById('loan-payoff-fields'));
 
             // (The prepayment penalty is in Client Loan Input)
             const payoffs = document.getElementById('loan-fields');
@@ -5727,6 +5883,8 @@
 
             // HOA yes / no (also in Client HOA Input; locked once the client answers it)
             const hoa = document.getElementById('hoa-fields');
+            if (flip) { flipSaleHoaFields(hoa); hoaFields = []; }
+            else {
             const hoaStart = hoaQuestion(hoa);
             feeWithPayer(hoa, 'HOA Transfer Fee', 'HOA TRANSFER FEE', 'WHO PAYS TRANSFER FEE', { status: 'HOA TRANSFER FEE STATUS', required: true });
             feeWithPayer(hoa, 'HOA Cap Fee', 'HOA CAP FEE', 'WHO PAYS CAP FEE', { status: 'HOA CAP FEE STATUS', required: true });
@@ -5736,8 +5894,14 @@
             duesField(hoa, 'HOA Master Dues', 'MASTER', { help: 'The amount of each payment, and how often it’s paid.', status: 'HOA MASTER MONTHLY DUES STATUS' });
             prepaidDuesField(hoa, true);
             hoaFields = [...hoa.children].slice(hoaStart);
+            }
 
             const misc = document.getElementById('misc-fields');
+            if (flip) {
+                const sewer = fieldShell('Sewer', { help: 'Septic or an alternate system adds the title company’s septic fee. The same on every version.' });
+                sewer.body.append(segToggle(['Sewer', 'Septic', 'Alternate System'].map(v => [v, v]), sewerSystem(current), v => setDraft('SEWER SYSTEM', v), 'Sewer'));
+                misc.append(sewer.wrap);
+            }
             titleEscrowField(misc, 'seller');
             // (Church / Non-Profit is a checkbox in the Sellers menu)
             toggleField(misc, 'Corporate Relocation', 'CORPORATE RELOCATION', YES_NO, { help: 'The seller is selling as part of a corporate relocation (for the title company’s discounts).',
@@ -5764,8 +5928,8 @@
             // (fixed, adjustable or VA) also decides the title fees: there's no Buyer's Financing to pick anymore.
             const CASH_CHOICE = '__cash__';
             // (a product that's no longer in Settings: the one standing in for it shows as picked, with a note)
-            const gone = missingBuyerProduct(data.page);
-            const standIn = current('BUYER FINANCING') === 'Cash' ? null : sellerNetBuyerProduct({ ...data.page, ...draft });
+            const gone = missingBuyerProduct(settingsSource());
+            const standIn = current('BUYER FINANCING') === 'Cash' ? null : sellerNetBuyerProduct(draftPage());
             const productField = fieldShell('Loan Product', { help: 'Cash: the buyer pays cash, with no loan. A loan product’s rate type (fixed, adjustable or VA) also prices the title fees.'
                 + (gone ? ' The product saved here (' + escapeHtml(gone) + ') is no longer in Settings, so ' + (standIn ? escapeHtml(text(col(standIn, 'LOAN PRODUCT NAME'))) : 'another product') + ' is used until you pick one.' : '') });
             const productMount = el('div');
@@ -5785,7 +5949,7 @@
                     // (a Hard Money product's settings replace the mortgage ones)
                     showHmFields();
                 } });
-            const buyerProduct = () => sellerNetBuyerProduct({ ...data.page, ...draft });
+            const buyerProduct = () => sellerNetBuyerProduct(draftPage());
             hardMoneyFields(buyerIn, () => (current('BUYER FINANCING') === 'Cash' ? null : buyerProduct()), () => {
                 const start = buyerIn.children.length;
                 percentField(buyerIn, 'Loan Amount', 'RETAIL LTV', { help: 'A percent of the sale price.' });
@@ -5817,11 +5981,6 @@
             choiceField(buyerIn, 'Census Designation', 'CENSUS DESIGNATION', ['Low', 'Moderate', 'Middle', 'Upper'].map(v => ({ value: v, main: v, icon: 'map' })),
                 { help: '<a href="https://geomap.ffiec.gov/ffiecgeomap/" target="_blank" rel="noopener noreferrer">Click here for the map</a>' });
             percentAndDollars(buyerIn, 'Buyer Paid Commission', 'BUYERS AGENT COMMISSION %', 'BUYERS AGENT COMMISSION $', 'What the buyer pays their agent on top of the seller-paid commission. Both are optional.');
-
-            validateSettings();
-            makeEditable(homeCard);
-            makeEditable(listingCard);
-            makeEditable(loanCard);
         }
 
         // --- View / edit rows ---
@@ -6378,6 +6537,13 @@
             loanMode = 'percent';
             loanDollars = '';
             onSettingsChanged = () => {};
+            // Flip: the purchase's or the sale's settings
+            if (isFlip() && saleMode) {
+                setupAccessPickers();
+                setupFlipSaleFields();
+                setupFlipMode();
+                return;
+            }
             // Seller Net has its own settings (and no loan product picker)
             if (isSellerNet()) {
                 setupAccessPickers();
@@ -6387,7 +6553,7 @@
             setupLoanPicker();
             setupAccessPickers();
             setupSettingsFields();
-            if (isFlip()) setupListingFields();
+            if (isFlip()) { setupListingFields(); setupFlipMode(); }
         }
 
         // PAGE TYPE "Buyer Breakdown": property details, escrow breakdown, and the admin settings card
@@ -6431,7 +6597,7 @@
             document.getElementById('house-card').hidden = false;
             document.getElementById('property-card').hidden = true;
             paymentCard.hidden = true;
-            if (data.isAdmin) setupListingFields();
+            if (data.isAdmin) { setupListingFields(); setupFlipMode(); }
             update();
         }
 
