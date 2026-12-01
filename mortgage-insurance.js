@@ -133,7 +133,7 @@ export function productMiKind(get) {
     const type = String(get('PRODUCT TYPE') || '').trim().toLowerCase();
     if (type === 'fha') return 'fha';
     if (type === 'va') return 'va';
-    if (type === 'down payment assistance') return 'none';
+    if (type === 'down payment assistance' || type === 'hard money loan') return 'none';
     const quotes = miQuotes(get('MI QUOTES'));
     if (JUMBO_LIKE.includes(type)) {
         const none = String(get('NO MI GUIDELINES') || '').trim().toUpperCase();

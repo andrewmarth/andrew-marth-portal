@@ -271,6 +271,16 @@ const CHOICES = {
     'Jumbo': { icon: ICON('<path d="M3 21h18"/><path d="M5 21V8l7-5 7 5v13"/><path d="M9 21v-5h6v5"/><path d="M9 11h.01"/><path d="M15 11h.01"/>'), sub: 'Above the conforming loan limit' },
     'Down Payment Assistance': { icon: ICON('<path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/>'), sub: 'A second “piggy back” loan toward the down payment' },
     'Non-Conforming': { icon: ICON('<path d="M12 3v4"/><path d="M12 17v4"/><path d="M3 12h4"/><path d="M17 12h4"/><path d="m5.6 5.6 2.8 2.8"/><path d="m15.6 15.6 2.8 2.8"/><path d="m5.6 18.4 2.8-2.8"/><path d="m15.6 8.4 2.8-2.8"/>'), sub: 'Outside the standard guidelines' },
+    'Hard Money Loan': { icon: ICON('<path d="M15 12 7 20l-3-3 8-8"/><path d="m14 4 6 6-2 2-6-6Z"/><path d="M20 22h-6"/>'), sub: 'A short-term loan for a flip (purchase + rehab)' },
+    // A Hard Money Loan's interest reserve basis, how its loan amount rounds, and how its minimum liquidity is set
+    '360': { icon: ICON('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18"/><path d="M8 2v4"/><path d="M16 2v4"/>'), main: '360 days', sub: 'A year’s interest ÷ 360 for each day' },
+    '365': { icon: ICON('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18"/><path d="M8 2v4"/><path d="M16 2v4"/>'), main: '365 days', sub: 'A year’s interest ÷ 365 for each day' },
+    'No Rounding': { icon: ICON('<path d="M5 12h14"/>'), sub: 'The loan amount is used as worked out' },
+    'Round Down': { icon: ICON('<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>'), sub: 'Down to the amount below' },
+    'Round To Nearest': { icon: ICON('<path d="M12 4v16"/><path d="m17 9-5-5-5 5"/><path d="m7 15 5 5 5-5"/>'), sub: 'To the nearest amount' },
+    'Round Up': { icon: ICON('<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>'), sub: 'Up to the amount above' },
+    'Dollar Amount': { icon: ICON('<path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>'), sub: 'At least a set dollar amount on hand' },
+    '% Of Cash To Close': { icon: ICON('<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>'), sub: 'At least a share of the cash to close on hand' },
     'Fixed Rate': { icon: ICON('<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'), sub: 'The same rate for the whole loan' },
     'Adjustable Rate': { icon: ICON('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'), sub: 'Can change after the first few years' },
     '30': { icon: ICON('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18"/><path d="M8 2v4"/><path d="M16 2v4"/>'), main: '30 years' },
@@ -375,7 +385,10 @@ export function lenderFees(raw) {
 // GROUP SPECIFIC and ELIGIBLE GROUPS are asked of both: a DPA product's under its Loan Type, any other product's at the
 // bottom of Loan Limits (each groups list has its own id; the one in scope is the one saved).
 const DPA = 'Down Payment Assistance';
-const SILENT = ['Deferred Silent Second', 'Forgivable Silent Second'];
+// A Hard Money Loan (flips; see FLIP-SPEC.md) has its own questions ('hm'), and shares Loan Limits, Property Types,
+// Origination & Lender Credits and Lender Fees with the regular products
+const HM = 'Hard Money Loan';
+const SILENT =['Deferred Silent Second', 'Forgivable Silent Second'];
 const DPA_ONLY = ['DPA LOAN TYPE', 'FORGIVEN AFTER YEARS', 'SECOND LOAN TERM', 'SAME RATE AS FIRST LOAN', 'SECOND LOAN RATE MARKUP',
     'GRANT TYPE', 'IDA MATCH RATIO', 'SECOND LOAN AMOUNT TYPE', 'SECOND LOAN FLAT AMOUNT',
     'COMBINED LOANS CAN EXCEED PRICE', 'EXCESS REFUNDED TO BUYER', 'AFFECTS FIRST LOAN RATE', 'FIRST LOAN RATE MARKUP', 'DPA QUALIFICATIONS'];
@@ -409,6 +422,7 @@ const LAYOUT = [
         { col: 'RATE TYPE', scope: 'regular' },
         // (no Lender Name question: a product's lender is set by the API from the lender it's under)
         { col: 'LOAN TERM', label: 'Loan Term (Years)', input: 'term', scope: 'regular' },
+        { col: 'LOAN TERM MONTHS', label: 'Loan Term (Months)', scope: 'hm' },
     ] },
     // How much it is (a share of the price or a flat amount; a maximum when the client can adjust it), whether the two
     // loans can go past the price to cover closing costs (and whether what's left can be refunded to the buyer), whether
@@ -425,14 +439,48 @@ const LAYOUT = [
         { gate: 'quals', label: 'Are there qualifications?', items: [{ quals: 'DPA QUALIFICATIONS' }], isOn: v => dpaQualifications(v['DPA QUALIFICATIONS']).length > 0 },
     ] },
     // (a product's income limit is now one of a Down Payment Assistance product's qualifications)
-    { section: 'Loan Limits', items: [
-        { col: 'MAX LTV' }, { col: 'MIN LOAN AMOUNT' }, { col: 'MAX LOAN AMOUNT' }, { col: 'MAX SELLER CREDIT %' },
-        { col: 'SILENT SECOND', fixed: 'TRUE' },
+    // (a Hard Money Loan: its LTAIV, LTC and rehab limits first, and Max LTV is its LTARV; no silent second or groups)
+    { section: 'Loan Limits', scope: 'regular hm', items: [
+        { col: 'MAX LTAIV', label: 'Max LTAIV (Loan To As-Is Value)', scope: 'hm' },
+        { col: 'MAX LTC', label: 'Max LTC (Loan To Cost)', scope: 'hm' },
+        { col: 'MAX REHAB %', label: 'Max Rehab % (share of the rehab financed)', scope: 'hm' },
+        { col: 'MAX LTV', scope: 'regular' },
+        { col: 'MAX LTARV', label: 'Max LTARV (Loan To After Repair Value)', scope: 'hm' },
+        { col: 'MIN LOAN AMOUNT' }, { col: 'MAX LOAN AMOUNT' }, { col: 'MAX SELLER CREDIT %' },
+        { col: 'SILENT SECOND', fixed: 'TRUE', scope: 'regular' },
         // Only for certain professions / groups (Buyer Breakdown pages show a disclaimer when no purchaser is in one)
-        { gate: 'groupspec-loan', col: 'GROUP SPECIFIC', label: 'Is this Profession/Group specific?', isOn: v => isTrue(v['GROUP SPECIFIC']), off: () => '',
+        { gate: 'groupspec-loan', col: 'GROUP SPECIFIC', label: 'Is this Profession/Group specific?', isOn: v => isTrue(v['GROUP SPECIFIC']), off: () => '', scope: 'regular',
             items: [{ groups: 'ELIGIBLE GROUPS', id: 'loan', label: 'Which professions or groups is it for?' }] },
     ] },
-    { section: 'Property Types', items: [{ tiles: [
+    // Hard Money Loans only: one rate (Dutch: interest on the full loan from closing; non-Dutch: only on what's been
+    // released), the interest reserve (whether the lender allows one, and the year a day's interest is figured on), the
+    // flat fee per draw and whether draw fees can be held back from the loan, how the loan amount rounds, and the
+    // borrower minimums (credit score: 300, the lowest possible, for none; experience: sold flips; liquidity: a dollar
+    // amount or a share of the cash to close)
+    { section: 'Interest Rate', scope: 'hm', items: [
+        { col: 'INTEREST RATE' },
+        { col: 'DUTCH INTEREST', label: 'Is interest charged on the full loan amount from closing (Dutch interest)?' },
+    ] },
+    { section: 'Interest Reserve', scope: 'hm', items: [
+        { gate: 'reserve', col: 'INTEREST RESERVE ALLOWED', label: 'Does the lender allow an interest reserve?', isOn: v => isTrue(v['INTEREST RESERVE ALLOWED']), off: () => '',
+            items: [{ col: 'RESERVE DAILY BASIS', label: 'A day’s interest (closing to month end) is a year’s interest divided by' }] },
+    ] },
+    { section: 'Draws', scope: 'hm', items: [
+        { col: 'DRAW FEE', label: 'Draw Fee (per draw)' },
+        { col: 'DRAW FEE HOLDBACK ALLOWED', label: 'Can the draw fees be held back from the loan (a Draw Fee Holdback)?' },
+    ] },
+    { section: 'Loan Amount Rounding', scope: 'hm', items: [
+        { col: 'LOAN ROUNDING', label: 'Does the lender round the loan amount?' },
+        { cond: 'hm-round', show: a => a('LOAN ROUNDING') !== '' && a('LOAN ROUNDING') !== 'No Rounding', items: [{ col: 'ROUND TO', label: 'To the nearest' }] },
+    ] },
+    { section: 'Borrower Minimums', scope: 'hm', items: [
+        { col: 'MIN CREDIT SCORE', label: 'Minimum Credit Score (300 for none)' },
+        { col: 'MIN EXPERIENCE', label: 'Minimum Experience (sold flips)' },
+        { col: 'MIN LIQUIDITY TYPE', label: 'Minimum liquidity is' },
+        { cond: 'hm-liq-dollars', show: a => a('MIN LIQUIDITY TYPE') === 'Dollar Amount', items: [{ col: 'MIN LIQUIDITY $', label: 'Minimum Liquidity' }] },
+        { cond: 'hm-liq-pct', show: a => a('MIN LIQUIDITY TYPE') === '% Of Cash To Close', items: [{ col: 'MIN LIQUIDITY %', label: 'Minimum Liquidity (% of the cash to close)' }] },
+    ] },
+    { section: 'Property Types', scope: 'regular hm', items: [{ tiles: [
         { col: 'ALLOW SINGLE FAMILY', label: 'Single Family', icon: ICON('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>') },
         { col: 'ALLOW TOWNHOME', label: 'Townhome', icon: ICON('<path d="M2 11 7 6l5 5"/><path d="M12 11l5-5 5 5"/><path d="M4 10v11h16V10"/><path d="M12 11v10"/>') },
         { col: 'ALLOW CONDO', label: 'Condo', icon: ICON('<rect x="5" y="2" width="14" height="20" rx="1"/><path d="M9 6h2M13 6h2M9 10h2M13 10h2M9 14h2M13 14h2"/><path d="M10 22v-4h4v4"/>') },
@@ -442,12 +490,12 @@ const LAYOUT = [
     // The origination fee, then the product's credits (LENDER CREDITS, a list like Lender Fees' added fees: each one's
     // description, when it applies, its type and amount; see /lender-credits.js). They replace the old lender credit
     // questions and the Census Designation Credit section (a census credit is a credit for certain census designations).
-    { section: 'Origination & Lender Credits', items: [
+    { section: 'Origination & Lender Credits', scope: 'regular hm', items: [
         { col: 'ORIGINATION FEE %' }, { col: 'ORIGINATION FEE $' },
         { credits: 'LENDER CREDITS' },
     ] },
     // Standard fees (every product has them; 0 counts) and any others the lender charges (OTHER LENDER FEES, a list)
-    { section: 'Lender Fees', items: [{ fees: {
+    { section: 'Lender Fees', scope: 'regular hm', items: [{ fees: {
         standard: ['APPRAISAL FEE AT CLOSING', 'APPRAISAL DEPOSIT', 'APPRASIAL MANAGEMENT FEE', 'CREDIT REPORT FEE', 'FLOOD CERT FEE', 'TAX CERT FEE', 'ATTORNEY REVIEW FEE'],
         col: 'OTHER LENDER FEES' } }] },
     // By Product Type (see /mortgage-insurance.js): FHA shows its fixed 1.75% UFMIP (the section reads "UFMIP"); VA shows
@@ -698,8 +746,9 @@ function build() {
                     + '<label for="lp-' + n + '-' + escapeHtml(t.col) + '"><span class="lp-tile-icon">' + t.icon + '</span>' + escapeHtml(t.label) + '</label></div>').join('') + '</div>';
             }
             if (it.gate) {
-                return '<div class="field span-2"><span class="field-label">' + escapeHtml(it.label) + '</span>' + yesNo('lp-gate-' + it.gate, 'data-gate="' + it.gate + '"') + '</div>'
+                const gate = '<div class="field span-2"><span class="field-label">' + escapeHtml(it.label) + '</span>' + yesNo('lp-gate-' + it.gate, 'data-gate="' + it.gate + '"') + '</div>'
                     + (it.items.length ? '<div class="gate-body" data-gate-body="' + it.gate + '"' + (it.invert ? ' data-gate-invert' : '') + ' hidden>' + itemsHtml(it.items, section, counter) + '</div>' : '');
+                return it.scope ? '<div class="lp-scope" data-scope="' + it.scope + '">' + gate + '</div>' : gate;
             }
             const q = question(it, kinds[it.col], section, n);
             return it.scope ? '<div class="lp-scope" data-scope="' + it.scope + '">' + q + '</div>' : q;
@@ -1476,7 +1525,10 @@ function build() {
         input.parentElement.querySelector('[data-step="-1"]').disabled = num(input.value) <= 0;
     }
     const isDpa = () => { const type = sectionsEl.querySelector('[data-col="PRODUCT TYPE"]'); return !!type && type.value === DPA; };
-    const scopeOn = scope => (scope === 'dpa' ? isDpa() : scope === 'regular' ? !isDpa() : true);
+    const isHm = () => { const type = sectionsEl.querySelector('[data-col="PRODUCT TYPE"]'); return !!type && type.value === HM; };
+    // A scope is one or more of 'dpa', 'regular' (neither DPA nor Hard Money) and 'hm', separated by spaces ('' or none:
+    // every product)
+    const scopeOn = scope => !scope || scope.split(' ').includes(isDpa() ? 'dpa' : isHm() ? 'hm' : 'regular');
     function showScopes() {
         sectionsEl.querySelectorAll('[data-scope]').forEach(el => { el.hidden = !scopeOn(el.dataset.scope); });
         showMi();
@@ -1891,7 +1943,9 @@ function build() {
         // A DPA product: everything regular is left blank
         const blanks = [];
         const blank = it => { if (it.cond) it.items.forEach(blank); else if (it.groups) blanks.push(it.groups); else if (it.quals) blanks.push(it.quals); else if (it.credits) blanks.push(it.credits); else if (it.tiles) it.tiles.forEach(t => blanks.push(t.col)); else if (it.quotes) blanks.push(it.quotes); else if (it.buydown) blanks.push(it.buydown); else if (it.tiers) { blanks.push(it.tiers); if (it.min) blanks.push(it.min); } else if (it.mi) blanks.push(it.mi.quotes, it.mi.none); else if (it.fees) { it.fees.standard.forEach(c => blanks.push(c)); if (it.fees.col) blanks.push(it.fees.col); } else if (it.gate) { if (it.col) blanks.push(it.col); it.items.forEach(blank); } else if (it.col) blanks.push(it.col); };
-        layout.forEach(s => { if (scopeOn(s.scope)) walk(s.items, true, null); else if (s.scope === 'regular') s.items.forEach(blank); else walk(s.items, false, null); });
+        // (a section out of scope: a DPA section's answers are given their "no" values, any other's are left blank, so a
+        // column asked in two sections, like MIN CREDIT SCORE, keeps the answer from the one in scope)
+        layout.forEach(s => { if (scopeOn(s.scope)) walk(s.items, true, null); else if (s.scope === 'dpa') walk(s.items, false, null); else s.items.forEach(blank); });
         // After the answers, so "same as Max DTI" can copy them
         offs.forEach(([col, off]) => { values[col] = offValue(col, off); });
         // (a column also asked in scope keeps that answer: GROUP SPECIFIC and ELIGIBLE GROUPS)
@@ -1977,6 +2031,10 @@ function build() {
         const zero = [...sectionsEl.querySelectorAll('[data-col="FORGIVEN AFTER YEARS"], [data-col="SECOND LOAN TERM"], [data-col="IDA MATCH RATIO"], [data-col="SECOND LOAN FLAT AMOUNT"], [data-col="SECOND LOAN LTV MAX"], [data-qual-k="money"], [data-qual-k="years"]')]
             .find(el => el.offsetParent && isDpa() && el.value.trim() !== '' && !(num(el.value) > 0));
         if (zero) { problem(zero, 'This needs to be more than 0.'); return; }
+        // A Hard Money Loan's term, rate, round-to amount and LTC / LTAIV / LTARV limits are more than 0
+        const hmZero = [...sectionsEl.querySelectorAll(['LOAN TERM MONTHS', 'INTEREST RATE', 'ROUND TO', 'MAX LTAIV', 'MAX LTC', 'MAX LTARV'].map(c => '[data-col="' + c + '"]').join(', '))]
+            .find(el => el.offsetParent && isHm() && el.value.trim() !== '' && !(num(el.value) > 0));
+        if (hmZero) { problem(hmZero, 'This needs to be more than 0.'); return; }
         // Lender credits: amounts over 0 (a percent up to 100), and dollar limits and years over 0
         const badCredit = [...sectionsEl.querySelectorAll('[data-credit-k="amount"], [data-credit-k="money"], [data-credit-k="years"]')]
             .find(el => el.offsetParent && el.value.trim() !== '' && !(num(el.value) > 0 && (!el.hasAttribute('data-pct') || num(el.value) <= 100)));
@@ -1993,7 +2051,7 @@ function build() {
         if (badDti) { problem(badDti, 'Each max DTI must be more than 0 and no more than 100.'); return; }
         // The rate quotes are submitted on their own first (Submit Quotes, in Rates)
         const submitQuotes = sectionsEl.querySelector('[data-submit-quotes]');
-        if (submitQuotes && !isDpa() && sheetMode === 'open') {
+        if (submitQuotes && !isDpa() && !isHm() && sheetMode === 'open') {
             submitQuotes.closest('[data-sheet-actions]').scrollIntoView({ block: 'center' });
             submitQuotes.focus({ preventScroll: true });
             message.textContent = requoting ? 'Please submit the new quotes (under ' + (needsMi() ? 'Rate & Mortgage Insurance Quotes' : 'Rate Quotes') + '), or keep the current ones.'

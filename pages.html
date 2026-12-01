@@ -1647,6 +1647,7 @@
         import { loanMi, productMiKind, MI_REQUIRED_ABOVE } from '/mortgage-insurance.js';
         import { dpaInfo, dpaMax, dpaDisclaimers, dpaKindText, productGroups, groupsDisclaimer, PROFESSION_GROUPS } from '/dpa.js';
         import { productLenderCredits, creditCheck, creditAmount, creditTerms, conditionText } from '/lender-credits.js';
+        import { isHardMoney, hardMoneyTerms, sizeHardMoney, monthlyInterest, borrowerChecks } from '/hard-money.js';
 
         const params = new URLSearchParams(location.search);
         // Switching versions changes which page this is (and the ?page= in the link)
@@ -2092,16 +2093,32 @@
             const ltv = Math.min(enteredLtv, maxLtv);
             // Cash purchase (CASH PURCHASE = TRUE): no loan, so every loan-based amount below comes out to $0
             const isCash = isTrue(col(page, 'CASH PURCHASE'));
-            const loanWarnings = !isCash && enteredLtv > maxLtv
+            // A Hard Money loan (flips; /hard-money.js, FLIP-SPEC.md): sized by the product's limits from the price, rehab
+            // budget and after repair value (or the amount typed), with the rehab, an interest reserve (whole months plus
+            // closing to month end) and the draw fees held back by the lender. No mortgage insurance, impounds, points or
+            // down payment assistance; its rate is the product's own.
+            const hm = !isCash && isHardMoney(c => col(product, c));
+            const hmTerms = hm ? hardMoneyTerms(c => col(product, c)) : null;
+            const hmAcceptance = parseDate(col(page, 'OFFER ACCEPTANCE DATE'));
+            const blankOr = c => (text(col(page, c)) === '' ? null : col(page, c));
+            const hmSized = hm ? sizeHardMoney(hmTerms, { price, rehab: col(page, 'HM REHAB BUDGET'), arv: col(page, 'HM AFTER REPAIR VALUE'),
+                aiv: blankOr('HM AS IS VALUE'), loan: blankOr('HM LOAN AMOUNT'), reserveMonths: blankOr('HM RESERVE MONTHS'),
+                reserveOnFullLoan: text(col(page, 'HM RESERVE ON FULL LOAN')).toUpperCase() !== 'FALSE',
+                closingDate: hmAcceptance ? addDays(hmAcceptance, num(col(page, 'ESCROW DURATION'))) : null, draws: col(page, 'HM EXPECTED DRAWS') }) : null;
+            const HM_LIMITS = { ltc: ['LTC', 'maxLtc'], ltaiv: ['LTAIV', 'maxLtaiv'], ltarv: ['LTARV', 'maxLtarv'] };
+            const loanWarnings = hm ? hmSized.over.map(k => (k === 'maxLoan' ? 'Over this loan’s ' + wholeMoney.format(hmTerms.maxLoan) + ' maximum loan amount'
+                    : k === 'minLoan' ? 'Under this loan’s ' + wholeMoney.format(hmTerms.minLoan) + ' minimum loan amount'
+                    : 'Over this loan’s ' + percent(hmTerms[HM_LIMITS[k][1]]) + ' maximum ' + HM_LIMITS[k][0] + ' (' + percent(hmSized[k]) + ')'))
+                : !isCash && enteredLtv > maxLtv
                 ? ['Limited to this loan\'s ' + percent(maxLtv) + ' maximum loan-to-value (' + percent(enteredLtv) + ' was entered)'] : [];
             // A loan product for certain professions / groups only: a disclaimer when no purchaser is in one of them
             const loanGroupNote = isCash ? '' : groupsDisclaimer(productGroups(name => col(product, name)), opts.dpaBuyers || null);
             if (loanGroupNote) loanWarnings.push('May not qualify: ' + loanGroupNote);
-            const baseLoan = isCash ? 0 : price * ltv;
+            const baseLoan = isCash ? 0 : hm ? hmSized.loan : price * ltv;
             const downPct = price ? (price - baseLoan) / price : 0;
             // Down payment assistance: a second loan (or a grant) toward the down payment. A program whose loans can't add up
             // to more than the price covers the down payment at most (its refund rule is applied below, with the cash to close).
-            const dpa = isCash ? null : dpaProductOf(page);
+            const dpa = isCash || hm ? null : dpaProductOf(page);
             const dpaI = dpa ? dpaInfoOf(dpa) : null;
             let secondLoan = dpa ? dpaAsked(page, dpa, price) : 0;
             const dpaWarnings = [];
@@ -2128,7 +2145,7 @@
             // the 30 year fixed; a quoted product the kind its quotes were measured from)
             const todayRate = productTodayRate(name => col(product, name), c => col(rateRow, c));
             // (a down payment assistance program can raise the first loan's rate: its average markup)
-            const rate = todayRate.rate + markup + (dpaI ? dpaI.rateMarkup : 0) - buydownAmount;
+            const rate = hm ? hmTerms.rate : todayRate.rate + markup + (dpaI ? dpaI.rateMarkup : 0) - buydownAmount;
             // Each part of the rate, for the admin How The Numbers Work card
             const rateParts = { today: todayRate.rate, base: todayRate.base, quoted: Boolean(markups), creditTier: creditTier(creditScore),
                 start: markups ? markups.start : 0, credit: markups ? markups.credit(creditScore) : markup, dti: markups ? markups.dti(dtiUsed) : 0,
@@ -2141,9 +2158,9 @@
             // above. A product saved before that (no MI QUOTES) uses its old prepaid MI rate for the down payment, and its
             // PMI rate above its PMI LTV THRESHOLD.
             const termYears = num(col(product, 'LOAN TERM'));
-            const mi = isCash ? null : loanMi(name => col(product, name), { baseLoan, price, rate, termYears, credit: creditScore, dti: dtiUsed,
+            const mi = isCash || hm ? null : loanMi(name => col(product, name), { baseLoan, price, rate, termYears, credit: creditScore, dti: dtiUsed,
                 settings: data.miSettings || null, vaUse: opts.vaUse, upfront: isTrue(col(page, 'MI PAID UPFRONT')) });
-            const prepaidMI = baseLoan * (mi ? mi.upfront : num(col(product, 'PREPAID MORTGAGE INSURANCE RATE ' + downPaymentTier(downPct) + ' DOWN')));
+            const prepaidMI = hm ? 0 : baseLoan * (mi ? mi.upfront : num(col(product, 'PREPAID MORTGAGE INSURANCE RATE ' + downPaymentTier(downPct) + ' DOWN')));
             const miFinanced = isTrue(col(page, 'PREPAID MI APPLIED'));
             const loan = baseLoan + (miFinanced ? prepaidMI : 0);
 
@@ -2277,25 +2294,45 @@
                 { section: 'Prorations', cost: true, label: 'Property Taxes Credit', amount: taxCredit, how: yearlyTaxes ? taxHow : 'No yearly taxes entered' },
 
                 { section: 'Loan', label: 'Loan Amount', amount: loan, warnings: loanWarnings,
-                    how: $(price) + ' × ' + percent(ltv) + ' loan-to-value = ' + $(baseLoan) + (enteredLtv > maxLtv ? ' (' + percent(enteredLtv) + ' entered, but this loan allows ' + percent(maxLtv) + ')' : '')
+                    how: hm ? (text(col(page, 'HM LOAN AMOUNT')) === '' ? 'The largest loan this product’s limits allow' : 'Entered on this page (the limits allow up to ' + $(hmSized.maxLoan) + ')')
+                        + ': LTC ' + percent(hmSized.ltc) + ' (max ' + percent(hmTerms.maxLtc) + '), LTAIV ' + percent(hmSized.ltaiv) + ' (max ' + percent(hmTerms.maxLtaiv) + '), LTARV '
+                        + percent(hmSized.ltarv) + ' (max ' + percent(hmTerms.maxLtarv) + ')' + (hmTerms.rounding !== 'No Rounding' && hmTerms.roundTo ? '; ' + hmTerms.rounding.toLowerCase() + ' to the nearest ' + $(hmTerms.roundTo) : '')
+                        + '. The limits count ' + hmSized.reserveMonths + ' months of the interest reserve'
+                    : $(price) + ' × ' + percent(ltv) + ' loan-to-value = ' + $(baseLoan) + (enteredLtv > maxLtv ? ' (' + percent(enteredLtv) + ' entered, but this loan allows ' + percent(maxLtv) + ')' : '')
                         + (miFinanced && prepaidMI ? ', + ' + $(prepaidMI) + ' ' + upfrontName + ' financed into the loan' : '') },
+                // A Hard Money loan's holdbacks: the lender keeps them back from the loan (so credits can't pay them)
+                { section: 'Loan', label: 'Construction Holdback', amount: hm ? -hmSized.holdback : 0, hidden: !hm, note: hm ? 'Held by the lender for the rehab draws' : '',
+                    how: hm ? $(num(col(page, 'HM REHAB BUDGET'))) + ' rehab budget × ' + percent(hmTerms.maxRehab) + ' of the rehab this loan finances' : '' },
+                { section: 'Loan', label: 'Interest Reserve', amount: hm ? -hmSized.reserve : 0, hidden: !hm || !hmSized.reserve,
+                    note: hm && hmSized.reserve ? hmSized.reserveMonths + ' months' + (hmSized.stubDays ? ' + ' + hmSized.stubDays + ' days' : '') : '',
+                    how: !hm ? '' : (text(col(page, 'HM RESERVE ON FULL LOAN')).toUpperCase() === 'FALSE' ? 'Interest on what’s released at closing' : $(loan) + ' loan')
+                        + ' × ' + ratePct(hmTerms.rate) + ' ÷ 12 × ' + hmSized.reserveMonths + ' months' + (hmSized.stubDays ? ' + ' + hmSized.stubDays + ' days × ' + ratePct(hmTerms.rate) + ' ÷ ' + hmTerms.dailyBasis + ' (closing through the end of the month, closing day included)' : ' (closing date not set: no days to month end yet)')
+                        + '. Held by the lender for the monthly interest' },
+                { section: 'Loan', label: 'Draw Fee Holdback', amount: hm ? -hmSized.drawFeeHoldback : 0, hidden: !hm || !hmSized.drawFeeHoldback,
+                    how: hm ? $(hmTerms.drawFee) + ' per draw × ' + num(col(page, 'HM EXPECTED DRAWS')) + ' draws expected. Held by the lender for the draw fees' : '' },
                 // Down payment assistance: its proceeds (a second loan or a grant), with any qualification it doesn't meet
                 { section: 'Loan', dpa: true, label: dpaI && dpaI.isGrant ? 'Down Payment Assistance Grant' : 'Down Payment Assistance', amount: secondLoan, hidden: !dpa,
                     warnings: [...dpaWarnings, ...dpaNotes.map(n => 'May not qualify: ' + n)], note: dpaNote, how: dpaHow },
                 // Seller credit can only help pay the prepaid MI when it isn't already financed into the loan
                 // (a type with nothing up front leaves it out)
                 { section: 'Loan', cost: !miFinanced, financed: miFinanced, label: mi ? mi.upfrontLabel : 'Prepaid Mortgage Insurance', amount: -prepaidMI,
-                    note: mi && mi.upfront ? mi.upfrontNote : '', hidden: Boolean(mi) && !mi.upfront, how: miHow },
-                { section: 'Loan', cost: true, label: 'Origination Fee', amount: -(num(col(product, 'ORIGINATION FEE $')) + price * num(col(product, 'ORIGINATION FEE %'))),
+                    note: mi && mi.upfront ? mi.upfrontNote : '', hidden: hm || (Boolean(mi) && !mi.upfront), how: miHow },
+                // (a Hard Money loan's origination is on the loan amount, as on a hard money term sheet)
+                { section: 'Loan', cost: true, label: 'Origination Fee', amount: -(num(col(product, 'ORIGINATION FEE $')) + (hm ? loan : price) * num(col(product, 'ORIGINATION FEE %'))),
                     how: parts(num(col(product, 'ORIGINATION FEE $')) ? $(num(col(product, 'ORIGINATION FEE $'))) + ' flat' : '',
-                        num(col(product, 'ORIGINATION FEE %')) ? $(price) + ' × ' + percent(num(col(product, 'ORIGINATION FEE %'))) + ' of the price' : '') },
-                { section: 'Loan', cost: true, label: 'Prepaid Interest', amount: -(loan * rate / 360 * daysLeft), note: daysLeft + ' days',
-                    how: !closing ? noClosing : $(loan) + ' × ' + ratePct(rate) + ' ÷ 360 × ' + daysHow + '. The first payment covers the month after' },
-                { section: 'Loan', cost: true, label: 'Points Purchased', amount: -(pointsPurchased * loan),
+                        num(col(product, 'ORIGINATION FEE %')) ? (hm ? $(loan) + ' × ' + percent(num(col(product, 'ORIGINATION FEE %'))) + ' of the loan' : $(price) + ' × ' + percent(num(col(product, 'ORIGINATION FEE %'))) + ' of the price') : '') },
+                // (a Hard Money loan with an interest reserve holds the days to month end in it instead; without one, they're
+                // paid here at its own daily basis, on the full loan when Dutch, else on what's released)
+                hm ? { section: 'Loan', cost: true, label: 'Prepaid Interest', amount: hmSized.reserve ? 0 : -(monthlyInterest(hmTerms, hmSized) * 12 / hmTerms.dailyBasis * daysLeft),
+                        note: hmSized.reserve ? 'In the interest reserve' : daysLeft + ' days', hidden: Boolean(hmSized.reserve),
+                        how: hmSized.reserve ? 'Held in the interest reserve' : !closing ? noClosing : (hmTerms.dutch ? $(loan) + ' loan' : $(hmSized.initialAdvance) + ' released at closing') + ' × ' + ratePct(rate) + ' ÷ ' + hmTerms.dailyBasis + ' × ' + daysHow + '. The first payment covers the month after' }
+                    : { section: 'Loan', cost: true, label: 'Prepaid Interest', amount: -(loan * rate / 360 * daysLeft), note: daysLeft + ' days',
+                        how: !closing ? noClosing : $(loan) + ' × ' + ratePct(rate) + ' ÷ 360 × ' + daysHow + '. The first payment covers the month after' },
+                { section: 'Loan', cost: true, label: 'Points Purchased', amount: hm ? 0 : -(pointsPurchased * loan), hidden: hm,
                     how: pointsPurchased ? $(loan) + ' × ' + percent(pointsPurchased) + ' in points (each point is 1% of the loan and lowers the rate)' : 'No points bought' },
-                { section: 'Loan', cost: true, label: 'Homeowners Insurance Impound (' + insuranceMonths + ' months)', amount: -(hoPremium / 12 * insuranceMonths),
+                { section: 'Loan', cost: true, label: 'Homeowners Insurance Impound (' + insuranceMonths + ' months)', amount: hm ? 0 : -(hoPremium / 12 * insuranceMonths), hidden: hm,
                     how: $(hoPremium) + ' a year (' + $(price) + ' × ' + ratePct(num(col(page, 'HOMEOWNERS INSURANCE RATE'))) + ') ÷ 12 × ' + insuranceMonths + ' months the lender collects for the escrow account' },
-                { section: 'Loan', cost: true, label: 'Property Taxes Impound', amount: -(yearlyTaxes / 12 * num(col(product, 'MONTHS COLLECTED FOR TAXES'))),
+                { section: 'Loan', cost: true, label: 'Property Taxes Impound', amount: hm ? 0 : -(yearlyTaxes / 12 * num(col(product, 'MONTHS COLLECTED FOR TAXES'))), hidden: hm,
                     how: $(yearlyTaxes) + ' a year ÷ 12 × ' + num(col(product, 'MONTHS COLLECTED FOR TAXES')) + ' months the lender collects for the escrow account' },
                 // Flat lender fees from the loan product ("APPRASIAL" is spelled that way in its fields)
                 // (each one the loan product's, unless this page has its own amount: LENDER FEE OVERRIDES)
@@ -2378,9 +2415,11 @@
 
             // Monthly payment. Principal & interest is a standard fixed-rate payment on the final loan amount
             // at the final rate, over LOAN TERM years.
-            const months = num(col(product, 'LOAN TERM')) * 12;
+            // (a Hard Money loan: interest only, on the full loan when Dutch, else on what's released at closing; its term
+            // is in months)
+            const months = hm ? hmTerms.termMonths : num(col(product, 'LOAN TERM')) * 12;
             const monthlyRate = rate / 12;
-            const principalInterest = !months ? 0
+            const principalInterest = hm ? monthlyInterest(hmTerms, hmSized) : !months ? 0
                 : monthlyRate ? loan * monthlyRate / (1 - Math.pow(1 + monthlyRate, -months))
                 : loan / months;
             const monthlyTaxes = yearlyTaxes / 12;
@@ -2408,7 +2447,7 @@
                 totalMonthly: mortgagePayment + primaryDues + masterDues, termYears: months / 12,
             };
 
-            return { isCash, lines: allLines, cashToClose, cashLabel: cashLine.label, earnestMoney, giftFunds, appraisalDeposit,
+            return { isCash, hm: hm ? { terms: hmTerms, sized: hmSized, termMonths: months } : null, lines: allLines, cashToClose, cashLabel: cashLine.label, earnestMoney, giftFunds, appraisalDeposit,
                 payment, rate, creditScore, hasScore, acceptance, closing, yearlyTaxes, usesQuotes: Boolean(markups), dtiKnown, dtiUsed,
                 // For the admin How The Numbers Work card
                 math: { price, ltv, baseLoan, loan, prepaidMI, miFinanced, secondLoan, dpaI, rateParts, pointsPurchased, daysInMonth, daysLeft,
@@ -2901,8 +2940,12 @@
                 ...(result.closing ? [step('Days Left In The Month', String(m.daysLeft), 'Closing day through the end of the month (of ' + m.daysInMonth + '), for the prorations and prepaid interest')] : []),
             ], '', result.closing ? fmtDate(result.closing) : 'Not set'));
 
-            // 2. The interest rate
-            if (!result.isCash) {
+            // 2. The interest rate (a Hard Money loan: the product's one rate)
+            if (result.hm) {
+                const t = result.hm.terms;
+                out.push(section('Interest Rate', [resultRow('Interest Rate', 0, 'The hard money loan product’s rate, the same for every borrower. '
+                    + (t.dutch ? 'Dutch: interest on the full loan from closing' : 'Non-Dutch: interest only on what’s been released (the loan less the money still held back)'), ratePct(result.rate))], '', ratePct(result.rate)));
+            } else if (!result.isCash) {
                 const r = m.rateParts;
                 const scoreHow = result.hasScore ? (result.scoreCount > 1 ? 'The purchasers’ average score' : 'The purchaser’s score')
                     : 'Not every purchaser has a score on file, so ' + FALLBACK_CREDIT_SCORE + ' is used for anyone missing one';
@@ -2938,7 +2981,9 @@
             // 4. The monthly payment
             if (!result.isCash) {
                 const r = result.rate / 12, n = m.months;
-                const payRows = [
+                const hs = result.hm && result.hm.sized;
+                const payRows = result.hm ? [lineRow('Interest (Interest Only)', -p.principalInterest, (result.hm.terms.dutch ? cents(hs.loan) + ' full loan' : cents(hs.initialAdvance) + ' released at closing (the loan less the construction holdback, interest reserve and draw fee holdback)')
+                    + ' × ' + ratePct(result.rate) + ' ÷ 12. The interest reserve pays it while it lasts')] : [
                     lineRow('Principal & Interest', -p.principalInterest, n
                         ? cents(m.loan) + ' at ' + ratePct(result.rate) + ' for ' + p.termYears + ' years: loan × r ÷ (1 − (1 + r)^−' + n + '), where r = ' + ratePct(result.rate) + ' ÷ 12 = ' + (r * 100).toFixed(4) + '% a month'
                         : 'The loan product has no loan term'),
@@ -2951,9 +2996,9 @@
                 if (toDollars(p.secondPayment)) payRows.push(lineRow('Second Mortgage (Down Payment Assistance)', -p.secondPayment,
                     cents(m.secondLoan) + ' at ' + ratePct(m.secondRate) + ' (the first loan’s rate ' + (m.dpaI.secondMarkup >= 0 ? '+ ' : '− ') + ratePct(Math.abs(m.dpaI.secondMarkup)) + ') for ' + m.dpaI.termYears + ' years, paid the same way'));
                 payRows.push(
-                    resultRow('Total Mortgage Payment', -p.mortgagePayment, 'The lines above added up'),
+                    resultRow(result.hm ? 'Total Loan Payment & Holding Costs' : 'Total Mortgage Payment', -p.mortgagePayment, 'The lines above added up'),
                     lineRow('HOA Dues', -(p.primaryDues + p.masterDues), 'Primary ' + cents(p.primaryDues) + ' + master ' + cents(p.masterDues) + ' a month'),
-                    resultRow('Total Monthly Obligation', -p.totalMonthly, 'Mortgage payment + HOA dues'),
+                    resultRow('Total Monthly Obligation', -p.totalMonthly, (result.hm ? 'Interest, taxes and insurance' : 'Mortgage payment') + ' + HOA dues'),
                 );
                 out.push(section('Monthly Payment', payRows, '', wholeMoney.format(toDollars(p.totalMonthly)) + ' a month'));
             }
@@ -3668,6 +3713,25 @@
                     + '<div class="pay-grand"><span class="label">Total Monthly Obligation<span class="caption">Taxes, insurance and HOA dues</span></span><span class="amount">' + wholeMoney.format(toDollars(p.totalMonthly)) + '</span></div>';
                 return;
             }
+            // A Hard Money loan: the monthly interest (interest only), then the other monthly holding costs, and approval by
+            // the product's minimums and limits
+            if (result.hm) {
+                const t = result.hm.terms;
+                document.getElementById('payment-list').innerHTML =
+                    '<section class="money-section"><h3 class="money-section-title">Loan Payment</h3><ul class="pay-list">'
+                    + row('Interest (Interest Only)', p.principalInterest, ratePct(t.rate) + (t.dutch ? ' on the full loan (Dutch)' : ' on what’s been released (non-Dutch)') + ' · ' + result.hm.termMonths + ' month term')
+                    + row('Taxes', p.monthlyTaxes)
+                    + row('Insurance', p.monthlyInsurance)
+                    + total('Total Loan Payment & Holding Costs', p.mortgagePayment)
+                    + '</ul></section>'
+                    + '<section class="money-section"><h3 class="money-section-title">HOA Dues</h3><ul class="pay-list">'
+                    + row('Monthly Primary HOA Dues', p.primaryDues)
+                    + row('Monthly Master HOA Dues', p.masterDues)
+                    + '</ul></section>'
+                    + '<div class="pay-grand"><span class="label">Total Monthly Obligation<span class="caption">Interest, taxes, insurance and HOA dues</span></span><span class="amount">' + wholeMoney.format(toDollars(p.totalMonthly)) + '</span></div>'
+                    + hardMoneyApproval(result);
+                return;
+            }
             document.getElementById('payment-list').innerHTML =
                 '<section class="money-section"><h3 class="money-section-title">Mortgage Payment</h3><ul class="pay-list">'
                 + principalInterestRow(result)
@@ -3751,6 +3815,37 @@
                 + '<li>Limits are for a ' + scoreText + '.</li>'
                 + '</ul></div>'
                 + '<p class="fine-note">This is an estimate, not a loan approval. Your lender will verify your income, debts and credit.</p>';
+        }
+
+        // A Hard Money loan's estimated approval: the product's minimums (the purchasers' average credit score, their sold
+        // flips from Real Estate Owned, and the liquidity entered on the page) and its limits (LTC, LTAIV, LTARV, loan amount)
+        function hardMoneyApproval(result) {
+            const t = result.hm.terms, s = result.hm.sized;
+            const exp = data.flipExperience || { sold: 0, owned: 0 };
+            const liquidity = num(col(data.page, 'HM LIQUIDITY'));
+            const checks = borrowerChecks(t, { score: result.hasScore ? result.creditScore : null, experience: exp.sold, liquidity, cashToClose: result.cashToClose });
+            const byKey = k => checks.find(c => c.key === k);
+            const mark = ok => (ok ? ' ✓' : ' ✗');
+            const lines = [];
+            const score = byKey('score');
+            if (t.minScore > 300) lines.push('<li><strong>Credit Score</strong>: ' + (result.hasScore ? result.creditScore + (result.scoreCount > 1 ? ' average' : '') + mark(score.ok) : 'TBD (none on file)') + ' (min ' + t.minScore + ')</li>');
+            lines.push('<li><strong>Experience</strong>: ' + exp.sold + ' sold flip' + (exp.sold === 1 ? '' : 's') + mark(byKey('experience').ok) + ' (min ' + t.minExperience + ')'
+                + (exp.owned ? '. ' + exp.owned + ' more still owned (not counted until sold)' : '') + '</li>');
+            const liq = byKey('liquidity');
+            lines.push('<li><strong>Liquidity</strong>: ' + wholeMoney.format(liquidity) + mark(liq.ok) + ' (min ' + wholeMoney.format(Math.ceil(liq.need))
+                + (t.liquidityType === '% Of Cash To Close' ? ', ' + percent(t.minLiquidityPct) + ' of the cash to close' : '') + ')</li>');
+            const limit = (label, have, max) => (max ? '<li><strong>' + label + '</strong>: ' + percent(have) + mark(have <= max + 1e-9) + ' (max ' + percent(max) + ')</li>' : '');
+            lines.push(limit('LTC', s.ltc, t.maxLtc), limit('LTAIV', s.ltaiv, t.maxLtaiv), limit('LTARV', s.ltarv, t.maxLtarv));
+            if (s.over.includes('maxLoan')) lines.push('<li><strong>Loan Amount</strong>: over the ' + wholeMoney.format(t.maxLoan) + ' maximum ✗</li>');
+            if (s.over.includes('minLoan')) lines.push('<li><strong>Loan Amount</strong>: under the ' + wholeMoney.format(t.minLoan) + ' minimum ✗</li>');
+            const failed = checks.some(c => !c.ok && !(c.key === 'score' && !result.hasScore)) || s.over.length > 0;
+            const status = failed ? '<span class="status-pill is-fail">Not Approved</span>'
+                : !result.hasScore && t.minScore > 300 ? '<span class="status-pill is-pending">TBD</span>'
+                : '<span class="status-pill is-pass">Approved</span>';
+            return '<div class="pay-grand approval-box">'
+                + '<div class="approval-head"><span class="label">Estimated Approval</span>' + status + '</div>'
+                + '<ul class="approval-details">' + lines.join('') + '</ul></div>'
+                + '<p class="fine-note">This is an estimate, not a loan approval. The lender will verify the deal, your experience, liquidity and credit.</p>';
         }
 
         // "Enter Income" opens the same income pop-up as the settings page
@@ -3920,6 +4015,9 @@
                     pickedCash = value === 'cash';
                     if (!pickedCash) pickedLoanIndex = Number(value);
                     onSettingsChanged();
+                    // (a Hard Money product's settings replace the mortgage ones)
+                    showHmFields();
+                    showMiFields();
                 },
             });
         }
@@ -4444,6 +4542,43 @@
                 return wholeMoney.format(Math.round(fees.reduce((s, x) => s + (x.key in o ? o[x.key] : x.amount), 0))) + ' · ' + (own ? own + ' changed' : 'the product’s');
             };
         }
+        // A Hard Money product's settings (FLIP-SPEC.md), in place of the mortgage ones (the loan as a percent of the price,
+        // down payment assistance, points), shown while the product picked is a Hard Money Loan: the rehab budget and after
+        // repair value; the as-is value and the loan amount (blank: the price, and the largest the limits allow); the
+        // interest reserve's months (blank: the loan term) and what it's figured on, when the product allows a reserve; the
+        // draws to hold the fees back for, when it allows a draw fee holdback; and the buyer's liquidity (blank: $0).
+        // getProduct(): the product picked. mortgage(): adds the mortgage settings and returns their wraps.
+        let hmFieldWraps = null;
+        function hardMoneyFields(parent, getProduct, mortgage, { noLiquidity = false } = {}) {
+            const start = parent.children.length;
+            moneyField(parent, 'Rehab Budget', 'HM REHAB BUDGET', { help: 'The planned rehab. The lender holds back its share of it for the draws.' });
+            moneyField(parent, 'After Repair Value', 'HM AFTER REPAIR VALUE');
+            moneyField(parent, 'As-Is Value', 'HM AS IS VALUE', { help: 'Leave blank to use the purchase price.' });
+            moneyField(parent, 'Loan Amount', 'HM LOAN AMOUNT', { help: 'Leave blank for the largest loan this product’s limits allow. Above them shows a warning.' });
+            wholeField(parent, 'Interest Reserve Months', 'HM RESERVE MONTHS', { suffix: 'months', help: 'Leave blank to use the loan term.' });
+            const basis = toggleField(parent, 'Interest Reserve Is Figured On', 'HM RESERVE ON FULL LOAN', [['TRUE', 'The Full Loan'], ['FALSE', 'What’s Released']],
+                { isOn: () => current('HM RESERVE ON FULL LOAN').toUpperCase() !== 'FALSE' });
+            wholeField(parent, 'Draws Expected', 'HM EXPECTED DRAWS', { help: 'The draw fees for this many draws are held back from the loan.' });
+            // (Seller Net's expected buyer has no approval estimate, so no liquidity)
+            if (!noLiquidity) moneyField(parent, 'Liquidity', 'HM LIQUIDITY', { help: 'Cash and other liquid funds on hand, for the lender’s minimum.' });
+            const wraps = [...parent.children].slice(start);
+            // (the reserve's months and basis only with a reserve; the draws only with a draw fee holdback)
+            wraps[4].dataset.hm = 'reserve';
+            basis.dataset.hm = 'reserve';
+            wraps[6].dataset.hm = 'draws';
+            hmFieldWraps = { hm: wraps, mortgage: mortgage(), getProduct };
+            showHmFields();
+        }
+        function showHmFields() {
+            if (!hmFieldWraps) return;
+            const p = hmFieldWraps.getProduct();
+            const terms = p && isHardMoney(c => col(p, c)) ? hardMoneyTerms(c => col(p, c)) : null;
+            hmFieldWraps.hm.forEach(w => {
+                const on = Boolean(terms) && (w.dataset.hm === 'reserve' ? terms.reserveAllowed : w.dataset.hm === 'draws' ? terms.drawFeeHoldbackAllowed : true);
+                w.style.display = on ? '' : 'none';
+            });
+            hmFieldWraps.mortgage.forEach(w => { w.style.display = terms ? 'none' : ''; });
+        }
         function showMiFields() {
             if (!miFieldWraps) return;
             const p = miFieldWraps.getProduct();
@@ -4824,9 +4959,14 @@
             moneyField(purchase, 'Gift Funds', 'GIFT FUNDS');
 
             const loan = document.getElementById('loan-fields');
-            loanAmountField(loan);
-            dpaField(loan);
-            percentField(loan, 'Points Purchased', 'LENDER POINTS PURCHASED');
+            const pickedProduct = () => (pickedCash ? null : data.loanProducts[pickedLoanIndex] || null);
+            hardMoneyFields(loan, pickedProduct, () => {
+                const start = loan.children.length;
+                loanAmountField(loan);
+                dpaField(loan);
+                percentField(loan, 'Points Purchased', 'LENDER POINTS PURCHASED');
+                return [...loan.children].slice(start);
+            });
             miFields(loan, () => (pickedCash ? null : data.loanProducts[pickedLoanIndex] || null),
                 'How the upfront charge is paid: the FHA UFMIP, the VA funding fee, or a conventional single premium. Financed adds it to the loan amount.');
             lenderFeesField(loan, () => (pickedCash ? null : data.loanProducts[pickedLoanIndex] || null), () => pickedCash);
@@ -5525,14 +5665,22 @@
                     value: text(col(p, 'LOAN PRODUCT NAME')), main: text(col(p, 'LOAN PRODUCT NAME')), secondary: text(col(p, 'LENDER NAME')), icon: 'bank' }))),
                 selected: [current('BUYER FINANCING') === 'Cash' ? CASH_CHOICE : standIn ? text(col(standIn, 'LOAN PRODUCT NAME')) : ''],
                 onChange: v => {
-                    if (v === CASH_CHOICE) { setDraft('BUYER FINANCING', 'Cash'); return; }
-                    // (an old page's Fixed Rate / Adjustable Rate / VA Loan answer is cleared: the product decides)
-                    setDraft('BUYER FINANCING', '');
-                    setDraft('BUYER LOAN PRODUCT', v);
+                    if (v === CASH_CHOICE) setDraft('BUYER FINANCING', 'Cash');
+                    else {
+                        // (an old page's Fixed Rate / Adjustable Rate / VA Loan answer is cleared: the product decides)
+                        setDraft('BUYER FINANCING', '');
+                        setDraft('BUYER LOAN PRODUCT', v);
+                    }
+                    // (a Hard Money product's settings replace the mortgage ones)
+                    showHmFields();
                 } });
-            percentField(buyerIn, 'Loan Amount', 'RETAIL LTV', { help: 'A percent of the sale price.' });
-            percentField(buyerIn, 'Points Purchased', 'LENDER POINTS PURCHASED');
             const buyerProduct = () => sellerNetBuyerProduct({ ...data.page, ...draft });
+            hardMoneyFields(buyerIn, () => (current('BUYER FINANCING') === 'Cash' ? null : buyerProduct()), () => {
+                const start = buyerIn.children.length;
+                percentField(buyerIn, 'Loan Amount', 'RETAIL LTV', { help: 'A percent of the sale price.' });
+                percentField(buyerIn, 'Points Purchased', 'LENDER POINTS PURCHASED');
+                return [...buyerIn.children].slice(start);
+            }, { noLiquidity: true });
             miFields(buyerIn, buyerProduct,
                 'How the upfront charge is paid: the FHA UFMIP, the VA funding fee (a first-time use here), or a conventional single premium. Financed adds it to the loan amount.');
             lenderFeesField(buyerIn, buyerProduct, () => current('BUYER FINANCING') === 'Cash');
@@ -5748,6 +5896,7 @@
             showLoanFeeFields();
             showTitleRateFields();
             showMiFields();
+            showHmFields();
             editableFields.forEach(({ field, value, saved }) => {
                 const text = displayOf(field);
                 value.textContent = text || 'Not set';

@@ -97,6 +97,12 @@ const PAGE_SETTING_FIELDS = {
   // Seller Net's Buyer Inputs (the buyer's side of the escrow breakdown): the loan product by name and the buyer's credit
   // score; the rest are the Buyer Breakdown's own columns (RETAIL LTV, EARNEST MONEY DEPOSIT, ...)
   'BUYER LOAN PRODUCT': 'text', 'BUYER CREDIT SCORE': 'int',
+  // A Hard Money loan (Buyer Breakdown, or Seller Net's buyer; see /hard-money.js and FLIP-SPEC.md): the rehab budget and
+  // after repair value; the as-is value (blank: the price), the loan amount (blank: the largest the limits allow), the
+  // reserve's months (blank: the product's term), whether the reserve is figured on the full loan (blank: yes), how many
+  // draws to hold the draw fees back for, and the buyer's liquidity (blank: $0)
+  'HM REHAB BUDGET': 'money', 'HM AFTER REPAIR VALUE': 'money', 'HM AS IS VALUE': 'money', 'HM LOAN AMOUNT': 'money',
+  'HM RESERVE MONTHS': 'int', 'HM RESERVE ON FULL LOAN': 'bool', 'HM EXPECTED DRAWS': 'int', 'HM LIQUIDITY': 'money',
   // What the client sees: the seller's side only (the buyer's side is an admin-only card), or both sides (blank)
   'CLIENT VIEW': ['Seller Only', 'Both Sides'],
   // Title company discounts: what the page's client (the buyer on a Buyer Breakdown, the seller on a Seller Net) also
@@ -375,7 +381,33 @@ export function cleanSetting_(kind, value) {
 // ACCOUNT ID is always the lender's own and LENDER NAME is set from the lender (never asked); any other column that isn't
 // listed here is asked as text under "Other".
 // The form (loan-products.js) lays these out with its own yes/no questions and fills in every column before saving.
-const LOAN_PRODUCT_TYPES = ['Conventional', 'FHA', 'VA', 'Jumbo', 'Non-Conforming', 'Down Payment Assistance'];
+const LOAN_PRODUCT_TYPES = ['Conventional', 'FHA', 'VA', 'Jumbo', 'Non-Conforming', 'Down Payment Assistance', 'Hard Money Loan'];
+// A Hard Money Loan (flips; see FLIP-SPEC.md and /hard-money.js) is asked only LOAN_HM_FIELDS and the questions its
+// answers call for (hmAsked_), plus Property Types, Origination & Lender Credits, Lender Fees and MIN CREDIT SCORE; every
+// other column is left blank. Any other product's HM_ONLY_FIELDS are blank.
+const LOAN_HM = 'Hard Money Loan';
+const LOAN_ROUNDINGS = ['No Rounding', 'Round Down', 'Round To Nearest', 'Round Up'];
+const LIQUIDITY_TYPES = ['Dollar Amount', '% Of Cash To Close'];
+const HM_ONLY_FIELDS = ['LOAN TERM MONTHS', 'MAX LTAIV', 'MAX LTC', 'MAX REHAB %', 'MAX LTARV', 'INTEREST RATE', 'DUTCH INTEREST',
+  'INTEREST RESERVE ALLOWED', 'RESERVE DAILY BASIS', 'DRAW FEE', 'DRAW FEE HOLDBACK ALLOWED', 'LOAN ROUNDING', 'ROUND TO',
+  'MIN EXPERIENCE', 'MIN LIQUIDITY TYPE', 'MIN LIQUIDITY $', 'MIN LIQUIDITY %'];
+const LOAN_HM_FIELDS = ['LOAN PRODUCT NAME', 'PRODUCT TYPE', 'LOAN TERM MONTHS', 'MAX LTAIV', 'MAX LTC', 'MAX REHAB %', 'MAX LTARV',
+  'MIN LOAN AMOUNT', 'MAX LOAN AMOUNT', 'MAX SELLER CREDIT %', 'INTEREST RATE', 'DUTCH INTEREST', 'INTEREST RESERVE ALLOWED',
+  'DRAW FEE', 'DRAW FEE HOLDBACK ALLOWED', 'LOAN ROUNDING', 'MIN CREDIT SCORE', 'MIN EXPERIENCE', 'MIN LIQUIDITY TYPE',
+  'ALLOW SINGLE FAMILY', 'ALLOW TOWNHOME', 'ALLOW CONDO', 'ALLOW MOBILE', 'ALLOW LAND',
+  'ORIGINATION FEE %', 'ORIGINATION FEE $', 'LENDER CREDITS',
+  'APPRAISAL FEE AT CLOSING', 'APPRAISAL DEPOSIT', 'APPRASIAL MANAGEMENT FEE', 'CREDIT REPORT FEE', 'FLOOD CERT FEE', 'TAX CERT FEE',
+  'ATTORNEY REVIEW FEE', 'OTHER LENDER FEES'];
+// The Hard Money questions its answers call for (get(column) → its submitted answer): the reserve's daily basis when an
+// interest reserve is allowed, what the loan rounds to when it rounds, and the minimum liquidity in the form picked
+function hmAsked_(get) {
+  const is = (c, v) => String(get(c) || '').trim().toLowerCase() === v.toLowerCase();
+  const asked = [];
+  if (/^true$/i.test(String(get('INTEREST RESERVE ALLOWED') || '').trim())) asked.push('RESERVE DAILY BASIS');
+  if (String(get('LOAN ROUNDING') || '').trim() && !is('LOAN ROUNDING', 'No Rounding')) asked.push('ROUND TO');
+  asked.push(is('MIN LIQUIDITY TYPE', '% Of Cash To Close') ? 'MIN LIQUIDITY %' : 'MIN LIQUIDITY $');
+  return asked;
+}
 // A Down Payment Assistance product is a second loan (or a grant) toward the down payment: it's asked only
 // LOAN_DPA_FIELDS and the DPA_ONLY_FIELDS its answers call for (dpaAsked_); the rest are left blank. Any other product's
 // SECOND LOAN ADJUSTABLE BY CLIENT and SECOND LOAN LTV MAX are FALSE / 0, and its DPA_ONLY_FIELDS blank.
@@ -473,6 +505,15 @@ const LOAN_PRODUCT_FIELDS = (function () {
     ['Income Qualifying', [['SALARY QUALIFYING %', 'rate'], ['HOURLY QUALIFYING %', 'rate'], ['1099 QUALIFYING %', 'rate'],
       ['TIP QUALIFYING %', 'rate'], ['COMMISSION QUALIFYING %', 'rate'], ['BONUS QUALIFYING %', 'rate']]],
     ['Escrow', [['MONTHS COLLECTED FOR TAXES', 'int'], ['MONTHS COLLECTED FOR INSURANCE', 'int']]],
+    // Hard Money Loan products only (see LOAN_HM_FIELDS): the term in months, the limits (LTAIV, LTC, the share of the rehab
+    // financed, LTARV), one interest rate (Dutch: on the full loan; non-Dutch: on what's been released), the interest
+    // reserve (allowed, and its daily basis for the days from closing to month end), the flat fee per draw and whether
+    // draw fees can be held back, how the loan amount rounds (and to what), and the borrower minimums (experience: sold
+    // flips; liquidity: a dollar amount or a share of the cash to close)
+    ['Hard Money', [['LOAN TERM MONTHS', 'int'], ['MAX LTAIV', 'rate'], ['MAX LTC', 'rate'], ['MAX REHAB %', 'rate'], ['MAX LTARV', 'rate'],
+      ['INTEREST RATE', 'rate'], ['DUTCH INTEREST', 'bool'], ['INTEREST RESERVE ALLOWED', 'bool'], ['RESERVE DAILY BASIS', ['360', '365']],
+      ['DRAW FEE', 'cents'], ['DRAW FEE HOLDBACK ALLOWED', 'bool'], ['LOAN ROUNDING', LOAN_ROUNDINGS], ['ROUND TO', 'money'],
+      ['MIN EXPERIENCE', 'int'], ['MIN LIQUIDITY TYPE', LIQUIDITY_TYPES], ['MIN LIQUIDITY $', 'money'], ['MIN LIQUIDITY %', 'rate']]],
   ];
   const out = [];
   sections.forEach(s => { s[1].forEach(f => { out.push({ section: s[0], col: f[0], kind: f[1] }); }); });
@@ -4193,6 +4234,23 @@ async function myPagesData_(id, account) {
 // FALSE).
 function cleanLoanProduct_(fields, submitted) {
   const type = String(submitted['PRODUCT TYPE'] || '').trim().toLowerCase();
+  // A Hard Money Loan: only its own questions (the rest blank; GROUP SPECIFIC and SILENT SECOND no)
+  if (type === LOAN_HM.toLowerCase()) {
+    const asked = LOAN_HM_FIELDS.concat(hmAsked_(c => submitted[c]));
+    const clean = {};
+    for (const f of fields) {
+      if (f.col === 'GROUP SPECIFIC' || f.col === 'SILENT SECOND') { clean[f.col] = false; continue; }
+      if (!asked.includes(f.col)) { clean[f.col] = ''; continue; }
+      const value = cleanSetting_(f.kind, submitted[f.col]);
+      if (value === null || (value === '' && f.section !== 'Other')) return { error: 'invalid_value', field: f.col };
+      // (a term, the rate, a round-to amount and the LTC / LTAIV / LTARV limits can't be 0)
+      if (['LOAN TERM MONTHS', 'INTEREST RATE', 'ROUND TO', 'MAX LTAIV', 'MAX LTC', 'MAX LTARV'].includes(f.col) && !(Number(value) > 0)) {
+        return { error: 'invalid_value', field: f.col };
+      }
+      clean[f.col] = value;
+    }
+    return { clean };
+  }
   const dpa = type === LOAN_DPA.toLowerCase();
   const jumboLike = type === 'jumbo' || type === 'non-conforming';
   const noGuidelines = jumboLike && /^true$/i.test(String(submitted['NO MI GUIDELINES'] || '').trim());
@@ -4200,6 +4258,7 @@ function cleanLoanProduct_(fields, submitted) {
   const dpaAsked = dpa ? LOAN_DPA_FIELDS.concat(dpaAsked_(c => submitted[c])) : null;
   const clean = {};
   for (const f of fields) {
+    if (HM_ONLY_FIELDS.includes(f.col)) { clean[f.col] = ''; continue; }
     if (!dpa && f.col in miAsked && !miAsked[f.col]) { clean[f.col] = f.col === 'NO MI GUIDELINES' ? false : ''; continue; }
     if (!dpa && DPA_ONLY_FIELDS.includes(f.col)) { clean[f.col] = ''; continue; }
     if (!dpa && f.col === 'ELIGIBLE GROUPS' && !/^true$/i.test(String(submitted['GROUP SPECIFIC'] || '').trim())) { clean[f.col] = ''; continue; }
@@ -4738,6 +4797,8 @@ async function versionData_(page) {
     page,
     creditScore,
     clients: await pageClients_(page),
+    // The purchasers' flip experience, for a Hard Money loan's minimum (counted here: the page only gets the totals)
+    flipExperience: await flipExperience_(page),
     // The price-list row for each inspector chosen on the page (null when none is chosen or it isn't found)
     inspectors: {
       home: await inspectorRow_('homeInspectors', 'HOME INSPECTOR', page['HOME INSPECTOR']),
@@ -4769,6 +4830,37 @@ async function inspectorRow_(collection, nameColumn, name) {
 // lastOwned: from their real estate owned, see clientLastOwned_; education: HOMEBUYER EDUCATION). owned: when they owned
 // each property ([{ purchased, sold }], for a title company's investor discount; null when not answered). Only dates are
 // sent: not the addresses.
+// Experience for a Hard Money loan (the same rule as /hard-money.js flipExperience): the page's purchasers' (not
+// collaborators') Real Estate Owned, counting Investment properties typed Fix & Flip or Fix & Rent; sold ones are the
+// experience, ones still owned are noted. One property on two purchasers' lists (the same address, bought within a month
+// of each other) counts once. → { sold, owned }
+export function flipExperienceOf_(lists) {
+  const key = p => [p.STREET, p.CITY, p.ZIP].map(v => String(v || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '')).join('|');
+  const day = v => { const s = String(v || '').trim(); const d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(s + 'T12:00:00Z') : null; return d && !isNaN(d) ? d : null; };
+  const within = (a, b) => {
+    const x = day(a), y = day(b);
+    if (!x || !y) return !x && !y;
+    const later = x > y ? x : y, earlier = x > y ? y : x;
+    const bound = new Date(earlier); bound.setUTCMonth(bound.getUTCMonth() + 1);
+    return later <= bound;
+  };
+  const seen = [];
+  (lists || []).forEach(list => (Array.isArray(list) ? list : []).forEach(p => {
+    if (!p || String(p.USE || '').trim() !== 'Investment' || !['Fix & Flip', 'Fix & Rent'].includes(String(p.INVESTMENT || '').trim())) return;
+    if (seen.some(s => key(s) === key(p) && within(s.PURCHASED, p.PURCHASED))) return;
+    seen.push(p);
+  }));
+  return { sold: seen.filter(p => String(p.SOLD || '').trim()).length, owned: seen.filter(p => !String(p.SOLD || '').trim()).length };
+}
+async function flipExperience_(page) {
+  const buyers = PAGE_PEOPLE_COLUMNS.map((c, i) => (String(page[PAGE_ROLE_COLUMNS[i]] || '').trim().toLowerCase() === 'collaborator' ? '' : phoneToId_(page[c]))).filter(Boolean);
+  const accounts = await rows('accounts');
+  return flipExperienceOf_(buyers.map(id => {
+    const r = accounts.find(a => phoneToId_(a['ACCOUNT ID']) === id);
+    return r ? clientReo_(r['REAL ESTATE OWNED'], r['LAST OWNED HOME']) || [] : [];
+  }));
+}
+
 async function pageClients_(page) {
   const names = {}, va = {};
   (await rows('accounts')).forEach(r => {
