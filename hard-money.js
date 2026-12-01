@@ -34,6 +34,8 @@ export function hardMoneyTerms(get) {
         drawFeeHoldbackAllowed: isTrue(get('DRAW FEE HOLDBACK ALLOWED')),
         rounding: text(get('LOAN ROUNDING')) || 'No Rounding', roundTo: num(get('ROUND TO')),
         minScore: num(get('MIN CREDIT SCORE')), minExperience: num(get('MIN EXPERIENCE')),
+        // (only flips sold within this many years count; 0 / blank: any time)
+        experienceYears: num(get('MIN EXPERIENCE YEARS')),
         liquidityType: text(get('MIN LIQUIDITY TYPE')) || 'Dollar Amount',
         minLiquidity: num(get('MIN LIQUIDITY $')), minLiquidityPct: num(get('MIN LIQUIDITY %')),
     };
@@ -131,7 +133,7 @@ export function monthlyInterest(terms, sized, released) {
 // Experience: each flipper's Real Estate Owned (lists of { STREET, CITY, ZIP, PURCHASED, SOLD, USE, INVESTMENT }), counting
 // Investment properties typed Fix & Flip or Fix & Rent. Sold ones are the experience; ones still owned are noted. The same
 // property on two flippers' lists (the same address, bought within a month of each other) counts once.
-// → { sold, owned }
+// → { sold, owned, soldDates (each sold one's SOLD, YYYY-MM-DD, for a product that only counts recent flips) }
 export function flipExperience(lists) {
     const key = p => [p.STREET, p.CITY, p.ZIP].map(v => text(v).toLowerCase().replace(/[^a-z0-9]/g, '')).join('|');
     const day = v => { const d = /^\d{4}-\d{2}-\d{2}$/.test(text(v)) ? new Date(text(v) + 'T12:00:00') : null; return d && !isNaN(d) ? d : null; };
@@ -148,7 +150,17 @@ export function flipExperience(lists) {
         if (seen.some(s => key(s) === key(p) && within(s.PURCHASED, p.PURCHASED))) return;
         seen.push(p);
     }));
-    return { sold: seen.filter(p => text(p.SOLD)).length, owned: seen.filter(p => !text(p.SOLD)).length };
+    const sold = seen.filter(p => text(p.SOLD));
+    return { sold: sold.length, owned: seen.length - sold.length, soldDates: sold.map(p => text(p.SOLD)) };
+}
+
+// The sold flips that count for a product: all of them, or (terms.experienceYears) only those sold within that many years
+// of today. exp: flipExperience() (or the API's copy). → a count
+export function experienceCount(terms, exp, today = new Date()) {
+    if (!exp) return 0;
+    if (!(terms.experienceYears > 0) || !Array.isArray(exp.soldDates)) return num(exp.sold);
+    const from = new Date(today.getFullYear() - terms.experienceYears, today.getMonth(), today.getDate());
+    return exp.soldDates.filter(d => { const x = /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(d + 'T12:00:00') : null; return x && x >= from; }).length;
 }
 
 // The borrower checks: { score (average of the borrowers', or null), experience (sold), liquidity, cashToClose } against

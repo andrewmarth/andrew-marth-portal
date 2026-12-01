@@ -1647,7 +1647,7 @@
         import { loanMi, productMiKind, MI_REQUIRED_ABOVE } from '/mortgage-insurance.js';
         import { dpaInfo, dpaMax, dpaDisclaimers, dpaKindText, productGroups, groupsDisclaimer, PROFESSION_GROUPS } from '/dpa.js';
         import { productLenderCredits, creditCheck, creditAmount, creditTerms, conditionText } from '/lender-credits.js';
-        import { isHardMoney, hardMoneyTerms, sizeHardMoney, monthlyInterest, borrowerChecks } from '/hard-money.js';
+        import { isHardMoney, hardMoneyTerms, sizeHardMoney, monthlyInterest, borrowerChecks, experienceCount } from '/hard-money.js';
 
         const params = new URLSearchParams(location.search);
         // Switching versions changes which page this is (and the ?page= in the link)
@@ -3822,14 +3822,18 @@
         function hardMoneyApproval(result) {
             const t = result.hm.terms, s = result.hm.sized;
             const exp = data.flipExperience || { sold: 0, owned: 0 };
+            // (a product can count only the flips sold within its last so many years)
+            const counted = experienceCount(t, exp);
             const liquidity = num(col(data.page, 'HM LIQUIDITY'));
-            const checks = borrowerChecks(t, { score: result.hasScore ? result.creditScore : null, experience: exp.sold, liquidity, cashToClose: result.cashToClose });
+            const checks = borrowerChecks(t, { score: result.hasScore ? result.creditScore : null, experience: counted, liquidity, cashToClose: result.cashToClose });
             const byKey = k => checks.find(c => c.key === k);
             const mark = ok => (ok ? ' ✓' : ' ✗');
             const lines = [];
             const score = byKey('score');
             if (t.minScore > 300) lines.push('<li><strong>Credit Score</strong>: ' + (result.hasScore ? result.creditScore + (result.scoreCount > 1 ? ' average' : '') + mark(score.ok) : 'TBD (none on file)') + ' (min ' + t.minScore + ')</li>');
-            lines.push('<li><strong>Experience</strong>: ' + exp.sold + ' sold flip' + (exp.sold === 1 ? '' : 's') + mark(byKey('experience').ok) + ' (min ' + t.minExperience + ')'
+            const within = t.experienceYears > 0 ? ' in the last ' + t.experienceYears + ' year' + (t.experienceYears === 1 ? '' : 's') : '';
+            lines.push('<li><strong>Experience</strong>: ' + counted + ' sold flip' + (counted === 1 ? '' : 's') + within + mark(byKey('experience').ok) + ' (min ' + t.minExperience + ')'
+                + (within && exp.sold > counted ? '. ' + (exp.sold - counted) + ' sold earlier (not counted)' : '')
                 + (exp.owned ? '. ' + exp.owned + ' more still owned (not counted until sold)' : '') + '</li>');
             const liq = byKey('liquidity');
             lines.push('<li><strong>Liquidity</strong>: ' + wholeMoney.format(liquidity) + mark(liq.ok) + ' (min ' + wholeMoney.format(Math.ceil(liq.need))

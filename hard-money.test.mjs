@@ -1,7 +1,7 @@
 // Checks for /hard-money.js. Run: node --test hard-money.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hardMoneyTerms, sizeHardMoney, roundLoan, stubDays, monthlyInterest, flipExperience, borrowerChecks, isHardMoney } from './hard-money.js';
+import { hardMoneyTerms, sizeHardMoney, roundLoan, stubDays, monthlyInterest, flipExperience, experienceCount, borrowerChecks, isHardMoney } from './hard-money.js';
 
 // Genesis Capital's product, as saved
 const genesis = {
@@ -93,7 +93,19 @@ test('experience: sold flips (and rentals), each property once', () => {
         // (1 Main St again, bought years later: a different flip)
         { STREET: '1 Main St', CITY: 'Mesa', ZIP: '85201', PURCHASED: '2026-01-01', SOLD: '2026-05-01', USE: 'Investment', INVESTMENT: 'Fix & Flip' },
     ];
-    assert.deepEqual(flipExperience([a, b]), { sold: 3, owned: 1 });
+    assert.deepEqual(flipExperience([a, b]), { sold: 3, owned: 1, soldDates: ['2024-06-01', '2025-01-01', '2026-05-01'] });
+});
+
+test('experience within the last N years (by sold date)', () => {
+    const exp = { sold: 4, owned: 0, soldDates: ['2022-11-29', '2023-12-01', '2025-01-01', '2026-05-01'] };
+    const today = new Date(2026, 10, 30);
+    assert.equal(experienceCount({ experienceYears: 0 }, exp, today), 4);
+    // 3 years back from November 30, 2026 is November 30, 2023
+    assert.equal(experienceCount({ experienceYears: 3 }, exp, today), 3);
+    assert.equal(experienceCount({ experienceYears: 1 }, exp, today), 1);
+    // (an older reply without the dates: all of them)
+    assert.equal(experienceCount({ experienceYears: 3 }, { sold: 2, owned: 0 }, today), 2);
+    assert.equal(experienceCount({ experienceYears: 3 }, null, today), 0);
 });
 
 test('borrower minimums', () => {

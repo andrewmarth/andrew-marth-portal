@@ -476,6 +476,7 @@ const LAYOUT = [
     { section: 'Borrower Minimums', scope: 'hm', items: [
         { col: 'MIN CREDIT SCORE', label: 'Minimum Credit Score (300 for none)' },
         { col: 'MIN EXPERIENCE', label: 'Minimum Experience (sold flips)' },
+        { col: 'MIN EXPERIENCE YEARS', label: 'Only flips sold within the last ___ years (blank: any time)', optional: true },
         { col: 'MIN LIQUIDITY TYPE', label: 'Minimum liquidity is' },
         { cond: 'hm-liq-dollars', show: a => a('MIN LIQUIDITY TYPE') === 'Dollar Amount', items: [{ col: 'MIN LIQUIDITY $', label: 'Minimum Liquidity' }] },
         { cond: 'hm-liq-pct', show: a => a('MIN LIQUIDITY TYPE') === '% Of Cash To Close', items: [{ col: 'MIN LIQUIDITY %', label: 'Minimum Liquidity (% of the cash to close)' }] },

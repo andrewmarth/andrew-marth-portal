@@ -390,10 +390,12 @@ const LOAN_ROUNDINGS = ['No Rounding', 'Round Down', 'Round To Nearest', 'Round 
 const LIQUIDITY_TYPES = ['Dollar Amount', '% Of Cash To Close'];
 const HM_ONLY_FIELDS = ['LOAN TERM MONTHS', 'MAX LTAIV', 'MAX LTC', 'MAX REHAB %', 'MAX LTARV', 'INTEREST RATE', 'DUTCH INTEREST',
   'INTEREST RESERVE ALLOWED', 'RESERVE DAILY BASIS', 'DRAW FEE', 'DRAW FEE HOLDBACK ALLOWED', 'LOAN ROUNDING', 'ROUND TO',
-  'MIN EXPERIENCE', 'MIN LIQUIDITY TYPE', 'MIN LIQUIDITY $', 'MIN LIQUIDITY %'];
+  'MIN EXPERIENCE', 'MIN EXPERIENCE YEARS', 'MIN LIQUIDITY TYPE', 'MIN LIQUIDITY $', 'MIN LIQUIDITY %'];
+// (blank is allowed: only flips sold within this many years count toward MIN EXPERIENCE; blank: any time)
+const HM_OPTIONAL_FIELDS = ['MIN EXPERIENCE YEARS'];
 const LOAN_HM_FIELDS = ['LOAN PRODUCT NAME', 'PRODUCT TYPE', 'LOAN TERM MONTHS', 'MAX LTAIV', 'MAX LTC', 'MAX REHAB %', 'MAX LTARV',
   'MIN LOAN AMOUNT', 'MAX LOAN AMOUNT', 'MAX SELLER CREDIT %', 'INTEREST RATE', 'DUTCH INTEREST', 'INTEREST RESERVE ALLOWED',
-  'DRAW FEE', 'DRAW FEE HOLDBACK ALLOWED', 'LOAN ROUNDING', 'MIN CREDIT SCORE', 'MIN EXPERIENCE', 'MIN LIQUIDITY TYPE',
+  'DRAW FEE', 'DRAW FEE HOLDBACK ALLOWED', 'LOAN ROUNDING', 'MIN CREDIT SCORE', 'MIN EXPERIENCE', 'MIN EXPERIENCE YEARS', 'MIN LIQUIDITY TYPE',
   'ALLOW SINGLE FAMILY', 'ALLOW TOWNHOME', 'ALLOW CONDO', 'ALLOW MOBILE', 'ALLOW LAND',
   'ORIGINATION FEE %', 'ORIGINATION FEE $', 'LENDER CREDITS',
   'APPRAISAL FEE AT CLOSING', 'APPRAISAL DEPOSIT', 'APPRASIAL MANAGEMENT FEE', 'CREDIT REPORT FEE', 'FLOOD CERT FEE', 'TAX CERT FEE',
@@ -513,7 +515,7 @@ const LOAN_PRODUCT_FIELDS = (function () {
     ['Hard Money', [['LOAN TERM MONTHS', 'int'], ['MAX LTAIV', 'rate'], ['MAX LTC', 'rate'], ['MAX REHAB %', 'rate'], ['MAX LTARV', 'rate'],
       ['INTEREST RATE', 'rate'], ['DUTCH INTEREST', 'bool'], ['INTEREST RESERVE ALLOWED', 'bool'], ['RESERVE DAILY BASIS', ['360', '365']],
       ['DRAW FEE', 'cents'], ['DRAW FEE HOLDBACK ALLOWED', 'bool'], ['LOAN ROUNDING', LOAN_ROUNDINGS], ['ROUND TO', 'money'],
-      ['MIN EXPERIENCE', 'int'], ['MIN LIQUIDITY TYPE', LIQUIDITY_TYPES], ['MIN LIQUIDITY $', 'money'], ['MIN LIQUIDITY %', 'rate']]],
+      ['MIN EXPERIENCE', 'int'], ['MIN EXPERIENCE YEARS', 'int'], ['MIN LIQUIDITY TYPE', LIQUIDITY_TYPES], ['MIN LIQUIDITY $', 'money'], ['MIN LIQUIDITY %', 'rate']]],
   ];
   const out = [];
   sections.forEach(s => { s[1].forEach(f => { out.push({ section: s[0], col: f[0], kind: f[1] }); }); });
@@ -4242,7 +4244,7 @@ function cleanLoanProduct_(fields, submitted) {
       if (f.col === 'GROUP SPECIFIC' || f.col === 'SILENT SECOND') { clean[f.col] = false; continue; }
       if (!asked.includes(f.col)) { clean[f.col] = ''; continue; }
       const value = cleanSetting_(f.kind, submitted[f.col]);
-      if (value === null || (value === '' && f.section !== 'Other')) return { error: 'invalid_value', field: f.col };
+      if (value === null || (value === '' && f.section !== 'Other' && !HM_OPTIONAL_FIELDS.includes(f.col))) return { error: 'invalid_value', field: f.col };
       // (a term, the rate, a round-to amount and the LTC / LTAIV / LTARV limits can't be 0)
       if (['LOAN TERM MONTHS', 'INTEREST RATE', 'ROUND TO', 'MAX LTAIV', 'MAX LTC', 'MAX LTARV'].includes(f.col) && !(Number(value) > 0)) {
         return { error: 'invalid_value', field: f.col };
@@ -4833,7 +4835,8 @@ async function inspectorRow_(collection, nameColumn, name) {
 // Experience for a Hard Money loan (the same rule as /hard-money.js flipExperience): the page's purchasers' (not
 // collaborators') Real Estate Owned, counting Investment properties typed Fix & Flip or Fix & Rent; sold ones are the
 // experience, ones still owned are noted. One property on two purchasers' lists (the same address, bought within a month
-// of each other) counts once. → { sold, owned }
+// of each other) counts once. → { sold, owned, soldDates (each sold one's date, YYYY-MM-DD, so the page can count only
+// recent flips for a product that asks; the addresses never leave the API) }
 export function flipExperienceOf_(lists) {
   const key = p => [p.STREET, p.CITY, p.ZIP].map(v => String(v || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '')).join('|');
   const day = v => { const s = String(v || '').trim(); const d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(s + 'T12:00:00Z') : null; return d && !isNaN(d) ? d : null; };
@@ -4850,7 +4853,8 @@ export function flipExperienceOf_(lists) {
     if (seen.some(s => key(s) === key(p) && within(s.PURCHASED, p.PURCHASED))) return;
     seen.push(p);
   }));
-  return { sold: seen.filter(p => String(p.SOLD || '').trim()).length, owned: seen.filter(p => !String(p.SOLD || '').trim()).length };
+  const sold = seen.filter(p => String(p.SOLD || '').trim());
+  return { sold: sold.length, owned: seen.length - sold.length, soldDates: sold.map(p => String(p.SOLD).trim()) };
 }
 async function flipExperience_(page) {
   const buyers = PAGE_PEOPLE_COLUMNS.map((c, i) => (String(page[PAGE_ROLE_COLUMNS[i]] || '').trim().toLowerCase() === 'collaborator' ? '' : phoneToId_(page[c]))).filter(Boolean);
