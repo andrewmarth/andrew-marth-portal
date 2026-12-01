@@ -592,6 +592,9 @@
         }
         .house-sale b { display: block; margin-top: 2px; font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.2rem; font-weight: 800; color: var(--cream); font-variant-numeric: tabular-nums; }
         .house-sale b.is-tbd { opacity: 0.4; letter-spacing: 2px; }
+        /* Flip: the home card is the Property card (no proceeds panel); a TBD escrow amount */
+        body.flip-page .proceeds-panel { display: none; }
+        .money-list .v.is-tbd { opacity: 0.55; letter-spacing: 1px; font-weight: bold; }
         @media (max-width: 560px) {
             body.house-view header { padding-bottom: 120px; }
             body.house-view main { margin-top: -90px; }
@@ -1209,6 +1212,13 @@
             .lp-moves { grid-column: 1 / -1; justify-content: flex-end; }
         }
         .delete-dialog .delete-text { margin: 4px 0 0 0; line-height: 1.5; }
+        /* Flip: which version's purchase every version gets */
+        .purchase-pick { display: grid; gap: 10px; margin-top: 16px; }
+        .purchase-pick-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px; border-radius: 16px; border: 2px solid rgba(78, 81, 62, 0.15); cursor: pointer; }
+        .purchase-pick-row:has(input:checked) { border-color: var(--olive); background: #f5f6ef; }
+        .purchase-pick-row input { width: 20px; height: 20px; accent-color: var(--olive); flex-shrink: 0; }
+        .purchase-pick-row span { display: grid; gap: 2px; }
+        .purchase-pick-row small { opacity: 0.7; }
         .delete-dialog .delete-text strong { color: #b3392f; }
         #buyer-card .money-list .v.is-credit { color: #9fd8a9; }
         #buyer-card .money-list .v.is-debit { color: #f2b8a8; }
@@ -2695,12 +2705,16 @@
         const CAUTION_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
 
         function renderEscrow(result) {
+            // (Flip: a line that depends on the loan's missing rehab or After Repair Value is TBD, with no warnings)
+            const isTbd = l => Boolean(result.tbd && result.tbd.lines.has(lineId(l)));
             const lineHtml = l => {
                 const shown = toDollars(l.amount);
-                const cls = shown > 0 ? ' is-credit' : shown < 0 ? ' is-debit' : ' is-zero';
-                const note = (l.note ? '<small>' + escapeHtml(l.note) + '</small>' : '')
-                    + (l.warnings || []).map(w => '<small class="is-warning">' + CAUTION_ICON + '<span>' + escapeHtml(w) + '</span></small>').join('');
-                return '<li><span class="k">' + escapeHtml(l.label) + note + '</span><span class="v' + cls + '">' + signedMoney(l.amount) + '</span></li>'
+                const tbd = isTbd(l);
+                const cls = tbd ? ' is-tbd' : shown > 0 ? ' is-credit' : shown < 0 ? ' is-debit' : ' is-zero';
+                const note = (l.note && !tbd ? '<small>' + escapeHtml(l.note) + '</small>' : '')
+                    + (tbd && l.label === 'Loan Amount' ? '<small>' + escapeHtml(FLIP_TBD_NOTE) + '</small>' : '')
+                    + (tbd ? [] : l.warnings || []).map(w => '<small class="is-warning">' + CAUTION_ICON + '<span>' + escapeHtml(w) + '</span></small>').join('');
+                return '<li><span class="k">' + escapeHtml(l.label) + note + '</span><span class="v' + cls + '">' + (tbd ? 'TBD' : signedMoney(l.amount)) + '</span></li>'
                     + (l.key === 'principal' && result.askClient ? clientAskHtml : '');
             };
             const clientAskHtml = '<li class="net-ask"><p>Have your mortgage statement handy? Add your loan details for an exact payoff.</p>'
@@ -2711,7 +2725,7 @@
             // read, and so does a lender credit that would apply once something's filled in or done (its note says what).
             const alwaysShown = l => (result.sellerNet ? l.label === 'Sale Price' : ['Purchase Price', 'Loan Amount', result.cashLabel].includes(l.label));
             const shownLines = result.lines.filter(l => !l.hidden && (toDollars(l.amount) !== 0 || alwaysShown(l) || (l.warnings || []).length
-                || (!result.sellerNet && l.capped === 2 && l.note)));
+                || (!result.sellerNet && l.capped === 2 && l.note) || isTbd(l)));
             const sectionsOf = lines => [...new Set(lines.map(l => l.section))].map(name =>
                 '<section class="money-section"><h3 class="money-section-title">' + escapeHtml(name) + '</h3>'
                 + '<ul class="money-list">' + lines.filter(l => l.section === name).map(lineHtml).join('') + '</ul></section>').join('');
@@ -2719,7 +2733,8 @@
                 // No loan line to put it under (no loan, or a $0 balance): the button goes after the breakdown
                 + (result.askClient && !shownLines.some(l => l.key === 'principal') ? '<ul class="money-list">' + clientAskHtml.replace('Add your loan details for an exact payoff', 'Add your loan and HOA details to finish your net sheet') + '</ul>' : '');
             if (!result.sellerNet) {
-                document.getElementById('escrow-list').innerHTML = sellerHtml;
+                // (Flip: the hard money approval goes in this card; there's no Payment & Approval card)
+                document.getElementById('escrow-list').innerHTML = sellerHtml + (isFlip() && result.hm ? hardMoneyApproval(result) : '');
                 renderCashBreakdown(result);
                 return;
             }
@@ -3060,13 +3075,14 @@
 
         // Cash Breakdown: amounts the buyer puts in, in whole dollars (a refund shows as a minus)
         function renderCashBreakdown(result) {
-            const amount = n => (toDollars(n) < 0 ? '−' : '') + wholeMoney.format(Math.abs(toDollars(n)));
+            // (null: TBD, a Flip's cash to close while its loan is)
+            const amount = n => (n === null ? 'TBD' : (toDollars(n) < 0 ? '−' : '') + wholeMoney.format(Math.abs(toDollars(n))));
             // rows: [label, amount, { note, warning }]
             const list = (rows, totalLabel) => rows.map(([k, v, extra = {}]) => '<li><span class="k">' + escapeHtml(k)
                     + (extra.note ? '<small>' + escapeHtml(extra.note) + '</small>' : '')
                     + (extra.warning ? '<small class="is-warning">' + CAUTION_ICON + '<span>' + escapeHtml(extra.warning) + '</span></small>' : '')
                     + '</span><span class="v">' + amount(v) + '</span></li>').join('')
-                + '<li class="is-total"><span class="k">' + escapeHtml(totalLabel) + '</span><span class="v">' + amount(rows.reduce((s, [, v]) => s + v, 0)) + '</span></li>';
+                + '<li class="is-total"><span class="k">' + escapeHtml(totalLabel) + '</span><span class="v">' + amount(rows.some(([, v]) => v === null) ? null : rows.reduce((s, [, v]) => s + v, 0)) + '</span></li>';
             const insp = result.inspections || {};
             const inspectionRow = (label, i) => (i && !i.hidden ? [[label, i.amount, i]] : []);
             document.getElementById('cash-escrow').innerHTML = list([
@@ -3078,7 +3094,7 @@
             ], 'Total');
             document.getElementById('cash-closing').innerHTML = list([
                 ['Gift Funds', result.giftFunds],
-                [result.cashLabel, result.cashToClose],
+                [result.cashLabel, result.tbd && result.tbd.cash ? null : result.cashToClose],
             ], 'Total');
         }
 
@@ -3655,10 +3671,14 @@
             const product = data.loanProducts[loanIndex] || {};
             const credit = purchaserCreditScore();
             // The Loan Product picker's "Cash" choice decides whether this is a cash purchase
-            const page = { ...data.page, ...draft, 'CASH PURCHASE': cashSelected ? 'TRUE' : 'FALSE' };
+            // (Flip: the rehab and After Repair Value come from their own sources, never typed)
+            const sources = isFlip() ? flipSources() : null;
+            const page = { ...data.page, ...draft, 'CASH PURCHASE': cashSelected ? 'TRUE' : 'FALSE',
+                ...(sources ? { 'HM REHAB BUDGET': sources.rehab ?? '', 'HM AFTER REPAIR VALUE': sources.arv ?? '' } : {}) };
             const vaUse = purchaserVaUse();
             const opts = { vaUse, dpaBuyers: dpaBuyers() };
             let result = calculate(page, product, data.interestRate || {}, String(credit.score), null, opts);
+            if (sources && result.hm) result.tbd = flipTbd(page, product, credit, opts, sources);
             // Quoted rates (and quoted mortgage insurance): the DTI markup depends on the payment, which depends on the rate,
             // so work it out again with the buyer's DTI until the payment settles. Each round changes it less: a few rounds
             // for a typical buyer, more the higher the DTI (around 160% DTI, each round only halves the change), so up to 30
@@ -3681,10 +3701,44 @@
                 : data.inspectors || {};
             result.inspections = inspections(page, lists);
             renderProperty(page, result);
+            if (isFlip()) renderFlipHouse(page);
             renderEscrow(result);
-            renderPayment(result, product);
+            if (!isFlip()) renderPayment(result, product);
             if (data.isAdmin) renderBuyerMath(result, product);
             if (isFlip()) setupPhotosCard();
+        }
+
+        // --- Flip: the purchase's hard money loan ---
+        // Its rehab and After Repair Value come only from their real sources: the Draws card's original draw items and the
+        // Selling Escrow Breakdown's sale price ({ rehab, arv }, null while missing).
+        // shortcut: both are null until those cards are built (steps 5 and 4c), so the loan is TBD until then
+        function flipSources() {
+            return { rehab: null, arv: null };
+        }
+        // While either is missing, every amount that depends on them or on the loan is TBD: found by working the purchase
+        // out with two different stand-ins and seeing which lines move. → { lines: Set of "section|label", cash } or null
+        const lineId = l => l.section + '|' + l.label;
+        function flipTbd(page, product, credit, opts, sources) {
+            if (sources.rehab !== null && sources.arv !== null) return null;
+            const run = (loan, rehab, arv) => calculate({ ...page, 'HM LOAN AMOUNT': String(loan),
+                'HM REHAB BUDGET': String(sources.rehab ?? rehab), 'HM AFTER REPAIR VALUE': String(sources.arv ?? arv) },
+                product, data.interestRate || {}, String(credit.score), null, opts);
+            const a = run(100000, 50000, 500000), b = run(250000, 120000, 900000);
+            const before = new Map(a.lines.map(l => [lineId(l), toDollars(l.amount)]));
+            const lines = new Set(b.lines.filter(l => before.get(lineId(l)) !== toDollars(l.amount)).map(lineId));
+            a.lines.forEach(l => { if (!b.lines.some(x => lineId(x) === lineId(l))) lines.add(lineId(l)); });
+            return { lines, cash: toDollars(a.cashToClose) !== toDollars(b.cashToClose) };
+        }
+        const FLIP_TBD_NOTE = 'TBD until the rehab’s original draw items (Draws) and the After Repair Value (Selling Escrow Breakdown) are entered.';
+
+        // Flip: the Property card (Seller Net's home card, without its proceeds panel)
+        function renderFlipHouse(page) {
+            document.getElementById('house-street').textContent = text(col(page, 'STREET ADDRESS')) || 'The Property';
+            document.getElementById('house-city').textContent = [text(col(page, 'CITY')), [text(col(page, 'STATE')), text(col(page, 'ZIP'))].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+            const stat = (value, one, many) => '<span><b>' + escapeHtml(value || '–') + '</b> ' + (num(value) === 1 ? one : many) + '</span>';
+            const sqft = text(col(page, 'SQFT'));
+            document.getElementById('house-stats').innerHTML = [stat(text(col(page, 'BEDS')), 'Bed', 'Beds'), stat(text(col(page, 'BATHS')), 'Bath', 'Baths'),
+                stat(sqft === '' ? '' : withCommas(digits(sqft)), 'Sq Ft', 'Sq Ft')].join('<i aria-hidden="true"></i>');
         }
 
         // Principal & Interest line: the rate and term, plus a disclaimer (*) when a credit score had to be estimated
@@ -3846,19 +3900,23 @@
             lines.push('<li><strong>Experience</strong>: ' + counted + ' sold flip' + (counted === 1 ? '' : 's') + within + mark(byKey('experience').ok) + ' (min ' + t.minExperience + ')'
                 + (within && exp.sold > counted ? '. ' + (exp.sold - counted) + ' sold earlier (not counted)' : '')
                 + (exp.owned ? '. ' + exp.owned + ' more still owned (not counted until sold)' : '') + '</li>');
+            // (Flip: while the loan is TBD, so are its limits and a liquidity minimum that's a share of the cash to close)
+            const loanTbd = Boolean(result.tbd);
+            const liqTbd = loanTbd && t.liquidityType === '% Of Cash To Close';
             const liq = byKey('liquidity');
-            lines.push('<li><strong>Liquidity</strong>: ' + wholeMoney.format(liquidity) + mark(liq.ok) + ' (min ' + wholeMoney.format(Math.ceil(liq.need))
+            lines.push('<li><strong>Liquidity</strong>: ' + wholeMoney.format(liquidity) + (liqTbd ? '' : mark(liq.ok)) + ' (min ' + (liqTbd ? 'TBD' : wholeMoney.format(Math.ceil(liq.need)))
                 + (t.liquidityType === '% Of Cash To Close' ? ', ' + percent(t.minLiquidityPct) + ' of the cash to close' : '') + ')</li>');
-            const limit = (label, have, max) => (max ? '<li><strong>' + label + '</strong>: ' + percent(have) + mark(have <= max + 1e-9) + ' (max ' + percent(max) + ')</li>' : '');
+            const limit = (label, have, max) => (!max ? '' : loanTbd ? '<li><strong>' + label + '</strong>: TBD (max ' + percent(max) + ')</li>'
+                : '<li><strong>' + label + '</strong>: ' + percent(have) + mark(have <= max + 1e-9) + ' (max ' + percent(max) + ')</li>');
             // (LTARV can't be checked until there's an after repair value: TBD, not a pass)
-            const noArv = !(num(col(data.page, 'HM AFTER REPAIR VALUE')) > 0);
+            const noArv = !(num(col({ ...data.page, ...(isFlip() ? { 'HM AFTER REPAIR VALUE': flipSources().arv ?? '' } : {}) }, 'HM AFTER REPAIR VALUE')) > 0);
             lines.push(limit('LTC', s.ltc, t.maxLtc), limit('LTAIV', s.ltaiv, t.maxLtaiv),
-                t.maxLtarv && noArv ? '<li><strong>LTARV</strong>: TBD (needs the after repair value; max ' + percent(t.maxLtarv) + ')</li>' : limit('LTARV', s.ltarv, t.maxLtarv));
-            if (s.over.includes('maxLoan')) lines.push('<li><strong>Loan Amount</strong>: over the ' + wholeMoney.format(t.maxLoan) + ' maximum ✗</li>');
-            if (s.over.includes('minLoan')) lines.push('<li><strong>Loan Amount</strong>: under the ' + wholeMoney.format(t.minLoan) + ' minimum ✗</li>');
-            const failed = checks.some(c => !c.ok && !(c.key === 'score' && !result.hasScore)) || s.over.length > 0;
+                t.maxLtarv && noArv && !loanTbd ? '<li><strong>LTARV</strong>: TBD (needs the after repair value; max ' + percent(t.maxLtarv) + ')</li>' : limit('LTARV', s.ltarv, t.maxLtarv));
+            if (!loanTbd && s.over.includes('maxLoan')) lines.push('<li><strong>Loan Amount</strong>: over the ' + wholeMoney.format(t.maxLoan) + ' maximum ✗</li>');
+            if (!loanTbd && s.over.includes('minLoan')) lines.push('<li><strong>Loan Amount</strong>: under the ' + wholeMoney.format(t.minLoan) + ' minimum ✗</li>');
+            const failed = checks.some(c => !c.ok && !(c.key === 'score' && !result.hasScore) && !(c.key === 'liquidity' && liqTbd)) || (!loanTbd && s.over.length > 0);
             const status = failed ? '<span class="status-pill is-fail">Not Approved</span>'
-                : (!result.hasScore && t.minScore > 300) || (t.maxLtarv && noArv) ? '<span class="status-pill is-pending">TBD</span>'
+                : (!result.hasScore && t.minScore > 300) || (t.maxLtarv && noArv) || loanTbd ? '<span class="status-pill is-pending">TBD</span>'
                 : '<span class="status-pill is-pass">Approved</span>';
             return '<div class="pay-grand approval-box">'
                 + '<div class="approval-head"><span class="label">Estimated Approval</span>' + status + '</div>'
@@ -4032,6 +4090,12 @@
                     // The breakdown keeps the old product until Save Settings.
                     pickedCash = value === 'cash';
                     if (!pickedCash) pickedLoanIndex = Number(value);
+                    // (a Flip page saves its loan product)
+                    if (isFlip() && !pickedCash) {
+                        const p = products[pickedLoanIndex] || {};
+                        setDraft('RETAIL LOAN PRODUCT NAME', text(col(p, 'LOAN PRODUCT NAME')));
+                        setDraft('RETAIL LOAN PRODUCT ID', text(col(p, 'ACCOUNT ID')));
+                    }
                     onSettingsChanged();
                     // (a Hard Money product's settings replace the mortgage ones)
                     showHmFields();
@@ -4040,12 +4104,18 @@
             });
         }
 
+        // Flip: the loan product saved on the page (RETAIL LOAN PRODUCT NAME), by its place in data.loanProducts, or -1
+        function savedLoanIndex() {
+            const name = text(col(data.page, 'RETAIL LOAN PRODUCT NAME'));
+            return data.loanProducts.findIndex(p => !isDpaProduct(p) && text(col(p, 'LOAN PRODUCT NAME')) === name);
+        }
+
         // After a save: the breakdown switches to the picked product (cash is saved;
-        // a loan product lives in the link as ?loan= so a shared link opens the same product)
+        // a loan product lives in the link as ?loan= so a shared link opens the same product; a Flip page saves it)
         function applyPickedLoan() {
             cashSelected = pickedCash;
             loanIndex = pickedLoanIndex;
-            if (cashSelected) return;
+            if (cashSelected || isFlip()) return;
             params.set('loan', text(col(data.loanProducts[loanIndex], 'LOAN PRODUCT NAME')));
             history.replaceState(null, '', location.pathname + '?' + params.toString());
         }
@@ -4249,6 +4319,14 @@
             }
 
             saveBtns.forEach(saveBtn => saveBtn.addEventListener('click', async () => {
+                // Flip: moving the status past Under Contract For Purchase shares the purchase, so with other versions, ask
+                // whose purchase every version gets
+                let purchaseFrom = '';
+                const before = isFlip() ? listingStatuses().before : [];
+                if (isFlip() && (data.versions || []).length > 1 && before.includes(text(col(data.page, 'LISTING STATUS'))) && !before.includes(current('LISTING STATUS'))) {
+                    purchaseFrom = await pickPurchaseVersion();
+                    if (!purchaseFrom) return;
+                }
                 setSaveDisabled(true);
                 saveBtn.classList.add('is-loading');
                 setMessage('', '');
@@ -4256,7 +4334,7 @@
                     // The API marks the HOA disclosure fee as seller-paid itself (and won't take that column from here)
                     const fields = { ...draft };
                     delete fields['WHO PAYS DISCLOSURE FEE'];
-                    const json = await api({ action: 'updatePageAccess', pageId, purchasers: people.value(), collaborators: collaborators.value(), lender: lender.value() || '', cash: pickedCash, fields });
+                    const json = await api({ action: 'updatePageAccess', pageId, purchasers: people.value(), collaborators: collaborators.value(), lender: lender.value() || '', cash: pickedCash, fields, purchaseFrom });
                     if (!json.ok) throw new Error(json.error);
                     data.page = json.page;
                     // Reload the people list so incomes and credit scores match the new purchasers
@@ -4277,6 +4355,7 @@
                         seller_entity_not_shared: 'Every seller needs the Seller Type’s LLC or trust in their own profile.',
                         missing_seller_entity: 'Pick the Seller Type’s LLC or trust again.',
                         too_many_sellers: 'A page can have up to ' + MAX_BUYERS + ' sellers. Remove one before saving.',
+                        pick_purchase_version: 'Choose the version whose purchase every version gets, then save again.',
                     };
                     setMessage(SAVE_ERRORS[err.message] || 'We couldn\'t save your settings. Please try again.', 'error');
                     setSaveDisabled(false);
@@ -4576,6 +4655,8 @@
             const start = parent.children.length;
             moneyField(parent, 'Rehab Budget', 'HM REHAB BUDGET', { help: 'The planned rehab. The lender holds back its share of it for the draws.' });
             moneyField(parent, 'After Repair Value', 'HM AFTER REPAIR VALUE');
+            // (a Flip page's come from its Draws and Selling Escrow Breakdown, never typed)
+            const typedSources = [...parent.children].slice(start);
             moneyField(parent, 'As-Is Value', 'HM AS IS VALUE', { help: 'Leave blank to use the purchase price.' });
             moneyField(parent, 'Loan Amount', 'HM LOAN AMOUNT', { help: 'Leave blank for the largest loan this product’s limits allow. Above them shows a warning.' });
             wholeField(parent, 'Interest Reserve Months', 'HM RESERVE MONTHS', { suffix: 'months', help: 'Leave blank to use the loan term.' });
@@ -4585,6 +4666,7 @@
             // (Seller Net's expected buyer has no approval estimate, so no liquidity)
             if (!noLiquidity) moneyField(parent, 'Liquidity', 'HM LIQUIDITY', { help: 'Cash and other liquid funds on hand, for the lender’s minimum.' });
             const wraps = [...parent.children].slice(start);
+            if (isFlip()) typedSources.forEach(w => { w.dataset.hm = 'never'; });
             // (the reserve's months and basis only with a reserve; the draws only with a draw fee holdback)
             wraps[4].dataset.hm = 'reserve';
             basis.dataset.hm = 'reserve';
@@ -4597,7 +4679,7 @@
             const p = hmFieldWraps.getProduct();
             const terms = p && isHardMoney(c => col(p, c)) ? hardMoneyTerms(c => col(p, c)) : null;
             hmFieldWraps.hm.forEach(w => {
-                const on = Boolean(terms) && (w.dataset.hm === 'reserve' ? terms.reserveAllowed : w.dataset.hm === 'draws' ? terms.drawFeeHoldbackAllowed : true);
+                const on = Boolean(terms) && w.dataset.hm !== 'never' && (w.dataset.hm === 'reserve' ? terms.reserveAllowed : w.dataset.hm === 'draws' ? terms.drawFeeHoldbackAllowed : true);
                 w.style.display = on ? '' : 'none';
             });
             hmFieldWraps.mortgage.forEach(w => { w.style.display = terms ? 'none' : ''; });
@@ -6008,7 +6090,7 @@
             if (!data.versions) return;
             const versions = sortedVersions();
             // Seller Net: the dropdown is in the house card
-            const prefix = isSellerNet() ? 'house-version' : 'version';
+            const prefix = isSellerNet() || isFlip() ? 'house-version' : 'version';
             const field = document.getElementById(prefix + '-field');
             field.hidden = versions.length < 2 && !data.isAdmin;
             if (field.hidden) return;
@@ -6136,6 +6218,45 @@
                 btn.addEventListener('click', open(all));
             });
         }
+        // Flip: which version's purchase (price, loan and purchase escrow settings) every version gets once the purchase is
+        // shared. Resolves to that version's PAGE ID, or '' when cancelled.
+        function pickPurchaseVersion() {
+            ensureDialogStyles();
+            const dialog = document.createElement('dialog');
+            dialog.className = 'income-dialog delete-dialog';
+            dialog.setAttribute('aria-labelledby', 'purchase-pick-title');
+            const versions = sortedVersions();
+            const dateText = d => (d ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '');
+            dialog.innerHTML = '<form class="income-form" novalidate>'
+                + '<div class="dialog-head"><h2 id="purchase-pick-title">Which Purchase?</h2><button type="button" class="close-btn" data-close aria-label="Close">' + CLOSE_ICON + '</button></div>'
+                + '<div class="dialog-scroll"><p class="delete-text">From here on, every version shares one purchase: its price, loan and purchase escrow settings. '
+                + 'Choose the version whose purchase every version gets. The others’ purchases are replaced.</p>'
+                + '<div class="purchase-pick" role="radiogroup" aria-labelledby="purchase-pick-title">' + versions.map((x, i) => {
+                    const id = text(col(x.v.page, 'PAGE ID'));
+                    return '<label class="purchase-pick-row"><input type="radio" name="purchase-from" value="' + escapeHtml(id) + '"' + (id === pageId ? ' checked' : '') + '>'
+                        + '<span><b>' + escapeHtml(text(col(x.v.page, 'VERSION TITLE')) || 'Version ' + (versions.length - i)) + (id === pageId ? ' (this one)' : '') + '</b>'
+                        + '<small>' + escapeHtml([wholeMoney.format(num(col(x.v.page, 'PURCHASE PRICE'))), text(col(x.v.page, 'RETAIL LOAN PRODUCT NAME')), dateText(x.d)].filter(Boolean).join(' · ')) + '</small></span></label>';
+                }).join('') + '</div></div>'
+                + '<div class="dialog-foot"><p class="form-message" role="alert"></p>'
+                + '<div class="form-actions"><button type="button" class="btn btn-secondary" data-close>Cancel</button>'
+                + '<button type="submit" class="btn">Use This Purchase</button></div></div></form>';
+            document.body.append(dialog);
+            return new Promise(resolve => {
+                let answer = '';
+                dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
+                dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
+                dialog.querySelector('form').addEventListener('submit', e => {
+                    e.preventDefault();
+                    const picked = dialog.querySelector('input[name="purchase-from"]:checked');
+                    answer = picked ? picked.value : '';
+                    dialog.close();
+                });
+                dialog.addEventListener('close', () => { dialog.remove(); resolve(answer); });
+                dialog.showModal();
+                lockPageScroll(dialog);
+            });
+        }
+
         function buildTrashDialog() {
             ensureDialogStyles();
             const dialog = document.createElement('dialog');
@@ -6239,6 +6360,7 @@
             history.replaceState(null, '', location.pathname + '?' + params.toString());
             cashSelected = isTrue(col(data.page, 'CASH PURCHASE'));
             pickedCash = cashSelected;
+            if (isFlip()) loanIndex = Math.max(0, savedLoanIndex());
             pickedLoanIndex = loanIndex;
             update();
             if (data.isAdmin) rebuildSettings();
@@ -6273,7 +6395,8 @@
             if (!(data.loanProducts || []).length) { showProblem('No loan products are set up yet. Please check back soon.'); return; }
             // A shared link can name the loan product (?loan=); otherwise use the first one
             // (never a Down Payment Assistance product: that's a second loan)
-            const named = data.loanProducts.findIndex(p => !isDpaProduct(p) && text(col(p, 'LOAN PRODUCT NAME')) === params.get('loan'));
+            // (a Flip page uses the loan product saved on it)
+            const named = isFlip() ? savedLoanIndex() : data.loanProducts.findIndex(p => !isDpaProduct(p) && text(col(p, 'LOAN PRODUCT NAME')) === params.get('loan'));
             loanIndex = named >= 0 ? named : Math.max(0, data.loanProducts.findIndex(p => !isDpaProduct(p)));
             cashSelected = isTrue(col(data.page, 'CASH PURCHASE'));
             pickedLoanIndex = loanIndex;
@@ -6299,8 +6422,15 @@
         // PAGE TYPE "Flip" (step 4a of the flip build): for now, the Buyer Breakdown's purchase (with the hard money loan),
         // versions sharing the people, status and property, and Listing Settings with the Flip statuses
         function showFlip() {
+            document.body.classList.add('flip-page', 'house-view');
+            document.querySelector('#house-card .card-eyebrow').textContent = 'The Property';
+            document.querySelector('#escrow-card h2').textContent = 'Purchase Escrow Breakdown';
             showBuyerBreakdown();
             if (!statusCard.hidden) return;
+            // (the Property card in place of Property Details; the approval is in the escrow card, so no Payment & Approval)
+            document.getElementById('house-card').hidden = false;
+            document.getElementById('property-card').hidden = true;
+            paymentCard.hidden = true;
             if (data.isAdmin) setupListingFields();
             update();
         }

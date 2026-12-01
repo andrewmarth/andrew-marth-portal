@@ -113,6 +113,8 @@ const PAGE_SETTING_FIELDS = {
   'CLIENT QUALIFIES AS': 'list', 'BUYER QUALIFIES AS': 'list', 'BUYER PROFESSION GROUPS': 'list', 'BUYER ALSO QUALIFIES AS': 'list',
   // Buyer Breakdown: Buyer Type (checked against the buyers' own LLCs and trusts when saved)
   'BUYER ENTITY TYPE': BUYER_ENTITY_TYPES, 'BUYER ENTITY NAME': 'text',
+  // Flip: the purchase's loan product (a Buyer Breakdown's is picked in the link instead)
+  'RETAIL LOAN PRODUCT NAME': 'text', 'RETAIL LOAN PRODUCT ID': 'text',
   'HOA TRANSFER FEE': 'money', 'WHO PAYS TRANSFER FEE': 'payer', 'HOA CAP FEE': 'money', 'WHO PAYS CAP FEE': 'payer',
   'HOA DISCLOSURE FEE': 'money', 'HOA OTHER FEE': 'money', 'WHO PAYS OTHER FEE': 'payer',
   // HOA Other Fees: Yes / No, then each fee's name, amount and who pays it (replacing the single HOA OTHER FEE above,
@@ -1012,21 +1014,74 @@ async function updatePageAccess_(id, account, body) {
     if (isSellerNet) fields[PAGE_SIGNER_COLUMNS[i]] = person && person.type === 'Seller' ? person.title : '';
   });
   if (!isSellerNet) fields[PAGE_LENDER_COLUMN] = lender || '';
-  // Seller Net: the other versions (found before saving, while they still have the same sellers as this one)
+  // Seller Net and Flip: the other versions (found before saving, while they still have the same sellers as this one)
   const siblings = hasListing_(found.row) ? await otherVersions_(found) : [];
+  // Flip: once the status is past Under Contract For Purchase, the purchase is shared. Moving it there with other versions
+  // needs body.purchaseFrom: the version (this one or another) whose purchase every version gets.
+  const isFlip = pageTypeOf_(found.row) === 'flip';
+  const statusBefore = String(found.row['LISTING STATUS'] || '').trim();
+  const statusAfter = 'LISTING STATUS' in fields ? fields['LISTING STATUS'] : statusBefore;
+  const purchaseShared = isFlip && !FLIP_BEFORE_PURCHASE.includes(statusAfter);
+  let purchaseFrom = null;
+  if (purchaseShared && FLIP_BEFORE_PURCHASE.includes(statusBefore) && siblings.length) {
+    const from = String(body.purchaseFrom || '').trim().toUpperCase();
+    purchaseFrom = [found.row].concat(siblings).find(p => String(p['PAGE ID']).trim().toUpperCase() === from);
+    if (!purchaseFrom) return { ok: false, error: 'pick_purchase_version' };
+  }
   await update('pages', found.docId, fields);
-  if (siblings.length) await shareGlobalSettings_(siblings, fields, buyers);
+  // (with purchaseFrom, only the shared settings go out first: the purchase comes from that version)
+  if (siblings.length) await shareGlobalSettings_(siblings, fields, buyers, purchaseShared && !purchaseFrom);
+  if (purchaseFrom) await copyFlipPurchase_(purchaseFrom._id, [found.docId].concat(siblings.map(p => p._id)));
   return { ok: true, page: (await findPage_(body.pageId)).row };
+}
+
+// HOA OTHER FEES (JSON [{ NAME, AMOUNT, PAYER, STATUS }]) with each fee's PAYER from mine, matched by name
+function keepPayers_(list, mine) {
+  const parse = v => { try { const x = JSON.parse(String(v || '').trim() || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } };
+  const payers = {};
+  parse(mine).forEach(f => { if (f && f.NAME) payers[String(f.NAME).toLowerCase()] = f.PAYER; });
+  return JSON.stringify(parse(list).map(f => {
+    const payer = payers[String(f.NAME || '').toLowerCase()];
+    const { PAYER, ...rest } = f;
+    return payer ? { ...rest, PAYER: payer } : payer === undefined ? f : rest;
+  }));
+}
+
+// Flip, as its status moves past Under Contract For Purchase: every version gets one version's purchase (each column but
+// the shared ones and flipVersionOnly_'s, where either side has a value)
+async function copyFlipPurchase_(fromDocId, docIds) {
+  const raw = async id => (await db.collection('pages').doc(id).get()).data() || {};
+  const source = await raw(fromDocId);
+  // (HOA OTHER FEES too: its fees are shared already, and each one's PAYER is the purchase's)
+  const purchaseColumn = c => c === 'HOA OTHER FEES' || ((c in PAGE_SETTING_FIELDS || c === PAGE_CASH_COLUMN) && !FLIP_GLOBAL_FIELDS.includes(c) && !flipVersionOnly_(c));
+  for (const id of docIds.filter(d => d !== fromDocId)) {
+    const target = await raw(id);
+    const own = {};
+    new Set(Object.keys(source).concat(Object.keys(target))).forEach(c => {
+      if (!purchaseColumn(c)) return;
+      const v = c in source ? source[c] : '';
+      if (String(v ?? '') !== String(target[c] ?? '')) own[c] = v;
+    });
+    if (Object.keys(own).length) await update('pages', id, own);
+  }
 }
 
 // --- Seller Net versions ---
 // Versions of a Seller Net page are the pages with the same PAGE TYPE, the same home (addressKey_) and the same
 // sellers. Global Settings (the home, the seller's loan and HOA, and the sellers) are kept the same on all of them;
 // everything else (Version Settings) belongs to one version.
-// A Flip page's: the people (the flippers and their LLC, the lender), the status and listing, and the property's details.
-// (The purchase is each version's own while Searching or Under Contract For Purchase.)
+// A Flip page's: the people (the flippers and their LLC, the lender), the status and listing, and the property's details
+// with its HOA's facts (who pays each HOA fee is the purchase's: HOA OTHER FEES keep each version's own PAYER).
+// The purchase is each version's own while Searching or Under Contract For Purchase; from Building on, it's shared too.
 const FLIP_GLOBAL_FIELDS = ['BUYER ENTITY TYPE', 'BUYER ENTITY NAME', PAGE_LENDER_COLUMN, 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION',
-  'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL'];
+  'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL',
+  'HAS HOA', 'HAS MASTER ASSOCIATION', 'HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA OTHER FEE', 'HAS HOA OTHER FEES', 'HOA OTHER FEES',
+  'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES', 'HOA PRIMARY DUES INTERVAL', 'HOA MASTER DUES INTERVAL', 'HOA PREPAID DUES MONTHS'];
+const FLIP_BEFORE_PURCHASE = ['Searching', 'Under Contract For Purchase'];
+// What's never part of a Flip page's shared purchase: its version's name and date, its people (shared on their own), and
+// the sale (SALE ..., step 4c: each version's own)
+const flipVersionOnly_ = c => ['VERSION TITLE', 'VERSION DATE', PAGE_MORE_COLLABORATORS].includes(c) || c.startsWith('SALE ')
+  || PAGE_PEOPLE_COLUMNS.includes(c) || PAGE_ROLE_COLUMNS.includes(c) || PAGE_SIGNER_COLUMNS.includes(c);
 const SELLER_NET_GLOBAL_FIELDS = () => ['SELLER TYPE', 'LLC NAME', 'TRUST NAME', 'FOREIGN SELLER', 'SELLER NON PROFIT', 'HAS SEPTIC', 'SEWER SYSTEM', 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION', 'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES',
   'ORIGINAL LOAN AMOUNT', 'ORIGINAL LOAN DATE', 'LOAN TERM MONTHS', 'LOAN TYPE', 'DAILY INTEREST BASIS', 'CLIENT ANSWERED'].concat(CLIENT_INPUT_FIELDS);
 
@@ -1051,11 +1106,15 @@ async function otherVersions_(found) {
 // Copies the Global Settings in fields to the other versions. sellers (when given): the new sellers, who replace
 // each version's own; its collaborators stay (minus anyone who is now a seller), past the six columns in MORE
 // COLLABORATORS.
-async function shareGlobalSettings_(siblings, fields, sellers) {
+// purchase (Flip, from Building on): every other saved column is shared too, but the ones flipVersionOnly_ keeps apart.
+async function shareGlobalSettings_(siblings, fields, sellers, purchase) {
   const shared = {};
+  if (purchase) Object.keys(fields).forEach(c => { if (!flipVersionOnly_(c)) shared[c] = fields[c]; });
   (siblings.length && pageTypeOf_(siblings[0]) === 'flip' ? FLIP_GLOBAL_FIELDS : SELLER_NET_GLOBAL_FIELDS()).forEach(c => { if (Object.prototype.hasOwnProperty.call(fields, c)) shared[c] = fields[c]; });
   for (const p of siblings) {
     const own = Object.assign({}, shared);
+    // (Flip, before Building: the HOA's other fees, with this version's own who pays for each one it already has)
+    if (!purchase && pageTypeOf_(p) === 'flip' && own['HOA OTHER FEES']) own['HOA OTHER FEES'] = keepPayers_(own['HOA OTHER FEES'], p['HOA OTHER FEES']);
     if (sellers) {
       const sellerIds = sellers.map(s => s.id);
       const collaborators = [...new Set(PAGE_PEOPLE_COLUMNS
