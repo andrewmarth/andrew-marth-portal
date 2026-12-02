@@ -595,7 +595,6 @@
         /* Flip: the home card is the Property card (no proceeds panel); a TBD escrow amount */
         body.flip-page .proceeds-panel { display: none; }
         .money-list .v.is-tbd { opacity: 0.55; letter-spacing: 1px; font-weight: bold; }
-        .flip-mode { margin-bottom: 8px; }
         /* Flip: Transactions, Draws and Financing */
         .flip-card .money-list li { align-items: center; }
         .flip-card .row-edit { margin-left: 12px; padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(78, 81, 62, 0.3); background: var(--white); color: var(--olive); font: inherit; font-size: 0.85rem; font-weight: bold; cursor: pointer; min-height: 36px; }
@@ -641,7 +640,6 @@
         /* (the smallest phones: shortened amounts, like $557.5K) */
         @media (max-width: 350px) { .proforma .n-full { display: none; } .proforma .n-short { display: inline; } }
         @media (max-width: 560px) { .flip-card .flip-line { grid-template-columns: 1fr 120px auto; } }
-        .flip-mode[hidden] { display: none; }
         @media (max-width: 560px) {
             body.house-view header { padding-bottom: 120px; }
             body.house-view main { margin-top: -90px; }
@@ -952,16 +950,16 @@
         }
         .picker-count { padding: 6px 14px 4px 14px; font-size: 0.78rem; font-weight: bold; opacity: 0.6; text-align: right; }
 
-        :is(#loan-card, #home-card, #photos-card) .field + .field { margin-top: 22px; }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field + .field { margin-top: 22px; }
         /* Settings: each value on its own row with an edit (pencil) button */
-        :is(#loan-card, #home-card, #photos-card) .field.editable { margin-top: 0; padding: 12px 2px; border-bottom: 1px solid rgba(78, 81, 62, 0.15); }
-        :is(#loan-card, #home-card, #photos-card) .settings-section .field.editable:last-child { border-bottom: none; }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable { margin-top: 0; padding: 12px 2px; border-bottom: 1px solid rgba(78, 81, 62, 0.15); }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .settings-section .field.editable:last-child { border-bottom: none; }
         .view-row { display: flex; align-items: center; gap: 14px; }
         .view-row .vk { font-weight: bold; flex: 0 1 auto; }
         .view-row .vv { flex: 1; min-width: 0; text-align: right; overflow-wrap: anywhere; }
         .view-row .vv.is-empty { font-style: italic; opacity: 0.55; }
         .edited-tag { display: none; flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; background: rgba(192, 144, 80, 0.2); color: var(--rust); font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
-        :is(#loan-card, #home-card, #photos-card) .field.editable.is-changed { box-shadow: inset 4px 0 0 var(--gold); padding-left: 16px; background: linear-gradient(90deg, rgba(192, 144, 80, 0.08), transparent 60%); }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-changed { box-shadow: inset 4px 0 0 var(--gold); padding-left: 16px; background: linear-gradient(90deg, rgba(192, 144, 80, 0.08), transparent 60%); }
         .field.editable.is-changed .edited-tag { display: inline-block; }
         .field.editable.is-changed .view-row .vv { color: var(--rust); font-weight: bold; }
         .field.editable:not(.is-editing) > .field-label,
@@ -999,7 +997,7 @@
         .settings-section .money-section-title { margin-bottom: 4px; }
         .settings-grid { display: grid; grid-template-columns: 1fr; gap: 0; margin-top: 0; }
         .settings-section > .money-section-title + .settings-grid { margin-top: 0; }
-        :is(#loan-card, #home-card, #photos-card) .settings-grid .field + .field { margin-top: 0; }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .settings-grid .field + .field { margin-top: 0; }
         .settings-grid .span-2 { grid-column: 1 / -1; }
         .input-wrap { position: relative; }
         .set-input {
@@ -1176,15 +1174,15 @@
         .problem-card .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
 
         /* Settings card (and the admin-only cards): brown with soft gold and rust glows (same as the home page's My Buyers card) */
-        :is(#loan-card, #home-card, #photos-card), #math-card, #buyer-card, #photos-card, #delete-card { position: relative; overflow: hidden; overflow: clip; background: var(--brown); color: var(--cream); }
-        :is(#loan-card, #home-card, #photos-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before,
-        :is(#loan-card, #home-card, #photos-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
-        :is(#loan-card, #home-card, #photos-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before { width: 420px; height: 420px; top: -220px; right: -120px; background: radial-gradient(circle, rgba(192, 144, 80, 0.35), transparent 70%); }
-        :is(#loan-card, #home-card, #photos-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { width: 360px; height: 360px; bottom: -200px; left: -100px; background: radial-gradient(circle, rgba(154, 93, 64, 0.4), transparent 70%); }
-        :is(#loan-card, #home-card, #photos-card) > *, #math-card > *, #buyer-card > *, #photos-card > *, #delete-card > * { position: relative; z-index: 1; }
-        :is(#loan-card, #home-card, #photos-card) .card-eyebrow, #math-card .card-eyebrow, #buyer-card .card-eyebrow, #photos-card .card-eyebrow, #delete-card .card-eyebrow { color: var(--gold); }
-        :is(#loan-card, #home-card, #photos-card) h2, #math-card h2, #buyer-card h2, #photos-card h2, #delete-card h2 { color: var(--cream); }
-        :is(#loan-card, #home-card, #photos-card) .money-section-title, #math-card .money-section-title, #buyer-card .money-section-title { color: var(--gold); border-bottom-color: rgba(233, 226, 216, 0.35); }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card), #math-card, #buyer-card, #photos-card, #delete-card { position: relative; overflow: hidden; overflow: clip; background: var(--brown); color: var(--cream); }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before,
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before { width: 420px; height: 420px; top: -220px; right: -120px; background: radial-gradient(circle, rgba(192, 144, 80, 0.35), transparent 70%); }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { width: 360px; height: 360px; bottom: -200px; left: -100px; background: radial-gradient(circle, rgba(154, 93, 64, 0.4), transparent 70%); }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) > *, #math-card > *, #buyer-card > *, #photos-card > *, #delete-card > * { position: relative; z-index: 1; }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .card-eyebrow, #math-card .card-eyebrow, #buyer-card .card-eyebrow, #photos-card .card-eyebrow, #delete-card .card-eyebrow { color: var(--gold); }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) h2, #math-card h2, #buyer-card h2, #photos-card h2, #delete-card h2 { color: var(--cream); }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .money-section-title, #math-card .money-section-title, #buyer-card .money-section-title { color: var(--gold); border-bottom-color: rgba(233, 226, 216, 0.35); }
         /* Seller Net's Buyer Side, on the same brown: lighter green and red, and the buyer's cash in a darker panel */
         #buyer-card .money-list li { border-bottom-color: rgba(233, 226, 216, 0.15); }
         /* Delete This Page: a red button (on the card and in its confirmation) */
@@ -1299,10 +1297,10 @@
         #math-card .math-group-v { margin-left: auto; font-size: 0.92rem; letter-spacing: 0; text-transform: none; color: var(--cream); font-variant-numeric: tabular-nums; white-space: nowrap; }
         #math-card .math-group > .math-intro { margin: 10px 0 4px 0; }
         @media (hover: hover) { #math-card .math-group > summary:hover { color: var(--cream); } }
-        :is(#loan-card, #home-card, #photos-card) .field.editable { border-bottom-color: rgba(233, 226, 216, 0.15); }
-        :is(#loan-card, #home-card, #photos-card) .field.editable.is-changed { background: linear-gradient(90deg, rgba(192, 144, 80, 0.18), transparent 60%); }
-        :is(#loan-card, #home-card, #photos-card) .field.editable.is-changed .view-row .vv { color: var(--gold); }
-        :is(#loan-card, #home-card, #photos-card) .edited-tag { background: rgba(192, 144, 80, 0.25); color: var(--gold); }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable { border-bottom-color: rgba(233, 226, 216, 0.15); }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-changed { background: linear-gradient(90deg, rgba(192, 144, 80, 0.18), transparent 60%); }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-changed .view-row .vv { color: var(--gold); }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .edited-tag { background: rgba(192, 144, 80, 0.25); color: var(--gold); }
         /* Missing (Seller Net): the same look as Edited, in red */
         .missing-tag { display: none; flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; background: rgba(224, 96, 79, 0.25); color: #f2b8a8; font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
         .field.editable.is-missing .missing-tag { display: inline-block; }
@@ -1310,13 +1308,13 @@
         .client-tag { display: none; flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; background: rgba(233, 226, 216, 0.18); color: var(--cream); font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
         .field.editable.is-client-locked .client-tag { display: inline-flex; }
         .field.editable.is-client-locked > .view-row .edit-btn { opacity: 0.35; cursor: not-allowed; }
-        :is(#loan-card, #home-card, #photos-card) .field.editable.is-missing { box-shadow: inset 4px 0 0 #e0604f; padding-left: 16px; background: linear-gradient(90deg, rgba(224, 96, 79, 0.18), transparent 60%); }
-        :is(#loan-card, #home-card, #photos-card) .field.editable.is-missing .view-row .vv { color: #f2b8a8; font-weight: bold; }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-missing { box-shadow: inset 4px 0 0 #e0604f; padding-left: 16px; background: linear-gradient(90deg, rgba(224, 96, 79, 0.18), transparent 60%); }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-missing .view-row .vv { color: #f2b8a8; font-weight: bold; }
         /* The open editor stays light, so its inputs read the same as before */
-        /* (the :is(#loan-card, #home-card, #photos-card) row padding would otherwise win over the editor's own padding) */
-        :is(#loan-card, #home-card, #photos-card) .field.editable.is-editing { color: var(--brown); background: #fbf9f6; padding: 18px 18px; margin: 8px -6px; }
-        :is(#loan-card, #home-card, #photos-card) .access-message.is-error { color: #f2b8a8; }
-        :is(#loan-card, #home-card, #photos-card) .access-message.is-success { color: var(--gold); }
+        /* (the :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) row padding would otherwise win over the editor's own padding) */
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-editing { color: var(--brown); background: #fbf9f6; padding: 18px 18px; margin: 8px -6px; }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .access-message.is-error { color: #f2b8a8; }
+        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .access-message.is-success { color: var(--gold); }
         button.btn { font-family: inherit; font-size: 1rem; cursor: pointer; gap: 8px; }
         button.btn:disabled { opacity: 0.55; cursor: default; transform: none; }
         .btn .btn-spinner { display: none; width: 16px; height: 16px; border-radius: 50%; border: 3px solid rgba(233, 226, 216, 0.35); border-top-color: var(--cream); animation: spin 0.8s linear infinite; }
@@ -1478,15 +1476,15 @@
         body.flip-page .seg button.is-on { background: var(--nm-bg); color: var(--rust); box-shadow: var(--nm-raise-xs); animation: nm-pop 0.42s var(--nm-spring); }
 
         /* Settings rows and the cards' edit forms: open ones lift out of the card, so their fields read as pressed in */
-        body.flip-page :is(#loan-card, #home-card, #photos-card) .field.editable { border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
-        body.flip-page :is(#loan-card, #home-card, #photos-card) .field.editable.is-editing,
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable { border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-editing,
         body.flip-page .flip-card .flip-form { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); border-radius: 24px; }
-        body.flip-page :is(#loan-card, #home-card, #photos-card) .field.editable.is-changed { background: linear-gradient(90deg, rgba(192, 144, 80, 0.12), transparent 60%); }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-changed { background: linear-gradient(90deg, rgba(192, 144, 80, 0.12), transparent 60%); }
 
         /* Admin cards: the same light style, on a light terracotta (warm clay red) surface of their own (with the shadows and highlights to match),
            and an Admin badge in the corner, so they read as apart from what clients see. The shared variables are redefined
            here, so their fields, choices, wells and buttons follow the red. */
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) {
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) {
             --nm-bg: #e7cdbd;
             --nm-hi: rgba(255, 246, 238, 0.88);
             --nm-lo: rgba(150, 92, 66, 0.42);
@@ -1503,26 +1501,26 @@
             color: var(--brown);
             box-shadow: 10px 10px 24px rgba(146, 125, 101, 0.5), -10px -10px 24px rgba(255, 251, 245, 0.92);
         }
-        /* (no glows; the corner badge instead) */
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card)::before { display: none; }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card)::after {
+        /* (no glows: the bridges between them, and the corner badge on the eyebrow) */
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card):not(.flip-chain)::before, body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card):not(.flip-chain)::after { display: none; }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .card-eyebrow::after {
             content: 'Admin'; position: absolute; top: 24px; right: 24px; left: auto; bottom: auto; width: auto; height: auto; z-index: 2;
             display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 30px; border-radius: 999px;
             background: var(--nm-bg) no-repeat 11px center / 13px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a5d40' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/%3E%3C/svg%3E");
             box-shadow: var(--nm-raise-xs);
             font-size: 0.72rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--rust);
         }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .card-eyebrow { color: var(--rust); }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) h2 { color: var(--navy); padding-right: 96px; }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-section-title { color: var(--rust); border-bottom-color: var(--nm-line); }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list li, body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable { border-bottom-color: var(--nm-line); }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-credit, body.flip-page #math-card .math-list li .v.is-credit { color: #2f7d4a; }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-debit, body.flip-page #math-card .math-list li .v.is-debit { color: #b3392f; }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable.is-changed .view-row .vv { color: var(--rust); }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .edited-tag { background: rgba(154, 93, 64, 0.14); color: var(--rust); }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable.is-missing .view-row .vv { color: #b3392f; }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-error { color: #b3392f; }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-success { color: var(--olive); }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .card-eyebrow { color: var(--rust); position: static; }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) h2 { color: var(--navy); padding-right: 96px; }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-section-title { color: var(--rust); border-bottom-color: var(--nm-line); }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list li, body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable { border-bottom-color: var(--nm-line); }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-credit, body.flip-page #math-card .math-list li .v.is-credit { color: #2f7d4a; }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-debit, body.flip-page #math-card .math-list li .v.is-debit { color: #b3392f; }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable.is-changed .view-row .vv { color: var(--rust); }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .edited-tag { background: rgba(154, 93, 64, 0.14); color: var(--rust); }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable.is-missing .view-row .vv { color: #b3392f; }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-error { color: #b3392f; }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-success { color: var(--olive); }
         body.flip-page #buyer-card .total-box { background: var(--nm-bg); border: none; box-shadow: var(--nm-inset); }
         body.flip-page #buyer-card .total-box .label, body.flip-page #buyer-card .cash-list li.is-total .v { color: var(--navy); }
         body.flip-page #buyer-card .dual-empty { color: var(--brown); }
@@ -1543,9 +1541,9 @@
            cards' edges so nothing spills onto them. An arrow flows down it.
            (--nm-gap: the gap between cards; the fillets are the corner squares, each a quarter circle cut out) */
         body.flip-page main { --nm-gap: 36px; }
-        body.flip-page :is(.flip-chain, .sub-chain) { position: relative; overflow: visible; }
-        body.flip-page :is(.flip-chain, .sub-chain)::before {
-            --w: 44px; --r: 14px;
+        body.flip-page :is(.flip-chain, .sub-chain, #nm-chain-boost) { position: relative; overflow: visible; }
+        body.flip-page :is(.flip-chain, .sub-chain, #nm-chain-boost)::before {
+            --w: 44px; --r: 14px; right: auto; bottom: auto; border-radius: 0; pointer-events: none;
             content: ''; position: absolute; z-index: 1; left: 50%; top: calc(-1 * var(--nm-gap)); height: var(--nm-gap);
             width: calc(var(--w) + 2 * var(--r)); margin-left: calc(-0.5 * (var(--w) + 2 * var(--r)));
             background:
@@ -1557,11 +1555,38 @@
             filter: drop-shadow(5px 0 5px var(--nm-lo-soft)) drop-shadow(-4px 0 5px var(--nm-hi));
             clip-path: inset(0 -24px);
         }
-        body.flip-page :is(.flip-chain, .sub-chain)::after {
+        body.flip-page :is(.flip-chain, .sub-chain, #nm-chain-boost)::after {
+            right: auto; bottom: auto; border-radius: 0; pointer-events: none;
             content: ''; position: absolute; z-index: 2; left: 50%; top: -27px; width: 18px; height: 18px; margin-left: -9px;
             background: no-repeat center / 18px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a5d40' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
             animation: nm-flow 1.8s ease-in-out infinite;
         }
+        /* The cards' order: what the clients see, in one chain from the Property card to the Selling Escrow Breakdown, then
+           the admin cards in a chain of their own (Global Settings starts it, apart from the one above) */
+        body.flip-page main > * { order: 50; }
+        body.flip-page #status-card { order: 0; }
+        body.flip-page #house-card { order: 1; }
+        body.flip-page #proforma-card { order: 2; }
+        body.flip-page #escrow-card { order: 3; }
+        body.flip-page #tx-card { order: 4; }
+        body.flip-page #rehabp-card { order: 5; }
+        body.flip-page #draws-card { order: 6; }
+        body.flip-page #fin-card { order: 7; }
+        body.flip-page #finp-card { order: 8; }
+        body.flip-page #sale-card { order: 9; }
+        body.flip-page #photos-card { order: 20; margin-top: 28px; }
+        body.flip-page #loan-card { order: 21; }
+        body.flip-page #sale-settings-card { order: 22; }
+        body.flip-page #buyer-settings-card { order: 23; }
+        body.flip-page #buyer-card { order: 24; }
+        body.flip-page #orig-card { order: 25; }
+        body.flip-page #math-card { order: 26; }
+        body.flip-page #delete-card { order: 27; }
+        /* Purchase Settings from Building on: a lock on each row (but the lender's) */
+        body.flip-page .purchase-lock { display: none; }
+        body.flip-page #loan-card.is-purchase-locked .purchase-lock { display: inline-flex; }
+        /* A follow-up question's note in the pop-up: why it's being asked */
+        body.flip-page .setting-note { margin: 10px 0 4px 0; padding: 12px 16px; border-radius: 16px; box-shadow: var(--nm-inset-sm); color: var(--rust); font-size: 0.92rem; line-height: 1.45; }
         @keyframes nm-flow { 0% { transform: translateY(-7px); opacity: 0; } 35% { opacity: 1; } 75% { opacity: 1; } 100% { transform: translateY(9px); opacity: 0; } }
 
         /* A card's Completed and Projected sections (Transactions): each its own raised box, the Projected one linked to the
@@ -1654,7 +1679,7 @@
         @media (hover: hover) { body.flip-page .house-stats span:hover { transform: translateY(-3px); } }
         /* Edit forms and open settings unfold from their row */
         body.flip-page .flip-card .flip-form,
-        body.flip-page :is(#loan-card, #home-card, #photos-card) .field.editable.is-editing > :not(.view-row) { animation: nm-open 0.38s var(--nm-settle) both; }
+        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-editing > :not(.view-row) { animation: nm-open 0.38s var(--nm-settle) both; }
         /* A pop-up lifts off the surface */
         body.flip-page dialog.income-dialog[open] { animation: nm-open 0.45s var(--nm-settle); }
         @media (prefers-reduced-motion: reduce) {
@@ -1749,7 +1774,7 @@
         </section>
 
         <!-- 1b. Flip: the Proforma (Original, Spent To Date, Projected) -->
-        <section class="main-card reveal" id="proforma-card" hidden>
+        <section class="main-card reveal flip-chain" id="proforma-card" hidden>
             <span class="card-eyebrow">The Numbers</span>
             <h2>Proforma</h2>
             <div id="proforma-body"></div>
@@ -1884,6 +1909,19 @@
             <h2>Listing Settings</h2>
             <p class="card-intro">The same on every version of this net sheet. The listing pages show these and the Global Settings.</p>
             <div id="listing-settings">
+                <!-- Flip: Global Settings' people, property and HOA facts (the same on every version) -->
+                <div class="settings-section g-section" hidden>
+                    <h3 class="money-section-title">People</h3>
+                    <div id="g-people-fields"></div>
+                </div>
+                <div class="settings-section g-section" hidden>
+                    <h3 class="money-section-title">Property</h3>
+                    <div class="settings-grid" id="g-property-fields"></div>
+                </div>
+                <div class="settings-section g-section" hidden>
+                    <h3 class="money-section-title">HOA</h3>
+                    <div class="settings-grid" id="g-hoa-fields"></div>
+                </div>
                 <div class="settings-section">
                     <h3 class="money-section-title">Property Status</h3>
                     <div class="settings-grid" id="listing-fields"></div>
@@ -1954,11 +1992,9 @@
         </section>
 
         <!-- 5. Inputs (admins only): which loan product the numbers use -->
-        <section class="main-card reveal" id="loan-card" hidden>
+        <section class="main-card reveal flip-chain" id="loan-card" hidden>
             <span class="card-eyebrow">The Inputs</span>
             <h2>Version Settings</h2>
-            <!-- Flip: the purchase's settings or the sale's -->
-            <div class="field flip-mode" id="flip-mode" hidden></div>
             <!-- People: who can see this page and the lender. Buyer Breakdown: Buyer 1-4 and any number of collaborators,
                  one per line. Seller Net: up to 6 sellers / collaborators. -->
 
@@ -2025,18 +2061,66 @@
             </div>
         </section>
 
+        <!-- 5a. Flip, admins only: this version's sale (its settings are saved as SALE ...), with the Additions the rehab makes,
+             then the expected buyer. Saved together with the other settings cards. -->
+        <section class="main-card reveal flip-chain" id="sale-settings-card" data-scope="sale" hidden>
+            <span class="card-eyebrow">The Sale</span>
+            <h2>Sale Settings</h2>
+            <div class="settings-section">
+                <h3 class="money-section-title">Sale</h3>
+                <div class="settings-grid" id="sale-fields"></div>
+            </div>
+            <div class="settings-section">
+                <h3 class="money-section-title">Additions</h3>
+                <p class="field-help">What the rehab changes. Each one left Unchanged keeps the Global Settings’ value. They count for the sale, the expected buyer, the listing pages and the Property card.</p>
+                <div class="settings-grid" id="sale-additions-fields"></div>
+            </div>
+            <div class="settings-section">
+                <h3 class="money-section-title">Payoff Fees</h3>
+                <div class="settings-grid" id="sale-payoff-fields"></div>
+            </div>
+            <div class="settings-section">
+                <h3 class="money-section-title">HOA</h3>
+                <div class="settings-grid" id="sale-hoa-fields"></div>
+            </div>
+            <div class="settings-section">
+                <h3 class="money-section-title">Miscellaneous</h3>
+                <div class="settings-grid" id="sale-misc-fields"></div>
+            </div>
+            <div class="access-actions">
+                <p class="access-message" id="sale-message" role="status"></p>
+                <button type="button" class="btn" id="sale-save" disabled>
+                    <span class="btn-spinner" aria-hidden="true"></span>
+                    Save Settings
+                </button>
+            </div>
+        </section>
+        <section class="main-card reveal flip-chain" id="buyer-settings-card" data-scope="sale" hidden>
+            <span class="card-eyebrow">The Sale</span>
+            <h2>Expected Buyer Settings</h2>
+            <p class="field-help buyer-inputs-help">What you expect the buyer to bring: these price the buyer’s side of the selling escrow breakdown. The loan product’s type and the buyer’s professions, groups and qualifications also price the seller’s title fees and discounts.</p>
+            <div class="settings-grid" id="eb-fields"></div>
+            <div class="access-actions">
+                <p class="access-message" id="eb-message" role="status"></p>
+                <button type="button" class="btn" id="eb-save" disabled>
+                    <span class="btn-spinner" aria-hidden="true"></span>
+                    Save Settings
+                </button>
+            </div>
+        </section>
+
         <!-- 5b. Flip: Original Projections (admins), then Rehab and Financing Projections (flippers, collaborators, admins) -->
-        <section class="main-card reveal flip-card" id="orig-card" hidden>
+        <section class="main-card reveal flip-card flip-chain" id="orig-card" hidden>
             <span class="card-eyebrow">Admin Only</span>
             <h2>Original Projections</h2>
             <div id="orig-body"></div>
         </section>
-        <section class="main-card reveal flip-card" id="rehabp-card" hidden>
+        <section class="main-card reveal flip-card flip-chain" id="rehabp-card" hidden>
             <span class="card-eyebrow">Projections</span>
             <h2>Rehab Projections</h2>
             <div id="rehabp-body"></div>
         </section>
-        <section class="main-card reveal flip-card" id="finp-card" hidden>
+        <section class="main-card reveal flip-card flip-chain" id="finp-card" hidden>
             <span class="card-eyebrow">Projections</span>
             <h2>Financing Projections</h2>
             <div id="finp-body"></div>
@@ -2045,7 +2129,7 @@
         <!-- 6. Admins only: how the numbers are worked out. Seller Net: the loan payoff, HOA dues prorations and property
              taxes. Buyer Breakdown: the interest rate, every escrow line, the monthly payment, and the closing costs with
              which ones credits can pay. -->
-        <section class="main-card reveal" id="math-card" hidden>
+        <section class="main-card reveal flip-chain" id="math-card" hidden>
             <span class="card-eyebrow">Admin Only</span>
             <h2><button type="button" class="fold-btn" aria-expanded="false" aria-controls="math-fold">How The Numbers Work<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
             <div class="card-fold" id="math-fold" inert><div>
@@ -2055,7 +2139,7 @@
         </section>
 
         <!-- 7. Seller Net, admins only: the buyer's side of the escrow breakdown (the client sees only the seller's side) -->
-        <section class="main-card reveal" id="buyer-card" hidden>
+        <section class="main-card reveal flip-chain" id="buyer-card" hidden>
             <span class="card-eyebrow">Admin Only</span>
             <h2><button type="button" class="fold-btn" aria-expanded="false" aria-controls="buyer-fold">Buyer Side<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
             <div class="card-fold" id="buyer-fold" inert><div>
@@ -2066,7 +2150,7 @@
 
         <!-- 8. Admins only, always last: moves this version (or every version) to the trash (asked twice), then back to the
              home page. Nothing is deleted: the home page's Trash card restores it. -->
-        <section class="main-card reveal" id="delete-card" hidden>
+        <section class="main-card reveal flip-chain" id="delete-card" hidden>
             <span class="card-eyebrow">Admin Only</span>
             <h2>Move To Trash</h2>
             <p class="math-intro" id="delete-card-sub">Hides this page from everyone on it and from every list. Nothing is deleted: restore it from the Trash card on the home page.</p>
@@ -2120,6 +2204,11 @@
         const settingsTemplate = loanCard.innerHTML;
         const homeTemplate = homeCard.innerHTML;
         const listingTemplate = listingCard.innerHTML;
+        // (Flip)
+        const saleSettingsCard = document.getElementById('sale-settings-card');
+        const buyerSettingsCard = document.getElementById('buyer-settings-card');
+        const saleSettingsTemplate = saleSettingsCard.innerHTML;
+        const buyerSettingsTemplate = buyerSettingsCard.innerHTML;
 
         const FALLBACK_CREDIT_SCORE = 720;
         // A product with quoted rates marks the rate up by the buyer's debt-to-income ratio; until every purchaser's income
@@ -3189,7 +3278,7 @@
             if (!data.isAdmin) return;
             const b = result.buyer;
             const buyerReady = Boolean(b && !b.missing);
-            const buyerSub = buyerReady ? [b.productName].concat(expectedBuyerTags(c => col({ ...data.page, ...draft }, c))).filter(Boolean).join(' · ') : '';
+            const buyerSub = buyerReady ? [b.productName].concat(expectedBuyerTags(c => col(saleView({ ...data.page, ...rawDraft() }), c))).filter(Boolean).join(' · ') : '';
             const keep = ['Purchase Price', 'Loan Amount'];
             const lines = buyerReady ? b.lines.filter(l => !l.hidden && l.label !== b.cashLabel
                 && (toDollars(l.amount) !== 0 || keep.includes(l.label) || (l.warnings || []).length)) : [];
@@ -4061,24 +4150,36 @@
         const listingStatuses = () => LISTING_STATUSES[text(data && data.pageType).toLowerCase()];
 
         // --- Flip: the sale ---
+        // (every event inside a sale setting, its card or its pop-up, works on the sale's side; everywhere else on the purchase's)
+        ['pointerdown', 'mousedown', 'click', 'input', 'change', 'keydown', 'keyup', 'focusin', 'focusout'].forEach(type => document.addEventListener(type, e => {
+            saleMode = isFlip() && Boolean(e.target && e.target.closest && e.target.closest('[data-scope="sale"]'));
+        }, true));
         // A Flip page keeps its sale in SALE ... columns (SALE PURCHASE PRICE is the sale price), beside the purchase's.
         // saleView(page) is the page as a Seller Net sees it: the sale's columns under their own names, plus what the sale
         // shares with the purchase (the property, its HOA's facts, the people, the listing). The Seller Type is the purchase's
         // LLC or individuals, and the seller's loan is the purchase's (its payoff is worked out, not typed).
         // Version Settings edits one or the other (saleMode), so the Seller Net settings work on the sale's view as they are.
         let saleMode = false;
-        // (saved under their own names in Sale mode: they're shared, not the sale's)
-        const SALE_SHARED = ['SEWER SYSTEM', 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION'];
+        // (saved under their own names from a sale setting: they're shared, not the sale's)
+        const SALE_SHARED = ['LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION'];
+        // The sale's Additions: what the rehab changes (SALE + the property's column; blank is Unchanged: the property's counts)
+        const FLIP_ADDITIONS = ['PROPERTY TYPE', 'BEDS', 'BATHS', 'SQFT', 'SEWER SYSTEM', 'YEARLY TAXES', 'YEAR BUILT', 'HAS POOL', 'CENSUS DESIGNATION'];
+        const PROPERTY_TYPES = ['Single Family', 'Townhome', 'Condo', 'Manufactured'];
+        const CENSUS_DESIGNATIONS = ['Low', 'Moderate', 'Middle', 'Upper'];
+        const CENSUS_HELP = '<a href="https://geomap.ffiec.gov/ffiecgeomap/" target="_blank" rel="noopener noreferrer">Click here for the map</a>';
+        const SEWER_SYSTEMS = ['Sewer', 'Septic', 'Alternate System'];
         const SALE_KEEP = ['PAGE ID', 'PAGE TYPE', 'STREET ADDRESS', 'CITY', 'STATE', 'ZIP', 'VERSION TITLE', 'VERSION DATE', 'LISTING SLUG',
             'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'LENDER ACCOUNT ID', 'MORE COLLABORATORS',
             'HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA OTHER FEE', 'HAS HOA OTHER FEES', 'HOA OTHER FEES',
-            'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES', 'HOA PRIMARY DUES INTERVAL', 'HOA MASTER DUES INTERVAL', 'HOA PREPAID DUES MONTHS'].concat(SALE_SHARED);
-        const toSaleFields = fields => Object.fromEntries(Object.entries(fields).map(([k, v]) => [SALE_SHARED.includes(k) ? k : 'SALE ' + k, v]));
+            'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES', 'HOA PRIMARY DUES INTERVAL', 'HOA MASTER DUES INTERVAL', 'HOA PREPAID DUES MONTHS',
+            'SEWER SYSTEM', 'HAS SEPTIC', 'CENSUS DESIGNATION'].concat(SALE_SHARED);
         function saleView(page) {
             const keep = new Set(SALE_KEEP.concat(PEOPLE_COLUMNS, TYPE_COLUMNS, SIGNER_COLUMNS));
             const out = {};
             Object.keys(page).forEach(k => { if (keep.has(k)) out[k] = page[k]; });
             Object.keys(page).forEach(k => { if (k.startsWith('SALE ')) out[k.slice(5)] = page[k]; });
+            // (an Addition left Unchanged: the property's own)
+            FLIP_ADDITIONS.forEach(c => { if (text(col(page, 'SALE ' + c)) === '') out[c] = page[c]; });
             // The HOA's other fees are shared; who pays each one on the sale is the sale's (the seller, until it's set)
             const salePayers = {};
             feeLinesOf(text(col(page, 'SALE HOA OTHER FEES')) || '[]').forEach(f => { salePayers[f.name.toLowerCase()] = f.payer; });
@@ -4498,7 +4599,7 @@
         });
         function renderFlipSale() {
             document.getElementById('sale-card').hidden = false;
-            const { result, page } = flipSaleOf({ ...data.page, ...(saleMode ? toSaleFields(draft) : {}) }, flipPurchase);
+            const { result, page } = flipSaleOf({ ...data.page, ...rawDraft() }, flipPurchase);
             flipSale = result;
             // While anything the sale needs is missing, the numbers wait (admins see what's missing)
             const missing = sellerNetMissing(page).agent;
@@ -5024,52 +5125,116 @@
         }
         const listText = names => (names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
 
-        // Version Settings: Purchase or Sale (unsaved edits are given up, as when switching versions)
-        function setupFlipMode() {
-            const box = document.getElementById('flip-mode');
-            box.hidden = false;
-            box.innerHTML = '<span class="field-label">Settings For</span>';
-            box.append(segToggle([['purchase', 'The Purchase'], ['sale', 'The Sale']], saleMode ? 'sale' : 'purchase', v => {
-                const on = v === 'sale';
-                if (on === saleMode) return;
-                if (hasUnsavedSettings() && !confirm('Switch to the ' + (on ? 'sale' : 'purchase') + '’s settings? Your unsaved settings changes will be lost.')) { setupFlipMode(); return; }
-                saleMode = on;
-                pickedLoanIndex = loanIndex;
-                pickedCash = cashSelected;
-                rebuildSettings();
-                update();
-            }, 'Settings For'));
-        }
-        // The sale's settings: a Seller Net's, without its sellers, home and loan (shared with the purchase, or worked out)
-        function setupFlipSaleFields() {
-            document.getElementById('loan-product-field').hidden = true;
-            document.getElementById('inspection-section').hidden = true;
-            document.getElementById('purchase-title').textContent = 'Sale';
-            document.getElementById('loan-title').textContent = 'Payoff Fees';
-            sellerVersionFields(true);
-            validateSettings();
-            makeEditable(loanCard);
+        // Flip, admins: the settings cards. Global Settings (the same on every version: the people, the property, its HOA's
+        // facts, the status and the listing), Purchase Settings (this version's purchase, with its lender; locked in from
+        // Building on, with a warning before each change), Sale Settings (this version's sale, with the Additions the rehab
+        // makes) and Expected Buyer Settings. Each card's Save Settings saves them all.
+        function setupFlipSettings() {
+            loanCard.querySelector('.card-eyebrow').textContent = 'The Purchase';
+            loanCard.querySelector('h2').textContent = 'Purchase Settings';
+            loanCard.classList.toggle('is-purchase-locked', !flipBefore());
+            document.querySelectorAll('#listing-settings .g-section').forEach(x => { x.hidden = false; });
+            document.getElementById('g-people-fields').append(document.getElementById('people-picker').closest('.field'), document.getElementById('collab-picker').closest('.field'));
+            flipGlobalFields();
             setupListingFields();
+            document.getElementById('lender-field').append(el('p', 'field-help', 'This version’s own: the lender sees only the versions they’re on.'));
+            setupSettingsFields();
+            inScope(true, () => {
+                sellerVersionFields(true);
+                flipAdditions(document.getElementById('sale-additions-fields'));
+            });
+            validateSettings();
+            [listingCard, saleSettingsCard, buyerSettingsCard].forEach(makeEditable);
         }
-        // Flip, Sale: who pays each of the HOA's fees when it sells (the fees themselves are the purchase's settings)
+        // Global Settings: the property at purchase (a change the rehab makes is an Addition in Sale Settings) and the HOA's
+        // facts (who pays each fee is in the Purchase and Sale Settings)
+        function flipGlobalFields() {
+            const home = document.getElementById('g-property-fields');
+            choiceField(home, 'Property Type', 'PROPERTY TYPE', PROPERTY_TYPES.map(v => ({ value: v, main: v, icon: 'home' })), { help: 'At purchase.' });
+            wholeField(home, 'Beds', 'BEDS');
+            decimalField(home, 'Baths', 'BATHS');
+            wholeField(home, 'Sqft', 'SQFT', { commas: true, suffix: 'sq ft' });
+            const sewer = fieldShell('Sewer', { help: 'Septic or an alternate system adds the title company’s septic fee.' });
+            sewer.body.append(segToggle(SEWER_SYSTEMS.map(v => [v, v]), sewerSystem(current), v => setDraft('SEWER SYSTEM', v), 'Sewer'));
+            home.append(sewer.wrap);
+            moneyField(home, 'Yearly Taxes', 'YEARLY TAXES');
+            wholeField(home, 'Year Built', 'YEAR BUILT', { key: 'YEAR BUILT' });
+            toggleField(home, 'Pool', 'HAS POOL', [['TRUE', 'Yes'], ['FALSE', 'No']]);
+            choiceField(home, 'Census Designation', 'CENSUS DESIGNATION', CENSUS_DESIGNATIONS.map(v => ({ value: v, main: v, icon: 'map' })), { help: CENSUS_HELP });
+
+            const hoa = document.getElementById('g-hoa-fields');
+            const hoaStart = hoaQuestion(hoa);
+            moneyField(hoa, 'HOA Transfer Fee', 'HOA TRANSFER FEE');
+            moneyField(hoa, 'HOA Cap Fee', 'HOA CAP FEE');
+            moneyField(hoa, 'HOA Disclosure Fee', 'HOA DISCLOSURE FEE', { help: 'Always paid by the seller.' }).input.addEventListener('input', () => { draft['WHO PAYS DISCLOSURE FEE'] = 'Seller'; });
+            feeLinesField(hoa, { label: 'HOA Other Fees', question: 'Any other HOA fees?', listColumn: 'HOA OTHER FEES', answerColumn: 'HAS HOA OTHER FEES',
+                rowsOf: hoaOtherFeeRows, answerOf: hoaOtherAnswer, payers: false,
+                onWrite: () => { draft['HOA OTHER FEE'] = ''; draft['WHO PAYS OTHER FEE'] = ''; },
+                // (each fee keeps who pays it on this version's purchase)
+                put: (c, v) => {
+                    if (c === 'HOA OTHER FEES') {
+                        const payers = {};
+                        hoaOtherFees(current).forEach(f => { if (f.payer) payers[f.name.toLowerCase()] = f.payer; });
+                        v = JSON.stringify(JSON.parse(v).map(f => (payers[f.NAME.toLowerCase()] ? { ...f, PAYER: payers[f.NAME.toLowerCase()] } : f)));
+                    }
+                    draft[c] = v;
+                } });
+            duesField(hoa, 'HOA Primary Dues', 'PRIMARY', { help: 'The amount of each payment, and how often it’s paid.' });
+            duesField(hoa, 'HOA Master Dues', 'MASTER', { help: 'The amount of each payment, and how often it’s paid.' });
+            wholeField(hoa, 'HOA Prepaid Dues', 'HOA PREPAID DUES MONTHS', { suffix: 'months', help: 'The months of dues the HOA collects ahead at closing (at the primary and master dues). 0 for none.' });
+            hoaFields.push(...[...hoa.children].slice(hoaStart).map(w => ({ w, sale: false })));
+        }
+        // Sale Settings' Additions (built in the sale's scope, on SALE ... columns): blank is Unchanged
+        function flipAdditions(parent) {
+            const UNCHANGED = 'Unchanged';
+            const unchanged = () => {
+                const w = parent.lastElementChild;
+                w.dataset.empty = UNCHANGED;
+                const box = w.querySelector('input');
+                if (box) box.placeholder = UNCHANGED;
+            };
+            const none = { value: '', main: UNCHANGED, icon: 'none' };
+            choiceField(parent, 'Property Type', 'SALE PROPERTY TYPE', [none].concat(PROPERTY_TYPES.map(v => ({ value: v, main: v, icon: 'home' })))); unchanged();
+            wholeField(parent, 'Beds', 'SALE BEDS'); unchanged();
+            decimalField(parent, 'Baths', 'SALE BATHS'); unchanged();
+            wholeField(parent, 'Sqft', 'SALE SQFT', { commas: true, suffix: 'sq ft' }); unchanged();
+            const sewer = fieldShell('Sewer', { help: 'Septic or an alternate system adds the title company’s septic fee.' });
+            sewer.body.append(segToggle([['', UNCHANGED]].concat(SEWER_SYSTEMS.map(v => [v, v])), current('SALE SEWER SYSTEM'), v => setDraft('SALE SEWER SYSTEM', v), 'Sewer'));
+            parent.append(sewer.wrap); unchanged();
+            moneyField(parent, 'Yearly Taxes', 'SALE YEARLY TAXES'); unchanged();
+            wholeField(parent, 'Year Built', 'SALE YEAR BUILT', { key: 'SALE YEAR BUILT' }); unchanged();
+            const pool = fieldShell('Pool');
+            pool.body.append(segToggle([['', UNCHANGED], ['TRUE', 'Yes'], ['FALSE', 'No']], { TRUE: 'TRUE', FALSE: 'FALSE' }[current('SALE HAS POOL').toUpperCase()] || '', v => setDraft('SALE HAS POOL', v), 'Pool'));
+            parent.append(pool.wrap); unchanged();
+            choiceField(parent, 'Census Designation', 'SALE CENSUS DESIGNATION', [none].concat(CENSUS_DESIGNATIONS.map(v => ({ value: v, main: v, icon: 'map' }))), { help: CENSUS_HELP }); unchanged();
+        }
+        // Flip: who pays each of the HOA's fees, on the purchase or (in the sale's scope) when it sells. The fees themselves
+        // are Global Settings; each one's row shows while it's more than $0.
         function flipSaleHoaFields(parent) {
             const BUYER_SELLER = [['Buyer', 'Buyer'], ['Seller', 'Seller']];
-            const payer = (label, column, amount) => {
-                if (!(amount > 0)) return;
-                toggleField(parent, label, column, BUYER_SELLER, { isOn: () => current(column) === 'Buyer', help: 'Who pays it when the property sells.' });
+            const help = saleMode ? 'Who pays it when the property sells.' : 'Who pays it on the purchase.';
+            const note = el('p', 'field-help', 'No HOA fees to pay. The HOA’s fees and dues are in the Global Settings.');
+            const shown = () => { note.hidden = [...parent.querySelectorAll(':scope > .field')].some(f => f.style.display !== 'none'); };
+            const payer = (label, column, amountColumn) => {
+                const w = toggleField(parent, label, column, BUYER_SELLER, { isOn: () => current(column) === 'Buyer', help });
+                const seg = w.querySelector('.seg');
+                w.syncInputs = () => { w.style.display = num(current(amountColumn)) > 0 ? '' : 'none'; setSeg(seg, current(column) === 'Buyer' ? 'Buyer' : 'Seller'); shown(); };
+                w.syncInputs();
             };
-            payer('HOA Transfer Fee', 'WHO PAYS TRANSFER FEE', num(current('HOA TRANSFER FEE')));
-            payer('HOA Cap Fee', 'WHO PAYS CAP FEE', num(current('HOA CAP FEE')));
-            payer('HOA Prepaid Dues', 'WHO PAYS PREPAID DUES', num(current('HOA PREPAID DUES MONTHS')));
-            // (each of the HOA's other fees: the sale's own copy of the list, for who pays it)
+            payer('HOA Transfer Fee', 'WHO PAYS TRANSFER FEE', 'HOA TRANSFER FEE');
+            payer('HOA Cap Fee', 'WHO PAYS CAP FEE', 'HOA CAP FEE');
+            payer('HOA Prepaid Dues', 'WHO PAYS PREPAID DUES', 'HOA PREPAID DUES MONTHS');
+            parent.append(note);
+            shown();
+            // (each of the HOA's other fees, for who pays it)
             hoaOtherFees(current).forEach((f, i) => {
-                const shell = fieldShell(f.name, { help: 'Who pays it when the property sells.' });
+                const shell = fieldShell(f.name, { help });
                 shell.body.append(segToggle(BUYER_SELLER, f.payer === 'Buyer' ? 'Buyer' : 'Seller', p => {
                     setDraft('HOA OTHER FEES', JSON.stringify(hoaOtherFees(current).map((x, j) => ({ NAME: x.name, AMOUNT: x.amount, PAYER: j === i ? p : x.payer || 'Seller' }))));
                 }, f.name));
                 parent.append(shell.wrap);
             });
-            if (!parent.children.length) parent.append(el('p', 'field-help', 'No HOA fees to pay. The HOA’s fees and dues are in the purchase’s settings.'));
+            shown();
         }
 
         // Seller Net: the home card. Sale price and proceeds are "TBD" until the net sheet is ready; then the proceeds
@@ -5111,7 +5276,7 @@
         function update() {
             // Seller Net: the numbers with any unsaved settings edits
             if (isSellerNet()) {
-                const page = { ...data.page, ...draft };
+                const page = { ...data.page, ...rawDraft() };
                 const buyer = buyerSide(page);
                 const result = calculateSellerNet(page, buyer);
                 result.buyer = buyer;
@@ -5128,8 +5293,8 @@
             const credit = purchaserCreditScore();
             // The Loan Product picker's "Cash" choice decides whether this is a cash purchase
             // (Flip: the rehab and After Repair Value come from their own sources, never typed)
-            const sources = isFlip() ? flipSources({ ...data.page, ...(saleMode ? toSaleFields(draft) : {}) }) : null;
-            const page = { ...data.page, ...(isFlip() && saleMode ? {} : draft), 'CASH PURCHASE': cashSelected ? 'TRUE' : 'FALSE',
+            const sources = isFlip() ? flipSources({ ...data.page, ...rawDraft() }) : null;
+            const page = { ...data.page, ...rawDraft(), 'CASH PURCHASE': cashSelected ? 'TRUE' : 'FALSE',
                 ...(sources ? { 'HM REHAB BUDGET': sources.rehab ?? '', 'HM AFTER REPAIR VALUE': sources.arv ?? '' } : {}) };
             const vaUse = purchaserVaUse();
             const opts = { vaUse, dpaBuyers: dpaBuyers() };
@@ -5194,13 +5359,20 @@
         }
 
         // Flip: the Property card (Seller Net's home card, without its proceeds panel)
+        // (with the sale's Additions: "3 → 4" while it's being worked on, and just the new value from Prelisting on)
         function renderFlipHouse(page) {
             document.getElementById('house-street').textContent = text(col(page, 'STREET ADDRESS')) || 'The Property';
             document.getElementById('house-city').textContent = [text(col(page, 'CITY')), [text(col(page, 'STATE')), text(col(page, 'ZIP'))].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-            const stat = (value, one, many) => '<span><b>' + escapeHtml(value || '–') + '</b> ' + (num(value) === 1 ? one : many) + '</span>';
-            const sqft = text(col(page, 'SQFT'));
-            document.getElementById('house-stats').innerHTML = [stat(text(col(page, 'BEDS')), 'Bed', 'Beds'), stat(text(col(page, 'BATHS')), 'Bath', 'Baths'),
-                stat(sqft === '' ? '' : withCommas(digits(sqft)), 'Sq Ft', 'Sq Ft')].join('<i aria-hidden="true"></i>');
+            const all = listingStatuses().all;
+            const done = all.indexOf(text(col(page, 'LISTING STATUS'))) >= all.indexOf('Prelisting');
+            const stat = (column, one, many, show = v => v) => {
+                const was = text(col(page, column)), now = text(col(page, 'SALE ' + column));
+                const changed = now !== '' && now !== was;
+                const value = changed && (done || was === '') ? show(now) : changed ? show(was) + ' → ' + show(now) : show(was);
+                return '<span><b>' + escapeHtml(value || '–') + '</b> ' + (num(changed ? now : was) === 1 ? one : many) + '</span>';
+            };
+            const sqft = v => (v === '' ? '' : withCommas(digits(v)));
+            document.getElementById('house-stats').innerHTML = [stat('BEDS', 'Bed', 'Beds'), stat('BATHS', 'Bath', 'Baths'), stat('SQFT', 'Sq Ft', 'Sq Ft', sqft)].join('<i aria-hidden="true"></i>');
         }
 
         // Principal & Interest line: the rate and term, plus a disclaimer (*) when a credit score had to be estimated
@@ -5713,8 +5885,8 @@
         function setupAccessPickers() {
             const accounts = data.accounts || [];
             // Settings and (Seller Net) Global Settings and Listing Settings each have a Save button; each saves every edit
-            const saveBtns = ['access-save', 'home-save', 'listing-save'].map(id => document.getElementById(id));
-            const messages = ['access-message', 'home-message', 'listing-message'].map(id => document.getElementById(id));
+            const saveBtns = ['access-save', 'home-save', 'listing-save', 'sale-save', 'eb-save'].map(id => document.getElementById(id));
+            const messages = ['access-message', 'home-message', 'listing-message', 'sale-message', 'eb-message'].map(id => document.getElementById(id));
             const setMessage = (msg, kind) => messages.forEach(m => { m.textContent = msg; m.className = 'access-message' + (msg ? ' is-' + kind : ''); });
             const setSaveDisabled = off => saveBtns.forEach(b => { b.disabled = off; });
 
@@ -5746,7 +5918,7 @@
                 if (isFlip()) {
                     document.getElementById('people-label').textContent = 'Flippers';
                     document.getElementById('people-help').textContent = 'Flipper 1 is the primary flipper. Up to ' + MAX_BUYERS + ' flippers, all buying with the same LLC (or all as individuals). The same on every version.';
-                    document.getElementById('collab-help').textContent = 'Collaborators can see and edit the same things as the flippers but aren\u2019t buying.';
+                    document.getElementById('collab-help').textContent = 'Collaborators can see and edit the same things as the flippers but aren\u2019t buying. The same on every version.';
                 }
                 const buyerField = document.getElementById('people-picker').closest('.field');
                 const buyerType = buyerTypeQuestion(buyerField, () => people.value());
@@ -5804,7 +5976,8 @@
                 try {
                     // The API marks the HOA disclosure fee as seller-paid itself (and won't take that column from here)
                     // (Flip, Sale mode: the sale's SALE ... columns)
-                    const fields = isFlip() && saleMode ? toSaleFields(draft) : { ...draft };
+                    // (a Flip page's sale settings are filed under SALE ... already)
+                    const fields = { ...rawDraft() };
                     delete fields['WHO PAYS DISCLOSURE FEE'];
                     const json = await api({ action: 'updatePageAccess', pageId, purchasers: people.value(), collaborators: collaborators.value(), lender: lender.value() || '', cash: pickedCash, fields, purchaseFrom });
                     if (!json.ok) throw new Error(json.error);
@@ -5814,8 +5987,8 @@
                     if (fresh.ok) { data.page = fresh.page; data.clients = fresh.clients; data.sellers = fresh.sellers; data.inspectors = fresh.inspectors; data.versions = fresh.versions || data.versions; }
                     // Flip: freeze every version's Original Projections (with the purchase every version now has), or re-sync them
                     if (resync === 'resync') { const r = await api({ action: 'saveOriginals', pageId, originals: '', allVersions: true }).catch(() => null); if (r && r.ok) data.page = r.page; }
-                    if (movingOn) { draft = {}; update(); await freezeOriginals(); }
-                    draft = {};
+                    if (movingOn) { draft = newDraft(); update(); await freezeOriginals(); }
+                    draft = newDraft();
                     setTimeout(markSaved, 0);
                     if (!isSellerNet()) applyPickedLoan();
                     update();
@@ -5843,14 +6016,37 @@
         // --- Settings fields (admins) ---
         // Every edit goes into "draft" (field -> the exact value that will be saved) and the page
         // previews it right away. Save Settings saves the draft to the page.
-        let draft = {};
+        // The draft (each edit: column → value). On a Flip page the sale's settings are filed under SALE ... : while a sale
+        // setting is being worked on (saleMode), draft[column] reads and writes draft['SALE ' + column]. rawDraft(): the
+        // columns as they'll be saved.
+        const RAW_DRAFT = Symbol('raw');
+        const keyOf = c => (saleMode && typeof c === 'string' && !c.startsWith('SALE ') && !SALE_SHARED.includes(c) ? 'SALE ' + c : c);
+        const newDraft = () => new Proxy({}, {
+            get: (t, k) => (k === RAW_DRAFT ? t : t[keyOf(k)]),
+            set: (t, k, v) => { t[keyOf(k)] = v; return true; },
+            has: (t, k) => keyOf(k) in t,
+            deleteProperty: (t, k) => { delete t[keyOf(k)]; return true; },
+        });
+        const rawDraft = () => draft[RAW_DRAFT];
+        // Runs fn on one side (sale: true), whatever side is current
+        function inScope(sale, fn) {
+            const before = saleMode;
+            saleMode = Boolean(sale);
+            try { return fn(); } finally { saleMode = before; }
+        }
+        const bindScope = fn => { const sale = saleMode; return (...args) => inScope(sale, () => fn(...args)); };
+        let draft = newDraft();
         let fieldErrors = {};
         const settingsBlocks = [];
         // The page as it would look with the unsaved edits
         // (Flip, Sale mode: the sale's view of the page)
-        const settingsSource = () => (isFlip() && saleMode ? saleView(data.page) : data.page);
-        const draftPage = () => ({ ...settingsSource(), ...draft });
-        const current = column => (column in draft ? draft[column] : text(col(settingsSource(), column)));
+        const settingsSource = () => (isFlip() && saleMode ? saleView({ ...data.page, ...rawDraft() }) : data.page);
+        const draftPage = () => (isFlip() && saleMode ? saleView({ ...data.page, ...rawDraft() }) : { ...data.page, ...rawDraft() });
+        // (a SALE ... column asked for by name is read as it is: the sale's Additions, blank for Unchanged)
+        const current = column => {
+            if (typeof column === 'string' && column.startsWith('SALE ')) return column in rawDraft() ? rawDraft()[column] : text(col(data.page, column));
+            return column in draft ? draft[column] : text(col(settingsSource(), column));
+        };
 
         // Number formatting for the inputs (what's saved never has commas or symbols)
         const digits = v => String(v == null ? '' : v).replace(/[^0-9]/g, '');
@@ -5904,7 +6100,7 @@
             wrap.append(lab, body);
             if (help) wrap.append(el('p', 'field-help', help));
             wrap.append(error);
-            if (key) settingsBlocks.push({ key, error });
+            if (key) settingsBlocks.push({ key: keyOf(key), error });
             return { wrap, body, labelId: lab.id };
         }
         // A text box with an optional "$" in front or "%"/"days" after
@@ -6059,13 +6255,13 @@
         //   Upfront Mortgage Insurance (PREPAID MI APPLIED: Financed or Paid At Closing): when there's an upfront charge (FHA's
         //     UFMIP, VA's funding fee, a conventional single premium, or an older product's prepaid MI for this down payment)
         // getProduct() → the loan product the settings are for (null: cash)
-        let miFieldWraps = null;
+        const miFieldWraps = [];
         function miFields(parent, getProduct, upfrontHelp) {
-            miFieldWraps = { getProduct,
+            miFieldWraps.push({ sale: saleMode, getProduct,
                 conv: toggleField(parent, 'Conventional Mortgage Insurance', 'MI PAID UPFRONT', [['TRUE', 'Upfront'], ['FALSE', 'Monthly']],
                     { help: 'Paid monthly, or once at closing as a single premium (estimated from the lender’s yearly premiums).' }),
                 upfront: toggleField(parent, 'Upfront Mortgage Insurance', 'PREPAID MI APPLIED', [['TRUE', 'Financed'], ['FALSE', 'Paid At Closing']], { help: upfrontHelp }),
-            };
+            });
         }
         // Lender Fees: each of the loan product's fees (and its appraisal deposit) with a box for this page's own amount
         // (blank, showing the product's in grey: the product's). getProduct() → the loan product (null: none, or cash);
@@ -6127,7 +6323,7 @@
         // interest reserve's months (blank: the loan term) and what it's figured on, when the product allows a reserve; the
         // draws to hold the fees back for, when it allows a draw fee holdback; and the buyer's liquidity (blank: $0).
         // getProduct(): the product picked. mortgage(): adds the mortgage settings and returns their wraps.
-        let hmFieldWraps = null;
+        const hmFieldWraps = [];
         function hardMoneyFields(parent, getProduct, mortgage, { noLiquidity = false } = {}) {
             const start = parent.children.length;
             moneyField(parent, 'Rehab Budget', 'HM REHAB BUDGET', { help: 'The planned rehab. The lender holds back its share of it for the draws.' });
@@ -6139,7 +6335,7 @@
             wholeField(parent, 'Interest Reserve Months', 'HM RESERVE MONTHS', { suffix: 'months', help: 'Leave blank to use the loan term.' });
             const basis = toggleField(parent, 'Interest Reserve Is Figured On', 'HM RESERVE ON FULL LOAN', [['TRUE', 'The Full Loan'], ['FALSE', 'What’s Released']],
                 { isOn: () => current('HM RESERVE ON FULL LOAN').toUpperCase() !== 'FALSE' });
-            wholeField(parent, 'Draws Expected', 'HM EXPECTED DRAWS', { help: 'The draw fees for this many draws are held back from the loan.' });
+            wholeField(parent, 'Draws Expected', 'HM EXPECTED DRAWS', { help: 'The draw fees for this many draws are held back from the loan.' + (isFlip() ? ' Leave blank to use the Draws card’s count.' : '') });
             // (Seller Net's expected buyer has no approval estimate, so no liquidity)
             if (!noLiquidity) moneyField(parent, 'Liquidity', 'HM LIQUIDITY', { help: 'Cash and other liquid funds on hand, for the lender’s minimum.' });
             const wraps = [...parent.children].slice(start);
@@ -6148,11 +6344,13 @@
             wraps[4].dataset.hm = 'reserve';
             basis.dataset.hm = 'reserve';
             wraps[6].dataset.hm = 'draws';
-            hmFieldWraps = { hm: wraps, mortgage: mortgage(), getProduct };
+            hmFieldWraps.push({ sale: saleMode, hm: wraps, mortgage: mortgage(), getProduct });
             showHmFields();
         }
         function showHmFields() {
-            if (!hmFieldWraps) return;
+            hmFieldWraps.forEach(entry => inScope(entry.sale, () => showHmEntry(entry)));
+        }
+        function showHmEntry(hmFieldWraps) {
             const p = hmFieldWraps.getProduct();
             const terms = p && isHardMoney(c => col(p, c)) ? hardMoneyTerms(c => col(p, c)) : null;
             hmFieldWraps.hm.forEach(w => {
@@ -6162,7 +6360,9 @@
             hmFieldWraps.mortgage.forEach(w => { w.style.display = terms ? 'none' : ''; });
         }
         function showMiFields() {
-            if (!miFieldWraps) return;
+            miFieldWraps.forEach(entry => inScope(entry.sale, () => showMiEntry(entry)));
+        }
+        function showMiEntry(miFieldWraps) {
             const p = miFieldWraps.getProduct();
             const get = name => col(p, name);
             const kind = p ? productMiKind(get) : 'none';
@@ -6224,7 +6424,7 @@
             const box = el('div', 'hoa-other');
             f.body.append(box);
             parent.append(f.wrap);
-            const lines = feeLinesBox(box, cfg, { get: current, put: (c, v) => { draft[c] = v; }, edited: settingsEdited, bad: m => fieldBad(key, m) });
+            const lines = feeLinesBox(box, cfg, { get: current, put: cfg.put || ((c, v) => { draft[c] = v; }), edited: settingsEdited, bad: m => fieldBad(key, m) });
             // Opening it again reads the saved / draft lines
             f.wrap.groupSync = lines.reload;
             f.wrap.groupDisplay = lines.display;
@@ -6390,7 +6590,7 @@
             const mount = el('div');
             const error = el('p', 'field-error');
             error.hidden = true;
-            settingsBlocks.push({ key: 'COMMISSION CREDIT', error });
+            settingsBlocks.push({ key: keyOf('COMMISSION CREDIT'), error });
             const draw = () => {
                 mount.innerHTML = '';
                 const box = typeOf() === '%'
@@ -6463,15 +6663,22 @@
 
         // --- Checks (shown under the field; Save stays off until they're fixed) ---
         function fieldBad(key, message) {
-            if (message) fieldErrors[key] = message; else delete fieldErrors[key];
+            if (message) fieldErrors[keyOf(key)] = message; else delete fieldErrors[keyOf(key)];
         }
         function validateSettings() {
             if (!settingsBlocks.length) return;
+            inScope(false, validateScope);
+            if (isFlip()) inScope(true, validateScope);
+            settingsBlocks.forEach(b => { b.error.textContent = fieldErrors[b.key] || ''; b.error.hidden = !fieldErrors[b.key]; });
+            refreshDisplays();
+        }
+        // One side's checks (saleMode: the sale's, whose keys are SALE ...)
+        function validateScope() {
             const page = draftPage();
-            // Seller Net pages have no loan product to check against
-            const product = pickedCash || isSellerNet() ? null : data.loanProducts[pickedLoanIndex] || {};
+            // Seller Net pages, and a Flip's sale, have no loan product to check against
+            const product = pickedCash || isSellerNet() || saleMode ? null : data.loanProducts[pickedLoanIndex] || {};
             const maxOf = name => (!product || text(col(product, name)) === '' ? Infinity : num(col(product, name)));
-            const keep = k => (fieldErrors[k] === 'Please enter a number.' ? fieldErrors[k] : '');
+            const keep = k => (fieldErrors[keyOf(k)] === 'Please enter a number.' ? fieldErrors[keyOf(k)] : '');
 
             // Seller credit: no more than the loan product allows
             const seller = num(col(page, 'SELLER CREDIT'));
@@ -6502,7 +6709,7 @@
             // Down payment assistance: no more than its product's max (a share of the price, or a flat amount)
             const dpa = isSellerNet() || pickedCash ? null : dpaProductOf(page);
             const dpaI = dpa ? dpaInfoOf(dpa) : null;
-            if (settingsBlocks.some(b => b.key === 'DOWN PAYMENT ASSISTANCE') && fieldErrors['DOWN PAYMENT ASSISTANCE'] !== 'Please enter a number.') {
+            if (settingsBlocks.some(b => b.key === keyOf('DOWN PAYMENT ASSISTANCE')) && fieldErrors[keyOf('DOWN PAYMENT ASSISTANCE')] !== 'Please enter a number.') {
                 const asked = dpaI ? text(col(page, dpaI.flat ? 'SECOND LOAN DOLLAR AMOUNT' : 'SECOND LOAN LTV')) : '';
                 const over = dpaI && dpaI.adjustable && asked !== '' && (dpaI.flat ? num(asked) > dpaI.flatAmount + 0.5 : num(asked) > dpaI.ltvMax + 1e-9);
                 fieldBad('DOWN PAYMENT ASSISTANCE', over ? 'Can\'t be more than this program\'s ' + (dpaI.flat ? wholeMoney.format(dpaI.flatAmount) : percent(dpaI.ltvMax)) + ' maximum.' : '');
@@ -6510,7 +6717,7 @@
 
             // Seller Net: the commission credit to client is at most the agent's split of the listing commission less the
             // brokerage's flat fee (100% of that)
-            if (settingsBlocks.some(b => b.key === 'COMMISSION CREDIT') && fieldErrors['COMMISSION CREDIT'] !== 'Please enter a number.') {
+            if (settingsBlocks.some(b => b.key === keyOf('COMMISSION CREDIT')) && fieldErrors[keyOf('COMMISSION CREDIT')] !== 'Please enter a number.') {
                 const c = commissionCredit(x => col(page, x), num(col(page, 'PURCHASE PRICE')), data.agentSplit, data.brokerageFlatFee);
                 const fee = num(data.brokerageFlatFee) > 0 ? ' less the ' + wholeMoney.format(num(data.brokerageFlatFee)) + ' flat fee' : '';
                 const whole = data.agentSplit === null || data.agentSplit === undefined
@@ -6518,9 +6725,6 @@
                     : 'the agent’s ' + Math.round(data.agentSplit * 1e4) / 100 + '% split of the listing commission' + fee + ' (' + wholeMoney.format(Math.floor(c.max)) + ')';
                 fieldBad('COMMISSION CREDIT', c.asked > c.max + 0.005 ? (current('COMMISSION CREDIT TYPE') === '$' ? 'Can’t be more than ' + whole + '.' : 'Can’t be more than 100% of ' + whole + '.') : '');
             }
-
-            settingsBlocks.forEach(b => { b.error.textContent = fieldErrors[b.key] || ''; b.error.hidden = !fieldErrors[b.key]; });
-            refreshDisplays();
         }
 
         // --- The four sections ---
@@ -6528,13 +6732,14 @@
             const purchase = document.getElementById('purchase-fields');
             moneyField(purchase, 'Purchase Price', 'PURCHASE PRICE').input.addEventListener('input', () => { priceChanged(); settingsEdited(); });
             percentField(purchase, 'Seller Credit', 'SELLER CREDIT');
-            choiceField(purchase, 'Property Type', 'PROPERTY TYPE', ['Single Family', 'Townhome', 'Condo', 'Manufactured'].map(v => ({ value: v, main: v, icon: 'home' })));
-            wholeField(purchase, 'Square Feet', 'SQFT', { commas: true, suffix: 'sq ft' });
-            wholeField(purchase, 'Year Built', 'YEAR BUILT', { key: 'YEAR BUILT' });
-            toggleField(purchase, 'Pool', 'HAS POOL', [['TRUE', 'Yes'], ['FALSE', 'No']]);
-            moneyField(purchase, 'Yearly Taxes', 'YEARLY TAXES');
-            choiceField(purchase, 'Census Designation', 'CENSUS DESIGNATION', ['Low', 'Moderate', 'Middle', 'Upper'].map(v => ({ value: v, main: v, icon: 'map' })),
-                { help: '<a href="https://geomap.ffiec.gov/ffiecgeomap/" target="_blank" rel="noopener noreferrer">Click here for the map</a>' });
+            if (!isFlip()) {
+                choiceField(purchase, 'Property Type', 'PROPERTY TYPE', PROPERTY_TYPES.map(v => ({ value: v, main: v, icon: 'home' })));
+                wholeField(purchase, 'Square Feet', 'SQFT', { commas: true, suffix: 'sq ft' });
+                wholeField(purchase, 'Year Built', 'YEAR BUILT', { key: 'YEAR BUILT' });
+                toggleField(purchase, 'Pool', 'HAS POOL', [['TRUE', 'Yes'], ['FALSE', 'No']]);
+                moneyField(purchase, 'Yearly Taxes', 'YEARLY TAXES');
+                choiceField(purchase, 'Census Designation', 'CENSUS DESIGNATION', CENSUS_DESIGNATIONS.map(v => ({ value: v, main: v, icon: 'map' })), { help: CENSUS_HELP });
+            }
             dateField(purchase, 'Offer Acceptance Date', 'OFFER ACCEPTANCE DATE');
             wholeField(purchase, 'Escrow Duration', 'ESCROW DURATION', { suffix: 'days' });
             moneyField(purchase, 'Earnest Money Deposit', 'EARNEST MONEY DEPOSIT');
@@ -6554,6 +6759,8 @@
             lenderFeesField(loan, () => (pickedCash ? null : data.loanProducts[pickedLoanIndex] || null), () => pickedCash);
 
             const hoa = document.getElementById('hoa-fields');
+            if (isFlip()) flipSaleHoaFields(hoa);
+            else {
             const hoaStart = hoaQuestion(hoa);
             feeWithPayer(hoa, 'HOA Transfer Fee', 'HOA TRANSFER FEE', 'WHO PAYS TRANSFER FEE');
             feeWithPayer(hoa, 'HOA Cap Fee', 'HOA CAP FEE', 'WHO PAYS CAP FEE');
@@ -6563,7 +6770,8 @@
             duesField(hoa, 'HOA Primary Dues', 'PRIMARY', { help: 'The amount of each payment, and how often it’s paid.' });
             duesField(hoa, 'HOA Master Dues', 'MASTER', { help: 'The amount of each payment, and how often it’s paid.' });
             prepaidDuesField(hoa, false);
-            hoaFields = [...hoa.children].slice(hoaStart);
+            hoaFields.push(...[...hoa.children].slice(hoaStart).map(w => ({ w, sale: saleMode })));
+            }
 
             const misc = document.getElementById('misc-fields');
             titleEscrowField(misc, 'buyer');
@@ -6571,7 +6779,7 @@
             percentField(misc, 'Escrow Fee', 'ESCROW FEE RATE');
             percentField(misc, 'Owners Title Insurance', 'OWNERS TITLE RATE');
             percentField(misc, 'ALTA Loan Policy Fee', 'ALTA TITLE RATE');
-            titleRateFields = [...misc.children].slice(titleStart);
+            titleRateFields.push(...[...misc.children].slice(titleStart).map(w => ({ w, sale: saleMode })));
             percentField(misc, 'Homeowners Insurance', 'HOMEOWNERS INSURANCE RATE');
             percentAndDollars(misc, 'Buyer Paid Commission', 'BUYERS AGENT COMMISSION %', 'BUYERS AGENT COMMISSION $', 'A percent of the price, a flat amount, or both. Both are optional.');
             percentAndDollars(misc, 'Seller Paid Commission', 'SELLER PAID BUYER COMMISSION %', 'SELLER PAID BUYER COMMISSION $', 'A percent of the price, a flat amount, or both. Both are optional.');
@@ -6665,7 +6873,7 @@
             const shownValue = p => (p.lockedValue && p.lock && p.lock() ? p.lockedValue() : valueOf(p));
             const visibility = () => { parts.forEach(p => { if (p.cell) p.cell.hidden = !shown(p); }); };
             // An answer in one group can show or hide a box in another (the seller's rate hides the agent's estimate)
-            groupVisibility.push(visibility);
+            groupVisibility.push(bindScope(visibility));
             // Loan Term: Other picked (for this loan type), while its box is still empty or matches a listed term
             let otherTermFor = null;
             function build() {
@@ -6812,9 +7020,9 @@
         }
 
         // Title & Escrow (both page types): the title company, then this sale's details. side: 'buyer' or 'seller'.
-        let titleRateFields = [];
+        const titleRateFields = [];   // [{ w, sale }]
         // The old rate fields only show for a page without a title company
-        const showTitleRateFields = () => titleRateFields.forEach(w => { w.style.display = current('TITLE COMPANY') ? 'none' : ''; });
+        const showTitleRateFields = () => titleRateFields.forEach(({ w, sale }) => inScope(sale, () => { w.style.display = current('TITLE COMPANY') ? 'none' : ''; }));
         function titleEscrowField(parent, side) {
             const io = SETTINGS_IO;
             const company = () => titleCompanyById(io.get('TITLE COMPANY'));
@@ -6877,8 +7085,8 @@
         const LOAN_TYPES = ['Conventional', 'FHA', 'VA', 'DSCR', 'Hard Money', 'Jumbo', 'Other', 'No Loan'];
         const hasNoLoan = get => get('LOAN TYPE') === 'No Loan';
         // Seller Net: the payoff fee settings, hidden when there's no loan
-        let loanFeeFields = [];
-        const showLoanFeeFields = () => loanFeeFields.forEach(w => { w.style.display = hasNoLoan(current) ? 'none' : ''; });
+        const loanFeeFields = [];   // [{ w, sale }]
+        const showLoanFeeFields = () => loanFeeFields.forEach(({ w, sale }) => inScope(sale, () => { w.style.display = hasNoLoan(current) ? 'none' : ''; }));
         // No HOA (or no master association): its dues are $0, and that's final. put(column, value) writes a value.
         // What No wrote over is held (until the page reloads), so switching back to Yes (say, after a misclick) puts it back.
         const heldHoa = {};
@@ -6908,8 +7116,8 @@
             delete heldHoa.master;
         }
         // The HOA fee and dues settings, hidden when there's no HOA (blank shows them, for pages from before)
-        let hoaFields = [];
-        const showHoaFields = () => hoaFields.forEach(w => { w.style.display = current('HAS HOA') === 'No' ? 'none' : ''; });
+        const hoaFields = [];   // [{ w, sale }]
+        const showHoaFields = () => hoaFields.forEach(({ w, sale }) => inScope(sale, () => { w.style.display = current('HAS HOA') === 'No' ? 'none' : ''; }));
         // The settings card's HOA yes / no, first in the HOA section: No hides the rest and sets the dues to $0 (final);
         // Yes again brings back the dues No replaced. Returns where the rest of the section starts.
         function hoaQuestion(parent) {
@@ -7151,7 +7359,10 @@
             moneyField(document.getElementById('ls-general-fields'), 'List Price', 'LIST PRICE', { help: 'Shown on the listing pages. Blank shows “Price coming soon.”' });
             paragraphsField(document.getElementById('ls-general-fields'), 'Listing Description', 'LISTING DESCRIPTION',
                 { help: 'Shown on the listing pages as About This Home. A blank line starts a new paragraph.' });
-            if (isFlip()) document.querySelector('#photos-card .card-intro').textContent = 'The same on every version of this flip. The listing pages show these and the property’s details.';
+            if (isFlip()) {
+                document.querySelector('#photos-card h2').textContent = 'Global Settings';
+                document.querySelector('#photos-card .card-intro').textContent = 'The same on every version of this flip: the people, the property, its HOA and the listing. The listing pages show these, with the Sale Settings’ Additions.';
+            }
         }
 
         // --- Seller Net settings: Sellers, the sale, the seller's loan payoff, and the seller's costs ---
@@ -7188,9 +7399,13 @@
         // A Seller Net's Version Settings: the sale, the payoff fees, the HOA, the seller's other costs and the expected buyer.
         // flip: a Flip page's sale (no seller's loan questions: its payoff is worked out; the HOA's fees are the purchase's,
         // only who pays them is the sale's; the sewer is here, with no home card)
+        // (a Flip page's sections are in the Sale Settings and Expected Buyer Settings cards)
+        const FLIP_SALE_IDS = { 'purchase-fields': 'sale-fields', 'loan-fields': 'sale-payoff-fields', 'hoa-fields': 'sale-hoa-fields', 'misc-fields': 'sale-misc-fields',
+            'buyer-inputs-section': 'buyer-settings-card', 'buyer-inputs-fields': 'eb-fields' };
         function sellerVersionFields(flip) {
+            const byId = id => document.getElementById(flip ? FLIP_SALE_IDS[id] || id : id);
             const YES_NO = [['TRUE', 'Yes'], ['FALSE', 'No']];
-            const sale = document.getElementById('purchase-fields');
+            const sale = byId('purchase-fields');
             moneyField(sale, 'Sale Price', 'PURCHASE PRICE', flip ? { help: 'Also the After Repair Value for the purchase loan.' } : {});
             percentField(sale, 'Seller Credit To Buyer', 'SELLER CREDIT');
             dateField(sale, 'Offer Acceptance Date', 'OFFER ACCEPTANCE DATE');
@@ -7199,7 +7414,7 @@
             if (!flip) loanPayoffFields(document.getElementById('loan-payoff-fields'));
 
             // (The prepayment penalty is in Client Loan Input)
-            const payoffs = document.getElementById('loan-fields');
+            const payoffs = byId('loan-fields');
             const payoffStart = payoffs.children.length;
             moneyField(payoffs, 'Recording Fee', 'RECORDING FEE', { status: 'RECORDING FEE STATUS' });
             moneyField(payoffs, 'Payoff Statement Fee', 'PAYOFF STATEMENT FEE', { status: 'PAYOFF STATEMENT FEE STATUS' });
@@ -7210,11 +7425,11 @@
                 rowsOf: payoffFeeRows, answerOf: payoffFeeAnswer, statuses: true,
                 help: 'Any other fees the lender charges to pay off the loan.' + (oldPct > 0 ? ' This page also has the old ' + percent(oldPct) + ' of the loan balance; saving these lines replaces it.' : ''),
                 onWrite: () => { draft['OTHER LOAN PAYOFF FEES %'] = ''; draft['OTHER LOAN PAYOFF FEES $'] = ''; draft['OTHER LOAN PAYOFF FEES STATUS'] = ''; } });
-            loanFeeFields = [...payoffs.children].slice(payoffStart);
+            loanFeeFields.push(...[...payoffs.children].slice(payoffStart).map(w => ({ w, sale: saleMode })));
 
             // HOA yes / no (also in Client HOA Input; locked once the client answers it)
-            const hoa = document.getElementById('hoa-fields');
-            if (flip) { flipSaleHoaFields(hoa); hoaFields = []; }
+            const hoa = byId('hoa-fields');
+            if (flip) flipSaleHoaFields(hoa);
             else {
             const hoaStart = hoaQuestion(hoa);
             feeWithPayer(hoa, 'HOA Transfer Fee', 'HOA TRANSFER FEE', 'WHO PAYS TRANSFER FEE', { status: 'HOA TRANSFER FEE STATUS', required: true });
@@ -7224,15 +7439,10 @@
             duesField(hoa, 'HOA Primary Dues', 'PRIMARY', { help: 'The amount of each payment, and how often it’s paid.', status: 'HOA PRIMARY MONTHLY DUES STATUS' });
             duesField(hoa, 'HOA Master Dues', 'MASTER', { help: 'The amount of each payment, and how often it’s paid.', status: 'HOA MASTER MONTHLY DUES STATUS' });
             prepaidDuesField(hoa, true);
-            hoaFields = [...hoa.children].slice(hoaStart);
+            hoaFields.push(...[...hoa.children].slice(hoaStart).map(w => ({ w, sale: saleMode })));
             }
 
-            const misc = document.getElementById('misc-fields');
-            if (flip) {
-                const sewer = fieldShell('Sewer', { help: 'Septic or an alternate system adds the title company’s septic fee. The same on every version.' });
-                sewer.body.append(segToggle(['Sewer', 'Septic', 'Alternate System'].map(v => [v, v]), sewerSystem(current), v => setDraft('SEWER SYSTEM', v), 'Sewer'));
-                misc.append(sewer.wrap);
-            }
+            const misc = byId('misc-fields');
             titleEscrowField(misc, 'seller');
             // (Church / Non-Profit is a checkbox in the Sellers menu)
             toggleField(misc, 'Corporate Relocation', 'CORPORATE RELOCATION', YES_NO, { help: 'The seller is selling as part of a corporate relocation (for the title company’s discounts).',
@@ -7244,7 +7454,7 @@
             const titleStart = misc.children.length;
             percentField(misc, 'Escrow Fee', 'ESCROW FEE RATE');
             percentField(misc, 'Owners Title Insurance', 'OWNERS TITLE RATE');
-            titleRateFields = [...misc.children].slice(titleStart);
+            titleRateFields.push(...[...misc.children].slice(titleStart).map(w => ({ w, sale: saleMode })));
             percentAndDollars(misc, 'Buyers Agent Commission', 'SELLER PAID BUYER COMMISSION %', 'SELLER PAID BUYER COMMISSION $', 'Paid by the seller. A percent of the price and a flat amount. Enter 0 for none.');
             commissionCreditField(percentAndDollars(misc, 'Listing Agent Commission', 'LISTING AGENT COMMISSION %', 'LISTING AGENT COMMISSION $',
                 'A percent of the price and a flat amount. Enter 0 for none. The commission credit to client is credited back to the seller out of the agent’s split: as a percent of that split (100% credits all of it), or a dollar amount.'));
@@ -7253,8 +7463,8 @@
                 rowsOf: sellerOtherFeeRows, answerOf: sellerOtherAnswer, payers: false, statuses: true, help: 'Any other costs the seller pays at closing.' });
 
             // Buyer Inputs: the buyer's side of the escrow breakdown
-            document.getElementById('buyer-inputs-section').hidden = false;
-            const buyerIn = document.getElementById('buyer-inputs-fields');
+            byId('buyer-inputs-section').hidden = false;
+            const buyerIn = byId('buyer-inputs-fields');
             // Loan Product, or Cash (BUYER FINANCING Cash; the product stays picked for switching back). The product's type
             // (fixed, adjustable or VA) also decides the title fees: there's no Buyer's Financing to pick anymore.
             const CASH_CHOICE = '__cash__';
@@ -7309,8 +7519,8 @@
             percentField(buyerIn, 'Homeowners Insurance', 'HOMEOWNERS INSURANCE RATE', { help: 'A yearly percent of the price.' });
             moneyField(buyerIn, 'Earnest Money Deposit', 'EARNEST MONEY DEPOSIT');
             moneyField(buyerIn, 'Gift Funds', 'GIFT FUNDS');
-            choiceField(buyerIn, 'Census Designation', 'CENSUS DESIGNATION', ['Low', 'Moderate', 'Middle', 'Upper'].map(v => ({ value: v, main: v, icon: 'map' })),
-                { help: '<a href="https://geomap.ffiec.gov/ffiecgeomap/" target="_blank" rel="noopener noreferrer">Click here for the map</a>' });
+            // (a Flip page's is a Global Setting, with the sale's own in the Additions)
+            if (!flip) choiceField(buyerIn, 'Census Designation', 'CENSUS DESIGNATION', CENSUS_DESIGNATIONS.map(v => ({ value: v, main: v, icon: 'map' })), { help: CENSUS_HELP });
             percentAndDollars(buyerIn, 'Buyer Paid Commission', 'BUYERS AGENT COMMISSION %', 'BUYERS AGENT COMMISSION $', 'What the buyer pays their agent on top of the seller-paid commission. Both are optional.');
         }
 
@@ -7336,6 +7546,9 @@
                 edit.setAttribute('aria-label', 'Edit ' + label.textContent);
                 row.append(name, value, edit);
                 field.prepend(row);
+                // Flip, Purchase Settings (but the lender): a lock on the row from Building on, and a warning before each change
+                const purchaseLock = isFlip() && loanCard.contains(field) && field.id !== 'lender-field';
+                if (purchaseLock) name.insertAdjacentHTML('afterbegin', '<span class="line-lock purchase-lock" title="The purchase is locked in">' + LOCK_ICON + '</span>');
                 const done = el('div', 'edit-done');
                 const doneBtn = el('button', 'done-btn', 'Done');
                 doneBtn.type = 'button';
@@ -7344,22 +7557,26 @@
                 // (the field's own, not one inside its body)
                 const error = field.querySelector(':scope > .field-error');
                 if (error) field.insertBefore(done, error); else field.append(done);
-                edit.addEventListener('click', () => {
+                // (note: Flip, a follow-up question after another setting's change; it says why, and skips the warning)
+                field.openEditor = async (note, chain) => {
                     // (Seller Net: the client's answer, changed in Client HOA Input)
                     if (field.clientLock && field.clientLock()) return;
                     // One setting open at a time: another one open is pointed to instead
                     const open = openEditable();
                     if (open && open !== field) { nudgeOpen(open); return; }
                     if (open === field) return;
+                    if (purchaseLock && !note && !flipBefore() && !await askConfirm('Change The Purchase?', 'The status is ' + text(col(data.page, 'LISTING STATUS'))
+                        + ', so the purchase is locked in. A change here changes the purchase on every version of this flip.', 'Change It')) return;
                     // A group re-reads its values (another group may have changed one they share)
                     if (field.groupSync) field.groupSync();
                     refreshDisplays();
-                    if (isFlip()) { field.classList.add('is-editing'); openFieldDialog(field, label.textContent); lockRows(); return; }
+                    if (isFlip()) { field.classList.add('is-editing'); openFieldDialog(field, label.textContent, note, chain); lockRows(); return; }
                     animateRow(field, () => field.classList.add('is-editing'));
                     lockRows();
                     const first = field.querySelector('.set-input, .picker-btn, .seg button');
                     if (first) first.focus({ preventScroll: true });
-                });
+                };
+                edit.addEventListener('click', () => field.openEditor());
                 doneBtn.addEventListener('click', () => {
                     // (Flip: the pop-up closes, and that puts the setting back)
                     if (field.closeDialog) { field.closeDialog(); return; }
@@ -7374,7 +7591,7 @@
                 row.insertBefore(tag, value);
                 row.insertBefore(el('span', 'missing-tag', 'Missing'), value);
                 if (field.clientLock) row.insertBefore(el('span', 'client-tag', LOCK_ICON + 'Client'), value);
-                editableFields.push({ field, value, saved: null });
+                editableFields.push({ field, value, saved: null, sale: Boolean(field.closest('[data-scope="sale"]')) });
             });
             refreshDisplays();
             markSaved();
@@ -7382,15 +7599,23 @@
 
         // Flip: a setting opened in the edit pop-up. It's moved into the pop-up (with its events) and back to its place when
         // the pop-up closes; what was changed stays in the draft, saved with Save Settings, as when it's edited in place.
-        function openFieldDialog(field, title) {
+        // Closing it goes on to the next setting the change calls for (nextQuestion), with a note saying why.
+        function openFieldDialog(field, title, note, chain) {
             const spot = document.createComment('setting');
             field.before(spot);
             ensureDialogStyles();
             const dialog = document.createElement('dialog');
             dialog.className = 'income-dialog edit-dialog flip-card setting-dialog';
+            // (a sale setting stays on the sale's side in the pop-up)
+            if (field.closest('[data-scope="sale"]')) dialog.dataset.scope = 'sale';
             dialog.setAttribute('aria-labelledby', 'setting-dialog-title');
             dialog.innerHTML = '<div class="income-form"><div class="dialog-head"><h2 id="setting-dialog-title">' + escapeHtml(title) + '</h2><button type="button" class="close-btn" data-close aria-label="Close">' + CLOSE_ICON + '</button></div>'
                 + '<div class="dialog-scroll"></div></div>';
+            // (a follow-up keeps what was there before the first change of the chain, and what it has asked already)
+            const { errorsBefore, shownBefore, asked } = chain || { errorsBefore: new Set(Object.keys(fieldErrors)),
+                shownBefore: new Set(editableFields.filter(x => x.field.getClientRects().length).map(x => x.field)), asked: new Set() };
+            asked.add(field);
+            if (note) dialog.querySelector('.dialog-scroll').append(el('p', 'setting-note', escapeHtml(note)));
             dialog.querySelector('.dialog-scroll').append(field);
             document.body.append(dialog);
             const close = () => dialog.close();
@@ -7404,6 +7629,8 @@
                 dialog.remove();
                 refreshDisplays();
                 lockRows();
+                const next = nextQuestion(asked, errorsBefore, shownBefore);
+                if (next) { setTimeout(() => next.field.openEditor(next.note, { errorsBefore, shownBefore, asked }), 0); return; }
                 const pencil = field.querySelector(':scope > .view-row .edit-btn');
                 if (pencil) pencil.focus({ preventScroll: true });
             });
@@ -7411,6 +7638,21 @@
             lockPageScroll(dialog);
             const first = field.querySelector('.set-input, .picker-btn, .seg button');
             if (first) setTimeout(() => first.focus({ preventScroll: true }), 50);
+        }
+
+        // Flip: after a setting's pop-up closes, the next setting its change calls for: one it made wrong (a new error), or one
+        // it brought up that's blank and needs an answer (not one whose help says it can be left blank)
+        function nextQuestion(asked, errorsBefore, shownBefore) {
+            for (const { field, sale } of editableFields) {
+                if (asked.has(field) || !field.getClientRects().length) continue;
+                const block = settingsBlocks.find(b => field.contains(b.error));
+                if (block && fieldErrors[block.key] && !errorsBefore.has(block.key)) return { field, note: 'The change you just made affects this setting.' };
+                if (shownBefore.has(field) || field.dataset.empty) continue;
+                const help = field.querySelector(':scope > .field-help');
+                if (help && /blank|optional|0 for none/i.test(help.textContent)) continue;
+                if (inScope(sale, () => displayOf(field)) === '') return { field, note: 'The change you just made calls for this setting. Please fill it in.' };
+            }
+            return null;
         }
 
         // The setting that's open (at most one), or null
@@ -7484,7 +7726,7 @@
 
         // Whatever the rows show right now becomes the "saved" version (on load and after Save Settings)
         function markSaved() {
-            editableFields.forEach(f => { f.saved = displayOf(f.field); });
+            editableFields.forEach(f => { f.saved = inScope(f.sale, () => displayOf(f.field)); });
             refreshDisplays();
         }
 
@@ -7528,16 +7770,17 @@
         }
         function refreshDisplays() {
             // Closed settings show what's in the draft (Client HOA Input can change the HOA dues)
-            editableFields.forEach(({ field }) => { if (field.syncInputs && !field.classList.contains('is-editing')) field.syncInputs(); });
+            editableFields.forEach(({ field, sale }) => { if (field.syncInputs && !field.classList.contains('is-editing')) inScope(sale, field.syncInputs); });
             showHoaFields();
             showLoanFeeFields();
             showTitleRateFields();
             showMiFields();
             showHmFields();
-            editableFields.forEach(({ field, value, saved }) => {
-                const text = displayOf(field);
-                value.textContent = text || 'Not set';
-                value.classList.toggle('is-empty', !text);
+            editableFields.forEach(({ field, value, saved, sale }) => {
+                const text = inScope(sale, () => displayOf(field));
+                // (an Addition left blank is Unchanged)
+                value.textContent = text || field.dataset.empty || 'Not set';
+                value.classList.toggle('is-empty', !text || text === field.dataset.empty);
                 // Edited = different from the saved value (changing it back clears this)
                 field.classList.toggle('is-changed', saved !== null && text !== saved);
             });
@@ -7863,7 +8106,7 @@
             setupVersionPicker();
         }
         // Admin edits that haven't been saved yet (switching would throw them away)
-        const hasUnsavedSettings = () => data.isAdmin && (Object.keys(draft).length > 0 || pickedLoanIndex !== loanIndex || pickedCash !== cashSelected);
+        const hasUnsavedSettings = () => data.isAdmin && (Object.keys(rawDraft()).length > 0 || pickedLoanIndex !== loanIndex || pickedCash !== cashSelected);
         async function switchVersion(id, skipCheck) {
             let chosen = (data.versions || []).find(v => text(col(v.page, 'PAGE ID')) === id);
             if (!chosen || id === pageId) return;
@@ -7896,19 +8139,27 @@
             loanCard.innerHTML = settingsTemplate;
             homeCard.innerHTML = homeTemplate;
             listingCard.innerHTML = listingTemplate;
+            saleSettingsCard.innerHTML = saleSettingsTemplate;
+            buyerSettingsCard.innerHTML = buyerSettingsTemplate;
+            saleMode = false;
             groupVisibility = [];
-            draft = {};
+            draft = newDraft();
+            hmFieldWraps.length = 0;
+            miFieldWraps.length = 0;
+            titleRateFields.length = 0;
+            loanFeeFields.length = 0;
+            hoaFields.length = 0;
             fieldErrors = {};
             settingsBlocks.length = 0;
             editableFields.length = 0;
             loanMode = 'percent';
             loanDollars = '';
             onSettingsChanged = () => {};
-            // Flip: the purchase's or the sale's settings
-            if (isFlip() && saleMode) {
+            // Flip: Global, Purchase, Sale and Expected Buyer Settings
+            if (isFlip()) {
+                setupLoanPicker();
                 setupAccessPickers();
-                setupFlipSaleFields();
-                setupFlipMode();
+                setupFlipSettings();
                 return;
             }
             // Seller Net has its own settings (and no loan product picker)
@@ -7920,7 +8171,6 @@
             setupLoanPicker();
             setupAccessPickers();
             setupSettingsFields();
-            if (isFlip()) { setupListingFields(); setupFlipMode(); }
         }
 
         // PAGE TYPE "Buyer Breakdown": property details, escrow breakdown, and the admin settings card
@@ -7936,7 +8186,8 @@
             pickedCash = cashSelected;
             update();
             setupVersionPicker();
-            if (data.isAdmin) {
+            if (data.isAdmin && isFlip()) rebuildSettings();
+            else if (data.isAdmin) {
                 setupLoanPicker();
                 setupAccessPickers();
                 setupSettingsFields();
@@ -7964,7 +8215,8 @@
             document.getElementById('house-card').hidden = false;
             document.getElementById('property-card').hidden = true;
             paymentCard.hidden = true;
-            if (data.isAdmin) { setupListingFields(); setupFlipMode(); }
+            saleSettingsCard.hidden = !data.isAdmin;
+            buyerSettingsCard.hidden = !data.isAdmin;
             update();
             if (data.isAdmin && !flipBefore() && !frozenOriginals(data.page)) freezeOriginals().then(update);
         }

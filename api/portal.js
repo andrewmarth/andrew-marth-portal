@@ -1055,7 +1055,7 @@ async function updatePageAccess_(id, account, body) {
   }
   await update('pages', found.docId, fields);
   // (with purchaseFrom, only the shared settings go out first: the purchase comes from that version)
-  if (siblings.length) await shareGlobalSettings_(siblings, fields, buyers, purchaseShared && !purchaseFrom);
+  if (siblings.length) await shareGlobalSettings_(siblings, fields, isFlip ? people : buyers, purchaseShared && !purchaseFrom);
   if (purchaseFrom) await copyFlipPurchase_(purchaseFrom._id, [found.docId].concat(siblings.map(p => p._id)));
   return { ok: true, page: (await findPage_(body.pageId)).row };
 }
@@ -1095,17 +1095,20 @@ async function copyFlipPurchase_(fromDocId, docIds) {
 // Versions of a Seller Net page are the pages with the same PAGE TYPE, the same home (addressKey_) and the same
 // sellers. Global Settings (the home, the seller's loan and HOA, and the sellers) are kept the same on all of them;
 // everything else (Version Settings) belongs to one version.
-// A Flip page's: the people (the flippers and their LLC, the lender), the status and listing, and the property's details
-// with its HOA's facts (who pays each HOA fee is the purchase's: HOA OTHER FEES keep each version's own PAYER).
+// A Flip page's: the people (the flippers and their LLC, and the collaborators; the lender is each version's own), the
+// status and listing, and the property's details with its HOA's facts (who pays each HOA fee is the purchase's: HOA OTHER
+// FEES keep each version's own PAYER). The sale's Additions (SALE BEDS, ...) are each version's own.
 // The purchase is each version's own while Searching or Under Contract For Purchase; from Building on, it's shared too.
-const FLIP_GLOBAL_FIELDS = ['BUYER ENTITY TYPE', 'BUYER ENTITY NAME', PAGE_LENDER_COLUMN, 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION',
-  'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'SEWER SYSTEM',
+const FLIP_GLOBAL_FIELDS = ['BUYER ENTITY TYPE', 'BUYER ENTITY NAME', 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION',
+  'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'SEWER SYSTEM', 'CENSUS DESIGNATION',
   'HAS HOA', 'HAS MASTER ASSOCIATION', 'HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA OTHER FEE', 'HAS HOA OTHER FEES', 'HOA OTHER FEES',
   'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES', 'HOA PRIMARY DUES INTERVAL', 'HOA MASTER DUES INTERVAL', 'HOA PREPAID DUES MONTHS'];
 const FLIP_BEFORE_PURCHASE = ['Searching', 'Under Contract For Purchase'];
+// The sale's Additions: what the rehab changes (SALE + one of these; blank: Unchanged). The listing pages show them.
+const FLIP_ADDITIONS = ['PROPERTY TYPE', 'BEDS', 'BATHS', 'SQFT', 'SEWER SYSTEM', 'YEARLY TAXES', 'YEAR BUILT', 'HAS POOL', 'CENSUS DESIGNATION'];
 // What's never part of a Flip page's shared purchase: its version's name and date, its people (shared on their own), and
 // the sale (SALE ..., step 4c: each version's own)
-const flipVersionOnly_ = c => ['VERSION TITLE', 'VERSION DATE', PAGE_MORE_COLLABORATORS, 'ORIGINAL PROJECTIONS', 'REHAB PROJECTIONS', 'FINANCING PROJECTIONS'].includes(c) || c.startsWith('SALE ')
+const flipVersionOnly_ = c => ['VERSION TITLE', 'VERSION DATE', PAGE_MORE_COLLABORATORS, PAGE_LENDER_COLUMN, 'ORIGINAL PROJECTIONS', 'REHAB PROJECTIONS', 'FINANCING PROJECTIONS'].includes(c) || c.startsWith('SALE ')
   || PAGE_PEOPLE_COLUMNS.includes(c) || PAGE_ROLE_COLUMNS.includes(c) || PAGE_SIGNER_COLUMNS.includes(c);
 const SELLER_NET_GLOBAL_FIELDS = () => ['SELLER TYPE', 'LLC NAME', 'TRUST NAME', 'FOREIGN SELLER', 'SELLER NON PROFIT', 'HAS SEPTIC', 'SEWER SYSTEM', 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION', 'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES',
   'ORIGINAL LOAN AMOUNT', 'ORIGINAL LOAN DATE', 'LOAN TERM MONTHS', 'LOAN TYPE', 'DAILY INTEREST BASIS', 'CLIENT ANSWERED'].concat(CLIENT_INPUT_FIELDS);
@@ -1147,7 +1150,8 @@ async function shareGlobalSettings_(siblings, fields, sellers, purchase) {
         .concat(moreCollaborators_(p)))]
         .filter(cid => cid && !sellerIds.includes(cid))
         .map(cid => ({ id: cid, type: 'Collaborator' }));
-      const people = sellers.concat(collaborators);
+      // (a Flip page's collaborators are shared too: sellers is everyone on the saved page)
+      const people = pageTypeOf_(p) === 'flip' ? sellers : sellers.concat(collaborators);
       own[PAGE_MORE_COLLABORATORS] = people.length > PAGE_PEOPLE_COLUMNS.length ? JSON.stringify(people.slice(PAGE_PEOPLE_COLUMNS.length).map(x => x.id)) : '';
       PAGE_PEOPLE_COLUMNS.forEach((col, i) => {
         own[col] = people[i] ? people[i].id : '';
@@ -2943,7 +2947,9 @@ async function listingPage_(slug) {
 async function publicListing_(body) {
   const page = await listingPage_(body.slug);
   if (!page) return { ok: false, error: 'not_found' };
-  const v = c => String(page[c] ?? '').trim();
+  const raw = c => String(page[c] ?? '').trim();
+  // (a Flip page: the home after its rehab, from the sale's Additions where they're set)
+  const v = c => (pageTypeOf_(page) === 'flip' && FLIP_ADDITIONS.includes(c) && raw('SALE ' + c)) || raw(c);
   const hoa = [];
   if (/^true$/i.test(v('HAS HOA'))) {
     if (v('HOA PRIMARY MONTHLY DUES')) hoa.push({ name: 'HOA', dues: v('HOA PRIMARY MONTHLY DUES'), interval: v('HOA PRIMARY DUES INTERVAL') || 'Monthly' });
