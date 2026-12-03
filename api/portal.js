@@ -1227,8 +1227,9 @@ async function saveClientInput_(id, account, body) {
 // Each is a list on the page (JSON). Completed ones are shared by every version (the version saving has the whole shared
 // list); projected ones are each version's own, and one completed on any version leaves the others' projections.
 //   FLIP TRANSACTIONS [{ ID, DESCRIPTION, DATE (YYYY-MM-DD), AMOUNT, CATEGORY, STATUS }]
-//   FLIP DRAWS        [{ ID, DATE, STATUS, LINES: { draw item ID: amount } }]: the rehab's phases (first by date: Phase 1), each
-//                     with its draw request (none without a hard money loan)
+//   FLIP DRAWS        [{ ID, DATE, STATUS, LINES: { draw item ID: amount }, CHANGES: { draw item ID: + or − amount } }]: the
+//                     rehab's phases (first by date: Phase 1), each with its draw request and its change orders, which move
+//                     money between the draw items (none without a hard money loan; no CHANGES without change orders)
 //   FLIP REHAB        [{ ID, DESCRIPTION, AMOUNT, PHASE (its phase's number), ITEM (a draw item's ID, or blank), STATUS }]
 //   FLIP PAYMENTS     [{ DATE (a payment's 1st), AMOUNT, STATUS }]: completed payments, and projected ones whose amount was overwritten
 // Transactions and draws: completed must be dated today or earlier, projected today or later (Arizona time). A rehab line has
@@ -1335,15 +1336,26 @@ async function saveFlip_(id, account, body) {
         if (a === null || !items.some(x => x.ID === line)) return { ok: false, error: 'invalid_draw' };
         if (a > 0) item.LINES[line] = a;
       }
+      const changes = {};
+      for (const [line, amount] of Object.entries((d && d.CHANGES) || {})) {
+        const a = money(Math.abs(Number(amount)));
+        if (a === null || !items.some(x => x.ID === line)) return { ok: false, error: 'invalid_draw' };
+        if (a > 0) changes[line] = Number(amount) < 0 ? -a : a;
+      }
+      if (Math.abs(Object.values(changes).reduce((t, a) => t + a, 0)) > 0.005) return { ok: false, error: 'unbalanced_changes' };
+      if (Object.keys(changes).length) item.CHANGES = changes;
       if (!datedOk(item.STATUS, item.DATE)) return { ok: false, error: 'bad_date', id: item.ID };
       out.push(item);
     }
     if (out.length > 100) return { ok: false, error: 'too_many' };
-    // Each line's draws, in date order, can't add up to more than the line's original amount
+    // Each line's draws, in date order, can't add up to more than the line's original amount and the change orders by then
     // shortcut: the cap at the construction holdback (a share of the items when Max Rehab % is under 100%) is the page's check
-    const byLine = {};
-    out.slice().sort((a, b) => a.DATE.localeCompare(b.DATE)).forEach(x => Object.entries(x.LINES).forEach(([l, a]) => { byLine[l] = (byLine[l] || 0) + a; }));
-    if (items.some(x => (byLine[x.ID] || 0) > x.AMOUNT + 0.005)) return { ok: false, error: 'over_draw_line' };
+    const left = Object.fromEntries(items.map(x => [x.ID, Number(x.AMOUNT)]));
+    for (const x of out.slice().sort((a, b) => a.DATE.localeCompare(b.DATE))) {
+      Object.entries(x.CHANGES || {}).forEach(([l, a]) => { left[l] += a; });
+      Object.entries(x.LINES).forEach(([l, a]) => { left[l] -= a; });
+      if (Object.values(left).some(v => v < -0.005)) return { ok: false, error: 'over_draw_line' };
+    }
     lists['FLIP DRAWS'] = out;
   }
   if ('rehab' in body) {

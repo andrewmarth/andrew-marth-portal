@@ -1440,7 +1440,15 @@
         }
         body.flip-page .btn:active:not(:disabled) { transform: scale(0.96); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
         body.flip-page .btn:disabled { opacity: 0.55; box-shadow: var(--nm-raise-xs); }
-        body.flip-page .done-btn { border: none; background: var(--nm-accent); box-shadow: var(--nm-raise-xs); }
+        /* Add buttons: the site's dashed + Add, as stitching on a raised pill (solid when it's pointed at) */
+        body.flip-page .slot-add { position: relative; min-height: 54px; padding: 12px 28px; border-width: 0; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); font-size: 1rem; transition: transform 0.22s var(--nm-spring); }
+        body.flip-page .field .slot-add { margin: 6px 0 12px 0; }
+        body.flip-page .slot-add::after { content: ''; position: absolute; inset: 6px; border: 2px dashed currentColor; border-radius: 999px; opacity: 0.45; pointer-events: none; }
+        body.flip-page .slot-add:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+        body.flip-page .slot-add:focus-visible::after { border-style: solid; opacity: 0.8; }
+        @media (hover: hover) { body.flip-page .slot-add:hover:not(:disabled) { transform: translateY(-2px); } body.flip-page .slot-add:hover:not(:disabled)::after { border-style: solid; opacity: 0.8; } }
+        body.flip-page .slot-add:active:not(:disabled) { transform: scale(0.98); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
+        body.flip-page .slot-add:disabled { opacity: 0.55; cursor: default; }
         body.flip-page .edit-btn, body.flip-page .flip-card .row-edit {
             border: none;
             background: var(--nm-bg);
@@ -1582,13 +1590,48 @@
         body.flip-page #orig-card { order: 25; }
         body.flip-page #math-card { order: 26; }
         body.flip-page #delete-card { order: 27; }
-        /* The Rehab card: each phase's draw request under its lines; a line still needing its draw-sheet line */
-        body.flip-page .draw-request { margin-top: 10px; }
-        body.flip-page .draw-request .dr-compare .k { font-weight: normal; }
+        /* The Rehab card: each phase's summary lines, its details (its rehab lines, its draw) folded under them */
+        body.flip-page .status-box .cost-details + .money-list { margin-top: 18px; }
+        body.flip-page .status-box .fold-toggle { margin-top: 10px; }
+        body.flip-page #rehab-body .status-box { padding-bottom: 22px; }
+        body.flip-page .cost-details .cost-cat-box .btn { width: 100%; margin: 14px 0 12px 0; }
+        /* The current phase: outlined just inside its edge, so the arrows' bridges don't cut through it */
+        body.flip-page .status-box.is-current { box-shadow: var(--nm-raise-sm), inset 0 0 0 2px var(--rust); }
+        /* (its badge: like the admin cards', in the corner; above the title when there's no room beside it) */
+        body.flip-page .status-box.is-current > .money-section-title:first-child { display: flex; flex-wrap: wrap-reverse; align-items: center; justify-content: space-between; gap: 8px 10px; }
+        body.flip-page .phase-badge {
+            margin-left: auto; padding: 5px 12px 5px 30px; border-radius: 999px; white-space: nowrap;
+            background: var(--nm-bg) no-repeat 11px center / 13px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a5d40' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z'/%3E%3Cpath d='M4 22v-7'/%3E%3C/svg%3E");
+            box-shadow: var(--nm-raise-xs); font-size: 0.72rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--rust);
+        }
+        body.flip-page #rehab-body .rehab-line > .k { color: rgba(79, 45, 44, 0.78); font-weight: 600; }
+        body.flip-page .status-box .money-section-title.draw-title { margin-top: 38px; }
+        /* Add New Line: a + where the other lines have Edit, the same size, with the Add buttons' stitching */
+        body.flip-page .flip-card .row-edit.slot-add { min-height: 36px; padding: 6px 14px; font-size: 0.85rem; color: var(--rust); }
+        body.flip-page .row-edit.slot-add > span { visibility: hidden; }
+        body.flip-page .row-edit.slot-add::before { content: '+'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.25rem; line-height: 1; }
+        body.flip-page .row-edit.slot-add::after { inset: 3px; border-width: 1.5px; }
+        /* (Add Phase: as wide as the phases, joined to the last one) */
+        body.flip-page .phase-add .slot-add { width: 100%; margin: 0; }
+        body.flip-page .phase-add { margin-top: 22px; }
+        body.flip-page .phase-add.sub-chain { --nm-gap: 30px; margin-top: var(--nm-gap); }
         body.flip-page .needs-pick { color: #b3392f; font-weight: bold; }
         body.flip-page .flip-card .flip-form select { width: 100%; box-sizing: border-box; padding: 12px 16px; border-radius: 14px; border: none; font: inherit; font-size: 1rem; background-color: var(--nm-bg); box-shadow: var(--nm-inset-sm); color: var(--brown); }
-        body.flip-page .up-line { display: grid; gap: 8px; margin: 14px 0; }
-        body.flip-page .delete-dialog [data-up-date] input { width: 100%; box-sizing: border-box; padding: 12px 16px; border-radius: 14px; border: none; font: inherit; font-size: 1rem; background-color: var(--nm-bg); box-shadow: var(--nm-inset-sm); color: var(--brown); }
+        /* The draw's menu: a box per draw-sheet line (its name, then how it stands), each number with a round lock or pencil */
+        body.flip-page .flip-form .money-section { margin: 0; }
+        body.flip-page .flip-form .money-section-title { margin-bottom: 12px; }
+        body.flip-page .flip-form [data-waiting] { margin-top: 12px; }
+        body.flip-page .draw-line { margin-top: 18px; padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; box-shadow: var(--nm-raise-sm); }
+        body.flip-page .draw-line h4 { margin: 0; padding: 6px 0 8px 0; font-size: 1.15rem; }
+        body.flip-page .draw-line .money-list li { padding: 8px 0; }
+        body.flip-page .draw-line :is(.tl-lock, .edit-btn) { width: 36px; height: 36px; margin-left: 12px; }
+        body.flip-page .draw-line .edit-btn { color: var(--rust); box-shadow: var(--nm-raise-sm); }
+        /* A choice that can't be picked yet */
+        body.flip-page .seg button:disabled { opacity: 0.5; cursor: not-allowed; }
+        body.flip-page .seg button svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
+        /* A small pop-up over another: floating on phones too, in the middle of what the keyboard leaves */
+        body.flip-page dialog.float-dialog { width: calc(100% - 40px); max-width: 440px; margin: auto; }
+        @media (max-width: 600px) { body.flip-page dialog.float-dialog { translate: 0 calc(var(--kb-lift, 0px) / -2); } }
         body.flip-page .delete-dialog .flip-msg { color: #b3392f; font-weight: bold; }
         /* How The Numbers Work: each part in its own raised box (none folded; the card itself still folds) */
         body.flip-page #math-card .math-box { padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); }
@@ -1631,6 +1674,15 @@
         body.flip-page .status-box + .money-list { margin-top: 22px; }
         body.flip-page .ci-status { white-space: nowrap; }
         /* (phones: the Edit button under the amount, so the line's name and pill have the room) */
+        /* (phones: the status label gives way, so it never pushes the amount and Edit past the other rows') */
+        @media (max-width: 480px) {
+            body.flip-page .status-box .money-list .k { min-width: 0; }
+            body.flip-page .status-box .ci-status { white-space: normal; padding: 3px 9px; gap: 5px; font-size: 0.74rem; border-radius: 14px; }
+            /* (the Current Phase badge fits beside its title: tighter lettering, and no flag) */
+            body.flip-page #rehab-body .money-section-title { letter-spacing: 1px; }
+            body.flip-page .status-box.is-current > .money-section-title:first-child { gap: 8px 6px; }
+            body.flip-page .phase-badge { padding: 4px 9px; background-image: none; font-size: 0.64rem; letter-spacing: 0.6px; }
+        }
         @media (max-width: 480px) { body.flip-page .status-box .v-wrap { flex-direction: column; align-items: flex-end; gap: 8px; } body.flip-page .status-box .row-edit { margin-left: 0; } }
         body.flip-page .status-box + .flip-add { margin-top: 22px; }
 
@@ -1642,11 +1694,10 @@
         body.flip-page .edit-dialog .flip-form .form-row { margin-top: 6px; }
         body.flip-page .setting-dialog .field.editable.is-editing { margin: 14px 0 18px 0; padding: 0; border: none; background: none; box-shadow: none; }
         body.flip-page .setting-dialog .field.editable.is-editing > .field-label { display: none; }
-        body.flip-page .setting-dialog .edit-done { margin-top: 22px; }
-        body.flip-page .setting-dialog .done-btn { min-height: 48px; padding: 10px 32px; font-size: 1rem; }
+        body.flip-page .setting-dialog .field-help { margin-top: 10px; }
+        body.flip-page .setting-dialog .sub-label { display: block; margin-bottom: 8px; }
         @media (max-width: 480px) {
-            body.flip-page .setting-dialog .edit-done .done-btn { width: 100%; }
-            body.flip-page .edit-dialog .flip-form .form-row { flex-direction: column; align-items: stretch; gap: 12px; }
+            body.flip-page .edit-dialog .flip-form .form-row { flex-flow: column nowrap; align-items: stretch; gap: 12px; }
             body.flip-page .edit-dialog .flip-form .form-row .btn, body.flip-page .edit-dialog .flip-form [data-more] { width: 100%; }
         }
 
@@ -1675,7 +1726,7 @@
             font-size: 0.76rem; font-weight: bold; opacity: 1; }
         body.flip-page .ci-status svg { width: 13px; height: 13px; flex-shrink: 0; }
         body.flip-page .is-done .ci-status { color: var(--olive); box-shadow: var(--nm-raise-xs); }
-        body.flip-page .is-upcoming .ci-status { color: var(--rust); box-shadow: var(--nm-inset-sm); }
+        body.flip-page .is-upcoming .ci-status { color: var(--rust); box-shadow: var(--nm-raise-xs); }
         /* Upcoming lines read as not yet real: lighter, the amount in italics */
         body.flip-page .cost-item.is-upcoming > .k { color: rgba(79, 45, 44, 0.78); font-weight: 600; }
         body.flip-page .cost-item.is-upcoming > .v { font-style: italic; opacity: 0.72; font-weight: 600; }
@@ -1696,6 +1747,15 @@
 
         /* Pop-ups (Which Purchase?, Re-sync): the same surface, lifted */
         body.flip-page dialog.income-dialog { border: none; background: var(--nm-bg); box-shadow: 18px 18px 40px rgba(60, 45, 30, 0.35), -10px -10px 30px rgba(255, 251, 245, 0.35); border-radius: 30px; }
+        /* (they still scroll; just no scroll bar) */
+        body.flip-page :is(dialog, dialog *, .client-picker-list) { scrollbar-width: none; }
+        body.flip-page :is(dialog, dialog *, .client-picker-list)::-webkit-scrollbar { display: none; }
+        /* What scrolls past is cut to the round bottom corners; on phones the ones that slide up from the bottom are square there */
+        body.flip-page dialog.income-dialog .income-form > :last-child { border-radius: 0 0 30px 30px; }
+        @media (max-width: 600px) {
+            body.flip-page dialog.income-dialog:not(.float-dialog) { border-radius: 30px 30px 0 0; }
+            body.flip-page dialog.income-dialog:not(.float-dialog) .income-form > :last-child { border-radius: 0; }
+        }
         body.flip-page .purchase-pick-row { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-xs); }
         body.flip-page .purchase-pick-row:has(input:checked) { background: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
 
@@ -2116,7 +2176,7 @@
         </section>
 
         <!-- 5a. Flip, admins only: this version's sale (its settings are saved as SALE ...), with the Additions the rehab makes,
-             then the expected buyer. Saved together with the other settings cards. -->
+             then the expected buyer. -->
         <section class="main-card reveal flip-chain" id="sale-settings-card" data-scope="sale" hidden>
             <span class="card-eyebrow">The Sale</span>
             <h2>Sale Settings</h2>
@@ -2147,26 +2207,12 @@
                 <h3 class="money-section-title">Miscellaneous</h3>
                 <div class="settings-grid" id="sale-misc-fields"></div>
             </div>
-            <div class="access-actions">
-                <p class="access-message" id="sale-message" role="status"></p>
-                <button type="button" class="btn" id="sale-save" disabled>
-                    <span class="btn-spinner" aria-hidden="true"></span>
-                    Save Settings
-                </button>
-            </div>
         </section>
         <section class="main-card reveal flip-chain" id="buyer-settings-card" data-scope="sale" hidden>
             <span class="card-eyebrow">The Sale</span>
             <h2>Expected Buyer Settings</h2>
             <p class="field-help buyer-inputs-help">What you expect the buyer to bring: these price the buyer’s side of the selling escrow breakdown. The loan product’s type and the buyer’s professions, groups and qualifications also price the seller’s title fees and discounts.</p>
             <div class="settings-grid" id="eb-fields"></div>
-            <div class="access-actions">
-                <p class="access-message" id="eb-message" role="status"></p>
-                <button type="button" class="btn" id="eb-save" disabled>
-                    <span class="btn-spinner" aria-hidden="true"></span>
-                    Save Settings
-                </button>
-            </div>
         </section>
 
         <!-- 5b. Flip: Original Projections (admins) -->
@@ -2278,6 +2324,7 @@
         let pickedCash = false;
         // Set by the settings card so a Loan Product change turns on its Save button
         let onSettingsChanged = () => {};
+        let saveSettings = async () => {};
         // Seller Net: the Sellers picker (for the signer titles), and a hook for when its choices change
         let peoplePicker = null;
         let onPeopleChanged = () => {};
@@ -4294,7 +4341,7 @@
 
         async function saveFlip(body, form) {
             const msg = form && form.querySelector('.flip-msg');
-            const btns = form ? [...form.querySelectorAll('button')] : [];
+            const btns = form ? [...form.querySelectorAll('button:not(:disabled)')] : [];
             btns.forEach(b => { b.disabled = true; });
             try {
                 const json = await api({ action: 'saveFlip', pageId, ...body });
@@ -4304,7 +4351,7 @@
                 update();
             } catch (err) {
                 console.error(err);
-                const ERRORS = { bad_date: 'Completed ones are dated today or earlier, projected ones today or later.', over_draw_line: 'A draw line can’t take more than its original amount.',
+                const ERRORS = { bad_date: 'Completed ones are dated today or earlier, projected ones today or later.', over_draw_line: 'A draw line can’t take more than it has.',
                     draw_items_locked: 'Only an admin can change the draw items once it’s Building.', not_allowed: 'You can look at this, but not change it.' };
                 if (msg) msg.textContent = ERRORS[err.message] || 'We couldn’t save that. Please try again.';
                 btns.forEach(b => { b.disabled = false; });
@@ -4332,7 +4379,7 @@
                     + (list.length ? '<ul class="money-list">' + list.map(row).join('') + '</ul>' : '<p class="flip-empty">None yet.</p>') + '</section>';
             }).join('');
         }
-        const statusPill = (done, date) => '<small class="ci-status">' + (done ? LOCK_ICON + 'Completed' : CLOCK_ICON + 'Upcoming') + ' · ' + escapeHtml(shortDay(date)) + '</small>';
+        const statusPill = (done, date) => '<small class="ci-status">' + (done ? LOCK_ICON + 'Completed' : CLOCK_ICON + 'Upcoming') + ' · ' + escapeHtml(shortDay(date)).replace(/ /g, '&nbsp;') + '</small>';
         const statusClass = done => 'cost-item ' + (done ? 'is-done' : 'is-upcoming');
         const pastNote = x => (x.STATUS === 'Projected' && x.DATE < todayIso() ? '<small class="is-past">Was ' + escapeHtml(shortDay(x.DATE)) + ': shown as today until it’s updated</small>' : '');
 
@@ -4489,7 +4536,7 @@
                     + statusPill(x.STATUS === 'Completed', shownDate(x)) + pastNote(x) + '</span>'
                     + '<span class="v-wrap"><span class="v is-debit">' + signedMoney(-num(x.AMOUNT)) + '</span>' + editButton('tx', x.ID) + '</span></li>');
             document.getElementById('tx-body').innerHTML = flipSections(items, row, true)
-                + (canEditFlip() ? '<button type="button" class="btn flip-add" data-add' + (flipEdit ? ' disabled' : '') + '>Add Transaction</button>' : '');
+                + (canEditFlip() ? '<button type="button" class="slot-add flip-add" data-add' + (flipEdit ? ' disabled' : '') + '>+ Add Transaction</button>' : '');
             const slot = editSlot('tx');
             if (slot) { const x = items.find(i => i.ID === flipEdit.key) || null; slot.append(transactionForm(items, x), x ? 'Edit Transaction' : 'New Transaction'); }
         }
@@ -4532,13 +4579,36 @@
             return { t, items, draws, itemsTotal, fee, holdback: itemsTotal * (t.maxRehab || 0),
                 drawTotal: d => Object.values(d.LINES || {}).reduce((s, a) => s + num(a), 0) };
         }
-        // What's left on a line for a draw: its original amount less every draw on it dated before this one (earlier on the same day)
-        function lineAvailable(st, itemId, draw) {
-            const item = st.items.find(x => x.ID === itemId);
-            const at = draw ? shownDate(draw) : '9999-12-31';
-            const order = st.draws.map(d => d.ID);
-            const before = st.draws.filter(d => (!draw || d.ID !== draw.ID) && (shownDate(d) < at || (shownDate(d) === at && draw && order.indexOf(d.ID) < order.indexOf(draw.ID))));
-            return num(item && item.AMOUNT) - before.reduce((s, d) => s + num((d.LINES || {})[itemId]), 0);
+        // A draw-sheet line as of one phase's draw (phases: in date order, i: that phase's place). Earlier phases' change orders
+        // and draws count, upcoming or completed. rows: [label, what's shown] in order (Change Order and Draw Request have pencils); left: what
+        // the line has left after the draw
+        function drawLine(item, phases, i, lines) {
+            const money = v => (v < 0 ? '−' : '') + wholeMoney.format(Math.round(Math.abs(v)));
+            const sum = (list, key) => list.reduce((t, d) => t + num((d[key] || {})[item.ID]), 0);
+            const rehab = ok => lines.filter(x => x.ITEM === item.ID && ok(x)).reduce((t, x) => t + num(x.AMOUNT), 0);
+            const before = phases.slice(0, i), now = [phases[i]];
+            const approved = sum(before, 'CHANGES'), revised = num(item.AMOUNT) + approved, drawn = sum(before, 'LINES');
+            const change = sum(now, 'CHANGES'), asked = sum(now, 'LINES');
+            const done = rehab(x => num(x.PHASE) === i + 1 && x.STATUS === 'Completed');
+            const upcoming = rehab(x => num(x.PHASE) === i + 1 && x.STATUS !== 'Completed');
+            const share = v => (revised > 0 ? Math.round(v / revised * 100) + '%' : '—');
+            const left = round2(revised - drawn + change - asked);
+            return { left, rows: [
+                ['Original Amount', money(num(item.AMOUNT))],
+                ['Approved Changes', signedMoney(approved)],
+                ['Revised Total Amount', money(revised)],
+                ['Drawn To Date', money(drawn)],
+                ['Currently Available', money(revised - drawn)],
+                ['Change Order', signedMoney(change)],
+                ['New Allowance', money(revised - drawn + change)],
+                ['Draw Request', money(asked)],
+                ['Completed Rehab', money(done)],
+                ['Upcoming Rehab', money(upcoming)],
+                ['Total Rehab', money(done + upcoming)],
+                ['Percent Actually Complete', share(rehab(x => num(x.PHASE) <= i) + done + upcoming)],
+                ['Percent Requested Complete', share(drawn + asked)],
+                ['Remaining Balance', money(left)],
+            ] };
         }
         // The Draw Sheet card (hard money, until it's purchased): the original draw items and the draw fee holdback. After
         // the purchase admins change the draw items in Purchase Settings.
@@ -4564,13 +4634,22 @@
 
         // The Rehab card: the rehab phase by phase. Each phase is a draw (FLIP DRAWS; first by date: Phase 1) with its lines
         // (FLIP REHAB: a line keeps its phase's number, and has its phase's date) and, on a hard money loan, its Draw Request
-        // (date, status and the amount per draw-sheet line), each draw-sheet line's rehab against its request, the draw fee
-        // (deducted from the draw, unless the draw fee holdback still covers it) and what's released. Without a hard money loan, a
-        // Phase Date. Flippers, collaborators and admins edit; the lender looks.
+        // (what's released: the draw less its fee, unless the draw fee holdback still covers it). Both are one line, with Show
+        // Details. Without a hard money loan, a Phase Date. Flippers, collaborators and admins edit; the lender looks.
         function rehabContext() {
             const page = flipPurchase.page;
             const hm = Boolean(flipPurchase.result.hm);
             return { page, hm, st: hm ? flipDrawsState() : null, phases: flipPhases(page), lines: flipList(page, 'FLIP REHAB') };
+        }
+        // Hard money: each phase's draw, in date order: what's requested, what the draw fee holdback covers of its fee, and what's
+        // released. → Map of phase ID → { asked, credit, released }
+        function drawMoney(st, phases) {
+            let left = num(flipPurchase.result.hm.sized.drawFeeHoldback);
+            return new Map(phases.slice().sort((a, b) => shownDate(a).localeCompare(shownDate(b))).map(p => {
+                const asked = st.drawTotal(p), credit = Math.min(left, st.fee);
+                left = round2(left - credit);
+                return [p.ID, { asked, credit, released: Math.max(0, asked ? round2(asked - st.fee + credit) : 0) }];
+            }));
         }
         function renderRehab() {
             document.getElementById('rehab-card').hidden = false;
@@ -4579,40 +4658,47 @@
             const dis = flipEdit ? ' disabled' : '';
             const money = n => wholeMoney.format(Math.round(n));
             const itemName = id => { const x = st && st.items.find(i => i.ID === id); return x ? x.NAME : ''; };
-            let feeLeft = hm ? num(flipPurchase.result.hm.sized.drawFeeHoldback) : 0;
-            const lineRow = (x, date) => '<li class="' + statusClass(x.STATUS === 'Completed') + '"><span class="k">' + escapeHtml(x.DESCRIPTION)
+            const draws = hm ? drawMoney(st, phases) : null;
+            const lineRow = (x, date) => '<li class="rehab-line ' + statusClass(x.STATUS === 'Completed') + '"><span class="k">' + escapeHtml(x.DESCRIPTION)
                 + (hm ? '<small>' + (x.ITEM && itemName(x.ITEM) ? escapeHtml(itemName(x.ITEM)) : '<span class="needs-pick">Pick its draw-sheet line</span>') + '</small>' : '')
                 + (date ? statusPill(x.STATUS === 'Completed', date) : '') + '</span>'
                 + '<span class="v-wrap"><span class="v is-debit">' + signedMoney(-num(x.AMOUNT)) + '</span>' + editButton('rehab', x.ID) + '</span></li>';
+            // (the current phase: the first one not completed)
+            const now = phases.find(p => p.STATUS !== 'Completed');
+            // Details that fold under a summary line (open ones stay open)
+            const fold = (key, of, inner) => {
+                const open = Boolean(flipOpen[key]);
+                return '<button type="button" class="fold-toggle" data-fold="' + escapeHtml(key) + '" aria-expanded="' + open + '" aria-controls="fold-' + escapeHtml(key) + '"><span>' + (open ? 'Hide Details' : 'Show Details') + '</span><span class="sr-only">of ' + of + '</span>'
+                    + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>'
+                    + '<div class="cost-details" id="fold-' + escapeHtml(key) + '"' + (open ? '' : ' hidden') + '><div class="cost-cat-box">' + inner + '</div></div>';
+            };
             const phaseHtml = (p, i) => {
                 const n = i + 1, date = shownDate(p), done = p.STATUS === 'Completed';
                 const mine = lines.filter(x => num(x.PHASE) === n);
                 const total = mine.reduce((t, x) => t + num(x.AMOUNT), 0);
-                let foot;
-                if (hm) {
-                    const asked = st.drawTotal(p);
-                    const fromHoldback = Math.min(feeLeft, st.fee);
-                    feeLeft = round2(feeLeft - fromHoldback);
-                    // (each draw-sheet line with rehab or a request: the request, and the rehab against it)
-                    const compare = st.items.filter(x => mine.some(y => y.ITEM === x.ID) || num((p.LINES || {})[x.ID]) > 0).map(x => {
-                        const r = mine.filter(y => y.ITEM === x.ID).reduce((t, y) => t + num(y.AMOUNT), 0), q = num((p.LINES || {})[x.ID]), d = round2(q - r);
-                        return '<li class="dr-compare"><span class="k">' + escapeHtml(x.NAME) + '<small>Rehab ' + money(r) + (Math.abs(d) < 0.5 ? ', the same as requested' : d > 0 ? ', ' + money(d) + ' less than requested' : ', ' + money(-d) + ' more than requested') + '</small></span><span class="v">' + money(q) + '</span></li>';
-                    }).join('');
-                    foot = '<ul class="money-list draw-request"><li><span class="k">Draw Request' + statusPill(done, date) + pastNote(p) + '</span><span class="v-wrap"><span class="v">' + money(asked) + '</span>' + editButton('rehab', 'phase:' + p.ID) + '</span></li>'
-                        + compare
-                        + (st.fee ? '<li><span class="k">Draw Fee<small>Deducted from the draw</small></span><span class="v is-debit">' + signedMoney(-st.fee) + '</span></li>' : '')
-                        + (fromHoldback > 0 ? '<li><span class="k">Draw Fee Holdback<small>Paid from the draw fee holdback instead</small></span><span class="v is-credit">' + signedMoney(fromHoldback) + '</span></li>' : '')
-                        + '<li class="is-total"><span class="k">Released To You</span><span class="v">' + money(asked - st.fee + fromHoldback) + '</span></li></ul>';
-                } else foot = '<ul class="money-list draw-request"><li><span class="k">Phase Date' + statusPill(done, date) + pastNote(p) + '</span><span class="v-wrap"><span class="v">' + escapeHtml(shortDay(date)) + '</span>' + editButton('rehab', 'phase:' + p.ID) + '</span></li></ul>';
-                return '<section class="money-section status-box is-' + (done ? 'completed' : 'projected') + '"><h3 class="money-section-title">Phase ' + n + '</h3>'
-                    + (mine.length ? '<ul class="money-list">' + mine.map(x => lineRow(x, date)).join('') + '<li class="is-total"><span class="k">Phase ' + n + ' Rehab</span><span class="v">' + money(total) + '</span></li></ul>'
-                        : '<p class="flip-empty">No rehab lines in this phase yet.</p>') + foot + '</section>';
+                // (no lines yet: the phase's own status)
+                const ready = mine.filter(x => x.STATUS === 'Completed').length;
+                const state = (mine.length ? ready === mine.length : done) ? 'Completed' : ready ? 'In Progress' : 'Upcoming';
+                const phaseKey = 'phase:' + p.ID;
+                const drawing = hm ? st.items.filter(x => num((p.LINES || {})[x.ID]) > 0) : [];
+                return '<section class="money-section status-box is-' + (done ? 'completed' : 'projected') + (i ? ' sub-chain' : '') + (p === now ? ' is-current" aria-current="step' : '') + '"><h3 class="money-section-title">Phase ' + n + ' Rehab' + (p === now ? '<span class="phase-badge">Current Phase</span>' : '') + '</h3>'
+                    + '<ul class="money-list"><li class="' + statusClass(state === 'Completed') + '"><span class="k">Total Rehab<small class="ci-status">' + (state === 'Completed' ? LOCK_ICON : CLOCK_ICON) + state + '</small></span><span class="v-wrap"><span class="v">' + money(total) + '</span></span></li></ul>'
+                    + fold('rehab-' + p.ID, 'Phase ' + n + ' Rehab', (mine.length || canEditFlip() ? '' : '<p class="flip-empty">No rehab lines in this phase yet.</p>')
+                        + '<ul class="money-list">' + mine.map(x => lineRow(x, date)).join('')
+                        // (the + is as wide as the Edit buttons above it)
+                        + (canEditFlip() ? '<li class="rehab-line ' + statusClass(false) + '"><span class="k">Add New Line</span><span class="v-wrap"><button type="button" class="row-edit slot-add" data-edit="line:' + n + '" aria-label="Add a new line to Phase ' + n + '"' + dis + '><span>Edit</span></button></span></li>' : '') + '</ul>')
+                    + (hm ? '<h3 class="money-section-title draw-title">Phase ' + n + ' Draw Request</h3>' : '')
+                    + '<ul class="money-list"><li class="' + statusClass(done) + '"><span class="k">' + (hm ? 'Draw Request' : 'Phase Date') + statusPill(done, date) + pastNote(p) + '</span><span class="v-wrap"><span class="v">' + (hm ? money(draws.get(p.ID).released) : escapeHtml(shortDay(date))) + '</span>' + (hm ? '' : editButton('rehab', phaseKey)) + '</span></li></ul>'
+                    // (someone who can't edit still opens the draw's menu, to look)
+                    + (hm ? fold('draw-' + p.ID, 'Phase ' + n + ' Draw Request', (drawing.length ? '<ul class="money-list">' + drawing.map(x => '<li><span class="k">' + escapeHtml(x.NAME) + '</span><span class="v">' + money(num(p.LINES[x.ID])) + '</span></li>').join('') + '</ul>' : '<p class="flip-empty">Nothing requested yet.</p>')
+                        + '<button type="button" class="btn" data-edit="' + escapeHtml(phaseKey) + '"' + dis + '>' + (canEditFlip() ? 'Edit' : 'View') + ' Draw Request</button>') : '')
+                    + '</section>';
             };
             // (a line whose phase isn't there: another version's phases, say)
             const lost = lines.filter(x => !(num(x.PHASE) >= 1 && num(x.PHASE) <= phases.length));
-            document.getElementById('rehab-body').innerHTML = (phases.length ? phases.map(phaseHtml).join('') : '<p class="flip-empty">No phases yet. Add Phase 1' + (hm ? ' (the first draw)' : '') + ', then its rehab lines.</p>')
-                + (lost.length ? '<section class="money-section status-box is-projected"><h3 class="money-section-title">No Phase</h3><ul class="money-list">' + lost.map(x => lineRow(x, '')).join('') + '</ul></section>' : '')
-                + (canEditFlip() ? (phases.length ? '<button type="button" class="btn flip-add" data-add' + dis + '>Add A Rehab Line</button> ' : '') + '<button type="button" class="btn btn-secondary flip-add" data-edit="new-phase"' + dis + '>Add A Phase</button>' : '');
+            document.getElementById('rehab-body').innerHTML = (lost.length ? '<section class="money-section status-box is-projected"><h3 class="money-section-title">No Phase</h3><ul class="money-list">' + lost.map(x => lineRow(x, '')).join('') + '</ul></section>' : '')
+                + (phases.length ? phases.map(phaseHtml).join('') : '<p class="flip-empty">No phases yet. Add Phase 1' + (hm ? ' (the first draw)' : '') + ', then its rehab lines.</p>')
+                + (canEditFlip() ? '<div class="phase-add' + (phases.length ? ' sub-chain' : '') + '"><button type="button" class="slot-add" data-edit="new-phase"' + dis + '>+ Add Phase</button></div>' : '');
             const slot = editSlot('rehab');
             if (!slot) return;
             if (flipEdit.key === 'new-phase' || flipEdit.key.startsWith('phase:')) {
@@ -4621,15 +4707,17 @@
                 return;
             }
             const x = lines.find(i => i.ID === flipEdit.key) || null;
-            slot.append(rehabLineForm(ctx, x), x ? 'Edit Rehab Line' : 'New Rehab Line');
+            // ('line:2': a new line in Phase 2)
+            slot.append(rehabLineForm(ctx, x, Number(flipEdit.key.replace('line:', ''))), x ? 'Edit Rehab Line' : 'New Rehab Line');
         }
         // A rehab line: description, amount, phase, its draw-sheet line (hard money; or a new one, added to the draw sheet at $0),
         // and Completed / Projected
-        function rehabLineForm(ctx, x) {
+        function rehabLineForm(ctx, x, inPhase) {
             const { hm, st, phases, lines, page } = ctx;
             const form = el('div', 'flip-form');
             const opt = (v, label, on) => '<option value="' + escapeHtml(v) + '"' + (on ? ' selected' : '') + '>' + escapeHtml(label) + '</option>';
-            const phaseOf = x ? num(x.PHASE) : phases.length;
+            const phaseOf = x ? num(x.PHASE) : inPhase;
+            const phaseDone = n => Boolean(phases[n - 1]) && phases[n - 1].STATUS === 'Completed';
             form.innerHTML = formField('Description', '<input type="text" name="desc" maxlength="120" value="' + escapeHtml(x ? x.DESCRIPTION : '') + '" autocomplete="off">')
                 + formField('Amount', moneyBox('amount', x ? x.AMOUNT : ''))
                 + formField('Phase', '<select name="phase">' + phases.map((p, i) => opt(String(i + 1), 'Phase ' + (i + 1) + ' · ' + shortDay(shownDate(p)), i + 1 === phaseOf)).join('') + '</select>')
@@ -4637,7 +4725,7 @@
                         + st.items.map(i => opt(i.ID, i.NAME, x && x.ITEM === i.ID)).join('') + opt('__new', '+ Add a new draw-sheet line', false) + '</select>')
                     + '<div class="field" data-new-item hidden><span class="field-label">New Draw-Sheet Line</span><input type="text" name="newItem" maxlength="100" placeholder="HVAC" autocomplete="off"><p class="field-help">Added to the draw sheet at $0 to draw from.</p></div>' : '')
                 + formField('Status', '<div data-seg="status"></div>') + formButtons(Boolean(x));
-            segInto(form, 'status', ['Completed', 'Projected'], x ? x.STATUS : 'Projected');
+            segInto(form, 'status', ['Completed', 'Projected'], x ? x.STATUS : phaseDone(phaseOf) ? 'Completed' : 'Projected');
             const itemBox = form.querySelector('[name="item"]');
             if (itemBox) itemBox.addEventListener('change', () => { form.querySelector('[data-new-item]').hidden = itemBox.value !== '__new'; });
             const others = () => lines.filter(y => !x || y.ID !== x.ID);
@@ -4650,6 +4738,8 @@
                 const amount = moneyIn(form.querySelector('[name="amount"]').value);
                 if (!desc) { msg.textContent = 'Please add a description.'; return; }
                 if (amount === null) { msg.textContent = 'Please enter the amount.'; return; }
+                const phase = Number(form.querySelector('[name="phase"]').value), status = form.querySelector('[data-seg="status"]').dataset.value;
+                if (status !== 'Completed' && phaseDone(phase)) { msg.textContent = 'Phase ' + phase + ' is completed, so its lines are too: mark this one Completed, or pick a later phase.'; return; }
                 const body = {};
                 let item = '';
                 if (hm) {
@@ -4663,8 +4753,7 @@
                     }
                     if (!item) { msg.textContent = 'Please pick its draw-sheet line.'; return; }
                 }
-                body.rehab = others().concat([{ ID: x ? x.ID : newId(), DESCRIPTION: desc, AMOUNT: amount, PHASE: Number(form.querySelector('[name="phase"]').value), ITEM: item,
-                    STATUS: form.querySelector('[data-seg="status"]').dataset.value }]);
+                body.rehab = others().concat([{ ID: x ? x.ID : newId(), DESCRIPTION: desc, AMOUNT: amount, PHASE: phase, ITEM: item, STATUS: status }]);
                 saveFlip(body, form);
             });
             return form;
@@ -4675,7 +4764,7 @@
             const draw = () => {
                 form.innerHTML = rows.map((x, i) => '<div class="flip-line"><input type="text" data-name="' + i + '" maxlength="100" placeholder="Roof" value="' + escapeHtml(x.NAME) + '" aria-label="Draw item ' + (i + 1) + '">'
                     + moneyBox('amt' + i, x.AMOUNT) + '<button type="button" class="row-edit" data-remove="' + i + '" aria-label="Remove draw item ' + (i + 1) + '">Remove</button></div>').join('')
-                    + '<button type="button" class="btn btn-secondary" data-more>Add A Draw Item</button>' + formButtons(false);
+                    + '<button type="button" class="slot-add" data-more>+ Add Draw Item</button>' + formButtons(false);
                 form.querySelectorAll('[data-name]').forEach(i => i.addEventListener('input', () => { rows[i.dataset.name].NAME = i.value; }));
                 rows.forEach((x, i) => form.querySelector('[name="amt' + i + '"]').addEventListener('input', e => { x.AMOUNT = e.target.value; }));
                 form.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', async () => {
@@ -4691,8 +4780,8 @@
                     const kept = rows.filter(x => String(x.NAME).trim() || String(x.AMOUNT).trim());
                     if (kept.some(x => !String(x.NAME).trim() || moneyIn(x.AMOUNT) === null)) { msg.textContent = 'Each draw item needs a name and an amount.'; return; }
                     // (a line can't go below what's already been drawn on it)
-                    const drawnOn = id => st.draws.reduce((s, d) => s + num((d.LINES || {})[id]), 0);
-                    const short = kept.find(x => moneyIn(x.AMOUNT) + 0.005 < drawnOn(x.ID)) || st.items.find(x => !kept.some(k => k.ID === x.ID) && drawnOn(x.ID) > 0);
+                    const drawnOn = id => st.draws.reduce((s, d) => s + num((d.LINES || {})[id]) - num((d.CHANGES || {})[id]), 0);
+                    const short = kept.find(x => moneyIn(x.AMOUNT) + 0.005 < drawnOn(x.ID)) || st.items.find(x => !kept.some(k => k.ID === x.ID) && st.draws.some(d => (d.LINES || {})[x.ID] || (d.CHANGES || {})[x.ID]));
                     if (short) { msg.textContent = (short.NAME || 'A line') + ' already has draws on it, more than that.'; return; }
                     const used = st.items.find(x => !kept.some(k => k.ID === x.ID) && flipList(flipPurchase.page, 'FLIP REHAB').some(r => r.ITEM === x.ID));
                     if (used) { msg.textContent = (used.NAME || 'A line') + ' has rehab lines on it: move them to another draw-sheet line first.'; return; }
@@ -4714,108 +4803,128 @@
             });
             return form;
         }
-        // A phase: its date, Completed / Projected and (hard money) its draw request, the amount per draw-sheet line ($0 is fine).
-        // Marked Completed with upcoming lines, each one is marked Completed or moved to the next phase (none: one is added). A
-        // phase with no lines can be deleted: the later phases' lines move up with them.
+        // A phase: its date, Completed / Projected (completed only once all its rehab lines are) and (hard money) its draw request:
+        // the amount and change order per draw-sheet line ($0 is fine), with how each line stands. A phase with no rehab lines can
+        // be deleted: the later phases' lines move up with them.
         function phaseForm(ctx, p) {
             const { hm, st, phases, lines } = ctx;
             const form = el('div', 'flip-form');
             const n = p ? phases.indexOf(p) + 1 : 0;
             const empty = p && !lines.some(x => num(x.PHASE) === n);
-            form.innerHTML = formField('Date', '<input type="date" name="date" value="' + escapeHtml(p ? shownDate(p) : todayIso()) + '">') + formField('Status', '<div data-seg="status"></div>')
-                + (hm ? '<div class="field"><span class="field-label">Amount Per Draw-Sheet Line</span>' + st.items.map(x => '<div class="flip-line"><span>' + escapeHtml(x.NAME) + '</span>'
-                    + moneyBox('line-' + x.ID, p && p.LINES && p.LINES[x.ID] ? p.LINES[x.ID] : '') + '<span></span><small data-avail="' + escapeHtml(x.ID) + '"></small></div>').join('') + '</div>' : '')
-                + formButtons(Boolean(empty));
-            segInto(form, 'status', ['Completed', 'Projected'], p ? p.STATUS : 'Projected');
-            const dateBox = form.querySelector('[name="date"]');
-            // Available on each line: its amount less the draws on it before this one (by this one's date)
-            const showAvail = () => hm && st.items.forEach(x => {
-                const at = { ID: p ? p.ID : '__new', DATE: dateBox.value || todayIso(), STATUS: 'Completed' };
-                form.querySelector('[data-avail="' + x.ID + '"]').textContent = 'Available: ' + wholeMoney.format(lineAvailable(st, x.ID, at));
-            });
-            dateBox.addEventListener('input', showAvail);
-            showAvail();
-            const others = () => phases.filter(y => !p || y.ID !== p.ID).map(y => ({ ...y, DATE: shownDate(y) }));
+            const canEdit = canEditFlip();
+            // (a new phase: its date alone, Projected, with $0 on every draw-sheet line)
+            const items = hm && p ? st.items : [];
+            // This draw's amounts, per draw-sheet line: what's requested (LINES) and the change orders (CHANGES)
+            const amountsOf = key => Object.fromEntries(items.map(x => [x.ID, num((p[key] || {})[x.ID])]).filter(([, a]) => a));
+            const typed = { LINES: amountsOf('LINES'), CHANGES: amountsOf('CHANGES') };
+            const PENCILS = { 'Change Order': 'CHANGES', 'Draw Request': 'LINES' };
+            const section = (title, inner) => '<section class="money-section"><h3 class="money-section-title">' + title + '</h3>' + inner + '</section>';
+            const lineBox = x => '<div class="draw-line"><h4>' + escapeHtml(x.NAME) + '</h4><ul class="money-list" data-line="' + escapeHtml(x.ID) + '">'
+                + drawLine(x, phases, n - 1, lines).rows.map(([k]) => '<li><span class="k">' + k + '</span><span class="v-wrap"><span class="v"></span>'
+                    + (PENCILS[k] && canEdit ? '<button type="button" class="edit-btn" data-amount="' + k + '" title="Edit" aria-label="Edit ' + escapeHtml(x.NAME) + '’s ' + k.toLowerCase() + '">' + PENCIL_ICON + '</button>'
+                        : '<span class="tl-lock" title="Locked">' + LOCK_ICON + '</span>') + '</span></li>').join('') + '</ul></div>';
+            form.innerHTML = (canEdit ? section('Date', '<input type="date" name="date" aria-label="Date" value="' + escapeHtml(p ? shownDate(p) : todayIso()) + '">')
+                    + (p ? section('Status', '<div data-seg="status"></div><p class="field-help" data-waiting hidden>It can be completed once all its rehab lines are.</p>') : '') : '')
+                + (items.length ? section('Amount Per Draw-Sheet Line', items.map(lineBox).join('')) : '')
+                + (hm && p ? section('Breakdown', '<ul class="money-list" data-breakdown></ul>') : '')
+                + (canEdit ? formButtons(Boolean(empty)) : '<div class="form-row"><button type="button" class="btn" data-cancel>Close</button></div>');
             form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
+            const dateBox = form.querySelector('[name="date"]');
+            if (p && canEdit) segInto(form, 'status', ['Completed', 'Projected'], p.STATUS);
+            const doneButton = form.querySelector('[data-seg="status"] [data-value="Completed"]');
+            const upcomingIn = i => lines.filter(x => num(x.PHASE) === i + 1 && x.STATUS !== 'Completed');
+            // Every phase in date order, this one (item) as typed
+            const inOrder = item => (p ? phases : phases.concat([item])).map(y => (y === item || (p && y.ID === p.ID) ? item : { ...y, DATE: shownDate(y) })).sort((a, b) => a.DATE.localeCompare(b.DATE));
+            // Everything worked out follows what's typed
+            const refresh = () => {
+                const item = { ...p, DATE: (dateBox && dateBox.value) || shownDate(p), ...typed };
+                const order = inOrder(item), at = order.indexOf(item);
+                items.forEach(x => {
+                    const cells = form.querySelectorAll('[data-line="' + x.ID + '"] .v');
+                    drawLine(x, order, at, lines).rows.forEach(([, v], i) => { cells[i].textContent = v; });
+                });
+                if (doneButton) {
+                    const waiting = upcomingIn(at).length > 0;
+                    doneButton.disabled = waiting;
+                    doneButton.innerHTML = (waiting ? LOCK_ICON : '') + 'Completed';
+                    form.querySelector('[data-waiting]').hidden = !waiting;
+                }
+                const list = form.querySelector('[data-breakdown]');
+                if (!list) return;
+                const m = drawMoney(st, order).get(p.ID);
+                const row = (k, v, small, cls) => '<li><span class="k">' + k + (small ? '<small>' + small + '</small>' : '') + '</span><span class="v ' + cls + '">' + v + '</span></li>';
+                list.innerHTML = row('Total Requested', wholeMoney.format(m.asked), '', '')
+                    + row('Draw Fee', signedMoney(m.asked ? -st.fee : 0), 'Deducted from the draw', 'is-debit')
+                    + (m.asked && m.credit > 0 ? row('Draw Fee Credit', signedMoney(m.credit), 'From the draw fee holdback', 'is-credit') : '')
+                    + row('Released To You', wholeMoney.format(m.released), '', '');
+            };
+            if (p) refresh();
+            if (!canEdit) return form;
+            if (p) form.addEventListener('input', refresh);
+            form.querySelectorAll('[data-amount]').forEach(b => b.addEventListener('click', async () => {
+                const x = items.find(i => i.ID === b.closest('[data-line]').dataset.line), key = PENCILS[b.dataset.amount];
+                const amount = await askAmount(x.NAME + ' ' + b.dataset.amount, num(typed[key][x.ID]), key === 'CHANGES');
+                if (amount === null) return;
+                if (amount) typed[key][x.ID] = amount; else delete typed[key][x.ID];
+                refresh();
+            }));
             const del = form.querySelector('[data-delete]');
             if (del) del.addEventListener('click', async () => {
                 if (!await askConfirm('Delete Phase ' + n + '?', 'The phases after it move up one, with their rehab lines.' + (p.STATUS === 'Completed' ? ' It’s removed from every version that has it.' : ''), 'Delete It')) return;
-                saveFlip({ draws: others(), rehab: lines.map(x => (num(x.PHASE) > n ? { ...x, PHASE: num(x.PHASE) - 1 } : x)) }, form);
+                saveFlip({ draws: phases.filter(y => y.ID !== p.ID).map(y => ({ ...y, DATE: shownDate(y) })), rehab: lines.map(x => (num(x.PHASE) > n ? { ...x, PHASE: num(x.PHASE) - 1 } : x)) }, form);
             });
-            form.querySelector('[data-save]').addEventListener('click', async () => {
+            form.querySelector('[data-save]').addEventListener('click', () => {
                 const msg = form.querySelector('.flip-msg');
                 const date = dateBox.value;
-                const status = form.querySelector('[data-seg="status"]').dataset.value;
+                const status = p ? form.querySelector('[data-seg="status"]').dataset.value : 'Projected';
                 if (!dateOfIso(date)) { msg.textContent = 'Please pick the date.'; return; }
                 if (status === 'Completed' ? date > todayIso() : date < todayIso()) { msg.textContent = status === 'Completed' ? 'A completed phase is dated today or earlier.' : 'A projected phase is dated today or later.'; return; }
-                const linesOf = {};
-                for (const x of hm ? st.items : []) {
-                    const raw = form.querySelector('[name="line-' + x.ID + '"]').value;
-                    if (raw.trim() === '') continue;
-                    const a = moneyIn(raw);
-                    if (a === null) { msg.textContent = 'Please check the amount for ' + x.NAME + '.'; return; }
-                    if (a > 0) linesOf[x.ID] = a;
-                }
-                const item = { ID: p ? p.ID : newId(), DATE: date, STATUS: status, LINES: linesOf };
-                const all = others().concat([item]);
+                const item = { ID: p ? p.ID : newId(), DATE: date, STATUS: status, ...typed };
+                const draws = inOrder(item), at = draws.indexOf(item);
+                if (status === 'Completed' && upcomingIn(at).length) { msg.textContent = 'Phase ' + (at + 1) + ' still has upcoming rehab lines: mark them completed first.'; return; }
                 if (hm) {
-                    // Each line's draws stay within the line; all of them within the construction holdback
-                    const over = st.items.find(x => all.reduce((t, y) => t + num((y.LINES || {})[x.ID]), 0) > num(x.AMOUNT) + 0.005);
-                    if (over) { msg.textContent = 'That’s more than ' + over.NAME + ' has (' + wholeMoney.format(num(over.AMOUNT)) + ' in all).'; return; }
-                    const total = all.reduce((t, y) => t + st.drawTotal(y), 0);
+                    const off = round2(Object.values(typed.CHANGES).reduce((t, a) => t + a, 0));
+                    if (off) { msg.textContent = 'The change orders have to come to $0, and they come to ' + signedMoney(off) + ': ' + (off > 0 ? 'take that off' : 'add that to') + ' another line.'; return; }
+                    // Every phase's draws stay within each line; all of them within the construction holdback
+                    for (const [i, d] of draws.entries()) {
+                        const over = st.items.find(x => drawLine(x, draws, i, lines).left < -0.005);
+                        if (over) { msg.textContent = 'Phase ' + (i + 1) + ' would draw ' + wholeMoney.format(-drawLine(over, draws, i, lines).left) + ' more than ' + over.NAME + ' has.'; return; }
+                    }
+                    const total = draws.reduce((t, y) => t + st.drawTotal(y), 0);
                     if (total > st.holdback + 0.005) { msg.textContent = 'The draws would come to ' + wholeMoney.format(total) + ', more than the ' + wholeMoney.format(st.holdback) + ' construction holdback.'; return; }
                 }
-                // (completed: its upcoming lines, by its number once saved, are completed or moved on)
-                const sorted = all.slice().sort((a, b) => a.DATE.localeCompare(b.DATE));
-                const at = sorted.indexOf(item) + 1;
-                const upcoming = status === 'Completed' ? lines.filter(x => num(x.PHASE) === at && x.STATUS !== 'Completed') : [];
-                let rehab = null, draws = all;
-                if (upcoming.length) {
-                    const answer = await askUpcoming(upcoming, at, sorted.length > at, date);
-                    if (!answer) return;
-                    rehab = lines.map(x => (!upcoming.includes(x) ? x : answer.move.has(x.ID) ? { ...x, PHASE: at + 1 } : { ...x, STATUS: 'Completed' }));
-                    if (answer.date) draws = all.concat([{ ID: newId(), DATE: answer.date, STATUS: 'Projected', LINES: {} }]);
-                }
-                saveFlip({ draws, ...(rehab ? { rehab } : {}) }, form);
+                saveFlip({ draws }, form);
             });
             return form;
         }
-        // Marking Phase n Completed with lines still upcoming: each one marked Completed or moved to Phase n + 1 (when there's no
-        // Phase n + 1, one is added: its date asked, after the phase's). → { move: Set of IDs, date (a new phase's, or '') }, or
-        // null (cancelled)
-        function askUpcoming(upcoming, n, hasNext, after) {
+        // A draw-sheet line's draw request or change order: a small pop-up over the draw's menu. change: it can also be a decrease.
+        // → the amount (0: none), or null (cancelled)
+        function askAmount(title, amount, change) {
             ensureDialogStyles();
             const dialog = document.createElement('dialog');
-            dialog.className = 'income-dialog delete-dialog';
-            dialog.setAttribute('aria-labelledby', 'up-title');
-            const minDate = after > todayIso() ? after : todayIso();
-            dialog.innerHTML = '<form class="income-form" novalidate><div class="dialog-head"><h2 id="up-title">Phase ' + n + '’s Upcoming Lines</h2><button type="button" class="close-btn" data-answer="" aria-label="Close">' + CLOSE_ICON + '</button></div>'
-                + '<div class="dialog-scroll"><p class="delete-text">A completed phase can’t have upcoming rehab lines. For each one: mark it completed, or move it to Phase ' + (n + 1) + (hasNext ? '' : ' (a new phase)') + '.</p>'
-                + upcoming.map((x, i) => '<div class="up-line"><span class="field-label">' + escapeHtml(x.DESCRIPTION + ' · ' + wholeMoney.format(num(x.AMOUNT))) + '</span><div data-up="' + i + '"></div></div>').join('')
-                + (hasNext ? '' : '<div class="field" data-up-date hidden><span class="field-label">Phase ' + (n + 1) + '’s Date</span><input type="date" name="d" min="' + minDate + '" value="' + minDate + '"></div>')
-                + '<p class="flip-msg" role="alert"></p></div>'
-                + '<div class="dialog-foot"><div class="form-actions"><button type="button" class="btn btn-secondary" data-answer="">Cancel</button><button type="button" class="btn" data-answer="ok">Save</button></div></div></form>';
-            const choice = upcoming.map(() => 'done');
-            const dateField = dialog.querySelector('[data-up-date]');
-            upcoming.forEach((x, i) => dialog.querySelector('[data-up="' + i + '"]').append(segToggle([['done', 'Mark Completed'], ['move', 'Move To Phase ' + (n + 1)]], 'done', v => {
-                choice[i] = v;
-                if (dateField) dateField.hidden = !choice.includes('move');
-            }, x.DESCRIPTION)));
+            dialog.className = 'income-dialog edit-dialog flip-card float-dialog';
+            dialog.setAttribute('aria-labelledby', 'amount-title');
+            dialog.innerHTML = '<form class="income-form" novalidate><div class="dialog-head"><h2 id="amount-title">' + escapeHtml(title) + '</h2><button type="button" class="close-btn" data-cancel aria-label="Close">' + CLOSE_ICON + '</button></div>'
+                + '<div class="dialog-scroll"><div class="flip-form">' + (change ? '<div data-seg="way"></div>' : '') + formField('Amount', moneyBox('amount', amount ? Math.abs(amount) : ''))
+                + (change ? '<p class="field-help">A draw’s change orders move money between its lines, so together they have to come to $0.</p>' : '') + formButtons(false) + '</div></div></form>';
+            if (change) segInto(dialog, 'way', ['Increase', 'Decrease'], amount < 0 ? 'Decrease' : 'Increase');
+            const box = dialog.querySelector('[name="amount"]');
             document.body.append(dialog);
             return new Promise(resolve => {
                 let answer = null;
-                dialog.querySelectorAll('[data-answer]').forEach(b => b.addEventListener('click', () => {
-                    if (b.dataset.answer === 'ok') {
-                        const move = new Set(upcoming.filter((x, i) => choice[i] === 'move').map(x => x.ID));
-                        const date = move.size && !hasNext ? dialog.querySelector('[name="d"]').value : '';
-                        if (move.size && !hasNext && (!dateOfIso(date) || date < minDate)) { dialog.querySelector('.flip-msg').textContent = 'Please pick Phase ' + (n + 1) + '’s date: today or later, and after Phase ' + n + '.'; return; }
-                        answer = { move, date };
-                    }
+                const save = () => {
+                    const a = box.value.trim() === '' ? 0 : moneyIn(box.value);
+                    if (a === null) { dialog.querySelector('.flip-msg').textContent = 'Please enter the amount.'; return; }
+                    answer = change && dialog.querySelector('[data-seg="way"]').dataset.value === 'Decrease' ? -a : a;
                     dialog.close();
-                }));
+                };
+                dialog.querySelectorAll('[data-cancel]').forEach(b => b.addEventListener('click', () => dialog.close()));
+                dialog.querySelector('[data-save]').addEventListener('click', save);
+                dialog.querySelector('form').addEventListener('submit', e => { e.preventDefault(); save(); });
                 dialog.addEventListener('close', () => { dialog.remove(); resolve(answer); });
                 dialog.showModal();
                 lockPageScroll(dialog);
+                setTimeout(() => box.focus({ preventScroll: true }), 50);
             });
         }
 
@@ -4902,6 +5011,16 @@
                 flipEdit = { card: name, key: edit ? edit.dataset.edit : 'new' };
                 update();
             });
+        });
+        document.getElementById('rehab-card').addEventListener('click', e => {
+            const b = e.target.closest('[data-fold]');
+            if (!b) return;
+            const open = flipOpen[b.dataset.fold] = !flipOpen[b.dataset.fold];
+            b.setAttribute('aria-expanded', String(open));
+            b.querySelector('span').textContent = open ? 'Hide Details' : 'Show Details';
+            const box = document.getElementById(b.getAttribute('aria-controls'));
+            box.hidden = !open;
+            box.classList.toggle('is-opening', open);
         });
         function renderFlipSale() {
             document.getElementById('sale-card').hidden = false;
@@ -5359,9 +5478,9 @@
                 + section('Purchase Price', '<ul class="money-list"><li><span class="k">Purchase Price</span><span class="v">' + money(o.purchasePrice) + '</span></li></ul>')
                 + section('Buying Costs', '<ul class="money-list"><li><span class="k">From the Purchase Escrow Breakdown<small>Every cost and credit but the lender fees</small></span><span class="v">' + money(p.buying) + '</span></li></ul>')
                 + section('Holding Costs', list('holding', o.holding || [], frozen ? 'No lines.' : 'From Transactions (Holding Cost): none yet.')
-                    + (editable && !flipEdit ? '<button type="button" class="btn flip-add" data-edit="new-holding">Add A Holding Line</button>' : ''))
+                    + (editable && !flipEdit ? '<button type="button" class="slot-add flip-add" data-edit="new-holding">+ Add Holding Line</button>' : ''))
                 + section('Rehab Costs', list('rehab', o.rehab, frozen ? 'No lines.' : 'From the Rehab card: none yet.')
-                    + (editable && !flipEdit ? '<button type="button" class="btn flip-add" data-add>Add A Rehab Line</button>' : ''))
+                    + (editable && !flipEdit ? '<button type="button" class="slot-add flip-add" data-add>+ Add Rehab Line</button>' : ''))
                 + section('Financing Costs', '<ul class="money-list"><li><span class="k">The Purchase’s Lender Fees<small>From the Purchase Escrow Breakdown</small></span><span class="v">' + money(p.financing) + '</span></li></ul>'
                     + list('interest', o.interest, 'No interest projected yet (the Financing card).') + list('drawFees', o.drawFees || [], 'No draw fees.')
                     + list('saleFinancing', o.saleFinancing, 'No lender fees on the sale.'))
@@ -5454,8 +5573,9 @@
         // Flip, admins: the settings cards. Global Settings (the same on every version: the people, the property, its HOA's
         // facts, the status and the listing), Purchase Settings (this version's purchase, with its lender; locked in from
         // Building on, with a warning before each change), Sale Settings (this version's sale, with the Additions the rehab
-        // makes) and Expected Buyer Settings. Each card's Save Settings saves them all.
+        // makes) and Expected Buyer Settings. Each setting saves from its own pop-up, so there are no Save Settings buttons.
         function setupFlipSettings() {
+            ['access-save', 'listing-save'].forEach(id => document.getElementById(id).closest('.access-actions').remove());
             loanCard.querySelector('.card-eyebrow').textContent = 'The Purchase';
             loanCard.querySelector('h2').textContent = 'Purchase Settings';
             document.querySelectorAll('#listing-settings .g-section').forEach(x => { x.hidden = false; });
@@ -6214,8 +6334,8 @@
         function setupAccessPickers() {
             const accounts = data.accounts || [];
             // Settings and (Seller Net) Global Settings and Listing Settings each have a Save button; each saves every edit
-            const saveBtns = ['access-save', 'home-save', 'listing-save', 'sale-save', 'eb-save'].map(id => document.getElementById(id));
-            const messages = ['access-message', 'home-message', 'listing-message', 'sale-message', 'eb-message'].map(id => document.getElementById(id));
+            const saveBtns = ['access-save', 'home-save', 'listing-save'].map(id => document.getElementById(id));
+            const messages = ['access-message', 'home-message', 'listing-message'].map(id => document.getElementById(id));
             const setMessage = (msg, kind) => messages.forEach(m => { m.textContent = msg; m.className = 'access-message' + (msg ? ' is-' + kind : ''); });
             const setSaveDisabled = off => saveBtns.forEach(b => { b.disabled = off; });
 
@@ -6281,7 +6401,9 @@
                 else if (Object.keys(fieldErrors).length) setMessage('Please fix the highlighted settings before saving.', 'error');
             }
 
-            saveBtns.forEach(saveBtn => saveBtn.addEventListener('click', async () => {
+            saveBtns.forEach(b => b.addEventListener('click', () => saveSettings(b)));
+            // Saves every edit. → true, what went wrong, or nothing (one of its questions was called off)
+            saveSettings = async saveBtn => {
                 // Flip: moving the status past Under Contract For Purchase shares the purchase, so with other versions, ask
                 // whose purchase every version gets
                 let purchaseFrom = '';
@@ -6341,6 +6463,7 @@
                     update();
                     setupVersionPicker();
                     setMessage('Saved! Your settings have been updated.', 'success');
+                    return true;
                 } catch (err) {
                     console.error(err);
                     const SAVE_ERRORS = {
@@ -6352,12 +6475,14 @@
                         too_many_sellers: 'A page can have up to ' + MAX_BUYERS + ' sellers. Remove one before saving.',
                         pick_purchase_version: 'Choose the version whose purchase every version gets, then save again.',
                     };
-                    setMessage(SAVE_ERRORS[err.message] || 'We couldn\'t save your settings. Please try again.', 'error');
+                    const problem = SAVE_ERRORS[err.message] || 'We couldn\'t save your settings. Please try again.';
+                    setMessage(problem, 'error');
                     setSaveDisabled(false);
+                    return problem;
                 } finally {
                     saveBtn.classList.remove('is-loading');
                 }
-            }));
+            };
         }
 
         // --- Settings fields (admins) ---
@@ -7980,7 +8105,8 @@
                 // Errors stay at the bottom, under the Done button
                 // (the field's own, not one inside its body)
                 const error = field.querySelector(':scope > .field-error');
-                if (error) field.insertBefore(done, error); else field.append(done);
+                // (Flip: the pop-up has its own Cancel and Save)
+                if (!isFlip()) field.insertBefore(done, error);
                 // (note: Flip, a follow-up question after another setting's change; it says why, and skips the warning)
                 field.openEditor = async (note, chain) => {
                     // (Seller Net: the client's answer, changed in Client HOA Input)
@@ -8002,8 +8128,6 @@
                 };
                 edit.addEventListener('click', () => field.openEditor());
                 doneBtn.addEventListener('click', () => {
-                    // (Flip: the pop-up closes, and that puts the setting back)
-                    if (field.closeDialog) { field.closeDialog(); return; }
                     animateRow(field, () => {
                         field.classList.remove('is-editing');
                         refreshDisplays();
@@ -8022,41 +8146,65 @@
         }
 
         // Flip: a setting opened in the edit pop-up. It's moved into the pop-up (with its events) and back to its place when
-        // the pop-up closes; what was changed stays in the draft, saved with Save Settings, as when it's edited in place.
-        // Closing it goes on to the next setting the change calls for (nextQuestion), with a note saying why.
+        // the pop-up closes. Save first asks whatever else the change calls for (nextQuestion), each in its own pop-up with a
+        // note saying why, then saves them all together; calling off any of them undoes them all.
+        // (chain: a follow-up's; what was there before the first change, and what's been asked already)
         function openFieldDialog(field, title, note, chain) {
+            chain = chain || { errorsBefore: { ...fieldErrors }, shownBefore: new Set(editableFields.filter(x => x.field.getClientRects().length).map(x => x.field)), asked: new Set() };
+            chain.asked.add(field);
             const spot = document.createComment('setting');
             field.before(spot);
             ensureDialogStyles();
             const dialog = document.createElement('dialog');
             dialog.className = 'income-dialog edit-dialog flip-card setting-dialog';
             // (a sale setting stays on the sale's side in the pop-up)
-            if (field.closest('[data-scope="sale"]')) dialog.dataset.scope = 'sale';
+            const sale = Boolean(field.closest('[data-scope="sale"]'));
+            if (sale) dialog.dataset.scope = 'sale';
             dialog.setAttribute('aria-labelledby', 'setting-dialog-title');
-            dialog.innerHTML = '<div class="income-form"><div class="dialog-head"><h2 id="setting-dialog-title">' + escapeHtml(title) + '</h2><button type="button" class="close-btn" data-close aria-label="Close">' + CLOSE_ICON + '</button></div>'
-                + '<div class="dialog-scroll"></div></div>';
-            // (a follow-up keeps what was there before the first change of the chain, and what it has asked already)
-            const { errorsBefore, shownBefore, asked } = chain || { errorsBefore: new Set(Object.keys(fieldErrors)),
-                shownBefore: new Set(editableFields.filter(x => x.field.getClientRects().length).map(x => x.field)), asked: new Set() };
-            asked.add(field);
-            if (note) dialog.querySelector('.dialog-scroll').append(el('p', 'setting-note', escapeHtml(note)));
-            dialog.querySelector('.dialog-scroll').append(field);
+            dialog.innerHTML = '<div class="income-form"><div class="dialog-head"><h2 id="setting-dialog-title">' + escapeHtml(title) + '</h2><button type="button" class="close-btn" data-cancel aria-label="Close">' + CLOSE_ICON + '</button></div>'
+                + '<div class="dialog-scroll">' + (note ? '<p class="setting-note">' + escapeHtml(note) + '</p>' : '') + '<div class="flip-form">' + formButtons(false) + '</div></div></div>';
+            dialog.querySelector('.flip-form').before(field);
+            dialog.querySelector('[data-save]').prepend(el('span', 'btn-spinner'));
             document.body.append(dialog);
-            const close = () => dialog.close();
-            field.closeDialog = close;
-            dialog.querySelector('[data-close]').addEventListener('click', close);
-            dialog.addEventListener('click', e => { if (e.target === dialog) close(); });
+            const msg = dialog.querySelector('.flip-msg');
+            let saving = false;
+            let next = null;
+            const cancel = () => { if (!saving) dialog.close(); };
+            dialog.querySelectorAll('[data-cancel]').forEach(b => b.addEventListener('click', cancel));
+            dialog.addEventListener('click', e => { if (e.target === dialog) cancel(); });
+            dialog.addEventListener('cancel', e => { if (saving) e.preventDefault(); });
+            field.addEventListener('input', () => { msg.textContent = ''; });
+            dialog.querySelector('[data-save]').addEventListener('click', async e => {
+                msg.textContent = '';
+                if (!peoplePicker.value().length) { msg.textContent = 'Choose Flipper 1.'; return; }
+                // (its own error is already showing)
+                if (settingsBlocks.some(b => field.contains(b.error) && fieldErrors[b.key])) return;
+                refreshDisplays();
+                next = nextQuestion(field, chain);
+                if (next) { dialog.close(); return; }
+                const btns = [...dialog.querySelectorAll('button:not(:disabled)')];
+                saving = true;
+                btns.forEach(b => { b.disabled = true; });
+                const saved = await saveSettings(e.target);
+                saving = false;
+                if (saved === true) { dialog.close(); return; }
+                btns.forEach(b => { b.disabled = false; });
+                msg.textContent = saved || '';
+            });
             dialog.addEventListener('close', () => {
                 field.classList.remove('is-editing');
-                field.closeDialog = null;
                 spot.replaceWith(field);
                 dialog.remove();
                 refreshDisplays();
-                lockRows();
-                const next = nextQuestion(asked, errorsBefore, shownBefore);
-                if (next) { setTimeout(() => next.field.openEditor(next.note, { errorsBefore, shownBefore, asked }), 0); return; }
-                const pencil = field.querySelector(':scope > .view-row .edit-btn');
-                if (pencil) pencil.focus({ preventScroll: true });
+                if (next) { setTimeout(() => next.field.openEditor(next.note, chain), 0); return; }
+                // Saved or called off: every setting goes back to what's saved
+                const home = field.parentElement.id;
+                pickedCash = cashSelected;
+                pickedLoanIndex = loanIndex;
+                rebuildSettings();
+                update();
+                const again = editableFields.find(x => x.field.parentElement.id === home && x.field.querySelector('.vk').textContent === title);
+                if (again) again.field.querySelector('.edit-btn').focus({ preventScroll: true });
             });
             dialog.showModal();
             lockPageScroll(dialog);
@@ -8064,17 +8212,16 @@
             if (first) setTimeout(() => first.focus({ preventScroll: true }), 50);
         }
 
-        // Flip: after a setting's pop-up closes, the next setting its change calls for: one it made wrong (a new error), or one
+        // Flip: the next setting a change to this one calls for: one it made wrong (an error that wasn't there before), or one
         // it brought up that's blank and needs an answer (not one whose help says it can be left blank)
-        function nextQuestion(asked, errorsBefore, shownBefore) {
+        function nextQuestion(now, { errorsBefore, shownBefore, asked }) {
             for (const { field, sale } of editableFields) {
-                if (asked.has(field) || !field.getClientRects().length) continue;
-                const block = settingsBlocks.find(b => field.contains(b.error));
-                if (block && fieldErrors[block.key] && !errorsBefore.has(block.key)) return { field, note: 'The change you just made affects this setting.' };
-                if (shownBefore.has(field) || field.dataset.empty) continue;
+                if (field === now || !field.getClientRects().length) continue;
+                if (settingsBlocks.some(b => field.contains(b.error) && fieldErrors[b.key] && fieldErrors[b.key] !== errorsBefore[b.key])) return { field, note: 'The change you just made affects this setting. They’re saved together.' };
+                if (asked.has(field) || shownBefore.has(field) || field.dataset.empty) continue;
                 const help = field.querySelector(':scope > .field-help');
                 if (help && /blank|optional|0 for none/i.test(help.textContent)) continue;
-                if (inScope(sale, () => displayOf(field)) === '') return { field, note: 'The change you just made calls for this setting. Please fill it in.' };
+                if (inScope(sale, () => displayOf(field)) === '') return { field, note: 'The change you just made calls for this setting. Please fill it in; they’re saved together.' };
             }
             return null;
         }
@@ -8644,7 +8791,7 @@
             // Only admins can change the inputs; everyone else sees the numbers for the chosen product
             loanCard.hidden = !data.isAdmin;
             // ...and only admins see how they're worked out
-            document.getElementById('math-intro').textContent = 'Step by step: the interest rate, every line of the escrow breakdown, the monthly payment, and the closing costs with which ones credits can pay. Includes any unsaved settings edits.';
+            document.getElementById('math-intro').textContent = 'Step by step: the interest rate, every line of the escrow breakdown, the monthly payment, and the closing costs with which ones credits can pay.' + (isFlip() ? '' : ' Includes any unsaved settings edits.');
             document.getElementById('math-card').hidden = !data.isAdmin;
             setupDeleteCard();
             initReveal();
