@@ -327,15 +327,25 @@ export function ensureDialogStyles() {
 // While a pop-up is open, phones would still scroll the page behind it (overflow: hidden isn't enough on iOS),
 // so the page is pinned where it is until the pop-up closes, then put back at the same spot. Every pop-up calls this as
 // it opens, so it also keeps the pop-up above the phone's on-screen keyboard (/keyboard-fit.js).
+// Pop-ups can overlap (a warning closing as the pop-up after it opens): the first one pins the page, the last one to close
+// puts it back. (Each pinning on its own, the second would keep the first's pinned styles and put those back, leaving the
+// page stuck at the top.)
+let pinned = null;   // { y, saved, open }
 export function lockPageScroll(dialog) {
     fitSheetToKeyboard(dialog);
-    const y = window.scrollY;
     const html = document.documentElement;
     const body = document.body;
-    const saved = { overflow: html.style.overflow, position: body.style.position, top: body.style.top, left: body.style.left, right: body.style.right };
-    html.style.overflow = 'hidden';
-    Object.assign(body.style, { position: 'fixed', top: -y + 'px', left: '0', right: '0' });
+    if (!pinned) {
+        const y = window.scrollY;
+        pinned = { y, open: 0, saved: { overflow: html.style.overflow, position: body.style.position, top: body.style.top, left: body.style.left, right: body.style.right } };
+        html.style.overflow = 'hidden';
+        Object.assign(body.style, { position: 'fixed', top: -y + 'px', left: '0', right: '0' });
+    }
+    pinned.open++;
     dialog.addEventListener('close', () => {
+        if (--pinned.open > 0) return;
+        const { y, saved } = pinned;
+        pinned = null;
         html.style.overflow = saved.overflow;
         Object.assign(body.style, { position: saved.position, top: saved.top, left: saved.left, right: saved.right });
         window.scrollTo({ top: y, behavior: 'instant' });
