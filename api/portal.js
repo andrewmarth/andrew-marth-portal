@@ -59,7 +59,7 @@ const HOA_DUES_INTERVALS = ['Monthly', 'Quarterly', 'Bi-Annually', 'Annually'];
 //   date: m/d/yyyy   payer: Buyer or Seller   text: any short text   [list]: one of those values
 //   cents: a number that may have up to 2 decimals (like 2.5 baths)
 const PAGE_SETTING_FIELDS = {
-  'PURCHASE PRICE': 'money', 'LIST PRICE': 'money', 'LIST DATE': 'date', 'LISTING DESCRIPTION': 'paragraphs', 'SELLER CREDIT': 'rate', 'PROPERTY TYPE': ['Single Family', 'Townhome', 'Condo', 'Manufactured'],
+  'PURCHASE PRICE': 'money', 'LIST PRICE': 'money', 'LIST DATE': 'date', 'REHAB FINISHED DATE': 'date', 'LISTING DESCRIPTION': 'paragraphs', 'SELLER CREDIT': 'rate', 'PROPERTY TYPE': ['Single Family', 'Townhome', 'Condo', 'Manufactured'],
   'SQFT': 'int', 'BEDS': 'int', 'BATHS': 'cents', 'YEAR BUILT': 'int', 'HAS POOL': 'bool', 'YEARLY TAXES': 'money',
   'CENSUS DESIGNATION': ['Low', 'Moderate', 'Middle', 'Upper'], 'OFFER ACCEPTANCE DATE': 'date', 'ESCROW DURATION': 'int',
   'EARNEST MONEY DEPOSIT': 'money', 'GIFT FUNDS': 'money',
@@ -115,9 +115,12 @@ const PAGE_SETTING_FIELDS = {
   'BUYER ENTITY TYPE': BUYER_ENTITY_TYPES, 'BUYER ENTITY NAME': 'text',
   // Flip: the purchase's loan product (a Buyer Breakdown's is picked in the link instead)
   'RETAIL LOAN PRODUCT NAME': 'text', 'RETAIL LOAN PRODUCT ID': 'text',
-  // Flip: the Draws card's original draw items (JSON [{ ID, NAME, AMOUNT }]) and the lender's fee per draw (blank: the loan
-  // product's). Saved from the Draws card (saveFlip_); part of the purchase.
+  // Flip: the Draws card's original draw items (JSON [{ ID, NAME, AMOUNT }], saved from the Draws card: saveFlip_) and the
+  // lender's fee per draw (blank: the loan product's; a Purchase Setting). Both part of the purchase.
   'FLIP DRAW ITEMS': 'drawItems', 'FLIP DRAW FEE': 'money',
+  // Flip: the escrow lines saved once the purchase went through (ESCROW LINES) and, at Closed, the sale's (SALE ESCROW LINES),
+  // in place of the ones the page works out (saveFlipLines_ saves the first copy; admins edit them in the settings)
+  'ESCROW LINES': 'escrowLines',
   'HOA TRANSFER FEE': 'money', 'WHO PAYS TRANSFER FEE': 'payer', 'HOA CAP FEE': 'money', 'WHO PAYS CAP FEE': 'payer',
   'HOA DISCLOSURE FEE': 'money', 'HOA OTHER FEE': 'money', 'WHO PAYS OTHER FEE': 'payer',
   // HOA Other Fees: Yes / No, then each fee's name, amount and who pays it (replacing the single HOA OTHER FEE above,
@@ -230,6 +233,24 @@ export function cleanSetting_(kind, value) {
       const amount = Number(f && f.AMOUNT);
       if (!id || !name || !isFinite(amount) || amount < 0 || amount > 100000000 || out.some(x => x.ID === id)) return null;
       out.push({ ID: id, NAME: name, AMOUNT: Math.round(amount * 100) / 100 });
+    }
+    return JSON.stringify(out);
+  }
+  // A Flip's saved escrow lines: JSON [{ SECTION, LABEL, AMOUNT (signed, as the breakdown shows it), NOTE?, KIND? }] (up to
+  // 100, each in one of the breakdown's sections and named, -$100,000,000 to $100,000,000; KIND: dpa or financed)
+  if (kind === 'escrowLines') {
+    let list;
+    try { list = JSON.parse(raw); } catch (e) { return null; }
+    if (!Array.isArray(list) || list.length > 100) return null;
+    const out = [];
+    for (const l of list) {
+      const section = ['Financial', 'Prorations', 'Loan', 'Payoffs', 'Title', 'Miscellaneous'].find(x => x === (l && l.SECTION));
+      const label = cleanText_(l && l.LABEL, 100);
+      const amount = Number(l && l.AMOUNT);
+      const note = cleanText_((l && l.NOTE) || '', 300);
+      const k = (l && l.KIND) || '';
+      if (!section || !label || !isFinite(amount) || Math.abs(amount) > 100000000 || (k && !['dpa', 'financed'].includes(k))) return null;
+      out.push({ SECTION: section, LABEL: label, AMOUNT: Math.round(amount * 100) / 100, ...(note ? { NOTE: note } : {}), ...(k ? { KIND: k } : {}) });
     }
     return JSON.stringify(out);
   }
@@ -714,6 +735,7 @@ export async function handle(body, query) {
     if (body.action === 'saveFlip') return await saveFlip_(id, account, body);
     // pages.html, Flip pages (admins): a version's frozen Original Projections (or, with allVersions and blank, re-syncing every version's)
     if (body.action === 'saveOriginals') return await saveOriginals_(account, body);
+    if (body.action === 'saveFlipLines') return await saveFlipLines_(account, body);
 
     // Settings page: a client's own details (professions / groups, VA loan used, last owned a home, homebuyer education,
     // LLCs) and credit score
@@ -1099,7 +1121,7 @@ async function copyFlipPurchase_(fromDocId, docIds) {
 // status and listing, and the property's details with its HOA's facts (who pays each HOA fee is the purchase's: HOA OTHER
 // FEES keep each version's own PAYER). The sale's Additions (SALE BEDS, ...) are each version's own.
 // The purchase is each version's own while Searching or Under Contract For Purchase; from Building on, it's shared too.
-const FLIP_GLOBAL_FIELDS = ['BUYER ENTITY TYPE', 'BUYER ENTITY NAME', 'LISTING STATUS', 'LIST PRICE', 'LIST DATE', 'LISTING DESCRIPTION',
+const FLIP_GLOBAL_FIELDS = ['BUYER ENTITY TYPE', 'BUYER ENTITY NAME', 'LISTING STATUS', 'LIST PRICE', 'LIST DATE', 'REHAB FINISHED DATE', 'LISTING DESCRIPTION',
   'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'SEWER SYSTEM', 'CENSUS DESIGNATION',
   'HAS HOA', 'HAS MASTER ASSOCIATION', 'HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA OTHER FEE', 'HAS HOA OTHER FEES', 'HOA OTHER FEES',
   'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES', 'HOA PRIMARY DUES INTERVAL', 'HOA MASTER DUES INTERVAL', 'HOA PREPAID DUES MONTHS'];
@@ -1108,7 +1130,7 @@ const FLIP_BEFORE_PURCHASE = ['Searching', 'Under Contract For Purchase'];
 const FLIP_ADDITIONS = ['PROPERTY TYPE', 'BEDS', 'BATHS', 'SQFT', 'SEWER SYSTEM', 'YEARLY TAXES', 'YEAR BUILT', 'HAS POOL', 'CENSUS DESIGNATION'];
 // What's never part of a Flip page's shared purchase: its version's name and date, its people (shared on their own), and
 // the sale (SALE ..., step 4c: each version's own)
-const flipVersionOnly_ = c => ['VERSION TITLE', 'VERSION DATE', PAGE_MORE_COLLABORATORS, PAGE_LENDER_COLUMN, 'REHAB FINISHED DATE', 'ORIGINAL PROJECTIONS', 'REHAB PROJECTIONS', 'FINANCING PROJECTIONS'].includes(c) || c.startsWith('SALE ')
+const flipVersionOnly_ = c => ['VERSION TITLE', 'VERSION DATE', PAGE_MORE_COLLABORATORS, PAGE_LENDER_COLUMN, 'ORIGINAL PROJECTIONS', 'REHAB PROJECTIONS', 'FINANCING PROJECTIONS'].includes(c) || c.startsWith('SALE ')
   || PAGE_PEOPLE_COLUMNS.includes(c) || PAGE_ROLE_COLUMNS.includes(c) || PAGE_SIGNER_COLUMNS.includes(c);
 const SELLER_NET_GLOBAL_FIELDS = () => ['SELLER TYPE', 'LLC NAME', 'TRUST NAME', 'FOREIGN SELLER', 'SELLER NON PROFIT', 'HAS SEPTIC', 'SEWER SYSTEM', 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION', 'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES',
   'ORIGINAL LOAN AMOUNT', 'ORIGINAL LOAN DATE', 'LOAN TERM MONTHS', 'LOAN TYPE', 'DAILY INTEREST BASIS', 'CLIENT ANSWERED'].concat(CLIENT_INPUT_FIELDS);
@@ -1208,9 +1230,9 @@ async function saveClientInput_(id, account, body) {
 //   FLIP DRAWS        [{ ID, DATE, STATUS, LINES: { draw item ID: amount } }]
 //   FLIP PAYMENTS     [{ DATE (a payment's 1st), AMOUNT, STATUS }]: completed payments, and projected ones whose amount was overwritten
 // Completed must be dated today or earlier, projected today or later (Arizona time).
-// The original draw items and draw fee (FLIP DRAW ITEMS, FLIP DRAW FEE) and the draws expected (HM EXPECTED DRAWS) are the
-// purchase's: each version's own before Building, shared from Building on. Flippers and collaborators can change the draw
-// items and fee only while Searching or Under Contract For Purchase; admins any time.
+// The original draw items (FLIP DRAW ITEMS) and the draws expected (HM EXPECTED DRAWS) are the purchase's: each version's own
+// before Building, shared from Building on. Flippers and collaborators can change the draw items only while Searching or
+// Under Contract For Purchase; admins any time. (The draw fee is a Purchase Setting.)
 const FLIP_CATEGORIES = ['Buying Cost', 'Rehab Cost', 'Selling Cost'];
 const FLIP_STATUSES = ['Completed', 'Projected'];
 const FLIP_LISTS = { transactions: 'FLIP TRANSACTIONS', draws: 'FLIP DRAWS', payments: 'FLIP PAYMENTS' };
@@ -1233,21 +1255,14 @@ async function saveFlip_(id, account, body) {
   const datedOk = (st, date) => (st === 'Completed' ? date <= today : date >= today);
   const fields = {};
 
-  // The purchase's: the original draw items and fee, and the draws expected
+  // The purchase's: the original draw items, and the draws expected
   const status_ = String(page['LISTING STATUS'] || '').trim();
   const beforePurchase = FLIP_BEFORE_PURCHASE.includes(status_);
-  if ('drawItems' in body || 'drawFee' in body) {
+  if ('drawItems' in body) {
     if (!isAdmin && !beforePurchase) return { ok: false, error: 'draw_items_locked' };
-    if ('drawItems' in body) {
-      const v = cleanSetting_('drawItems', JSON.stringify(body.drawItems || []));
-      if (v === null) return { ok: false, error: 'invalid_draw_items' };
-      fields['FLIP DRAW ITEMS'] = v === '[]' ? '' : v;
-    }
-    if ('drawFee' in body) {
-      const v = cleanSetting_('money', body.drawFee);
-      if (v === null) return { ok: false, error: 'invalid_draw_fee' };
-      fields['FLIP DRAW FEE'] = v;
-    }
+    const v = cleanSetting_('drawItems', JSON.stringify(body.drawItems || []));
+    if (v === null) return { ok: false, error: 'invalid_draw_items' };
+    fields['FLIP DRAW ITEMS'] = v === '[]' ? '' : v;
   }
   // Rehab Projections: [{ ID, DESCRIPTION, AMOUNT }]. Financing Projections: { HOLD MONTHS, SET: { line key: amount } }
   // (a line key: "pay:YYYY-MM-DD" or "fee:" + a draw's ID). Both are this version's own.
@@ -1274,8 +1289,11 @@ async function saveFlip_(id, account, body) {
     if (Object.keys(set).length > 200) return { ok: false, error: 'too_many' };
     fields['FINANCING PROJECTIONS'] = months === '' && !Object.keys(set).length ? '' : JSON.stringify({ 'HOLD MONTHS': months, SET: set });
   }
-  // The Timeline: this version's Rehab Finished Date, and the sale's Offer Acceptance Date (the page works it out from the
-  // Days On Market and the List Date it shows). m/d/yyyy, or blank.
+  // The Timeline: the Rehab Finished Date (every version's; from Listed on, only admins change it, in Global Settings), and
+  // this version's sale's Offer Acceptance Date (the page works it out from the Days On Market and the List Date it shows).
+  // m/d/yyyy, or blank.
+  const flipStatuses = LISTING_STATUS_LISTS.flip;
+  if ('rehabFinished' in body && !isAdmin && flipStatuses.indexOf(status_) >= flipStatuses.indexOf('Listed')) return { ok: false, error: 'rehab_locked' };
   for (const [key, column] of [['rehabFinished', 'REHAB FINISHED DATE'], ['saleOfferAcceptance', 'SALE OFFER ACCEPTANCE DATE']]) {
     if (!(key in body)) continue;
     const v = cleanSetting_('date', body[key]);
@@ -1342,7 +1360,7 @@ async function saveFlip_(id, account, body) {
   // Every other version: the completed lists (and, from Building on, the purchase's) are theirs too
   const siblings = await otherVersions_(found);
   await update('pages', found.docId, fields);
-  const purchaseKeys = ['FLIP DRAW ITEMS', 'FLIP DRAW FEE', 'HM EXPECTED DRAWS'].filter(c => c in fields);
+  const purchaseKeys = ['FLIP DRAW ITEMS', 'HM EXPECTED DRAWS'].filter(c => c in fields);
   for (const p of siblings) {
     const own = {};
     Object.entries(lists).forEach(([c, list]) => {
@@ -1353,6 +1371,7 @@ async function saveFlip_(id, account, body) {
       own[c] = next.length ? JSON.stringify(next) : '';
     });
     if (!beforePurchase) purchaseKeys.forEach(c => { own[c] = fields[c]; });
+    if ('REHAB FINISHED DATE' in fields) own['REHAB FINISHED DATE'] = fields['REHAB FINISHED DATE'];
     if (Object.keys(own).length) await update('pages', p._id, own);
   }
   return { ok: true, page: (await findPage_(body.pageId)).row };
@@ -1372,6 +1391,23 @@ async function saveOriginals_(account, body) {
   }
   const targets = value === '' && body.allVersions === true ? (await sellerNetVersions_(found.row)).filter(p => !isTrashed_(p)) : [found.row];
   for (const p of targets) await update('pages', p._id, { 'ORIGINAL PROJECTIONS': value });
+  return { ok: true, page: (await findPage_(body.pageId)).row };
+}
+
+// Admins: a Flip's saved escrow lines (see pages.html). side: 'purchase' (ESCROW LINES, on every version: the purchase is
+// shared once it's saved) or 'sale' (SALE ESCROW LINES, this version's). lines: a list, or '' to drop them (a sale's on every
+// version with allVersions).
+async function saveFlipLines_(account, body) {
+  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
+  const found = await findPage_(body.pageId);
+  if (!found || isTrashed_(found.row) || pageTypeOf_(found.row) !== 'flip') return { ok: false, error: 'page_not_found' };
+  const column = { purchase: 'ESCROW LINES', sale: 'SALE ESCROW LINES' }[body.side];
+  if (!column) return { ok: false, error: 'invalid_side' };
+  const value = body.lines === '' ? '' : Array.isArray(body.lines) ? cleanSetting_('escrowLines', JSON.stringify(body.lines)) : null;
+  if (value === null) return { ok: false, error: 'invalid_lines' };
+  const every = column === 'ESCROW LINES' || (value === '' && body.allVersions === true);
+  const targets = every ? (await sellerNetVersions_(found.row)).filter(p => !isTrashed_(p)) : [found.row];
+  for (const p of targets) await update('pages', p._id, { [column]: value });
   return { ok: true, page: (await findPage_(body.pageId)).row };
 }
 
