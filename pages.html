@@ -585,7 +585,7 @@
         .flip-card .flip-add { margin-top: 14px; }
         .flip-card .flip-form { display: grid; gap: 14px; margin: 10px 0 16px 0; padding: 18px; border-radius: 20px; background: #f7f4f0; border: 1px solid rgba(78, 81, 62, 0.15); }
         .flip-card .flip-form .field { margin: 0; }
-        .flip-card .flip-form input[type="text"], .flip-card .flip-form input[type="date"] { width: 100%; box-sizing: border-box; padding: 12px 16px; border-radius: 14px; border: 1px solid rgba(78, 81, 62, 0.25); font: inherit; font-size: 1rem; background: var(--white); color: var(--brown); }
+        .flip-card .flip-form :is(input[type="text"], input[type="date"]):not(.set-input) { width: 100%; box-sizing: border-box; padding: 12px 16px; border-radius: 14px; border: 1px solid rgba(78, 81, 62, 0.25); font: inherit; font-size: 1rem; background: var(--white); color: var(--brown); }
         .flip-card .flip-form .form-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; align-items: center; }
         .flip-card .flip-form .form-row .btn { min-height: 44px; }
         .flip-card .flip-form .flip-msg { flex: 1 1 100%; margin: 0; color: var(--rust); font-weight: bold; font-size: 0.9rem; }
@@ -1343,9 +1343,8 @@
         html:has(body.soft-ui) { background-color: #e6dfd5; }
         html:has(body.soft-ui)::before { display: none; }
 
-        /* The hero: a raised window with rounded corners, floating on the surface */
-        body.soft-ui header { margin: 14px 14px 0 14px; border-radius: 34px; box-shadow: var(--nm-raise); }
-        body.soft-ui .sign-out { border: none; background: rgba(233, 226, 216, 0.16); box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.18), 0 6px 16px rgba(14, 42, 59, 0.25); }
+        /* (no blur behind the hero's buttons: over its video it's redone every frame, which made scrolling past it stutter) */
+        body.soft-ui .sign-out { backdrop-filter: none; -webkit-backdrop-filter: none; border: none; background: rgba(233, 226, 216, 0.16); box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.18), 0 6px 16px rgba(14, 42, 59, 0.25); }
         body.soft-ui main { gap: var(--nm-gap, 36px); padding-bottom: 70px; }
         body.soft-ui footer { margin: 0 14px 14px 14px; border-radius: 30px; box-shadow: var(--nm-raise); }
 
@@ -1609,7 +1608,7 @@
         body.soft-ui .seg button svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
         /* A small pop-up over another: floating on phones too, in the middle of what the keyboard leaves */
         body.soft-ui dialog.float-dialog { width: calc(100% - 40px); max-width: 440px; margin: auto; }
-        @media (max-width: 600px) { body.soft-ui dialog.float-dialog { translate: 0 calc(var(--kb-lift, 0px) / -2); } }
+        @media (max-width: 600px) { body.soft-ui dialog.float-dialog { bottom: var(--kb-lift, 0px); transition: bottom 0.3s cubic-bezier(0.2, 0, 0, 1); } }
         body.soft-ui .delete-dialog .flip-msg { color: #b3392f; font-weight: bold; }
         /* How The Numbers Work: each part in its own raised box (none folded; the card itself still folds) */
         body.soft-ui #math-card .math-box { padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); }
@@ -1637,7 +1636,7 @@
         body.soft-ui .field:not(.is-final) > .view-row .set-lock { visibility: hidden; }
         @media (max-width: 600px) { body.soft-ui .has-final .view-row { grid-template-columns: 1fr auto auto; } body.soft-ui .view-row .set-lock { grid-column: 3; grid-row: 1 / span 3; } }
         /* A follow-up question's note in the pop-up: why it's being asked */
-        body.soft-ui .setting-note { margin: 10px 0 4px 0; padding: 12px 16px; border-radius: 16px; box-shadow: var(--nm-inset-sm); color: var(--rust); font-size: 0.92rem; line-height: 1.45; }
+        body.soft-ui .setting-note { margin: 0 0 18px 0; padding: 12px 16px; border-radius: 16px; box-shadow: var(--nm-inset-sm); color: var(--rust); font-size: 0.92rem; line-height: 1.45; }
 
         /* A card's Completed and Projected sections (Transactions): each its own raised box, the Projected one linked to the
            Completed one by the same bridge as the cards (its gap is the bridge's height) */
@@ -1675,17 +1674,22 @@
 
         /* The edit pop-up: its form sits right on the pop-up (no panel of its own), with room between its sections, and on
            phones every button on its own full-width line */
-        body.soft-ui .edit-dialog .flip-form { margin: 14px 0 18px 0; padding: 0; background: none; box-shadow: none; border-radius: 0; gap: 24px; animation: none; }
+        body.soft-ui .edit-dialog .flip-form { display: flex; flex-direction: column; min-height: 0; margin: 0; padding: 0; background: none; box-shadow: none; border-radius: 0; gap: 0; animation: none; }
+        body.soft-ui .edit-dialog .dialog-scroll { padding-top: 18px; padding-bottom: 22px; }
+        body.soft-ui .edit-dialog:not(.setting-dialog) .dialog-scroll, body.soft-ui .flip-lines { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px; }
+        body.soft-ui .edit-dialog .form-more { justify-self: start; }
+        body.soft-ui .edit-dialog .seg button { padding-left: 6px; padding-right: 6px; }
         body.soft-ui .edit-dialog .flip-form .flip-line { margin-bottom: 4px; }
         body.soft-ui .edit-dialog .flip-form .flip-line small { margin-top: 2px; }
-        body.soft-ui .edit-dialog .flip-form .form-row { margin-top: 6px; }
-        body.soft-ui .setting-dialog .field.editable.is-editing { margin: 14px 0 18px 0; padding: 0; border: none; background: none; box-shadow: none; }
+        body.soft-ui .edit-dialog .flip-form .form-row { flex: none; padding: 14px 28px 22px 28px; border-top: 1px solid var(--nm-line); }
+        @media (max-width: 600px) { body.soft-ui .edit-dialog .flip-form .form-row { padding: 12px 20px calc(env(safe-area-inset-bottom, 0px) + 16px) 20px; } }
+        body.soft-ui .setting-dialog .field.editable.is-editing { margin: 0; padding: 0; border: none; background: none; box-shadow: none; }
         body.soft-ui .setting-dialog .field.editable.is-editing > .field-label { display: none; }
         body.soft-ui .setting-dialog .field-help { margin-top: 10px; }
         body.soft-ui .setting-dialog .sub-label { display: block; margin-bottom: 8px; }
         @media (max-width: 480px) {
             body.soft-ui .edit-dialog .flip-form .form-row { flex-flow: column nowrap; align-items: stretch; gap: 12px; }
-            body.soft-ui .edit-dialog .flip-form .form-row .btn, body.soft-ui .edit-dialog .flip-form [data-more] { width: 100%; }
+            body.soft-ui .edit-dialog .flip-form .form-row .btn, body.soft-ui .edit-dialog .flip-form :is([data-more], .form-more) { width: 100%; }
         }
 
         /* The escrow breakdowns: the line items sit in their own pressed-in well, folded under the summary */
@@ -4326,9 +4330,12 @@
         const formField = (label, inner) => '<div class="field"><span class="field-label">' + escapeHtml(label) + '</span>' + inner + '</div>';
         const moneyBox = (name, value) => '<div class="money-wrap"><input type="text" inputmode="decimal" class="money" name="' + name + '" value="' + escapeHtml(value === '' || value == null ? '' : String(value)) + '" autocomplete="off"></div>';
         const moneyIn = v => { const n = Number(String(v).replace(/[$,\s]/g, '')); return String(v).trim() === '' || !isFinite(n) || n < 0 ? null : Math.round(n * 100) / 100; };
-        const formButtons = canDelete => '<div class="form-row"><p class="flip-msg" role="alert"></p>'
-            + (canDelete ? '<button type="button" class="btn btn-secondary" data-delete>Delete</button>' : '')
-            + '<button type="button" class="btn btn-secondary" data-cancel>Cancel</button><button type="button" class="btn" data-save>Save</button></div>';
+        // A menu's form: what's in it scrolls, and its buttons stay below it, always in view
+        const CANCEL_SAVE = '<button type="button" class="btn btn-secondary" data-cancel>Cancel</button><button type="button" class="btn" data-save>Save</button>';
+        const menuForm = (inner, buttons = CANCEL_SAVE) => '<div class="dialog-scroll">' + inner + '</div><div class="form-row"><p class="flip-msg" role="alert"></p>' + buttons + '</div>';
+        // (Delete and the like: at the end of what scrolls)
+        const moreButton = (show, name, label) => (show ? '<button type="button" class="btn btn-secondary form-more" data-' + name + '>' + label + '</button>' : '');
+        const deleteButton = show => moreButton(show, 'delete', 'Delete');
         function segInto(form, name, options, selected) {
             const mount = form.querySelector('[data-seg="' + name + '"]');
             mount.dataset.value = selected;
@@ -4364,9 +4371,8 @@
             const dialog = document.createElement('dialog');
             dialog.className = 'income-dialog edit-dialog flip-card';
             dialog.setAttribute('aria-labelledby', 'edit-dialog-title');
-            dialog.innerHTML = '<div class="income-form"><div class="dialog-head"><h2 id="edit-dialog-title">' + escapeHtml(title) + '</h2><button type="button" class="close-btn" data-close aria-label="Close">' + CLOSE_ICON + '</button></div>'
-                + '<div class="dialog-scroll"></div></div>';
-            dialog.querySelector('.dialog-scroll').append(form);
+            dialog.innerHTML = '<div class="income-form"><div class="dialog-head"><h2 id="edit-dialog-title">' + escapeHtml(title) + '</h2><button type="button" class="close-btn" data-close aria-label="Close">' + CLOSE_ICON + '</button></div></div>';
+            dialog.querySelector('.income-form').append(form);
             document.body.append(dialog);
             const mine = { key, dialog };
             editDialog = mine;
@@ -4460,10 +4466,10 @@
             if (!slot) return;
             const form = el('div', 'flip-form');
             const rehab = flipEdit.key === 'rehab';
-            form.innerHTML = rehab
-                ? formField('Rehab Finished Date', '<input type="date" name="d" value="' + (t.rehab ? isoOf(t.rehab) : '') + '">') + formButtons(false)
+            form.innerHTML = menuForm(rehab
+                ? formField('Rehab Finished Date', '<input type="date" name="d" value="' + (t.rehab ? isoOf(t.rehab) : '') + '">')
                 : formField('Days On Market', '<input type="text" inputmode="numeric" name="n" value="' + (t.dom === null ? '' : t.dom) + '" placeholder="30" autocomplete="off">')
-                    + '<p class="field-help" data-preview></p>' + formButtons(false);
+                    + '<p class="field-help" data-preview></p>');
             form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
             const msg = form.querySelector('.flip-msg');
             if (rehab) {
@@ -4507,11 +4513,11 @@
         }
         function transactionForm(items, x) {
             const form = el('div', 'flip-form');
-            form.innerHTML = formField('Description', '<input type="text" name="desc" maxlength="120" value="' + escapeHtml(x ? x.DESCRIPTION : '') + '" autocomplete="off">')
+            form.innerHTML = menuForm(formField('Description', '<input type="text" name="desc" maxlength="120" value="' + escapeHtml(x ? x.DESCRIPTION : '') + '" autocomplete="off">')
                 + formField('Date', '<input type="date" name="date" value="' + escapeHtml(x ? shownDate(x) : todayIso()) + '">')
                 + formField('Amount', moneyBox('amount', x ? x.AMOUNT : ''))
                 + formField('Status', '<div data-seg="status"></div>') + formField('Category', '<div data-seg="category"></div>')
-                + formButtons(Boolean(x));
+                + deleteButton(x));
             segInto(form, 'status', ['Completed', 'Projected'], x ? x.STATUS : 'Projected');
             segInto(form, 'category', TX_CATEGORIES, x ? x.CATEGORY : 'Holding Cost');
             const others = () => items.filter(y => !x || y.ID !== x.ID).map(y => ({ ...y, DATE: shownDate(y) }));
@@ -4683,13 +4689,13 @@
             const opt = (v, label, on) => '<option value="' + escapeHtml(v) + '"' + (on ? ' selected' : '') + '>' + escapeHtml(label) + '</option>';
             const phaseOf = x ? num(x.PHASE) : inPhase;
             const phaseDone = n => Boolean(phases[n - 1]) && phases[n - 1].STATUS === 'Completed';
-            form.innerHTML = formField('Description', '<input type="text" name="desc" maxlength="120" value="' + escapeHtml(x ? x.DESCRIPTION : '') + '" autocomplete="off">')
+            form.innerHTML = menuForm(formField('Description', '<input type="text" name="desc" maxlength="120" value="' + escapeHtml(x ? x.DESCRIPTION : '') + '" autocomplete="off">')
                 + formField('Amount', moneyBox('amount', x ? x.AMOUNT : ''))
                 + formField('Phase', '<select name="phase">' + phases.map((p, i) => opt(String(i + 1), 'Phase ' + (i + 1) + ' · ' + shortDay(shownDate(p)), i + 1 === phaseOf)).join('') + '</select>')
                 + (hm ? formField('Draw-Sheet Line', '<select name="item">' + (x && x.ITEM && st.items.some(i => i.ID === x.ITEM) ? '' : opt('', 'Pick one', true))
                         + st.items.map(i => opt(i.ID, i.NAME, x && x.ITEM === i.ID)).join('') + opt('__new', '+ Add a new draw-sheet line', false) + '</select>')
                     + '<div class="field" data-new-item hidden><span class="field-label">New Draw-Sheet Line</span><input type="text" name="newItem" maxlength="100" placeholder="HVAC" autocomplete="off"><p class="field-help">Added to the draw sheet at $0 to draw from.</p></div>' : '')
-                + formField('Status', '<div data-seg="status"></div>') + formButtons(Boolean(x));
+                + formField('Status', '<div data-seg="status"></div>') + deleteButton(x));
             segInto(form, 'status', ['Completed', 'Projected'], x ? x.STATUS : phaseDone(phaseOf) ? 'Completed' : 'Projected');
             const itemBox = form.querySelector('[name="item"]');
             if (itemBox) itemBox.addEventListener('change', () => { form.querySelector('[data-new-item]').hidden = itemBox.value !== '__new'; });
@@ -4725,11 +4731,13 @@
         }
         function drawItemsForm(st) {
             const form = el('div', 'flip-form');
+            form.innerHTML = menuForm('<div class="flip-lines"></div>');
+            const list = form.querySelector('.flip-lines');
             let rows = st.items.map(x => ({ ...x }));
             const draw = () => {
-                form.innerHTML = rows.map((x, i) => '<div class="flip-line"><input type="text" data-name="' + i + '" maxlength="100" placeholder="Roof" value="' + escapeHtml(x.NAME) + '" aria-label="Draw item ' + (i + 1) + '">'
+                list.innerHTML = rows.map((x, i) => '<div class="flip-line"><input type="text" data-name="' + i + '" maxlength="100" placeholder="Roof" value="' + escapeHtml(x.NAME) + '" aria-label="Draw item ' + (i + 1) + '">'
                     + moneyBox('amt' + i, x.AMOUNT) + '<button type="button" class="row-edit" data-remove="' + i + '" aria-label="Remove draw item ' + (i + 1) + '">Remove</button></div>').join('')
-                    + '<button type="button" class="slot-add" data-more>+ Add Draw Item</button>' + formButtons(false);
+                    + '<button type="button" class="slot-add" data-more>+ Add Draw Item</button>';
                 form.querySelectorAll('[data-name]').forEach(i => i.addEventListener('input', () => { rows[i.dataset.name].NAME = i.value; }));
                 rows.forEach((x, i) => form.querySelector('[name="amt' + i + '"]').addEventListener('input', e => { x.AMOUNT = e.target.value; }));
                 form.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', async () => {
@@ -4739,27 +4747,27 @@
                     draw();
                 }));
                 form.querySelector('[data-more]').addEventListener('click', () => { rows.push({ ID: newId(), NAME: '', AMOUNT: '' }); draw(); });
-                form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
-                form.querySelector('[data-save]').addEventListener('click', () => {
-                    const msg = form.querySelector('.flip-msg');
-                    const kept = rows.filter(x => String(x.NAME).trim() || String(x.AMOUNT).trim());
-                    if (kept.some(x => !String(x.NAME).trim() || moneyIn(x.AMOUNT) === null)) { msg.textContent = 'Each draw item needs a name and an amount.'; return; }
-                    // (a line can't go below what's already been drawn on it)
-                    const drawnOn = id => st.draws.reduce((s, d) => s + num((d.LINES || {})[id]) - num((d.CHANGES || {})[id]), 0);
-                    const short = kept.find(x => moneyIn(x.AMOUNT) + 0.005 < drawnOn(x.ID)) || st.items.find(x => !kept.some(k => k.ID === x.ID) && st.draws.some(d => (d.LINES || {})[x.ID] || (d.CHANGES || {})[x.ID]));
-                    if (short) { msg.textContent = (short.NAME || 'A line') + ' already has draws on it, more than that.'; return; }
-                    const used = st.items.find(x => !kept.some(k => k.ID === x.ID) && flipList(flipPurchase.page, 'FLIP REHAB').some(r => r.ITEM === x.ID));
-                    if (used) { msg.textContent = (used.NAME || 'A line') + ' has rehab lines on it: move them to another draw-sheet line first.'; return; }
-                    saveFlip({ drawItems: kept.map(x => ({ ID: x.ID, NAME: String(x.NAME).trim(), AMOUNT: moneyIn(x.AMOUNT) })) }, form);
-                });
             };
             draw();
+            form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
+            form.querySelector('[data-save]').addEventListener('click', () => {
+                const msg = form.querySelector('.flip-msg');
+                const kept = rows.filter(x => String(x.NAME).trim() || String(x.AMOUNT).trim());
+                if (kept.some(x => !String(x.NAME).trim() || moneyIn(x.AMOUNT) === null)) { msg.textContent = 'Each draw item needs a name and an amount.'; return; }
+                // (a line can't go below what's already been drawn on it)
+                const drawnOn = id => st.draws.reduce((s, d) => s + num((d.LINES || {})[id]) - num((d.CHANGES || {})[id]), 0);
+                const short = kept.find(x => moneyIn(x.AMOUNT) + 0.005 < drawnOn(x.ID)) || st.items.find(x => !kept.some(k => k.ID === x.ID) && st.draws.some(d => (d.LINES || {})[x.ID] || (d.CHANGES || {})[x.ID]));
+                if (short) { msg.textContent = (short.NAME || 'A line') + ' already has draws on it, more than that.'; return; }
+                const used = st.items.find(x => !kept.some(k => k.ID === x.ID) && flipList(flipPurchase.page, 'FLIP REHAB').some(r => r.ITEM === x.ID));
+                if (used) { msg.textContent = (used.NAME || 'A line') + ' has rehab lines on it: move them to another draw-sheet line first.'; return; }
+                saveFlip({ drawItems: kept.map(x => ({ ID: x.ID, NAME: String(x.NAME).trim(), AMOUNT: moneyIn(x.AMOUNT) })) }, form);
+            });
             return form;
         }
         function expectedForm() {
             const form = el('div', 'flip-form');
-            form.innerHTML = formField('Draws Expected', '<input type="text" inputmode="numeric" name="n" value="' + escapeHtml(text(col(flipPurchase.page, 'HM EXPECTED DRAWS'))) + '" placeholder="' + flipList(flipPurchase.page, 'FLIP DRAWS').length + '">')
-                + '<p class="field-help">How many draws to hold the fee back for. Leave it blank to use the Rehab card’s phases.</p>' + formButtons(false);
+            form.innerHTML = menuForm(formField('Draws Expected', '<input type="text" inputmode="numeric" name="n" value="' + escapeHtml(text(col(flipPurchase.page, 'HM EXPECTED DRAWS'))) + '" placeholder="' + flipList(flipPurchase.page, 'FLIP DRAWS').length + '">')
+                + '<p class="field-help">How many draws to hold the fee back for. Leave it blank to use the Rehab card’s phases.</p>');
             form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
             form.querySelector('[data-save]').addEventListener('click', () => {
                 const v = form.querySelector('[name="n"]').value.trim();
@@ -4788,11 +4796,11 @@
                 + drawLine(x, phases, n - 1, lines).rows.map(([k]) => '<li><span class="k">' + k + '</span><span class="v-wrap"><span class="v"></span>'
                     + (PENCILS[k] && canEdit ? '<button type="button" class="edit-btn" data-amount="' + k + '" title="Edit" aria-label="Edit ' + escapeHtml(x.NAME) + '’s ' + k.toLowerCase() + '">' + PENCIL_ICON + '</button>'
                         : '<span class="tl-lock" title="Locked">' + LOCK_ICON + '</span>') + '</span></li>').join('') + '</ul></div>';
-            form.innerHTML = (canEdit ? section('Date', '<input type="date" name="date" aria-label="Date" value="' + escapeHtml(p ? shownDate(p) : todayIso()) + '">')
+            form.innerHTML = menuForm((canEdit ? section('Date', '<input type="date" name="date" aria-label="Date" value="' + escapeHtml(p ? shownDate(p) : todayIso()) + '">')
                     + (p ? section('Status', '<div data-seg="status"></div><p class="field-help" data-waiting hidden>It can be completed once all its rehab lines are.</p>') : '') : '')
                 + (items.length ? section('Amount Per Draw-Sheet Line', items.map(lineBox).join('')) : '')
                 + (hm && p ? section('Breakdown', '<ul class="money-list" data-breakdown></ul>') : '')
-                + (canEdit ? formButtons(Boolean(empty)) : '<div class="form-row"><button type="button" class="btn" data-cancel>Close</button></div>');
+                + deleteButton(canEdit && empty), canEdit ? CANCEL_SAVE : '<button type="button" class="btn" data-cancel>Close</button>');
             form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
             const dateBox = form.querySelector('[name="date"]');
             if (p && canEdit) segInto(form, 'status', ['Completed', 'Projected'], p.STATUS);
@@ -4870,8 +4878,8 @@
             dialog.className = 'income-dialog edit-dialog flip-card float-dialog';
             dialog.setAttribute('aria-labelledby', 'amount-title');
             dialog.innerHTML = '<form class="income-form" novalidate><div class="dialog-head"><h2 id="amount-title">' + escapeHtml(title) + '</h2><button type="button" class="close-btn" data-cancel aria-label="Close">' + CLOSE_ICON + '</button></div>'
-                + '<div class="dialog-scroll"><div class="flip-form">' + (change ? '<div data-seg="way"></div>' : '') + formField('Amount', moneyBox('amount', amount ? Math.abs(amount) : ''))
-                + (change ? '<p class="field-help">A draw’s change orders move money between its lines, so together they have to come to $0.</p>' : '') + formButtons(false) + '</div></div></form>';
+                + '<div class="flip-form">' + menuForm((change ? '<div data-seg="way"></div>' : '') + formField('Amount', moneyBox('amount', amount ? Math.abs(amount) : ''))
+                + (change ? '<p class="field-help">A draw’s change orders move money between its lines, so together they have to come to $0.</p>' : '')) + '</div></form>';
             if (change) segInto(dialog, 'way', ['Increase', 'Decrease'], amount < 0 ? 'Decrease' : 'Increase');
             const box = dialog.querySelector('[name="amount"]');
             document.body.append(dialog);
@@ -4950,10 +4958,9 @@
             const form = el('div', 'flip-form');
             const lo = calc.balanceLow, hi = calc.balanceHigh;
             const loan = !(lo >= 0) ? '' : Math.abs(hi - lo) < 0.5 ? ' interest on an outstanding loan of ' + wholeMoney.format(lo) : ' interest on an outstanding loan of ' + wholeMoney.format(lo) + ' to ' + wholeMoney.format(hi) + ' (it grew with the draws)';
-            form.innerHTML = '<p class="field-help">Expected: ' + escapeHtml(wholeMoney.format(calc.amount) + (loan ? ',' + loan : '') + '.') + '</p>'
+            form.innerHTML = menuForm('<p class="field-help">Expected: ' + escapeHtml(wholeMoney.format(calc.amount) + (loan ? ',' + loan : '') + '.') + '</p>'
                 + formField('Amount', moneyBox('amount', p.amount)) + formField('Status', '<div data-seg="status"></div>')
-                + '<div class="form-row"><p class="flip-msg" role="alert"></p>' + (p.overwritten ? '<button type="button" class="btn btn-secondary" data-reset>Use The Expected Amount</button>' : '')
-                + '<button type="button" class="btn btn-secondary" data-cancel>Cancel</button><button type="button" class="btn" data-save>Save</button></div>';
+                + moreButton(p.overwritten, 'reset', 'Use The Expected Amount'));
             segInto(form, 'status', ['Completed', 'Projected'], p.STATUS);
             const others = () => saved.filter(x => x.DATE !== p.key);
             form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
@@ -5400,11 +5407,8 @@
         // A description-and-amount form (description: null asks only the amount). save(description, amount, form)
         function simpleLineForm({ description, amount, canDelete, save, remove, reset }) {
             const form = el('div', 'flip-form');
-            form.innerHTML = (description === null ? '' : formField('Description', '<input type="text" name="desc" maxlength="120" value="' + escapeHtml(description) + '" autocomplete="off">'))
-                + formField('Amount', moneyBox('amount', amount))
-                + '<div class="form-row"><p class="flip-msg" role="alert"></p>' + (reset ? '<button type="button" class="btn btn-secondary" data-reset>Use The Calculated Amount</button>' : '')
-                + (canDelete ? '<button type="button" class="btn btn-secondary" data-delete>Delete</button>' : '')
-                + '<button type="button" class="btn btn-secondary" data-cancel>Cancel</button><button type="button" class="btn" data-save>Save</button></div>';
+            form.innerHTML = menuForm((description === null ? '' : formField('Description', '<input type="text" name="desc" maxlength="120" value="' + escapeHtml(description) + '" autocomplete="off">'))
+                + formField('Amount', moneyBox('amount', amount)) + moreButton(reset, 'reset', 'Use The Calculated Amount') + deleteButton(canDelete));
             form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
             if (canDelete) form.querySelector('[data-delete]').addEventListener('click', async () => { if (await askConfirm('Delete This Line?', 'It can’t be brought back.', 'Delete It')) remove(form); });
             if (reset) form.querySelector('[data-reset]').addEventListener('click', () => reset(form));
@@ -8127,8 +8131,8 @@
             if (sale) dialog.dataset.scope = 'sale';
             dialog.setAttribute('aria-labelledby', 'setting-dialog-title');
             dialog.innerHTML = '<div class="income-form"><div class="dialog-head"><h2 id="setting-dialog-title">' + escapeHtml(title) + '</h2><button type="button" class="close-btn" data-cancel aria-label="Close">' + CLOSE_ICON + '</button></div>'
-                + '<div class="dialog-scroll">' + (note ? '<p class="setting-note">' + escapeHtml(note) + '</p>' : '') + '<div class="flip-form">' + formButtons(false) + '</div></div></div>';
-            dialog.querySelector('.flip-form').before(field);
+                + '<div class="flip-form">' + menuForm(note ? '<p class="setting-note">' + escapeHtml(note) + '</p>' : '') + '</div></div>';
+            dialog.querySelector('.dialog-scroll').append(field);
             dialog.querySelector('[data-save]').prepend(el('span', 'btn-spinner'));
             document.body.append(dialog);
             const msg = dialog.querySelector('.flip-msg');

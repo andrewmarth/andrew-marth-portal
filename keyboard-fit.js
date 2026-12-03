@@ -4,7 +4,8 @@
 // what's left of the screen, gliding with the keyboard's own easing; the box being typed in is scrolled into view.
 // A tap on a box starts the sheet moving right away (by the keyboard's last height, or a typical one the first time),
 // so it rises with the keyboard instead of after it and the browser has no need to scroll the page; the keyboard's real
-// size corrects it, and if no keyboard comes (a hardware keyboard) it settles back.
+// size corrects it, and if no keyboard comes (a hardware keyboard) it settles back. On Chrome for Android the keyboard's
+// size comes from the VirtualKeyboard API instead (see vk below).
 //
 // fitSheetToKeyboard(dialog, { sheet, scroller }) sets a <dialog> up (once; safe to call again on every open):
 //   sheet: the element whose height is capped (default: the dialog's .income-form, else the dialog itself)
@@ -12,11 +13,13 @@
 // keepInSheet(dialog, el, smooth) scrolls a set-up dialog so el is in view.
 
 const EASE = 'cubic-bezier(0.2, 0, 0, 1)';
+// The sheet rises by its bottom margin, not a translate: a translate runs on the compositor a frame ahead of the
+// max-height change (a layout), so a tall sheet's top edge bounced as the keyboard came and went; both are layout now, in step.
 const CSS = `
 @media (max-width: 600px) {
-    dialog.kb-fit { translate: 0 calc(-1 * var(--kb-lift, 0px)); transition: translate 0.3s ${EASE}; }
+    dialog.kb-fit { margin-bottom: var(--kb-lift, 0px); transition: margin-bottom 0.3s ${EASE}; }
     dialog.kb-fit .kb-fit-sheet { transition: max-height 0.3s ${EASE}; }
-    dialog.kb-fit.kb-fit-sheet { transition: translate 0.3s ${EASE}, max-height 0.3s ${EASE}; }
+    dialog.kb-fit.kb-fit-sheet { transition: margin-bottom 0.3s ${EASE}, max-height 0.3s ${EASE}; }
     dialog.kb-fit.is-keyboard .kb-fit-sheet, dialog.kb-fit.is-keyboard.kb-fit-sheet { max-height: calc(var(--kb-visible, 100dvh) - 10px); }
     /* (a sheet that's the dialog itself scrolls once it's capped) */
     dialog.kb-fit.is-keyboard.kb-fit-sheet { overflow-y: auto; }
@@ -36,6 +39,13 @@ export function keyboardFit(layoutHeight, visibleHeight, offsetTop) {
 }
 
 const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+// Chrome on Android: the VirtualKeyboard API. While a sheet is open the browser leaves the page alone as the keyboard comes
+// and goes (overlaysContent; otherwise it resizes and pans the visible part step by step, and the sheet stuttered chasing
+// each step) and just reports the keyboard's size, so the sheet glides once to sit on it. Elsewhere (iPhone) the visible
+// part (vv) is used as above.
+const vk = typeof navigator !== 'undefined' && navigator.virtualKeyboard ? navigator.virtualKeyboard : null;
+// (a hidden box as tall as env(keyboard-inset-height): the keyboard's height in CSS pixels)
+let kbProbe = null;
 const phone = typeof window !== 'undefined' ? window.matchMedia('(max-width: 600px)') : null;
 const touch = typeof window !== 'undefined' ? window.matchMedia('(pointer: coarse)') : null;
 // Boxes that bring up the keyboard (not choices, dates, pickers or buttons)
@@ -80,28 +90,40 @@ function reset(dialog) {
 function fit(dialog) {
     const s = sheets.get(dialog);
     if (!s || !dialog.open || !vv) return;
-    const { up, lift } = phone.matches ? keyboardFit(window.innerHeight, vv.height, vv.offsetTop) : { up: false, lift: 0 };
+    // (Chrome: the page keeps its full height, and the keyboard sits over its bottom)
+    const visible = kbProbe ? window.innerHeight - Math.round(kbProbe.getBoundingClientRect().height || vk.boundingRect.height) : vv.height;
+    const { up, lift } = phone.matches ? keyboardFit(window.innerHeight, visible, kbProbe ? 0 : vv.offsetTop) : { up: false, lift: 0 };
     // (the sheet moved up ahead of the keyboard: a resize before the keyboard arrives doesn't drop it back down)
     if (!up && s.expecting) return;
-    if (up) { lastKeyboard = Math.round(window.innerHeight - vv.height); clearTimeout(s.expecting); s.expecting = null; }
-    setFit(dialog, up, lift, vv.height);
+    if (up) { lastKeyboard = Math.round(window.innerHeight - visible); clearTimeout(s.expecting); s.expecting = null; }
+    setFit(dialog, up, lift, visible);
     // (once the sheet has settled)
     if (up) setTimeout(() => keepInSheet(dialog, document.activeElement, true), 320);
 }
 const fitAll = () => sheets.forEach((s, dialog) => fit(dialog));
-if (vv) { vv.addEventListener('resize', fitAll); vv.addEventListener('scroll', fitAll); }
+// (Chrome: the keyboard's size, read a frame later so env(keyboard-inset-height) has caught up)
+if (vk) vk.addEventListener('geometrychange', () => requestAnimationFrame(fitAll));
+if (vv) ['resize', 'scroll'].forEach(type => vv.addEventListener(type, () => { if (!kbProbe) fitAll(); }));
+// Only while a sheet is open: boxes on the page itself still need the browser to bring them above the keyboard
+const ownKeyboard = () => { if (vk) vk.overlaysContent = [...sheets.keys()].some(d => d.open); };
 
 export function fitSheetToKeyboard(dialog, opts = {}) {
     if (!dialog || !vv) return;
     if (!sheets.has(dialog)) {
         ensureStyles();
+        if (vk && !kbProbe) {
+            kbProbe = document.createElement('div');
+            kbProbe.setAttribute('aria-hidden', 'true');
+            kbProbe.style.cssText = 'position:fixed;left:0;bottom:0;width:0;visibility:hidden;pointer-events:none;height:env(keyboard-inset-height, 0px)';
+            document.body.append(kbProbe);
+        }
         const sheet = opts.sheet || dialog.querySelector('.income-form') || dialog;
         const scroller = opts.scroller || dialog.querySelector('.dialog-scroll') || sheet;
         sheets.set(dialog, { sheet, scroller, expecting: null });
         dialog.classList.add('kb-fit');
         sheet.classList.add('kb-fit-sheet');
         // Opening: fits the keyboard as it is; closing: back to the bottom of the screen
-        new MutationObserver(() => { if (dialog.open) fit(dialog); else reset(dialog); }).observe(dialog, { attributes: true, attributeFilter: ['open'] });
+        new MutationObserver(() => { ownKeyboard(); if (dialog.open) fit(dialog); else reset(dialog); }).observe(dialog, { attributes: true, attributeFilter: ['open'] });
         // A tap on a box: the keyboard is coming, so the sheet starts moving up now
         dialog.addEventListener('click', e => {
             const s = sheets.get(dialog);
@@ -118,5 +140,6 @@ export function fitSheetToKeyboard(dialog, opts = {}) {
             setTimeout(() => { if (document.activeElement === e.target && dialog.classList.contains('is-keyboard')) keepInSheet(dialog, e.target, true); }, 320);
         });
     }
+    ownKeyboard();
     fit(dialog);
 }
