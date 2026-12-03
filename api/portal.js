@@ -118,7 +118,8 @@ const PAGE_SETTING_FIELDS = {
   // Flip: the Draws card's original draw items (JSON [{ ID, NAME, AMOUNT }], saved from the Draws card: saveFlip_) and the
   // lender's fee per draw (blank: the loan product's; a Purchase Setting). Both part of the purchase.
   'FLIP DRAW ITEMS': 'drawItems', 'FLIP DRAW FEE': 'money',
-  // Flip: the escrow lines saved once the purchase went through (ESCROW LINES) and, at Closed, the sale's (SALE ESCROW LINES),
+  // Flip: the escrow lines saved once the purchase went through (ESCROW LINES) and, at Closed, the sale's (SALE ESCROW LINES;
+  // a Seller Net's are its ESCROW LINES),
   // in place of the ones the page works out (saveFlipLines_ saves the first copy; admins edit them in the settings)
   'ESCROW LINES': 'escrowLines',
   'HOA TRANSFER FEE': 'money', 'WHO PAYS TRANSFER FEE': 'payer', 'HOA CAP FEE': 'money', 'WHO PAYS CAP FEE': 'payer',
@@ -1052,6 +1053,21 @@ async function updatePageAccess_(id, account, body) {
     }
   }
 
+  // Seller Net and Flip: the other versions (found before saving, while they still have the same sellers as this one)
+  const siblings = hasListing_(found.row) ? await otherVersions_(found) : [];
+  // Seller Net: the collaborators are the same on every version. Versions from before can differ: when this one's list
+  // changes, whoever was only on another version joins it (and someone taken off here comes off every version).
+  let shareCollaborators = pageTypeOf_(found.row) === 'flip';
+  if (isSellerNet && siblings.length) {
+    const before = collaboratorsOf_(found.row);
+    const now = people.filter(p => p.type === 'Collaborator').map(p => p.id);
+    shareCollaborators = before.length !== now.length || before.some(cid => !now.includes(cid));
+    if (shareCollaborators) {
+      siblings.filter(p => !isTrashed_(p)).flatMap(collaboratorsOf_).filter(cid => known[cid] && !before.includes(cid))
+        .forEach(cid => { if (!people.some(p => p.id === cid)) people.push({ id: cid, type: 'Collaborator' }); });
+    }
+  }
+
   if (!isSellerNet) fields[PAGE_CASH_COLUMN] = cash;
   fields[PAGE_MORE_COLLABORATORS] = people.length > PAGE_PEOPLE_COLUMNS.length ? JSON.stringify(people.slice(PAGE_PEOPLE_COLUMNS.length).map(p => p.id)) : '';
   PAGE_PEOPLE_COLUMNS.forEach((col, i) => {
@@ -1061,8 +1077,6 @@ async function updatePageAccess_(id, account, body) {
     if (isSellerNet) fields[PAGE_SIGNER_COLUMNS[i]] = person && person.type === 'Seller' ? person.title : '';
   });
   if (!isSellerNet) fields[PAGE_LENDER_COLUMN] = lender || '';
-  // Seller Net and Flip: the other versions (found before saving, while they still have the same sellers as this one)
-  const siblings = hasListing_(found.row) ? await otherVersions_(found) : [];
   // Flip: once the status is past Under Contract For Purchase, the purchase is shared. Moving it there with other versions
   // needs body.purchaseFrom: the version (this one or another) whose purchase every version gets.
   const isFlip = pageTypeOf_(found.row) === 'flip';
@@ -1077,7 +1091,7 @@ async function updatePageAccess_(id, account, body) {
   }
   await update('pages', found.docId, fields);
   // (with purchaseFrom, only the shared settings go out first: the purchase comes from that version)
-  if (siblings.length) await shareGlobalSettings_(siblings, fields, isFlip ? people : buyers, purchaseShared && !purchaseFrom);
+  if (siblings.length) await shareGlobalSettings_(siblings, fields, shareCollaborators ? people : buyers, purchaseShared && !purchaseFrom, shareCollaborators);
   if (purchaseFrom) await copyFlipPurchase_(purchaseFrom._id, [found.docId].concat(siblings.map(p => p._id)));
   return { ok: true, page: (await findPage_(body.pageId)).row };
 }
@@ -1153,11 +1167,16 @@ async function otherVersions_(found) {
   return (await sellerNetVersions_(found.row)).filter(p => p._id !== found.docId);
 }
 
+// The page's collaborators (past the six columns: MORE COLLABORATORS)
+function collaboratorsOf_(page) {
+  return [...new Set(PAGE_PEOPLE_COLUMNS.map((col, i) => String(page[PAGE_ROLE_COLUMNS[i]] || '').trim().toLowerCase() === 'collaborator' ? phoneToId_(page[col]) : '')
+    .concat(moreCollaborators_(page)))].filter(Boolean);
+}
 // Copies the Global Settings in fields to the other versions. sellers (when given): the new sellers, who replace
 // each version's own; its collaborators stay (minus anyone who is now a seller), past the six columns in MORE
-// COLLABORATORS.
+// COLLABORATORS. everyone: sellers is everyone on the saved page, collaborators too, so they replace each version's.
 // purchase (Flip, from Building on): every other saved column is shared too, but the ones flipVersionOnly_ keeps apart.
-async function shareGlobalSettings_(siblings, fields, sellers, purchase) {
+async function shareGlobalSettings_(siblings, fields, sellers, purchase, everyone) {
   const shared = {};
   if (purchase) Object.keys(fields).forEach(c => { if (!flipVersionOnly_(c)) shared[c] = fields[c]; });
   (siblings.length && pageTypeOf_(siblings[0]) === 'flip' ? FLIP_GLOBAL_FIELDS : SELLER_NET_GLOBAL_FIELDS()).forEach(c => { if (Object.prototype.hasOwnProperty.call(fields, c)) shared[c] = fields[c]; });
@@ -1167,13 +1186,7 @@ async function shareGlobalSettings_(siblings, fields, sellers, purchase) {
     if (!purchase && pageTypeOf_(p) === 'flip' && own['HOA OTHER FEES']) own['HOA OTHER FEES'] = keepPayers_(own['HOA OTHER FEES'], p['HOA OTHER FEES']);
     if (sellers) {
       const sellerIds = sellers.map(s => s.id);
-      const collaborators = [...new Set(PAGE_PEOPLE_COLUMNS
-        .map((col, i) => String(p[PAGE_ROLE_COLUMNS[i]] || '').trim().toLowerCase() === 'collaborator' ? phoneToId_(p[col]) : '')
-        .concat(moreCollaborators_(p)))]
-        .filter(cid => cid && !sellerIds.includes(cid))
-        .map(cid => ({ id: cid, type: 'Collaborator' }));
-      // (a Flip page's collaborators are shared too: sellers is everyone on the saved page)
-      const people = pageTypeOf_(p) === 'flip' ? sellers : sellers.concat(collaborators);
+      const people = everyone ? sellers : sellers.concat(collaboratorsOf_(p).filter(cid => !sellerIds.includes(cid)).map(cid => ({ id: cid, type: 'Collaborator' })));
       own[PAGE_MORE_COLLABORATORS] = people.length > PAGE_PEOPLE_COLUMNS.length ? JSON.stringify(people.slice(PAGE_PEOPLE_COLUMNS.length).map(x => x.id)) : '';
       PAGE_PEOPLE_COLUMNS.forEach((col, i) => {
         own[col] = people[i] ? people[i].id : '';
@@ -1423,18 +1436,19 @@ async function saveOriginals_(account, body) {
   return { ok: true, page: (await findPage_(body.pageId)).row };
 }
 
-// Admins: a Flip's saved escrow lines (see pages.html). side: 'purchase' (ESCROW LINES, on every version: the purchase is
-// shared once it's saved) or 'sale' (SALE ESCROW LINES, this version's). lines: a list, or '' to drop them (a sale's on every
-// version with allVersions).
+// Admins: a Flip's or Seller Net's saved escrow lines (see pages.html). side: 'purchase' (Flip: ESCROW LINES, on every
+// version: the purchase is shared once it's saved) or 'sale' (this version's: a Flip's SALE ESCROW LINES, a Seller Net's
+// ESCROW LINES). lines: a list, or '' to drop them (a sale's on every version with allVersions).
 async function saveFlipLines_(account, body) {
   if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
   const found = await findPage_(body.pageId);
-  if (!found || isTrashed_(found.row) || pageTypeOf_(found.row) !== 'flip') return { ok: false, error: 'page_not_found' };
-  const column = { purchase: 'ESCROW LINES', sale: 'SALE ESCROW LINES' }[body.side];
+  const type = found ? pageTypeOf_(found.row) : '';
+  if (!['flip', 'seller net'].includes(type) || isTrashed_(found.row)) return { ok: false, error: 'page_not_found' };
+  const column = (type === 'flip' ? { purchase: 'ESCROW LINES', sale: 'SALE ESCROW LINES' } : { sale: 'ESCROW LINES' })[body.side];
   if (!column) return { ok: false, error: 'invalid_side' };
   const value = body.lines === '' ? '' : Array.isArray(body.lines) ? cleanSetting_('escrowLines', JSON.stringify(body.lines)) : null;
   if (value === null) return { ok: false, error: 'invalid_lines' };
-  const every = column === 'ESCROW LINES' || (value === '' && body.allVersions === true);
+  const every = body.side === 'purchase' || (value === '' && body.allVersions === true);
   const targets = every ? (await sellerNetVersions_(found.row)).filter(p => !isTrashed_(p)) : [found.row];
   for (const p of targets) await update('pages', p._id, { [column]: value });
   return { ok: true, page: (await findPage_(body.pageId)).row };

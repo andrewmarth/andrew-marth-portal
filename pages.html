@@ -542,8 +542,7 @@
         }
         @media (hover: hover) { .btn:hover { background-color: var(--rust); transform: translateY(-3px); } }
 
-        /* --- Seller Net: the home card, rising into the hero. The address up top, then a navy panel whose gold glow
-           comes on once the net sheet is ready (.is-lit). --- */
+        /* --- Seller Net and Flip: the home card, rising into the hero. The address up top, then (Seller Net) the proceeds. --- */
         body.house-view .hero-content { display: none; }
         body.house-view header { padding-bottom: 130px; }
         body.house-view main { margin-top: -100px; }
@@ -562,38 +561,19 @@
         .house-stats span { padding: 6px 14px; border: 2px solid rgba(14, 42, 59, 0.14); border-radius: 999px; background: #faf7f2; }
         .house-stats b { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.05rem; font-weight: 800; }
         .house-stats i { display: none; }
-        /* Proceeds | sale price, on navy */
+        /* Proceeds | sale price, in a raised box */
         .proceeds-panel {
-            position: relative; overflow: hidden; margin-top: 24px; padding: 26px 28px;
+            margin-top: 24px; padding: calc(var(--nm-well-y) + 8px) var(--nm-well-x); border-radius: 26px; box-shadow: var(--nm-raise-sm);
             display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px;
-            background: var(--navy); color: var(--cream); border-radius: 18px;
         }
-        /* The glow, off until the numbers are in */
-        .proceeds-panel::before {
-            content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.4s ease 0.2s;
-            background: radial-gradient(ellipse 70% 120% at 0% 100%, rgba(192, 144, 80, 0.38), transparent 70%),
-                        radial-gradient(ellipse 50% 90% at 100% 0%, rgba(154, 93, 64, 0.3), transparent 70%);
-        }
-        .is-lit .proceeds-panel::before { opacity: 1; }
-        /* One sweep of light across the panel when it lights up */
-        .proceeds-panel::after {
-            content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; pointer-events: none; opacity: 0;
-            background: linear-gradient(100deg, transparent, rgba(255, 230, 180, 0.22), transparent);
-        }
-        .is-lit .proceeds-panel::after { animation: proceeds-sweep 1.6s ease-out 0.3s 1; }
-        @keyframes proceeds-sweep { 0% { left: -40%; opacity: 1; } 100% { left: 120%; opacity: 1; } }
-        .proceeds-main, .house-sale { position: relative; }
-        .proceeds-label { display: block; font-size: 0.75rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--gold); }
-        .proceeds-value { display: block; margin-top: 8px; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: clamp(2.4rem, 8vw, 3.4rem); line-height: 1; color: var(--white); font-variant-numeric: tabular-nums; }
+        .proceeds-label { display: block; font-size: 0.75rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--rust); }
+        .proceeds-value { display: block; margin-top: 8px; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: clamp(2.4rem, 8vw, 3.4rem); line-height: 1; color: var(--navy); font-variant-numeric: tabular-nums; }
         .proceeds-value.is-tbd { letter-spacing: 3px; opacity: 0.35; }
-        .house-sale {
-            padding: 10px 16px; border: 1px solid rgba(233, 226, 216, 0.25); border-radius: 12px;
-            font-size: 0.85rem; color: rgba(233, 226, 216, 0.75); text-align: right;
-        }
-        .house-sale b { display: block; margin-top: 2px; font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.2rem; font-weight: 800; color: var(--cream); font-variant-numeric: tabular-nums; }
+        .house-sale { padding: 10px 18px; border-radius: 16px; box-shadow: var(--nm-inset-sm); font-size: 0.85rem; text-align: right; }
+        .house-sale b { display: block; margin-top: 2px; font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.2rem; font-weight: 800; color: var(--navy); font-variant-numeric: tabular-nums; }
         .house-sale b.is-tbd { opacity: 0.4; letter-spacing: 2px; }
-        /* Flip: the home card is the Property card (no proceeds panel); a TBD escrow amount */
-        body.flip-page .proceeds-panel { display: none; }
+        /* (Flip: the home card is the Property card, with no proceeds) */
+        body.soft-ui:not(.seller-net) .proceeds-panel { display: none; }
         .money-list .v.is-tbd { opacity: 0.55; letter-spacing: 1px; font-weight: bold; }
         /* Flip: Transactions, Draws and Financing */
         .flip-card .money-list li { align-items: center; }
@@ -649,13 +629,8 @@
             .house-street { padding-right: 40px; }
             .house-stats { font-size: 0.85rem; gap: 6px; }
             .house-stats span { padding: 5px 11px; }
-            .proceeds-panel { padding: 22px 20px; }
             .house-sale { text-align: left; width: 100%; }
             .proceeds-label { font-size: 0.68rem; letter-spacing: 1.5px; }
-        }
-        @media (prefers-reduced-motion: reduce) {
-            .is-lit .proceeds-panel::after { animation: none; }
-            .proceeds-panel::before { transition: none; }
         }
 
         /* --- Scroll Reveal --- */
@@ -952,16 +927,16 @@
         }
         .picker-count { padding: 6px 14px 4px 14px; font-size: 0.78rem; font-weight: bold; opacity: 0.6; text-align: right; }
 
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field + .field { margin-top: 22px; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field + .field { margin-top: 22px; }
         /* Settings: each value on its own row with an edit (pencil) button */
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable { margin-top: 0; padding: 12px 2px; border-bottom: 1px solid rgba(78, 81, 62, 0.15); }
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .settings-section .field.editable:last-child { border-bottom: none; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable { margin-top: 0; padding: 12px 2px; border-bottom: 1px solid rgba(78, 81, 62, 0.15); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .settings-section .field.editable:last-child { border-bottom: none; }
         .view-row { display: flex; align-items: center; gap: 14px; }
         .view-row .vk { font-weight: bold; flex: 0 1 auto; }
         .view-row .vv { flex: 1; min-width: 0; text-align: right; overflow-wrap: anywhere; }
         .view-row .vv.is-empty { font-style: italic; opacity: 0.55; }
         .edited-tag { display: none; flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; background: rgba(192, 144, 80, 0.2); color: var(--rust); font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-changed { box-shadow: inset 4px 0 0 var(--gold); padding-left: 16px; background: linear-gradient(90deg, rgba(192, 144, 80, 0.08), transparent 60%); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-changed { box-shadow: inset 4px 0 0 var(--gold); padding-left: 16px; background: linear-gradient(90deg, rgba(192, 144, 80, 0.08), transparent 60%); }
         .field.editable.is-changed .edited-tag { display: inline-block; }
         .field.editable.is-changed .view-row .vv { color: var(--rust); font-weight: bold; }
         .field.editable:not(.is-editing) > .field-label,
@@ -999,7 +974,7 @@
         .settings-section .money-section-title { margin-bottom: 4px; }
         .settings-grid { display: grid; grid-template-columns: 1fr; gap: 0; margin-top: 0; }
         .settings-section > .money-section-title + .settings-grid { margin-top: 0; }
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .settings-grid .field + .field { margin-top: 0; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .settings-grid .field + .field { margin-top: 0; }
         .settings-grid .span-2 { grid-column: 1 / -1; }
         .input-wrap { position: relative; }
         .set-input {
@@ -1061,9 +1036,6 @@
         .net-waiting { margin-top: 18px; padding: 22px 20px; border-radius: 20px; background: #fbf9f6; border: 2px dashed rgba(79, 45, 44, 0.25); text-align: center; }
         .net-waiting h3 { margin: 0 0 8px 0; font-size: 1.15rem; }
         .net-waiting p { margin: 0 0 14px 0; line-height: 1.5; }
-        .money-list .net-ask { display: block; margin: 4px 0 10px 0; padding: 16px 18px; border-radius: 18px; background: #fbf9f6; border: 2px dashed rgba(79, 45, 44, 0.25); text-align: center; }
-        .money-list .net-ask p { margin: 0 0 12px 0; line-height: 1.45; font-size: 0.95rem; }
-        .money-list .net-ask .btn { margin: 0; }
         .net-waiting .net-waiting-agent { margin: 14px 0 0 0; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; font-size: 0.85rem; color: var(--olive); }
         /* The seller's Add Your Loan Details pop-up: a $ in front of amounts, "%" / "months" after */
         .client-dialog .cl-box { position: relative; max-width: 300px; }
@@ -1176,15 +1148,15 @@
         .problem-card .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
 
         /* Settings card (and the admin-only cards): brown with soft gold and rust glows (same as the home page's My Buyers card) */
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card), #math-card, #buyer-card, #photos-card, #delete-card { position: relative; overflow: hidden; overflow: clip; background: var(--brown); color: var(--cream); }
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before,
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before { width: 420px; height: 420px; top: -220px; right: -120px; background: radial-gradient(circle, rgba(192, 144, 80, 0.35), transparent 70%); }
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { width: 360px; height: 360px; bottom: -200px; left: -100px; background: radial-gradient(circle, rgba(154, 93, 64, 0.4), transparent 70%); }
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) > *, #math-card > *, #buyer-card > *, #photos-card > *, #delete-card > * { position: relative; z-index: 1; }
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .card-eyebrow, #math-card .card-eyebrow, #buyer-card .card-eyebrow, #photos-card .card-eyebrow, #delete-card .card-eyebrow { color: var(--gold); }
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) h2, #math-card h2, #buyer-card h2, #photos-card h2, #delete-card h2 { color: var(--cream); }
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .money-section-title, #math-card .money-section-title, #buyer-card .money-section-title { color: var(--gold); border-bottom-color: rgba(233, 226, 216, 0.35); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card), #math-card, #buyer-card, #photos-card, #delete-card { position: relative; overflow: hidden; overflow: clip; background: var(--brown); color: var(--cream); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before,
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before { width: 420px; height: 420px; top: -220px; right: -120px; background: radial-gradient(circle, rgba(192, 144, 80, 0.35), transparent 70%); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { width: 360px; height: 360px; bottom: -200px; left: -100px; background: radial-gradient(circle, rgba(154, 93, 64, 0.4), transparent 70%); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) > *, #math-card > *, #buyer-card > *, #photos-card > *, #delete-card > * { position: relative; z-index: 1; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .card-eyebrow, #math-card .card-eyebrow, #buyer-card .card-eyebrow, #photos-card .card-eyebrow, #delete-card .card-eyebrow { color: var(--gold); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) h2, #math-card h2, #buyer-card h2, #photos-card h2, #delete-card h2 { color: var(--cream); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .money-section-title, #math-card .money-section-title, #buyer-card .money-section-title { color: var(--gold); border-bottom-color: rgba(233, 226, 216, 0.35); }
         /* Seller Net's Buyer Side, on the same brown: lighter green and red, and the buyer's cash in a darker panel */
         #buyer-card .money-list li { border-bottom-color: rgba(233, 226, 216, 0.15); }
         /* Delete This Page: a red button (on the card and in its confirmation) */
@@ -1299,10 +1271,10 @@
         #math-card .math-group-v { margin-left: auto; font-size: 0.92rem; letter-spacing: 0; text-transform: none; color: var(--cream); font-variant-numeric: tabular-nums; white-space: nowrap; }
         #math-card .math-group > .math-intro { margin: 10px 0 4px 0; }
         @media (hover: hover) { #math-card .math-group > summary:hover { color: var(--cream); } }
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable { border-bottom-color: rgba(233, 226, 216, 0.15); }
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-changed { background: linear-gradient(90deg, rgba(192, 144, 80, 0.18), transparent 60%); }
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-changed .view-row .vv { color: var(--gold); }
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .edited-tag { background: rgba(192, 144, 80, 0.25); color: var(--gold); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable { border-bottom-color: rgba(233, 226, 216, 0.15); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-changed { background: linear-gradient(90deg, rgba(192, 144, 80, 0.18), transparent 60%); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-changed .view-row .vv { color: var(--gold); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .edited-tag { background: rgba(192, 144, 80, 0.25); color: var(--gold); }
         /* Missing (Seller Net): the same look as Edited, in red */
         .missing-tag { display: none; flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; background: rgba(224, 96, 79, 0.25); color: #f2b8a8; font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
         .field.editable.is-missing .missing-tag { display: inline-block; }
@@ -1310,13 +1282,13 @@
         .client-tag { display: none; flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; background: rgba(233, 226, 216, 0.18); color: var(--cream); font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
         .field.editable.is-client-locked .client-tag { display: inline-flex; }
         .field.editable.is-client-locked > .view-row .edit-btn { opacity: 0.35; cursor: not-allowed; }
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-missing { box-shadow: inset 4px 0 0 #e0604f; padding-left: 16px; background: linear-gradient(90deg, rgba(224, 96, 79, 0.18), transparent 60%); }
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-missing .view-row .vv { color: #f2b8a8; font-weight: bold; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-missing { box-shadow: inset 4px 0 0 #e0604f; padding-left: 16px; background: linear-gradient(90deg, rgba(224, 96, 79, 0.18), transparent 60%); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-missing .view-row .vv { color: #f2b8a8; font-weight: bold; }
         /* The open editor stays light, so its inputs read the same as before */
-        /* (the :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) row padding would otherwise win over the editor's own padding) */
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-editing { color: var(--brown); background: #fbf9f6; padding: 18px 18px; margin: 8px -6px; }
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .access-message.is-error { color: #f2b8a8; }
-        :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .access-message.is-success { color: var(--gold); }
+        /* (the :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) row padding would otherwise win over the editor's own padding) */
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-editing { color: var(--brown); background: #fbf9f6; padding: 18px 18px; margin: 8px -6px; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .access-message.is-error { color: #f2b8a8; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .access-message.is-success { color: var(--gold); }
         button.btn { font-family: inherit; font-size: 1rem; cursor: pointer; gap: 8px; }
         button.btn:disabled { opacity: 0.55; cursor: default; transform: none; }
         .btn .btn-spinner { display: none; width: 16px; height: 16px; border-radius: 50%; border: 3px solid rgba(233, 226, 216, 0.35); border-top-color: var(--cream); animation: spin 0.8s linear infinite; }
@@ -1342,12 +1314,12 @@
         }
 
         /* ===================================================================================================================
-           Flip pages: neumorphism (soft UI). A trial of the look the rest of the site may take on later, so it lives only
-           under body.flip-page. One warm stone surface (the site's cream, a shade deeper) that everything is carved from:
+           Flip and Seller Net pages: neumorphism (soft UI), a look the rest of the site may take on later, so it lives only
+           under body.soft-ui. One warm stone surface (the site's cream, a shade deeper) that everything is carved from:
            raised for cards and buttons, pressed in for fields, wells and totals, lit from the top left. The site's navy,
            olive, rust and gold stay as ink and accents.
            =================================================================================================================== */
-        body.flip-page {
+        body.soft-ui {
             --nm-bg: #e6dfd5;
             --nm-hi: rgba(255, 251, 245, 0.92);
             --nm-lo: rgba(146, 125, 101, 0.42);
@@ -1368,17 +1340,17 @@
             --nm-settle: cubic-bezier(0.16, 1, 0.3, 1);
             background: var(--nm-bg);
         }
-        html:has(body.flip-page) { background-color: #e6dfd5; }
-        html:has(body.flip-page)::before { display: none; }
+        html:has(body.soft-ui) { background-color: #e6dfd5; }
+        html:has(body.soft-ui)::before { display: none; }
 
         /* The hero: a raised window with rounded corners, floating on the surface */
-        body.flip-page header { margin: 14px 14px 0 14px; border-radius: 34px; box-shadow: var(--nm-raise); }
-        body.flip-page .sign-out { border: none; background: rgba(233, 226, 216, 0.16); box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.18), 0 6px 16px rgba(14, 42, 59, 0.25); }
-        body.flip-page main { gap: var(--nm-gap, 36px); padding-bottom: 70px; }
-        body.flip-page footer { margin: 0 14px 14px 14px; border-radius: 30px; box-shadow: var(--nm-raise); }
+        body.soft-ui header { margin: 14px 14px 0 14px; border-radius: 34px; box-shadow: var(--nm-raise); }
+        body.soft-ui .sign-out { border: none; background: rgba(233, 226, 216, 0.16); box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.18), 0 6px 16px rgba(14, 42, 59, 0.25); }
+        body.soft-ui main { gap: var(--nm-gap, 36px); padding-bottom: 70px; }
+        body.soft-ui footer { margin: 0 14px 14px 14px; border-radius: 30px; box-shadow: var(--nm-raise); }
 
         /* Cards: raised from the surface */
-        body.flip-page .main-card {
+        body.soft-ui .main-card {
             width: 100%;
             border: none;
             border-radius: 32px;
@@ -1386,73 +1358,73 @@
             box-shadow: var(--nm-raise);
             padding: 32px 30px 28px 30px;
         }
-        body.flip-page .main-card h2 { color: var(--navy); letter-spacing: -0.3px; }
-        body.flip-page .card-eyebrow { color: var(--rust); }
-        body.flip-page .card-eyebrow::before { width: 8px; height: 8px; border-radius: 50%; background: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
-        @media (max-width: 560px) { body.flip-page .main-card { padding: 26px 20px 22px 20px; border-radius: 28px; } body.flip-page { --nm-well-y: 12px; --nm-well-x: 18px; } }
+        body.soft-ui .main-card h2 { color: var(--navy); letter-spacing: -0.3px; }
+        body.soft-ui .card-eyebrow { color: var(--rust); }
+        body.soft-ui .card-eyebrow::before { width: 8px; height: 8px; border-radius: 50%; background: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
+        @media (max-width: 560px) { body.soft-ui .main-card { padding: 26px 20px 22px 20px; border-radius: 28px; } body.soft-ui { --nm-well-y: 12px; --nm-well-x: 18px; } }
 
         /* The Property card: the address, and its stats as raised chips */
-        body.flip-page .house-card::before { opacity: 0.1; }
-        body.flip-page .house-stats { gap: 12px; margin-top: 20px; }
-        body.flip-page .house-stats span { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-xs); padding: 8px 16px; }
+        body.soft-ui .house-card::before { opacity: 0.1; }
+        body.soft-ui .house-stats { gap: 12px; margin-top: 20px; }
+        body.soft-ui .house-stats span { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-xs); padding: 8px 16px; }
 
         /* Section titles and list rows: engraved lines instead of drawn ones */
-        body.flip-page .money-section-title { border-bottom: 2px solid var(--nm-line); box-shadow: var(--nm-groove); color: var(--olive); }
-        body.flip-page .detail-list li, body.flip-page .money-list li { border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
-        body.flip-page .money-section .money-list li:last-child { box-shadow: none; }
-        body.flip-page .money-list li.is-total { border-bottom: none; box-shadow: none; margin-top: 6px; padding: 14px 18px; border-radius: 18px; background: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
-        body.flip-page .money-list li.is-total .k, body.flip-page .money-list li.is-total .v { font-family: 'Bricolage Grotesque', sans-serif; color: var(--navy); }
-        body.flip-page .money-list .k small.is-warning, body.flip-page .cash-list .k small.is-warning { border: none; background: #ece2cf; box-shadow: var(--nm-inset-sm); }
+        body.soft-ui .money-section-title { border-bottom: 2px solid var(--nm-line); box-shadow: var(--nm-groove); color: var(--olive); }
+        body.soft-ui .detail-list li, body.soft-ui .money-list li { border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
+        body.soft-ui .money-section .money-list li:last-child { box-shadow: none; }
+        body.soft-ui .money-list li.is-total { border-bottom: none; box-shadow: none; margin-top: 6px; padding: 14px 18px; border-radius: 18px; background: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
+        body.soft-ui .money-list li.is-total .k, body.soft-ui .money-list li.is-total .v { font-family: 'Bricolage Grotesque', sans-serif; color: var(--navy); }
+        body.soft-ui .money-list .k small.is-warning, body.soft-ui .cash-list .k small.is-warning { border: none; background: #ece2cf; box-shadow: var(--nm-inset-sm); }
 
         /* Totals (Cash Breakdown, Net Proceeds) and the approval: pressed-in wells */
-        body.flip-page .total-box, body.flip-page .pay-grand { background: var(--nm-bg); color: var(--brown); box-shadow: var(--nm-raise-sm); border-radius: 26px; padding: calc(var(--nm-well-y) + 8px) var(--nm-well-x); }
-        body.flip-page .total-box .label, body.flip-page .pay-grand .label { color: var(--navy); }
-        body.flip-page .cash-group-title { color: var(--rust); border-bottom: 2px solid var(--nm-line); box-shadow: var(--nm-groove); }
-        body.flip-page .cash-list li { border-bottom: 1px solid var(--nm-line); }
-        body.flip-page .cash-list li.is-total .v { color: var(--navy); }
-        body.flip-page .status-pill { box-shadow: var(--nm-raise-xs); }
-        body.flip-page .approval-box .status-pill.is-pending { background: var(--nm-bg); }
-        body.flip-page .net-waiting, body.flip-page .dual-empty { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); padding: calc(var(--nm-well-y) + 10px) var(--nm-well-x); }
+        body.soft-ui .total-box, body.soft-ui .pay-grand { background: var(--nm-bg); color: var(--brown); box-shadow: var(--nm-raise-sm); border-radius: 26px; padding: calc(var(--nm-well-y) + 8px) var(--nm-well-x); }
+        body.soft-ui .total-box .label, body.soft-ui .pay-grand .label { color: var(--navy); }
+        body.soft-ui .cash-group-title { color: var(--rust); border-bottom: 2px solid var(--nm-line); box-shadow: var(--nm-groove); }
+        body.soft-ui .cash-list li { border-bottom: 1px solid var(--nm-line); }
+        body.soft-ui .cash-list li.is-total .v { color: var(--navy); }
+        body.soft-ui .status-pill { box-shadow: var(--nm-raise-xs); }
+        body.soft-ui .approval-box .status-pill.is-pending { background: var(--nm-bg); }
+        body.soft-ui .net-waiting, body.soft-ui .dual-empty { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); padding: calc(var(--nm-well-y) + 10px) var(--nm-well-x); }
 
         /* The Proforma: a pressed-in well, with Profit set in the display face */
-        body.flip-page #proforma-body .proforma { border-collapse: separate; border-spacing: 0; }
-        body.flip-page #proforma-body { padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; box-shadow: var(--nm-raise-sm); }
-        body.flip-page .proforma th, body.flip-page .proforma td { border-bottom: 1px solid var(--nm-line); }
-        body.flip-page .proforma thead th { color: var(--olive); opacity: 1; }
-        body.flip-page .proforma tr.is-total :is(th, td) { border-top: none; border-bottom: none; color: var(--navy); font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.12rem; padding-top: 18px; }
-        @media (max-width: 480px) { body.flip-page .proforma tr.is-total :is(th, td) { font-size: min(1.12rem, 3.95vw); } }
-        body.flip-page .proforma tr.is-total td.is-loss { color: var(--rust); }
-        body.flip-page .proforma tr.is-total td.is-gain { color: #2f7d4a; }
-        body.flip-page .proforma tr.is-cost th, body.flip-page .proforma tr.is-cost td { color: rgba(79, 45, 44, 0.82); }
-        body.flip-page .proforma tr.is-arv th, body.flip-page .proforma tr.is-arv td { border-top: 2px solid var(--nm-line); color: var(--navy); }
-        body.flip-page .proforma tr:has(+ tr.is-arv) th, body.flip-page .proforma tr:has(+ tr.is-arv) td { border-bottom: none; }
+        body.soft-ui #proforma-body .proforma { border-collapse: separate; border-spacing: 0; }
+        body.soft-ui #proforma-body { padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; box-shadow: var(--nm-raise-sm); }
+        body.soft-ui .proforma th, body.soft-ui .proforma td { border-bottom: 1px solid var(--nm-line); }
+        body.soft-ui .proforma thead th { color: var(--olive); opacity: 1; }
+        body.soft-ui .proforma tr.is-total :is(th, td) { border-top: none; border-bottom: none; color: var(--navy); font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.12rem; padding-top: 18px; }
+        @media (max-width: 480px) { body.soft-ui .proforma tr.is-total :is(th, td) { font-size: min(1.12rem, 3.95vw); } }
+        body.soft-ui .proforma tr.is-total td.is-loss { color: var(--rust); }
+        body.soft-ui .proforma tr.is-total td.is-gain { color: #2f7d4a; }
+        body.soft-ui .proforma tr.is-cost th, body.soft-ui .proforma tr.is-cost td { color: rgba(79, 45, 44, 0.82); }
+        body.soft-ui .proforma tr.is-arv th, body.soft-ui .proforma tr.is-arv td { border-top: 2px solid var(--nm-line); color: var(--navy); }
+        body.soft-ui .proforma tr:has(+ tr.is-arv) th, body.soft-ui .proforma tr:has(+ tr.is-arv) td { border-bottom: none; }
 
         /* Buttons: raised pills that press in. The main one is olive; the others the surface */
-        body.flip-page .btn {
+        body.soft-ui .btn {
             border: none;
             background: var(--nm-accent);
             color: var(--cream);
             box-shadow: var(--nm-raise-sm);
             transition: transform 0.22s var(--nm-spring);
         }
-        body.flip-page .btn-secondary, body.flip-page .btn-danger { background: var(--nm-bg); color: var(--olive); }
-        body.flip-page .btn-danger { color: #a8382e; }
+        body.soft-ui .btn-secondary, body.soft-ui .btn-danger { background: var(--nm-bg); color: var(--olive); }
+        body.soft-ui .btn-danger { color: #a8382e; }
         @media (hover: hover) {
-            body.flip-page .btn:hover { background: var(--nm-accent); transform: translateY(-2px); box-shadow: 7px 7px 16px var(--nm-lo), -7px -7px 16px var(--nm-hi); }
-            body.flip-page .btn-secondary:hover, body.flip-page .btn-danger:hover { background: var(--nm-bg); color: var(--rust); }
+            body.soft-ui .btn:hover { background: var(--nm-accent); transform: translateY(-2px); box-shadow: 7px 7px 16px var(--nm-lo), -7px -7px 16px var(--nm-hi); }
+            body.soft-ui .btn-secondary:hover, body.soft-ui .btn-danger:hover { background: var(--nm-bg); color: var(--rust); }
         }
-        body.flip-page .btn:active:not(:disabled) { transform: scale(0.96); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
-        body.flip-page .btn:disabled { opacity: 0.55; box-shadow: var(--nm-raise-xs); }
+        body.soft-ui .btn:active:not(:disabled) { transform: scale(0.96); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
+        body.soft-ui .btn:disabled { opacity: 0.55; box-shadow: var(--nm-raise-xs); }
         /* Add buttons: the site's dashed + Add, as stitching on a raised pill (solid when it's pointed at) */
-        body.flip-page .slot-add { position: relative; min-height: 54px; padding: 12px 28px; border-width: 0; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); font-size: 1rem; transition: transform 0.22s var(--nm-spring); }
-        body.flip-page .field .slot-add { margin: 6px 0 12px 0; }
-        body.flip-page .slot-add::after { content: ''; position: absolute; inset: 6px; border: 2px dashed currentColor; border-radius: 999px; opacity: 0.45; pointer-events: none; }
-        body.flip-page .slot-add:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
-        body.flip-page .slot-add:focus-visible::after { border-style: solid; opacity: 0.8; }
-        @media (hover: hover) { body.flip-page .slot-add:hover:not(:disabled) { transform: translateY(-2px); } body.flip-page .slot-add:hover:not(:disabled)::after { border-style: solid; opacity: 0.8; } }
-        body.flip-page .slot-add:active:not(:disabled) { transform: scale(0.98); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
-        body.flip-page .slot-add:disabled { opacity: 0.55; cursor: default; }
-        body.flip-page .edit-btn, body.flip-page .flip-card .row-edit {
+        body.soft-ui .slot-add { position: relative; min-height: 54px; padding: 12px 28px; border-width: 0; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); font-size: 1rem; transition: transform 0.22s var(--nm-spring); }
+        body.soft-ui .field .slot-add { margin: 6px 0 12px 0; }
+        body.soft-ui .slot-add::after { content: ''; position: absolute; inset: 6px; border: 2px dashed currentColor; border-radius: 999px; opacity: 0.45; pointer-events: none; }
+        body.soft-ui .slot-add:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+        body.soft-ui .slot-add:focus-visible::after { border-style: solid; opacity: 0.8; }
+        @media (hover: hover) { body.soft-ui .slot-add:hover:not(:disabled) { transform: translateY(-2px); } body.soft-ui .slot-add:hover:not(:disabled)::after { border-style: solid; opacity: 0.8; } }
+        body.soft-ui .slot-add:active:not(:disabled) { transform: scale(0.98); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
+        body.soft-ui .slot-add:disabled { opacity: 0.55; cursor: default; }
+        body.soft-ui .edit-btn, body.soft-ui .flip-card .row-edit {
             border: none;
             background: var(--nm-bg);
             color: var(--olive);
@@ -1460,42 +1432,42 @@
             transition: transform 0.22s var(--nm-spring);
         }
         @media (hover: hover) {
-            body.flip-page .edit-btn:hover, body.flip-page .flip-card .row-edit:hover:not(:disabled) { background: var(--nm-bg); color: var(--rust); transform: translateY(-2px); box-shadow: var(--nm-raise-sm); }
+            body.soft-ui .edit-btn:hover, body.soft-ui .flip-card .row-edit:hover:not(:disabled) { background: var(--nm-bg); color: var(--rust); transform: translateY(-2px); box-shadow: var(--nm-raise-sm); }
         }
-        body.flip-page .edit-btn:active, body.flip-page .flip-card .row-edit:active:not(:disabled) { transform: scale(0.92); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
-        body.flip-page .field.editable.is-locked > .view-row .edit-btn { box-shadow: none; }
+        body.soft-ui .edit-btn:active, body.soft-ui .flip-card .row-edit:active:not(:disabled) { transform: scale(0.92); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
+        body.soft-ui .field.editable.is-locked > .view-row .edit-btn { box-shadow: none; }
 
         /* Fields: pressed into the surface; focus rings in gold */
-        body.flip-page .set-input, body.flip-page .picker-btn,
-        body.flip-page .flip-card .flip-form input[type="text"], body.flip-page .flip-card .flip-form input[type="date"] {
+        body.soft-ui .set-input, body.soft-ui .picker-btn,
+        body.soft-ui .flip-card .flip-form input[type="text"], body.soft-ui .flip-card .flip-form input[type="date"] {
             border: none;
             background-color: var(--nm-bg);
             box-shadow: var(--nm-inset-sm);
         }
-        body.flip-page .set-input:focus, body.flip-page .picker-btn:focus-visible, body.flip-page .picker.is-open .picker-btn,
-        body.flip-page .flip-card .flip-form input:focus {
+        body.soft-ui .set-input:focus, body.soft-ui .picker-btn:focus-visible, body.soft-ui .picker.is-open .picker-btn,
+        body.soft-ui .flip-card .flip-form input:focus {
             outline: none;
             background-color: var(--nm-bg);
             box-shadow: var(--nm-inset-sm), 0 0 0 3px rgba(192, 144, 80, 0.55);
         }
-        body.flip-page .picker-list { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); border-radius: 22px; }
-        body.flip-page .picker-option.is-active, body.flip-page .picker-option:active { background-color: rgba(146, 125, 101, 0.12); }
+        body.soft-ui .picker-list { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); border-radius: 22px; }
+        body.soft-ui .picker-option.is-active, body.soft-ui .picker-option:active { background-color: rgba(146, 125, 101, 0.12); }
         /* Choices: a pressed-in track with the picked one raised out of it */
-        body.flip-page .seg { background: var(--nm-bg); box-shadow: var(--nm-inset-sm); gap: 8px; padding: 6px; }
-        body.flip-page .seg button { transition: transform 0.22s var(--nm-spring); }
-        body.flip-page .seg button:active { transform: scale(0.94); transition-duration: 0.08s; }
-        body.flip-page .seg button.is-on { background: var(--nm-bg); color: var(--rust); box-shadow: var(--nm-raise-xs); animation: nm-pop 0.42s var(--nm-spring); }
+        body.soft-ui .seg { background: var(--nm-bg); box-shadow: var(--nm-inset-sm); gap: 8px; padding: 6px; }
+        body.soft-ui .seg button { transition: transform 0.22s var(--nm-spring); }
+        body.soft-ui .seg button:active { transform: scale(0.94); transition-duration: 0.08s; }
+        body.soft-ui .seg button.is-on { background: var(--nm-bg); color: var(--rust); box-shadow: var(--nm-raise-xs); animation: nm-pop 0.42s var(--nm-spring); }
 
         /* Settings rows and the cards' edit forms: open ones lift out of the card, so their fields read as pressed in */
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable { border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-editing,
-        body.flip-page .flip-card .flip-form { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); border-radius: 24px; }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-changed { background: linear-gradient(90deg, rgba(192, 144, 80, 0.12), transparent 60%); }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable { border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-editing,
+        body.soft-ui .flip-card .flip-form { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); border-radius: 24px; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-changed { background: linear-gradient(90deg, rgba(192, 144, 80, 0.12), transparent 60%); }
 
         /* Admin cards: the same light style, on a light terracotta (warm clay red) surface of their own (with the shadows and highlights to match),
            and an Admin badge in the corner, so they read as apart from what clients see. The shared variables are redefined
            here, so their fields, choices, wells and buttons follow the red. */
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) {
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) {
             --nm-bg: #e7cdbd;
             --nm-hi: rgba(255, 246, 238, 0.88);
             --nm-lo: rgba(150, 92, 66, 0.42);
@@ -1513,37 +1485,37 @@
             box-shadow: 10px 10px 24px rgba(146, 125, 101, 0.5), -10px -10px 24px rgba(255, 251, 245, 0.92);
         }
         /* (no glows: the bridges between them, and the corner badge on the eyebrow) */
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card):not(.flip-chain)::before, body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card):not(.flip-chain)::after { display: none; }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .card-eyebrow::after {
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card):not(.flip-chain)::before, body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card):not(.flip-chain)::after { display: none; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .card-eyebrow::after {
             content: 'Admin'; position: absolute; top: 24px; right: 24px; left: auto; bottom: auto; width: auto; height: auto; z-index: 2;
             display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 30px; border-radius: 999px;
             background: var(--nm-bg) no-repeat 11px center / 13px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a5d40' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/%3E%3C/svg%3E");
             box-shadow: var(--nm-raise-xs);
             font-size: 0.72rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--rust);
         }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .card-eyebrow { color: var(--rust); position: static; }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) h2 { color: var(--navy); padding-right: 96px; }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-section-title { color: var(--rust); border-bottom-color: var(--nm-line); }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list li, body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable { border-bottom-color: var(--nm-line); }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-credit, body.flip-page #math-card .math-list li .v.is-credit { color: #2f7d4a; }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-debit, body.flip-page #math-card .math-list li .v.is-debit { color: #b3392f; }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable.is-changed .view-row .vv { color: var(--rust); }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .edited-tag { background: rgba(154, 93, 64, 0.14); color: var(--rust); }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable.is-missing .view-row .vv { color: #b3392f; }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-error { color: #b3392f; }
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-success { color: var(--olive); }
-        body.flip-page #buyer-card .total-box { background: var(--nm-bg); border: none; box-shadow: var(--nm-raise-sm); }
-        body.flip-page #buyer-card .total-box .label, body.flip-page #buyer-card .cash-list li.is-total .v { color: var(--navy); }
-        body.flip-page #buyer-card .dual-empty { color: var(--brown); }
-        body.flip-page #math-card :is(.math-schedule summary, .math-sub) { color: var(--rust); }
-        body.flip-page #math-card .math-group-v { color: var(--navy); }
-        @media (hover: hover) { body.flip-page #math-card .math-group > summary:hover { color: var(--rust); } }
-        body.flip-page #math-card .math-list li.is-result { border-top-color: var(--nm-line); }
-        body.flip-page #math-card .math-table-wrap { border-color: var(--nm-line); }
-        body.flip-page #math-card .math-table th { background: #dcbba7; color: var(--rust); }
-        body.flip-page #math-card .math-table th, body.flip-page #math-card .math-table td { border-bottom-color: var(--nm-line); }
-        body.flip-page #math-card .cc-tag.is-yes { background: rgba(47, 125, 74, 0.12); color: #2f7d4a; }
-        body.flip-page #math-card .cc-tag.is-no { background: rgba(179, 57, 47, 0.1); color: #b3392f; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .card-eyebrow { color: var(--rust); position: static; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) h2 { color: var(--navy); padding-right: 96px; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-section-title { color: var(--rust); border-bottom-color: var(--nm-line); }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list li, body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable { border-bottom-color: var(--nm-line); }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-credit, body.soft-ui #math-card .math-list li .v.is-credit { color: #2f7d4a; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-debit, body.soft-ui #math-card .math-list li .v.is-debit { color: #b3392f; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable.is-changed .view-row .vv { color: var(--rust); }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .edited-tag { background: rgba(154, 93, 64, 0.14); color: var(--rust); }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable.is-missing .view-row .vv { color: #b3392f; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-error { color: #b3392f; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-success { color: var(--olive); }
+        body.soft-ui #buyer-card .total-box { background: var(--nm-bg); border: none; box-shadow: var(--nm-raise-sm); }
+        body.soft-ui #buyer-card .total-box .label, body.soft-ui #buyer-card .cash-list li.is-total .v { color: var(--navy); }
+        body.soft-ui #buyer-card .dual-empty { color: var(--brown); }
+        body.soft-ui #math-card :is(.math-schedule summary, .math-sub) { color: var(--rust); }
+        body.soft-ui #math-card .math-group-v { color: var(--navy); }
+        @media (hover: hover) { body.soft-ui #math-card .math-group > summary:hover { color: var(--rust); } }
+        body.soft-ui #math-card .math-list li.is-result { border-top-color: var(--nm-line); }
+        body.soft-ui #math-card .math-table-wrap { border-color: var(--nm-line); }
+        body.soft-ui #math-card .math-table th { background: #dcbba7; color: var(--rust); }
+        body.soft-ui #math-card .math-table th, body.soft-ui #math-card .math-table td { border-bottom-color: var(--nm-line); }
+        body.soft-ui #math-card .cc-tag.is-yes { background: rgba(47, 125, 74, 0.12); color: #2f7d4a; }
+        body.soft-ui #math-card .cc-tag.is-no { background: rgba(179, 57, 47, 0.1); color: #b3392f; }
 
         /* The chain from the purchase to the sale: each card after the purchase escrow is joined to the one above it by a
            bridge, the same surface as the cards, filling the gap between them edge to edge so the three read as one piece.
@@ -1551,9 +1523,9 @@
            either side, and casts its own shadow only to its sides: light on the left, dark on the right, clipped at the
            cards' edges so nothing spills onto them.
            (--nm-gap: the gap between cards; the fillets are the corner squares, each a quarter circle cut out) */
-        body.flip-page main { --nm-gap: 36px; }
-        body.flip-page :is(.flip-chain, .sub-chain, #nm-chain-boost) { position: relative; overflow: visible; }
-        body.flip-page :is(.flip-chain, .sub-chain, #nm-chain-boost)::before {
+        body.soft-ui main { --nm-gap: 36px; }
+        body.soft-ui :is(.flip-chain, .sub-chain, #nm-chain-boost) { position: relative; overflow: visible; }
+        body.soft-ui :is(.flip-chain, .sub-chain, #nm-chain-boost)::before {
             --w: 44px; --r: 14px; right: auto; bottom: auto; border-radius: 0; pointer-events: none;
             /* (a hair over the gap, so no line shows where it meets the cards) */
             content: ''; position: absolute; z-index: 1; left: 50%; top: calc(-1 * var(--nm-gap) - 0.7px); height: calc(var(--nm-gap) + 1.4px);
@@ -1567,230 +1539,247 @@
             filter: drop-shadow(5px 0 5px var(--nm-lo-soft)) drop-shadow(-4px 0 5px var(--nm-hi));
             clip-path: inset(0 -24px);
         }
-        body.flip-page :is(.flip-chain, .sub-chain, #nm-chain-boost)::after { content: none; }
+        body.soft-ui :is(.flip-chain, .sub-chain, #nm-chain-boost)::after { content: none; }
         /* The cards' order: what the clients see, in one chain from the Property card to the Selling Escrow Breakdown, then
            the admin cards in a chain of their own (Global Settings starts it, apart from the one above) */
-        body.flip-page main > * { order: 50; }
-        body.flip-page #status-card { order: 0; }
-        body.flip-page #house-card { order: 1; }
-        body.flip-page #proforma-card { order: 2; }
-        body.flip-page #escrow-card { order: 3; }
-        body.flip-page #sheet-card { order: 4; }
-        body.flip-page #tx-card { order: 5; }
-        body.flip-page #rehab-card { order: 6; }
-        body.flip-page #fin-card { order: 7; }
-        body.flip-page #timeline-card { order: 9; }
-        body.flip-page #sale-card { order: 10; }
-        body.flip-page #photos-card { order: 20; margin-top: 28px; }
-        body.flip-page #loan-card { order: 21; }
-        body.flip-page #sale-settings-card { order: 22; }
-        body.flip-page #buyer-settings-card { order: 23; }
-        body.flip-page #buyer-card { order: 24; }
-        body.flip-page #orig-card { order: 25; }
-        body.flip-page #math-card { order: 26; }
-        body.flip-page #delete-card { order: 27; }
+        body.soft-ui main > * { order: 50; }
+        body.soft-ui #status-card { order: 0; }
+        body.soft-ui #house-card { order: 1; }
+        body.soft-ui #proforma-card { order: 2; }
+        body.soft-ui #escrow-card { order: 3; }
+        body.soft-ui #sheet-card { order: 4; }
+        body.soft-ui #tx-card { order: 5; }
+        body.soft-ui #rehab-card { order: 6; }
+        body.soft-ui #fin-card { order: 7; }
+        body.soft-ui #timeline-card { order: 9; }
+        body.soft-ui #sale-card { order: 10; }
+        body.soft-ui #photos-card { order: 20; margin-top: 28px; }
+        body.soft-ui #loan-card { order: 21; }
+        body.soft-ui #sale-settings-card { order: 22; }
+        body.soft-ui #buyer-settings-card { order: 23; }
+        body.soft-ui #buyer-card { order: 24; }
+        body.soft-ui #orig-card { order: 25; }
+        body.soft-ui #math-card { order: 26; }
+        body.soft-ui #delete-card { order: 27; }
         /* The Rehab card: each phase's summary lines, its details (its rehab lines, its draw) folded under them */
-        body.flip-page .status-box .cost-details + .money-list { margin-top: 18px; }
-        body.flip-page .status-box .fold-toggle { margin-top: 10px; }
-        body.flip-page #rehab-body .status-box { padding-bottom: 22px; }
-        body.flip-page .cost-details .cost-cat-box .btn { width: 100%; margin: 14px 0 12px 0; }
+        body.soft-ui .status-box .cost-details + .money-list { margin-top: 18px; }
+        body.soft-ui .status-box .fold-toggle { margin-top: 10px; }
+        body.soft-ui #rehab-body .status-box { padding-bottom: 22px; }
+        body.soft-ui .cost-details .cost-cat-box .btn { width: 100%; margin: 14px 0 12px 0; }
         /* The current phase's badge: like the admin cards', in the corner; above the title when there's no room beside it */
-        body.flip-page .status-box.is-current > .money-section-title:first-child { display: flex; flex-wrap: wrap-reverse; align-items: center; justify-content: space-between; gap: 8px 10px; }
-        body.flip-page .phase-badge {
+        body.soft-ui .status-box.is-current > .money-section-title:first-child { display: flex; flex-wrap: wrap-reverse; align-items: center; justify-content: space-between; gap: 8px 10px; }
+        body.soft-ui .phase-badge {
             position: relative; isolation: isolate; overflow: hidden;
             margin-left: auto; padding: 5px 12px 5px 30px; border-radius: 999px; white-space: nowrap;
             box-shadow: var(--nm-raise-xs); font-size: 0.72rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--rust);
         }
         /* (its border: a light that slowly circles its edge, turning behind the badge's face) */
-        body.flip-page .phase-badge::before {
+        body.soft-ui .phase-badge::before {
             content: ''; position: absolute; z-index: -2; left: -10%; top: 50%; width: 120%; aspect-ratio: 1; translate: 0 -50%;
             background: conic-gradient(rgba(154, 93, 64, 0.22) 50%, var(--rust) 92%, rgba(154, 93, 64, 0.22)); animation: spin 6s linear infinite;
         }
-        body.flip-page .phase-badge::after {
+        body.soft-ui .phase-badge::after {
             content: ''; position: absolute; z-index: -1; inset: 2px; border-radius: inherit;
             background: var(--nm-bg) no-repeat 9px center / 13px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a5d40' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z'/%3E%3Cpath d='M4 22v-7'/%3E%3C/svg%3E");
         }
-        body.flip-page #rehab-body .rehab-line > .k { color: rgba(79, 45, 44, 0.78); font-weight: 600; }
-        body.flip-page .status-box .money-section-title.draw-title { margin-top: 38px; }
+        body.soft-ui #rehab-body .rehab-line > .k { color: rgba(79, 45, 44, 0.78); font-weight: 600; }
+        body.soft-ui .status-box .money-section-title.draw-title { margin-top: 38px; }
         /* Add New Line: a + where the other lines have Edit, the same size, with the Add buttons' stitching */
-        body.flip-page .flip-card .row-edit.slot-add { min-height: 36px; padding: 6px 14px; font-size: 0.85rem; color: var(--rust); }
-        body.flip-page .row-edit.slot-add > span { visibility: hidden; }
-        body.flip-page .row-edit.slot-add::before { content: '+'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.25rem; line-height: 1; }
-        body.flip-page .row-edit.slot-add::after { inset: 3px; border-width: 1.5px; }
+        body.soft-ui .flip-card .row-edit.slot-add { min-height: 36px; padding: 6px 14px; font-size: 0.85rem; color: var(--rust); }
+        body.soft-ui .row-edit.slot-add > span { visibility: hidden; }
+        body.soft-ui .row-edit.slot-add::before { content: '+'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.25rem; line-height: 1; }
+        body.soft-ui .row-edit.slot-add::after { inset: 3px; border-width: 1.5px; }
         /* (Add Phase, Add Transaction: as wide as their text, joined to the box above) */
-        body.flip-page .chain-add { display: grid; justify-items: center; margin-top: 22px; }
-        body.flip-page .chain-add .slot-add { justify-self: center; }
-        body.flip-page .chain-add.sub-chain { --nm-gap: 30px; margin-top: var(--nm-gap); }
-        body.flip-page .needs-pick { color: #b3392f; font-weight: bold; }
-        body.flip-page .flip-card .flip-form select { width: 100%; box-sizing: border-box; padding: 12px 16px; border-radius: 14px; border: none; font: inherit; font-size: 1rem; background-color: var(--nm-bg); box-shadow: var(--nm-inset-sm); color: var(--brown); }
+        body.soft-ui .chain-add { display: grid; justify-items: center; margin-top: 22px; }
+        body.soft-ui .chain-add .slot-add { justify-self: center; }
+        body.soft-ui .chain-add.sub-chain { --nm-gap: 30px; margin-top: var(--nm-gap); }
+        body.soft-ui .needs-pick { color: #b3392f; font-weight: bold; }
+        body.soft-ui .flip-card .flip-form select { width: 100%; box-sizing: border-box; padding: 12px 16px; border-radius: 14px; border: none; font: inherit; font-size: 1rem; background-color: var(--nm-bg); box-shadow: var(--nm-inset-sm); color: var(--brown); }
         /* The draw's menu: a box per draw-sheet line (its name, then how it stands), each number with a round lock or pencil */
-        body.flip-page .flip-form .money-section { margin: 0; }
-        body.flip-page .flip-form .money-section-title { margin-bottom: 12px; }
-        body.flip-page .flip-form [data-waiting] { margin-top: 12px; }
-        body.flip-page .draw-line { margin-top: 18px; padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; box-shadow: var(--nm-raise-sm); }
-        body.flip-page .draw-line h4 { margin: 0; padding: 6px 0 8px 0; font-size: 1.15rem; }
-        body.flip-page .draw-line .money-list li { padding: 8px 0; }
-        body.flip-page .draw-line :is(.tl-lock, .edit-btn) { width: 36px; height: 36px; margin-left: 12px; }
-        body.flip-page .draw-line .edit-btn { color: var(--rust); box-shadow: var(--nm-raise-sm); }
+        body.soft-ui .flip-form .money-section { margin: 0; }
+        body.soft-ui .flip-form .money-section-title { margin-bottom: 12px; }
+        body.soft-ui .flip-form [data-waiting] { margin-top: 12px; }
+        body.soft-ui .draw-line { margin-top: 18px; padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; box-shadow: var(--nm-raise-sm); }
+        body.soft-ui .draw-line h4 { margin: 0; padding: 6px 0 8px 0; font-size: 1.15rem; }
+        body.soft-ui .draw-line .money-list li { padding: 8px 0; }
+        body.soft-ui .draw-line :is(.tl-lock, .edit-btn) { width: 36px; height: 36px; margin-left: 12px; }
+        body.soft-ui .draw-line .edit-btn { color: var(--rust); box-shadow: var(--nm-raise-sm); }
         /* A choice that can't be picked yet */
-        body.flip-page .seg button:disabled { opacity: 0.5; cursor: not-allowed; }
-        body.flip-page .seg button svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
+        body.soft-ui .seg button:disabled { opacity: 0.5; cursor: not-allowed; }
+        body.soft-ui .seg button svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
         /* A small pop-up over another: floating on phones too, in the middle of what the keyboard leaves */
-        body.flip-page dialog.float-dialog { width: calc(100% - 40px); max-width: 440px; margin: auto; }
-        @media (max-width: 600px) { body.flip-page dialog.float-dialog { translate: 0 calc(var(--kb-lift, 0px) / -2); } }
-        body.flip-page .delete-dialog .flip-msg { color: #b3392f; font-weight: bold; }
+        body.soft-ui dialog.float-dialog { width: calc(100% - 40px); max-width: 440px; margin: auto; }
+        @media (max-width: 600px) { body.soft-ui dialog.float-dialog { translate: 0 calc(var(--kb-lift, 0px) / -2); } }
+        body.soft-ui .delete-dialog .flip-msg { color: #b3392f; font-weight: bold; }
         /* How The Numbers Work: each part in its own raised box (none folded; the card itself still folds) */
-        body.flip-page #math-card .math-box { padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); }
-        body.flip-page #math-card .math-box + .math-box { margin-top: 22px; }
-        body.flip-page #math-card .math-box > .money-section-title { display: flex; align-items: center; gap: 10px; padding-top: 4px; }
-        body.flip-page #math-card .math-box > .math-intro { margin: 10px 0 4px 0; }
-        body.flip-page #buyer-card .total-box + .fold-toggle { margin-top: 18px; }
+        body.soft-ui #math-card .math-box { padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); }
+        body.soft-ui #math-card .math-box + .math-box { margin-top: 22px; }
+        body.soft-ui #math-card .math-box > .money-section-title { display: flex; align-items: center; gap: 10px; padding-top: 4px; }
+        body.soft-ui #math-card .math-box > .math-intro { margin: 10px 0 4px 0; }
+        body.soft-ui #buyer-card .total-box + .fold-toggle { margin-top: 18px; }
         /* (room inside the folds, so the raised boxes' shadows aren't cut off at their edges) */
-        body.flip-page :is(#math-card, #buyer-card) .card-fold > div { padding: 0 14px; margin: 0 -14px; }
-        body.flip-page :is(#math-list, #buyer-card-list) { padding: 8px 0 18px; }
+        body.soft-ui :is(#math-card, #buyer-card) .card-fold > div { padding: 0 14px; margin: 0 -14px; }
+        body.soft-ui :is(#math-list, #buyer-card-list) { padding: 8px 0 18px; }
         /* The Timeline: a row per date, the date on the right with its pencil (or a lock when it's not to be changed here) */
-        body.flip-page .tl-row { padding: 12px 2px; border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
-        body.flip-page .tl-row:last-child { border-bottom: none; box-shadow: none; }
-        body.flip-page .tl-row .vk small { display: block; margin-top: 2px; font-weight: 400; font-size: 0.82rem; opacity: 0.7; }
-        body.flip-page .tl-lock { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; color: var(--olive); box-shadow: var(--nm-raise-sm); opacity: 0.8; }
-        body.flip-page .tl-lock svg { width: 16px; height: 16px; }
-        body.flip-page .tl-note { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 2px 0; padding: 10px 14px; border-radius: 14px; background: #ece2cf; box-shadow: var(--nm-inset-sm); color: #8a5a1c; font-size: 0.86rem; line-height: 1.4; }
-        body.flip-page .tl-note svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
-        @media (max-width: 600px) { body.flip-page .view-row .tl-lock { grid-column: 2; grid-row: 1 / span 3; } }
+        body.soft-ui .tl-row { padding: 12px 2px; border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
+        body.soft-ui .tl-row:last-child { border-bottom: none; box-shadow: none; }
+        body.soft-ui .tl-row .vk small { display: block; margin-top: 2px; font-weight: 400; font-size: 0.82rem; opacity: 0.7; }
+        body.soft-ui .tl-lock { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; color: var(--olive); box-shadow: var(--nm-raise-sm); opacity: 0.8; }
+        body.soft-ui .tl-lock svg { width: 16px; height: 16px; }
+        body.soft-ui .tl-note { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 2px 0; padding: 10px 14px; border-radius: 14px; background: #ece2cf; box-shadow: var(--nm-inset-sm); color: #8a5a1c; font-size: 0.86rem; line-height: 1.4; }
+        body.soft-ui .tl-note svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
+        @media (max-width: 600px) { body.soft-ui .view-row .tl-lock { grid-column: 2; grid-row: 1 / span 3; } }
         /* A setting that's locked in (the purchase from Building on, the sale at Closed, the Rehab Finished Date from Listed):
            a lock right of its pencil. A card with one keeps that spot on every row, so the pencils line up. */
-        body.flip-page .settings-section.is-swapped { display: none; }
-        body.flip-page .view-row .set-lock { display: none; flex: 0 0 auto; width: 14px; margin: 0; }
-        body.flip-page .has-final .view-row .set-lock { display: inline-flex; }
-        body.flip-page .field:not(.is-final) > .view-row .set-lock { visibility: hidden; }
-        @media (max-width: 600px) { body.flip-page .has-final .view-row { grid-template-columns: 1fr auto auto; } body.flip-page .view-row .set-lock { grid-column: 3; grid-row: 1 / span 3; } }
+        body.soft-ui .settings-section.is-swapped { display: none; }
+        body.soft-ui .view-row .set-lock { display: none; flex: 0 0 auto; width: 14px; margin: 0; }
+        body.soft-ui .has-final .view-row .set-lock { display: inline-flex; }
+        body.soft-ui .field:not(.is-final) > .view-row .set-lock { visibility: hidden; }
+        @media (max-width: 600px) { body.soft-ui .has-final .view-row { grid-template-columns: 1fr auto auto; } body.soft-ui .view-row .set-lock { grid-column: 3; grid-row: 1 / span 3; } }
         /* A follow-up question's note in the pop-up: why it's being asked */
-        body.flip-page .setting-note { margin: 10px 0 4px 0; padding: 12px 16px; border-radius: 16px; box-shadow: var(--nm-inset-sm); color: var(--rust); font-size: 0.92rem; line-height: 1.45; }
+        body.soft-ui .setting-note { margin: 10px 0 4px 0; padding: 12px 16px; border-radius: 16px; box-shadow: var(--nm-inset-sm); color: var(--rust); font-size: 0.92rem; line-height: 1.45; }
 
         /* A card's Completed and Projected sections (Transactions): each its own raised box, the Projected one linked to the
            Completed one by the same bridge as the cards (its gap is the bridge's height) */
-        body.flip-page .status-box { padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); }
-        body.flip-page .status-box .money-section-title { padding-top: 4px; }
-        body.flip-page .status-box.is-completed .money-section-title { color: var(--olive); }
-        body.flip-page .status-box.is-projected .money-section-title { color: var(--rust); }
-        body.flip-page .money-section.status-box + .money-section.status-box { --nm-gap: 30px; margin-top: var(--nm-gap); }
-        body.flip-page .status-box .flip-empty { margin: 10px 0 12px 0; }
-        body.flip-page :is(.draws-title, .flip-summary) + .status-box { margin-top: 18px; }
-        body.flip-page .status-box + .money-list { margin-top: 22px; }
-        body.flip-page .ci-status { white-space: nowrap; }
+        body.soft-ui .status-box { padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); }
+        body.soft-ui .status-box .money-section-title { padding-top: 4px; }
+        body.soft-ui .status-box.is-completed .money-section-title { color: var(--olive); }
+        body.soft-ui .status-box.is-projected .money-section-title { color: var(--rust); }
+        body.soft-ui .money-section.status-box + .money-section.status-box { --nm-gap: 30px; margin-top: var(--nm-gap); }
+        body.soft-ui .status-box .flip-empty { margin: 10px 0 12px 0; }
+        body.soft-ui :is(.draws-title, .flip-summary) + .status-box { margin-top: 18px; }
+        body.soft-ui .status-box + .money-list { margin-top: 22px; }
+        body.soft-ui .ci-status { white-space: nowrap; }
         /* (phones: the status label gives way, so it never pushes the amount and Edit past the other rows') */
         @media (max-width: 480px) {
-            body.flip-page .status-box .money-list .k { min-width: 0; }
-            body.flip-page .status-box .ci-status { white-space: normal; padding: 3px 9px; gap: 5px; font-size: 0.74rem; border-radius: 14px; }
+            body.soft-ui .status-box .money-list .k { min-width: 0; }
+            body.soft-ui .status-box .ci-status { white-space: normal; padding: 3px 9px; gap: 5px; font-size: 0.74rem; border-radius: 14px; }
             /* (the Current Phase badge fits beside its title: tighter lettering, and no flag) */
-            body.flip-page #rehab-body .money-section-title { letter-spacing: 1px; }
-            body.flip-page .status-box.is-current > .money-section-title:first-child { gap: 8px 6px; }
-            body.flip-page .phase-badge { padding: 4px 9px; font-size: 0.64rem; letter-spacing: 0.6px; }
-            body.flip-page .phase-badge::after { background-image: none; }
+            body.soft-ui #rehab-body .money-section-title { letter-spacing: 1px; }
+            body.soft-ui .status-box.is-current > .money-section-title:first-child { gap: 8px 6px; }
+            body.soft-ui .phase-badge { padding: 4px 9px; font-size: 0.64rem; letter-spacing: 0.6px; }
+            body.soft-ui .phase-badge::after { background-image: none; }
         }
         /* (phones: a line's name, amount and Edit share the first row; its description and status go under them, full width.
            Too narrow for that: Edit goes under the amount) */
         @media (min-width: 341px) and (max-width: 480px) {
-            body.flip-page .status-box li:has(.row-edit) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; line-height: 1.35; overflow-wrap: anywhere; }
-            body.flip-page .status-box li:has(.row-edit) > .k { display: contents; }
-            body.flip-page .status-box li:has(.row-edit) > .k > small { grid-column: 1 / -1; }
-            body.flip-page .status-box li:has(.row-edit) > .v-wrap { grid-area: 1 / 2; }
-            body.flip-page .flip-card .status-box .row-edit { margin-left: 8px; padding: 6px 11px; }
-            body.flip-page #rehab-body .cost-cat-box { padding-left: 14px; padding-right: 14px; }
+            body.soft-ui .status-box li:has(.row-edit) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; line-height: 1.35; overflow-wrap: anywhere; }
+            body.soft-ui .status-box li:has(.row-edit) > .k { display: contents; }
+            body.soft-ui .status-box li:has(.row-edit) > .k > small { grid-column: 1 / -1; }
+            body.soft-ui .status-box li:has(.row-edit) > .v-wrap { grid-area: 1 / 2; }
+            body.soft-ui .flip-card .status-box .row-edit { margin-left: 8px; padding: 6px 11px; }
+            body.soft-ui #rehab-body .cost-cat-box { padding-left: 14px; padding-right: 14px; }
         }
-        @media (max-width: 340px) { body.flip-page .status-box .v-wrap { flex-direction: column; align-items: flex-end; gap: 8px; } body.flip-page .status-box .row-edit { margin-left: 0; } }
-        body.flip-page .status-box + .flip-add { margin-top: 22px; }
+        @media (max-width: 340px) { body.soft-ui .status-box .v-wrap { flex-direction: column; align-items: flex-end; gap: 8px; } body.soft-ui .status-box .row-edit { margin-left: 0; } }
+        body.soft-ui .status-box + .flip-add { margin-top: 22px; }
 
         /* The edit pop-up: its form sits right on the pop-up (no panel of its own), with room between its sections, and on
            phones every button on its own full-width line */
-        body.flip-page .edit-dialog .flip-form { margin: 14px 0 18px 0; padding: 0; background: none; box-shadow: none; border-radius: 0; gap: 24px; animation: none; }
-        body.flip-page .edit-dialog .flip-form .flip-line { margin-bottom: 4px; }
-        body.flip-page .edit-dialog .flip-form .flip-line small { margin-top: 2px; }
-        body.flip-page .edit-dialog .flip-form .form-row { margin-top: 6px; }
-        body.flip-page .setting-dialog .field.editable.is-editing { margin: 14px 0 18px 0; padding: 0; border: none; background: none; box-shadow: none; }
-        body.flip-page .setting-dialog .field.editable.is-editing > .field-label { display: none; }
-        body.flip-page .setting-dialog .field-help { margin-top: 10px; }
-        body.flip-page .setting-dialog .sub-label { display: block; margin-bottom: 8px; }
+        body.soft-ui .edit-dialog .flip-form { margin: 14px 0 18px 0; padding: 0; background: none; box-shadow: none; border-radius: 0; gap: 24px; animation: none; }
+        body.soft-ui .edit-dialog .flip-form .flip-line { margin-bottom: 4px; }
+        body.soft-ui .edit-dialog .flip-form .flip-line small { margin-top: 2px; }
+        body.soft-ui .edit-dialog .flip-form .form-row { margin-top: 6px; }
+        body.soft-ui .setting-dialog .field.editable.is-editing { margin: 14px 0 18px 0; padding: 0; border: none; background: none; box-shadow: none; }
+        body.soft-ui .setting-dialog .field.editable.is-editing > .field-label { display: none; }
+        body.soft-ui .setting-dialog .field-help { margin-top: 10px; }
+        body.soft-ui .setting-dialog .sub-label { display: block; margin-bottom: 8px; }
         @media (max-width: 480px) {
-            body.flip-page .edit-dialog .flip-form .form-row { flex-flow: column nowrap; align-items: stretch; gap: 12px; }
-            body.flip-page .edit-dialog .flip-form .form-row .btn, body.flip-page .edit-dialog .flip-form [data-more] { width: 100%; }
+            body.soft-ui .edit-dialog .flip-form .form-row { flex-flow: column nowrap; align-items: stretch; gap: 12px; }
+            body.soft-ui .edit-dialog .flip-form .form-row .btn, body.soft-ui .edit-dialog .flip-form [data-more] { width: 100%; }
         }
 
         /* The escrow breakdowns: the line items sit in their own pressed-in well, folded under the summary */
-        body.flip-page .escrow-well { margin-top: 18px; padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) + 4px); border-radius: 26px; box-shadow: var(--nm-raise-sm); }
-        body.flip-page .escrow-well .money-section + .money-section { margin-top: 18px; }
-        body.flip-page .escrow-well .money-section:first-child .money-section-title { padding-top: 4px; }
-        body.flip-page #escrow-card.is-folded #escrow-list, body.flip-page #escrow-card.is-folded #cash-total, body.flip-page #escrow-card.is-folded #buyer-note,
-        body.flip-page #sale-card:has(#sale-escrow-list[hidden]) #sale-note { display: none; }
-        body.flip-page .escrow-well.is-opening, body.flip-page #escrow-card:not(.is-folded) #cash-total { animation: nm-open 0.42s var(--nm-settle) both; }
+        body.soft-ui .escrow-well { margin-top: 18px; padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) + 4px); border-radius: 26px; box-shadow: var(--nm-raise-sm); }
+        body.soft-ui .escrow-well .money-section + .money-section { margin-top: 18px; }
+        body.soft-ui .escrow-well .money-section:first-child .money-section-title { padding-top: 4px; }
+        body.soft-ui #escrow-card.is-folded #escrow-list, body.soft-ui #escrow-card.is-folded #cash-total, body.soft-ui #escrow-card.is-folded #buyer-note,
+        body.soft-ui #sale-card:has(#sale-escrow-list[hidden]) #sale-note { display: none; }
+        body.soft-ui .escrow-well.is-opening, body.soft-ui #escrow-card:not(.is-folded) #cash-total { animation: nm-open 0.42s var(--nm-settle) both; }
         /* The summary: a short list in a well, Cash To Close at the bottom */
-        body.flip-page .escrow-summary { margin-top: 4px; padding: var(--nm-well-y) var(--nm-well-x); border-radius: 26px; box-shadow: var(--nm-raise-sm); }
-        body.flip-page .escrow-summary li:last-child { border-bottom: none; box-shadow: none; }
+        body.soft-ui .escrow-summary { margin-top: 4px; padding: var(--nm-well-y) var(--nm-well-x); border-radius: 26px; box-shadow: var(--nm-raise-sm); }
+        body.soft-ui .escrow-summary li:last-child { border-bottom: none; box-shadow: none; }
         /* From Building on, the purchase's lines are locked (and the sale's at Closed): a small padlock at the right of each
            amount, so they line up, and a note above */
         .line-lock { display: inline-flex; vertical-align: -2px; margin-left: 8px; color: var(--olive); opacity: 0.7; }
         .line-lock svg { width: 14px; height: 14px; }
-        body.flip-page .locked-note { display: flex; align-items: center; gap: 10px; margin: 0 0 14px 0; padding: 10px 16px; border-radius: 999px; box-shadow: var(--nm-raise-xs); font-size: 0.88rem; font-weight: bold; color: var(--olive); }
-        body.flip-page .locked-note svg { width: 16px; height: 16px; flex-shrink: 0; }
+        body.soft-ui .locked-note { display: flex; align-items: center; gap: 10px; margin: 0 0 14px 0; padding: 10px 16px; border-radius: 999px; box-shadow: var(--nm-raise-xs); font-size: 0.88rem; font-weight: bold; color: var(--olive); }
+        body.soft-ui .locked-note[hidden] { display: none; }
+        body.soft-ui .locked-note svg { width: 16px; height: 16px; flex-shrink: 0; }
         /* The Proforma's cost details: each category in its own pressed-in box, each line Paid (locked) or Upcoming */
-        body.flip-page .cost-details.is-opening { animation: nm-open 0.42s var(--nm-settle) both; }
-        body.flip-page .cost-details .cost-cat-box { margin-top: 20px; padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; box-shadow: var(--nm-raise-sm); }
-        body.flip-page .cost-details .cost-cat-box + .cost-cat-box { margin-top: 22px; }
-        body.flip-page .cost-details .cost-cat-box .money-section-title { padding-top: 4px; color: var(--rust); }
-        body.flip-page .ci-status { display: flex; align-items: center; gap: 6px; width: fit-content; margin-top: 5px; padding: 3px 11px; border-radius: 999px;
+        body.soft-ui .cost-details.is-opening { animation: nm-open 0.42s var(--nm-settle) both; }
+        body.soft-ui .cost-details .cost-cat-box { margin-top: 20px; padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; box-shadow: var(--nm-raise-sm); }
+        body.soft-ui .cost-details .cost-cat-box + .cost-cat-box { margin-top: 22px; }
+        body.soft-ui .cost-details .cost-cat-box .money-section-title { padding-top: 4px; color: var(--rust); }
+        body.soft-ui .ci-status { display: flex; align-items: center; gap: 6px; width: fit-content; margin-top: 5px; padding: 3px 11px; border-radius: 999px;
             font-size: 0.76rem; font-weight: bold; opacity: 1; }
-        body.flip-page .ci-status svg { width: 13px; height: 13px; flex-shrink: 0; }
-        body.flip-page .is-done .ci-status { color: var(--olive); box-shadow: var(--nm-raise-xs); }
-        body.flip-page .is-upcoming .ci-status { color: var(--rust); box-shadow: var(--nm-raise-xs); }
+        body.soft-ui .ci-status svg { width: 13px; height: 13px; flex-shrink: 0; }
+        body.soft-ui .is-done .ci-status { color: var(--olive); box-shadow: var(--nm-raise-xs); }
+        body.soft-ui .is-upcoming .ci-status { color: var(--rust); box-shadow: var(--nm-raise-xs); }
         /* Upcoming lines read as not yet real: lighter, the amount in italics */
-        body.flip-page .cost-item.is-upcoming > .k { color: rgba(79, 45, 44, 0.78); font-weight: 600; }
-        body.flip-page .cost-item.is-upcoming > .v { font-style: italic; opacity: 0.72; font-weight: 600; }
-        body.flip-page .cost-item.is-done > .v { color: var(--navy); }
+        body.soft-ui .cost-item.is-upcoming > .k { color: rgba(79, 45, 44, 0.78); font-weight: 600; }
+        body.soft-ui .cost-item.is-upcoming > .v { font-style: italic; opacity: 0.72; font-weight: 600; }
+        body.soft-ui .cost-item.is-done > .v { color: var(--navy); }
         /* The button that unfolds them */
-        body.flip-page .fold-toggle {
+        body.soft-ui .fold-toggle {
             display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; margin-top: 18px;
             border: none; border-radius: 999px; background: var(--nm-bg); box-shadow: var(--nm-raise-sm);
             font-family: inherit; font-size: 0.95rem; font-weight: bold; color: var(--olive); cursor: pointer;
             transition: transform 0.22s var(--nm-spring);
         }
-        body.flip-page .fold-toggle[hidden] { display: none; }
-        body.flip-page .fold-toggle svg { width: 18px; height: 18px; transition: transform 0.35s var(--nm-settle); }
-        body.flip-page .fold-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-        @media (hover: hover) { body.flip-page .fold-toggle:hover { transform: translateY(-2px); color: var(--rust); } }
-        body.flip-page .fold-toggle:active { transform: scale(0.97); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
-        body.flip-page .fold-toggle:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+        body.soft-ui .fold-toggle[hidden] { display: none; }
+        body.soft-ui .fold-toggle svg { width: 18px; height: 18px; transition: transform 0.35s var(--nm-settle); }
+        body.soft-ui .fold-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+        @media (hover: hover) { body.soft-ui .fold-toggle:hover { transform: translateY(-2px); color: var(--rust); } }
+        body.soft-ui .fold-toggle:active { transform: scale(0.97); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
+        body.soft-ui .fold-toggle:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 
         /* Pop-ups (Which Purchase?, Re-sync): the same surface, lifted */
-        body.flip-page dialog.income-dialog { border: none; background: var(--nm-bg); box-shadow: 18px 18px 40px rgba(60, 45, 30, 0.35), -10px -10px 30px rgba(255, 251, 245, 0.35); border-radius: 30px; }
+        body.soft-ui dialog.income-dialog { border: none; background: var(--nm-bg); box-shadow: 18px 18px 40px rgba(60, 45, 30, 0.35), -10px -10px 30px rgba(255, 251, 245, 0.35); border-radius: 30px; }
+        body.soft-ui .income-dialog .close-btn { background: var(--nm-bg); box-shadow: var(--nm-raise-xs); }
+        body.soft-ui .income-dialog .dialog-foot { background: var(--nm-bg); border-top-color: var(--nm-line); }
+        /* (the pop-ups' shared styles load after these, so their fields are pressed in here too) */
+        body.soft-ui .income-dialog :is(.field, .tf-step) :is(input:not([type="checkbox"]), textarea, select) { border: none; background-color: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
+        body.soft-ui .income-dialog :is(.field, .tf-step) :is(input:not([type="checkbox"]), textarea, select):focus { background-color: var(--nm-bg); box-shadow: var(--nm-inset-sm), 0 0 0 3px rgba(192, 144, 80, 0.55); }
+        body.soft-ui .income-dialog .field label.check-line { display: flex; margin: 12px 0 0 0; font-size: 1rem; }
+        body.soft-ui .income-dialog .field label.check-line input { min-height: 0; padding: 0; }
+        body.soft-ui .sub-locked { background: none; box-shadow: var(--nm-raise-xs); }
+        /* The seller's questions: raised choices (the picked one olive), a pressed-in calendar */
+        body.soft-ui .task-dialog .tf-bar { background: none; box-shadow: var(--nm-inset-sm); }
+        body.soft-ui .task-dialog .tf-choice { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); }
+        body.soft-ui .task-dialog .tf-choice-icon { background: none; box-shadow: var(--nm-inset-sm); }
+        body.soft-ui .task-dialog .tf-choice[aria-pressed="true"] { background: var(--nm-accent); color: var(--cream); }
+        body.soft-ui .task-dialog .tf-choice[aria-pressed="true"] .tf-choice-icon { background: var(--nm-bg); }
+        body.soft-ui .task-dialog .tf-cal { border: none; border-radius: 26px; background: none; box-shadow: var(--nm-inset-sm); }
+        body.soft-ui .task-dialog .tf-cal-nav { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-xs); }
         /* (they still scroll; just no scroll bar) */
-        body.flip-page :is(dialog, dialog *, .client-picker-list) { scrollbar-width: none; }
-        body.flip-page :is(dialog, dialog *, .client-picker-list)::-webkit-scrollbar { display: none; }
+        body.soft-ui :is(dialog, dialog *, .client-picker-list) { scrollbar-width: none; }
+        body.soft-ui :is(dialog, dialog *, .client-picker-list)::-webkit-scrollbar { display: none; }
         /* What scrolls past is cut to the round bottom corners; on phones the ones that slide up from the bottom are square there */
-        body.flip-page dialog.income-dialog .income-form > :last-child { border-radius: 0 0 30px 30px; }
+        body.soft-ui dialog.income-dialog .income-form > :last-child { border-radius: 0 0 30px 30px; }
         @media (max-width: 600px) {
-            body.flip-page dialog.income-dialog:not(.float-dialog) { border-radius: 30px 30px 0 0; }
-            body.flip-page dialog.income-dialog:not(.float-dialog) .income-form > :last-child { border-radius: 0; }
+            body.soft-ui dialog.income-dialog:not(.float-dialog) { border-radius: 30px 30px 0 0; }
+            body.soft-ui dialog.income-dialog:not(.float-dialog) .income-form > :last-child { border-radius: 0; }
         }
-        body.flip-page .purchase-pick-row { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-xs); }
-        body.flip-page .purchase-pick-row:has(input:checked) { background: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
+        body.soft-ui .purchase-pick-row { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-xs); }
+        body.soft-ui .purchase-pick-row:has(input:checked) { background: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
 
         /* --- Motion. Only transform and opacity move (the browser runs those off the main thread, at the screen's full
            refresh rate: 120 frames a second on a 120Hz screen); shadows and colors switch without animating. --- */
         @keyframes nm-pop { 0% { transform: scale(0.9); } 60% { transform: scale(1.04); } 100% { transform: none; } }
         @keyframes nm-open { from { opacity: 0; transform: translateY(-10px) scale(0.985); } to { opacity: 1; transform: none; } }
         /* Cards don't move as they scroll into view: they're always in place */
-        body.flip-page .reveal { opacity: 1; transform: none; transition: none; }
+        body.soft-ui .reveal { opacity: 1; transform: none; transition: none; }
         /* The Property card's stats lift on hover */
-        body.flip-page .house-stats span { transition: transform 0.22s var(--nm-spring); }
-        @media (hover: hover) { body.flip-page .house-stats span:hover { transform: translateY(-3px); } }
+        body.soft-ui .house-stats span { transition: transform 0.22s var(--nm-spring); }
+        @media (hover: hover) { body.soft-ui .house-stats span:hover { transform: translateY(-3px); } }
         /* Edit forms and open settings unfold from their row */
-        body.flip-page .flip-card .flip-form,
-        body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-editing > :not(.view-row) { animation: nm-open 0.38s var(--nm-settle) both; }
+        body.soft-ui .flip-card .flip-form,
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-editing > :not(.view-row) { animation: nm-open 0.38s var(--nm-settle) both; }
         /* A pop-up lifts off the surface */
-        body.flip-page dialog.income-dialog[open] { animation: nm-open 0.45s var(--nm-settle); }
+        body.soft-ui dialog.income-dialog[open] { animation: nm-open 0.45s var(--nm-settle); }
         @media (prefers-reduced-motion: reduce) {
-            body.flip-page .reveal { transform: none; transition: opacity 0.3s ease; }
-            body.flip-page *, body.flip-page *::before, body.flip-page *::after { animation: none !important; transition-duration: 0s !important; }
+            body.soft-ui .reveal { transform: none; transition: opacity 0.3s ease; }
+            body.soft-ui *, body.soft-ui *::before, body.soft-ui *::after { animation: none !important; transition-duration: 0s !important; }
         }
     </style>
 </head>
@@ -1890,18 +1879,11 @@
 
         <!-- 2. Escrow breakdown -->
         <section class="main-card reveal flip-chain" id="escrow-card" hidden>
-            <span class="card-eyebrow" id="escrow-eyebrow">Cash To Close</span>
+            <span class="card-eyebrow">Cash To Close</span>
             <h2>Escrow Breakdown</h2>
             <!-- Flip: the purchase in a few lines, the approval, and the button that unfolds the line items and cash breakdown -->
             <div id="escrow-summary" hidden></div>
             <div id="escrow-list"></div>
-            <!-- Seller Net: shown instead of the numbers while any input is missing -->
-            <div class="net-waiting" id="net-waiting" hidden></div>
-            <!-- Seller Net pages fill this in instead of the Cash Breakdown below -->
-            <div class="total-box" id="seller-total" hidden>
-                <h3 class="label">Net Proceeds</h3>
-                <ul class="cash-list" id="seller-total-list"></ul>
-            </div>
             <div class="total-box" id="cash-total">
                 <h3 class="label">Cash Breakdown</h3>
                 <div class="cash-group">
@@ -1913,12 +1895,6 @@
                     <ul class="cash-list" id="cash-closing"></ul>
                 </div>
             </div>
-            <p class="fine-note" id="seller-note" hidden>
-                These are estimates. The loan payoff is the projected principal balance on the closing date; the lender's
-                payoff statement will also include interest owed through the payoff date. HOA dues are credited from the
-                closing date through the end of that month. The property tax line is the seller's share of this year's
-                taxes (January 1 through the day before closing), minus the first-half payment once it comes due on October 1.
-            </p>
             <p class="fine-note" id="buyer-note">
                 These are estimates, not a loan offer. Prepaid interest and HOA dues are counted from the closing date
                 through the end of that month. The property tax credit is the seller's share of this year's taxes
@@ -1959,8 +1935,8 @@
             <div id="timeline-body"></div>
         </section>
 
-        <!-- 2f. Flip: the sale (a Seller Net's math, with the purchase loan's payoff), last in the chain from the purchase.
-             Its Net Proceeds are the summary; the full breakdown unfolds under them. -->
+        <!-- 2f. Seller Net: its Escrow Breakdown. Flip: the sale (a Seller Net's math, with the purchase loan's payoff), last in
+             the chain from the purchase. The Net Proceeds are the summary; the full breakdown unfolds under them. -->
         <section class="main-card reveal flip-chain" id="sale-card" hidden>
             <span class="card-eyebrow">Net Proceeds</span>
             <h2>Selling Escrow Breakdown</h2>
@@ -1970,6 +1946,8 @@
                 <h3 class="label">Net Proceeds</h3>
                 <ul class="cash-list" id="sale-total-list"></ul>
             </div>
+            <!-- Seller Net: the seller's own questions, until they're answered -->
+            <div class="net-waiting" id="sale-ask" hidden></div>
             <button type="button" class="fold-toggle" id="sale-fold" aria-expanded="false" aria-controls="sale-escrow-list"><span>Show The Full Breakdown</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
             <div class="escrow-well" id="sale-escrow-list" hidden></div>
             <p class="fine-note" id="sale-note">
@@ -1987,59 +1965,29 @@
             <div id="payment-list"></div>
         </section>
 
-        <!-- 4. Seller Net, admins only: the home and the seller's loan (saves together with Settings) -->
-        <section class="main-card reveal" id="home-card" hidden>
-            <span class="card-eyebrow">The Home</span>
-            <h2>Global Settings</h2>
-            <p class="card-intro">These are the same on every version of this net sheet. Saving changes them on all of them.</p>
-            <div class="settings-section">
-                <h3 class="money-section-title">People</h3>
-                <div id="global-people-fields"></div>
-            </div>
-            <div class="settings-section" id="property-section">
-                <h3 class="money-section-title">Property</h3>
-                <div class="settings-grid" id="property-fields"></div>
-            </div>
-
-            <div class="settings-section" id="loan-payoff-section">
-                <h3 class="money-section-title">Loan Payoff</h3>
-                <div class="settings-grid" id="loan-payoff-fields"></div>
-            </div>
-            <!-- The seller's own HOA answers (Client HOA Input) -->
-            <div class="settings-section" id="client-hoa-section">
-                <h3 class="money-section-title">HOA</h3>
-                <div class="settings-grid" id="client-hoa-fields"></div>
-            </div>
-
-            <div class="access-actions">
-                <p class="access-message" id="home-message" role="status"></p>
-                <button type="button" class="btn" id="home-save" disabled>
-                    <span class="btn-spinner" aria-hidden="true"></span>
-                    Save Settings
-                </button>
-            </div>
-        </section>
-
-        <!-- Seller Net, admins only: Listing Settings, the same on every version. Property Status and General Settings
-             (Listing Price and Description; saved like the other settings cards, and rebuilt with them); then the home's
+        <!-- Seller Net and Flip, admins only: Global Settings, the same on every version. The people, the property, the HOA,
+             the seller's loan (Seller Net), Property Status and General Settings (List Price and Description); then the home's
              az-ho.me listing pages and its listing photos (in Drive, linked to the address), as a carousel, or a list to
              name, order and add them. Everything but Property Status is hidden while the home is Nurturing (or has no
              status yet). -->
         <section class="main-card reveal" id="photos-card" hidden>
             <span class="card-eyebrow">Admin Only</span>
-            <h2>Listing Settings</h2>
-            <p class="card-intro">The same on every version of this net sheet. The listing pages show these and the Global Settings.</p>
+            <h2>Global Settings</h2>
+            <p class="card-intro">The same on every version of this net sheet: the people, the property, the seller’s loan and HOA answers, and the listing. The listing pages show these.</p>
             <div id="listing-settings">
-                <!-- Flip: Global Settings' people, property and HOA facts (the same on every version) -->
-                <div class="settings-section g-section" hidden>
+                <div class="settings-section">
                     <h3 class="money-section-title">People</h3>
                     <div id="g-people-fields"></div>
                 </div>
-                <div class="settings-section g-section" hidden>
+                <div class="settings-section">
                     <h3 class="money-section-title">Property</h3>
                     <div class="settings-grid" id="g-property-fields"></div>
                 </div>
-                <div class="settings-section g-section" hidden>
+                <div class="settings-section" id="loan-payoff-section" hidden>
+                    <h3 class="money-section-title">Loan Payoff</h3>
+                    <div class="settings-grid" id="loan-payoff-fields"></div>
+                </div>
+                <div class="settings-section">
                     <h3 class="money-section-title">HOA</h3>
                     <div class="settings-grid" id="g-hoa-fields"></div>
                 </div>
@@ -2050,13 +1998,6 @@
                 <div class="settings-section ls-listed">
                     <h3 class="money-section-title">General Settings</h3>
                     <div class="settings-grid" id="ls-general-fields"></div>
-                </div>
-                <div class="access-actions">
-                    <p class="access-message" id="listing-message" role="status"></p>
-                    <button type="button" class="btn" id="listing-save" disabled>
-                        <span class="btn-spinner" aria-hidden="true"></span>
-                        Save Settings
-                    </button>
                 </div>
             </div>
             <div class="settings-section ls-listed">
@@ -2170,13 +2111,6 @@
                 <div class="settings-grid" id="misc-fields"></div>
             </div>
 
-            <!-- Seller Net: what prices the buyer's side of the escrow breakdown -->
-            <div class="settings-section" id="buyer-inputs-section" hidden>
-                <h3 class="money-section-title">Buyer Inputs</h3>
-                <p class="field-help buyer-inputs-help">What you expect the buyer to bring: these price the buyer’s side of the escrow breakdown, like a Buyer Breakdown. The loan product’s type and the buyer’s professions, groups and qualifications also price the seller’s title fees and discounts.</p>
-                <div class="settings-grid" id="buyer-inputs-fields"></div>
-            </div>
-
             <div class="settings-section" id="inspection-section">
                 <h3 class="money-section-title">Inspections</h3>
                 <div class="settings-grid" id="inspection-fields"></div>
@@ -2244,7 +2178,7 @@
             <span class="card-eyebrow">Admin Only</span>
             <h2><button type="button" class="fold-btn" aria-expanded="false" aria-controls="math-fold">How The Numbers Work<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>
             <div class="card-fold" id="math-fold" inert><div>
-                <p class="math-intro" id="math-intro">Step by step, for the escrow breakdown lines that are calculated. Includes any unsaved settings edits.</p>
+                <p class="math-intro" id="math-intro">Step by step, for the escrow breakdown lines that are calculated.</p>
                 <div id="math-list"></div>
             </div></div>
         </section>
@@ -2299,7 +2233,6 @@
         const statusText = document.getElementById('status-text');
         const propertyCard = document.getElementById('property-card');
         const loanCard = document.getElementById('loan-card');
-        const homeCard = document.getElementById('home-card');
         const listingCard = document.getElementById('listing-settings');   // Listing Settings' Property Status and General Settings
         const escrowCard = document.getElementById('escrow-card');
         const paymentCard = document.getElementById('payment-card');
@@ -2313,7 +2246,6 @@
         });
         // The Settings card as first written, so it can be rebuilt for another version
         const settingsTemplate = loanCard.innerHTML;
-        const homeTemplate = homeCard.innerHTML;
         const listingTemplate = listingCard.innerHTML;
         // (Flip)
         const saleSettingsCard = document.getElementById('sale-settings-card');
@@ -3342,12 +3274,12 @@
         const LOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
         const CAUTION_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
 
-        // ids: where a Seller Net's lines and total go (a Flip's sale has its own card)
-        function renderEscrow(result, ids = { list: 'escrow-list', total: 'seller-total-list' }) {
+        // list: where the lines go (a Seller Net's, and a Flip's sale's, are in the sale's card)
+        function renderEscrow(result, list = 'escrow-list') {
             // (Flip: a line that depends on the loan's missing rehab or After Repair Value is TBD, with no warnings)
             const isTbd = l => Boolean(result.tbd && result.tbd.lines.has(lineId(l)));
             // (a Flip's purchase, from Building on, and its sale at Closed: each line locked, since it's happened)
-            const lineLock = !isFlip() ? '' : ids.list === 'escrow-list' && !flipBefore() ? finalLock(false) : ids.list === 'sale-escrow-list' && flipClosed() ? finalLock(true) : '';
+            const lineLock = result.sellerNet ? (saleFinal(result) ? finalLock(true) : '') : isFlip() && !flipBefore() ? finalLock(false) : '';
             const lineHtml = l => {
                 const shown = toDollars(l.amount);
                 const tbd = isTbd(l);
@@ -3355,11 +3287,8 @@
                 const note = (l.note && !tbd ? '<small>' + escapeHtml(l.note) + '</small>' : '')
                     + (tbd && result.tbd.notes && result.tbd.notes[l.label] ? '<small>' + escapeHtml(result.tbd.notes[l.label]) + '</small>' : '')
                     + (tbd ? [] : l.warnings || []).map(w => '<small class="is-warning">' + CAUTION_ICON + '<span>' + escapeHtml(w) + '</span></small>').join('');
-                return '<li><span class="k">' + escapeHtml(l.label) + note + '</span><span class="v' + cls + '">' + (tbd ? 'TBD' : signedMoney(l.amount)) + lineLock + '</span></li>'
-                    + (l.key === 'principal' && result.askClient ? clientAskHtml : '');
+                return '<li><span class="k">' + escapeHtml(l.label) + note + '</span><span class="v' + cls + '">' + (tbd ? 'TBD' : signedMoney(l.amount)) + lineLock + '</span></li>';
             };
-            const clientAskHtml = '<li class="net-ask"><p>Have your mortgage statement handy? Add your loan details for an exact payoff.</p>'
-                + '<button type="button" class="btn" data-client-input>Add Your Loan Details</button></li>';
             // One heading + list per section, in the order the lines are listed
             // Lines that come to $0 are left out. Always shown: a Seller Net's Sale Price; a Buyer Breakdown's Purchase Price,
             // Loan Amount and Cash To Close (or Refund To Buyer). A $0 line with a warning still shows, so the warning can be
@@ -3370,12 +3299,9 @@
             const sectionsOf = lines => [...new Set(lines.map(l => l.section))].map(name =>
                 '<section class="money-section"><h3 class="money-section-title">' + escapeHtml(name) + '</h3>'
                 + '<ul class="money-list">' + lines.filter(l => l.section === name).map(lineHtml).join('') + '</ul></section>').join('');
-            const sellerHtml = sectionsOf(shownLines)
-                // No loan line to put it under (no loan, or a $0 balance): the button goes after the breakdown
-                + (result.askClient && !shownLines.some(l => l.key === 'principal') ? '<ul class="money-list">' + clientAskHtml.replace('Add your loan details for an exact payoff', 'Add your loan and HOA details to finish your net sheet') + '</ul>' : '');
             if (!result.sellerNet) {
                 // (Flip: the hard money approval goes in this card; there's no Payment & Approval card)
-                document.getElementById('escrow-list').innerHTML = sellerHtml;
+                document.getElementById(list).innerHTML = sectionsOf(shownLines);
                 // (Flip: the purchase summed up, with the approval, above the line items, which unfold)
                 if (isFlip()) renderPurchaseSummary(result);
                 renderCashBreakdown(result);
@@ -3383,8 +3309,8 @@
             }
             // Seller Net: the seller's side and the Net Proceeds box. Admins get the buyer's side in its own card under How
             // The Numbers Work (the client never sees it).
-            renderSellerTotal(result, ids.total);
-            document.getElementById(ids.list).innerHTML = sellerHtml;
+            document.getElementById('sale-total-list').innerHTML = sellerTotalRows(result, saleFinal(result) ? finalLock(true) : '');
+            document.getElementById(list).innerHTML = sectionsOf(shownLines);
             const buyerCard = document.getElementById('buyer-card');
             buyerCard.hidden = !data.isAdmin;
             if (!data.isAdmin) return;
@@ -3401,11 +3327,10 @@
                 + '<ul class="money-list">' + lines.filter(l => l.section === name).map(l => lineHtml({ ...l, key: '' })).join('') + '</ul></section>').join('') : '';
             document.getElementById('buyer-card-list').innerHTML = !buyerReady
                 ? '<p class="dual-empty">' + escapeHtml((b && b.missing) || 'Add the Buyer Inputs to see the buyer’s side.') + '</p>'
-                : isFlip() ? buyerTotalHtml(b)
+                : buyerTotalHtml(b)
                     + '<button type="button" class="fold-toggle" id="buyer-list-fold" aria-expanded="' + flipOpen.buyer + '" aria-controls="buyer-escrow-list"><span>' + (flipOpen.buyer ? 'Hide The Full Breakdown' : 'Show The Full Breakdown')
                     + '</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>'
-                    + '<div class="escrow-well" id="buyer-escrow-list"' + (flipOpen.buyer ? '' : ' hidden') + '>' + buyerSections + '</div>'
-                : buyerSections + buyerTotalHtml(b);
+                    + '<div class="escrow-well" id="buyer-escrow-list"' + (flipOpen.buyer ? '' : ' hidden') + '>' + buyerSections + '</div>';
         }
 
         // Seller Net: what the sale brings in, what comes out of it, and what's left for the seller
@@ -3421,8 +3346,8 @@
                 + '<li class="is-total"><span class="k">' + (tbd ? 'Estimated Net To Seller' : net < 0 ? 'Seller Owes At Closing' : 'Estimated Net To Seller') + '</span><span class="v">'
                 + (tbd ? 'TBD' : wholeMoney.format(Math.abs(net))) + lock + '</span></li>';
         }
-        function renderSellerTotal(result, id = 'seller-total-list') { document.getElementById(id).innerHTML = sellerTotalRows(result, id === 'sale-total-list' && flipClosed() ? finalLock(true) : ''); }
-        const sellerTotalHtml = result => '<div class="total-box"><h3 class="label">Net Proceeds</h3><ul class="cash-list">' + sellerTotalRows(result) + '</ul></div>';
+        // The sale has closed, and its numbers are the saved ones
+        const saleFinal = result => Boolean(result.savedLines) && flipClosed();
         // Seller Net: what the buyer pays during escrow and brings to closing (like a Buyer Breakdown's Cash Breakdown)
         function buyerTotalHtml(b) {
             const amount = n => (toDollars(n) < 0 ? '−' : '') + wholeMoney.format(Math.abs(toDollars(n)));
@@ -3435,7 +3360,8 @@
         }
 
         // Seller Net, admins only: each calculated escrow line, step by step (with any unsaved settings edits)
-        function renderMath(page, result) {
+        // (final: the sale has closed, so its saved numbers don't follow these)
+        function renderMath(page, result, final) {
             const m = result.math;
             const cents = n => money.format(n);
             const pct = n => (Math.round(n * 1e6) / 1e4) + '%';
@@ -3451,7 +3377,7 @@
                     + '</span><span class="v' + cls + '">' + signedMoney(amount) + '</span></li>';
             };
             const warn = w => '<li><span class="k"><small class="is-warning">' + CAUTION_ICON + '<span>' + escapeHtml(w) + '</span></small></span></li>';
-            const section = (title, rows, extra = '') => '<section class="money-section"><h3 class="money-section-title">' + escapeHtml(title)
+            const section = (title, rows, extra = '') => '<section class="money-section math-box"><h3 class="money-section-title">' + escapeHtml(title)
                 + '</h3><ul class="money-list math-list">' + rows.join('') + '</ul>' + extra + '</section>';
             const closing = result.closing;
             const noClosing = 'Needs the Offer Acceptance Date and Escrow Duration to find the closing date';
@@ -3567,7 +3493,8 @@
                 );
             }
 
-            document.getElementById('math-list').innerHTML = section('Closing Date', dates)
+            document.getElementById('math-list').innerHTML = (final ? '<p class="locked-note">' + LOCK_ICON + '<span>The sale has closed, so its numbers are saved. This is how they’d be worked out from the settings.</span></p>' : '')
+                + section('Closing Date', dates)
                 + section('Principal Balance', loanRows, schedule)
                 + section('Remaining Interest', interestRows)
                 + hoa('Primary HOA Dues Proration', 'PRIMARY')
@@ -3907,28 +3834,49 @@
             need('Listing Agent Commission $', 'LISTING AGENT COMMISSION $');
             return { client, agent, rows };
         }
-        // Seller Net: while an agent input is missing, the numbers are hidden and this says what's holding them up: a button
-        // for the seller's own questions, and "Waiting on Andrew Marth" for the rest
-        function renderNetWaiting(page) {
-            const missing = sellerNetMissing(page);
-            const waiting = missing.agent.length > 0;
-            ['escrow-list', 'seller-note'].forEach(id => { document.getElementById(id).hidden = waiting; });
-            document.getElementById('seller-total').hidden = waiting;
-            const box = document.getElementById('net-waiting');
-            box.hidden = !waiting;
-            if (!waiting) { box.innerHTML = ''; return; }
-            // The seller's questions come first; "Waiting on Andrew Marth" only once they're answered
-            box.innerHTML = '<h3>Your Net Sheet Isn’t Ready Yet</h3>'
-                + (missing.client.length
-                    ? '<p>We need a few details about your loan and HOA to finish it.</p><button type="button" class="btn" data-client-input>Add Your Loan Details</button>'
-                    : '<p class="net-waiting-agent">Waiting on Andrew Marth</p>');
+        // The sale's card: a Flip's Selling Escrow Breakdown, a Seller Net's Escrow Breakdown. waiting: what shows instead of the
+        // numbers while something they need is missing ('' when they're ready)
+        function renderSaleCard(result, waiting) {
+            document.getElementById('sale-card').hidden = false;
+            ['sale-total', 'sale-note', 'sale-fold'].forEach(id => { document.getElementById(id).hidden = waiting !== ''; });
+            document.getElementById('sale-escrow-list').hidden = waiting !== '' || !flipOpen.sale;
+            const box = document.getElementById('sale-waiting');
+            box.hidden = waiting === '';
+            box.innerHTML = waiting;
+            const closedNote = document.getElementById('sale-locked-note');
+            closedNote.hidden = !saleFinal(result);
+            closedNote.innerHTML = LOCK_ICON + '<span>The sale has closed. These numbers are final.</span>';
+            renderEscrow(result, 'sale-escrow-list');
         }
-        // The seller's questions: from the waiting box, or the button under the estimated balance
-        ['net-waiting', 'escrow-list'].forEach(id => document.getElementById(id).addEventListener('click', e => {
+        // A Seller Net's sale, worked out from its settings (at Closed: its saved lines). → the result, with missing (what the agent
+        // still has to add), asks (the seller's own questions left) and worked (the sale as its settings work it out, even at Closed)
+        function sellerSaleOf(page) {
+            const buyer = buyerSide(page);
+            const result = calculateSellerNet(page, buyer);
+            const { agent, client } = sellerNetMissing(page);
+            Object.assign(result, { buyer, missing: agent, asks: client });
+            result.worked = { ...result };
+            useSavedSale(result, page);
+            if (result.savedLines) result.asks = [];
+            return result;
+        }
+        // While an agent input is missing, the numbers are hidden and the card says what's holding them up: a button for the
+        // seller's own questions (they come first), then "Waiting on Andrew Marth". With the numbers ready, any of the seller's
+        // questions left are asked for right under the summary.
+        function renderSellerSale(result) {
+            const ask = ' <button type="button" class="btn" data-client-input>Add Your Loan Details</button>';
+            renderSaleCard(result, !result.missing.length ? '' : '<h3>Your Net Sheet Isn’t Ready Yet</h3>'
+                + (result.asks.length ? '<p>We need a few details about your loan and HOA to finish it.</p>' + ask : '<p class="net-waiting-agent">Waiting on Andrew Marth</p>'));
+            const box = document.getElementById('sale-ask');
+            box.hidden = result.missing.length > 0 || !result.asks.length;
+            box.innerHTML = box.hidden ? '' : '<p>' + (result.lines.some(l => l.key === 'principal' && toDollars(l.amount)) ? 'Have your mortgage statement handy? Add your loan details for an exact payoff.'
+                : 'Have your mortgage statement handy? Add your loan and HOA details to finish your net sheet.') + '</p>' + ask;
+        }
+        document.getElementById('sale-card').addEventListener('click', e => {
             if (!e.target.closest('[data-client-input]')) return;
             if (!clientDialog) clientDialog = buildClientDialog();
             clientDialog.open();
-        }));
+        });
 
         // The seller's Client Loan Input and Client HOA Input questions in a pop-up, one at a time (the same look as the CUM and New Task forms),
         // saved straight to the page. Questions that don't apply (by the answers so far) are skipped.
@@ -4262,6 +4210,8 @@
         const isSellerNet = () => text(data && data.pageType).toLowerCase() === 'seller net';
         // Flip pages: a Buyer Breakdown's purchase (with the hard money loan), plus versions and a listing like a Seller Net's
         const isFlip = () => text(data && data.pageType).toLowerCase() === 'flip';
+        // The pages with the soft look, whose settings each open in a menu and save from it
+        const softUi = () => isFlip() || isSellerNet();
         // Each page type's Listing Status list, and the statuses its Listing Settings' listing sections stay hidden for
         const LISTING_STATUSES = {
             'seller net': { all: ['Nurturing', 'Prelisting', 'Listed', 'Under Contract', 'Closed'], before: ['Nurturing'] },
@@ -5038,23 +4988,13 @@
             box.classList.toggle('is-opening', open);
         });
         function renderFlipSale() {
-            document.getElementById('sale-card').hidden = false;
             const { result, page } = flipSaleOf({ ...data.page, ...rawDraft() }, flipPurchase);
             flipSale = result;
             // While anything the sale needs is missing, the numbers wait (admins see what's missing)
             const missing = result.savedLines ? [] : sellerNetMissing(page).agent;
-            const waiting = missing.length > 0;
-            ['sale-total', 'sale-note', 'sale-fold'].forEach(id => { document.getElementById(id).hidden = waiting; });
-            document.getElementById('sale-escrow-list').hidden = waiting || !flipOpen.sale;
-            const box = document.getElementById('sale-waiting');
-            box.hidden = !waiting;
-            const closedNote = document.getElementById('sale-locked-note');
-            closedNote.hidden = !flipClosed();
-            closedNote.innerHTML = LOCK_ICON + '<span>The sale has closed. These numbers are final.</span>';
-            box.innerHTML = !waiting ? '' : '<h3>The Sale Isn’t Ready Yet</h3>' + (data.isAdmin
+            renderSaleCard(result, !missing.length ? '' : '<h3>The Sale Isn’t Ready Yet</h3>' + (data.isAdmin
                 ? '<p>Still needed in Sale Settings: ' + escapeHtml(listText(missing.map(m => (m === 'Offer Acceptance Date' ? 'Days On Market' : m)))) + '.</p>'
-                : '<p class="net-waiting-agent">Waiting on Andrew Marth</p>');
-            renderEscrow(result, { list: 'sale-escrow-list', total: 'sale-total-list' });
+                : '<p class="net-waiting-agent">Waiting on Andrew Marth</p>'));
         }
         // The sale (a Seller Net's math on the sale's view of the page) for a purchase ({ result, page, product }), with the
         // payoff from the hard money loan's schedule (TBD until the loan is known; another kind of loan: TBD).
@@ -5255,9 +5195,10 @@
             if (result.tbd) result.tbd = { ...result.tbd, lines: new Set(), cash: false };
             result.savedLines = true;
         }
-        // The sale with its saved lines (and its totals from them)
+        // The sale with its saved lines (and its totals from them). A Seller Net's are in its own ESCROW LINES.
+        const saleLinesColumn = () => (isFlip() ? 'SALE ESCROW LINES' : 'ESCROW LINES');
         function useSavedSale(result, page) {
-            const saved = savedLinesOf(col(page, 'SALE ESCROW LINES'));
+            const saved = savedLinesOf(col(page, saleLinesColumn()));
             if (!saved) return;
             result.lines = saved.map(x => ({ section: text(x.SECTION), label: text(x.LABEL), amount: num(x.AMOUNT), note: text(x.NOTE), payoff: text(x.SECTION) === 'Payoffs' }));
             const sum = list => round2(list.reduce((t, l) => t + l.amount, 0));
@@ -5273,13 +5214,13 @@
                 if (r && r.ok && id === pageId) data.page = r.page;
                 saved = saved || Boolean(r && r.ok);
             };
-            const purchase = !flipBefore() && !savedLinesOf(col(data.page, 'ESCROW LINES')) && flipPurchase ? linesToSave(flipPurchase.result) : null;
+            const purchase = isFlip() && !flipBefore() && !savedLinesOf(col(data.page, 'ESCROW LINES')) && flipPurchase ? linesToSave(flipPurchase.result) : null;
             if (purchase) await put(pageId, 'purchase', purchase);
             if (!flipClosed()) return saved;
             for (const v of data.versions || [{ page: data.page }]) {
                 const id = text(col(v.page, 'PAGE ID'));
-                if (savedLinesOf(col(id === pageId ? data.page : v.page, 'SALE ESCROW LINES'))) continue;
-                const lines = linesToSave(id === pageId && flipSale ? flipSale : flipModelOf(v.page).sale);
+                if (savedLinesOf(col(id === pageId ? data.page : v.page, saleLinesColumn()))) continue;
+                const lines = linesToSave(id === pageId && flipSale ? flipSale : isFlip() ? flipModelOf(v.page).sale : sellerSaleOf(v.page));
                 if (lines) await put(id, 'sale', lines);
             }
             return saved;
@@ -5599,10 +5540,8 @@
         // Building on, with a warning before each change), Sale Settings (this version's sale, with the Additions the rehab
         // makes) and Expected Buyer Settings. Each setting saves from its own pop-up, so there are no Save Settings buttons.
         function setupFlipSettings() {
-            ['access-save', 'listing-save'].forEach(id => document.getElementById(id).closest('.access-actions').remove());
             loanCard.querySelector('.card-eyebrow').textContent = 'The Purchase';
             loanCard.querySelector('h2').textContent = 'Purchase Settings';
-            document.querySelectorAll('#listing-settings .g-section').forEach(x => { x.hidden = false; });
             document.getElementById('g-people-fields').append(document.getElementById('people-picker').closest('.field'), document.getElementById('collab-picker').closest('.field'));
             flipGlobalFields();
             setupListingFields();
@@ -5610,7 +5549,7 @@
             savedLinesFields(document.getElementById('saved-lines-fields'), ['Financial', 'Prorations', 'Loan', 'Title', 'Miscellaneous'], 'purchase');
             setupSettingsFields();
             inScope(true, () => {
-                savedLinesFields(document.getElementById('sale-saved-lines-fields'), ['Financial', 'Payoffs', 'Prorations', 'Title', 'Miscellaneous'], 'sale');
+                savedLinesFields(document.getElementById('sale-saved-lines-fields'), SALE_LINE_SECTIONS, 'sale');
                 sellerVersionFields(true);
                 flipAdditions(document.getElementById('sale-additions-fields'));
             });
@@ -5708,8 +5647,8 @@
             shown();
         }
 
-        // Seller Net: the home card. Sale price and proceeds are "TBD" until the net sheet is ready; then the proceeds
-        // panel lights up and (the first time) the numbers count up.
+        // Seller Net: the home card. Sale price and proceeds are "TBD" until the net sheet is ready; then (the first time) the
+        // numbers count up.
         let houseCounted = false;
         function renderHouse(page, result, ready) {
             document.getElementById('house-street').textContent = text(col(page, 'STREET ADDRESS')) || 'Your Home';
@@ -5719,7 +5658,6 @@
             const sqft = text(col(page, 'SQFT'));
             const stat = (value, one, many) => '<span><b>' + escapeHtml(value || '–') + '</b> ' + (num(value) === 1 ? one : many) + '</span>';
             document.getElementById('house-stats').innerHTML = [stat(beds, 'Bed', 'Beds'), stat(baths, 'Bath', 'Baths'), stat(sqft === '' ? '' : withCommas(digits(sqft)), 'Sq Ft', 'Sq Ft')].join('<i aria-hidden="true"></i>');
-            document.getElementById('house-card').classList.toggle('is-lit', ready);
             const price = toDollars(result.price);
             const net = toDollars(result.net);
             const fmt = n => (n < 0 ? '−' : '') + wholeMoney.format(Math.abs(n));
@@ -5730,7 +5668,7 @@
                 box.textContent = ready ? fmt(n) : 'TBD';
             });
             if (!ready) return;
-            // The first time the numbers are in, they count up as the panel lights up
+            // The first time the numbers are in, they count up
             if (!houseCounted && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
                 const start = performance.now();
                 const tick = now => {
@@ -5748,15 +5686,10 @@
             // Seller Net: the numbers with any unsaved settings edits
             if (isSellerNet()) {
                 const page = { ...data.page, ...rawDraft() };
-                const buyer = buyerSide(page);
-                const result = calculateSellerNet(page, buyer);
-                result.buyer = buyer;
-                const missing = sellerNetMissing(page);
-                result.askClient = missing.client.length > 0;
-                renderHouse(page, result, !missing.agent.length);
-                renderEscrow(result);
-                renderNetWaiting(page);
-                if (data.isAdmin) renderMath(page, result);
+                flipSale = sellerSaleOf(page);
+                renderHouse(page, flipSale, !flipSale.missing.length);
+                renderSellerSale(flipSale);
+                if (data.isAdmin) renderMath(page, flipSale.worked, saleFinal(flipSale));
                 setupPhotosCard();
                 return;
             }
@@ -6357,11 +6290,12 @@
         }
         function setupAccessPickers() {
             const accounts = data.accounts || [];
-            // Settings and (Seller Net) Global Settings and Listing Settings each have a Save button; each saves every edit
-            const saveBtns = ['access-save', 'home-save', 'listing-save'].map(id => document.getElementById(id));
-            const messages = ['access-message', 'home-message', 'listing-message'].map(id => document.getElementById(id));
-            const setMessage = (msg, kind) => messages.forEach(m => { m.textContent = msg; m.className = 'access-message' + (msg ? ' is-' + kind : ''); });
-            const setSaveDisabled = off => saveBtns.forEach(b => { b.disabled = off; });
+            // (Flip and Seller Net: each setting saves from its own pop-up, so there's no Save Settings button)
+            const pageSave = document.getElementById('access-save');
+            const message = document.getElementById('access-message');
+            if (softUi()) pageSave.closest('.access-actions').remove();
+            const setMessage = (msg, kind) => { message.textContent = msg; message.className = 'access-message' + (msg ? ' is-' + kind : ''); };
+            const setSaveDisabled = off => { pageSave.disabled = off; };
 
             const accountItems = accounts.map(a => ({ value: a.id, main: a.name || phone(a.id), secondary: phone(a.id) }));
             const onPage = PEOPLE_COLUMNS.map((c, i) => ({ id: idOf(col(data.page, c)), collaborator: isCollaborator(i) })).filter(p => p.id);
@@ -6421,11 +6355,11 @@
                 validateSettings();
                 setMessage('', '');
                 setSaveDisabled(!people.value().length || Object.keys(fieldErrors).length > 0);
-                if (!people.value().length) setMessage(isSellerNet() ? 'Choose Seller 1.' : isFlip() ? 'Choose Flipper 1.' : 'Choose Buyer 1.', 'error');
+                if (!people.value().length) setMessage('Choose Buyer 1.', 'error');
                 else if (Object.keys(fieldErrors).length) setMessage('Please fix the highlighted settings before saving.', 'error');
             }
 
-            saveBtns.forEach(b => b.addEventListener('click', () => saveSettings(b)));
+            pageSave.addEventListener('click', () => saveSettings(pageSave));
             // Saves every edit. → true, what went wrong, or nothing (one of its questions was called off)
             saveSettings = async saveBtn => {
                 // Flip: moving the status past Under Contract For Purchase shares the purchase, so with other versions, ask
@@ -6452,8 +6386,8 @@
                     dropPurchase = await askKeepOr('Drop The Saved Purchase Lines?', 'They were saved when the purchase went through. Dropping them works every version’s Purchase Escrow Breakdown out from the settings again (with today’s title rates), which replaces any edits made to the lines.', 'Drop Them');
                     if (!dropPurchase) return;
                 }
-                if (isFlip() && flipClosed() && current('LISTING STATUS') !== 'Closed' && versionPages.some(p => savedLinesOf(col(p, 'SALE ESCROW LINES')))) {
-                    dropSale = await askKeepOr('Drop The Saved Sale Lines?', 'They were saved when the sale closed. Dropping them works every version’s Selling Escrow Breakdown out from its Sale Settings again (with today’s title rates), which replaces any edits made to the lines.', 'Drop Them');
+                if (softUi() && flipClosed() && current('LISTING STATUS') !== 'Closed' && versionPages.some(p => savedLinesOf(col(p, saleLinesColumn())))) {
+                    dropSale = await askKeepOr('Drop The Saved Sale Lines?', 'They were saved when the sale closed. Dropping them works every version’s ' + (isFlip() ? 'Selling ' : '') + 'Escrow Breakdown out from its Sale Settings again (with today’s title rates), which replaces any edits made to the lines.', 'Drop Them');
                     if (!dropSale) return;
                 }
                 setSaveDisabled(true);
@@ -6480,7 +6414,7 @@
                         const r = await api({ action: 'saveFlipLines', pageId, side, lines: '', allVersions: true }).catch(() => null);
                         if (r && r.ok) data.page = r.page;
                     }
-                    if (isFlip() && data.isAdmin) { draft = newDraft(); update(); await freezeEscrowLines(); }
+                    if (softUi() && data.isAdmin) { draft = newDraft(); update(); await freezeEscrowLines(); }
                     draft = newDraft();
                     setTimeout(markSaved, 0);
                     if (!isSellerNet()) applyPickedLoan();
@@ -7045,6 +6979,7 @@
         }
         // Flip: the saved escrow lines (ESCROW LINES; in the sale's scope, SALE ESCROW LINES), a setting per section (in sections'
         // order): each line's name, Charge or Credit and amount, "+ Add Line" adding one. lockKind: what locks them in.
+        const SALE_LINE_SECTIONS = ['Financial', 'Payoffs', 'Prorations', 'Title', 'Miscellaneous'];
         function savedLinesFields(parent, sections, lockKind) {
             sections.forEach(section => {
                 feeLinesField(parent, { label: section, key: 'ESCROW LINES ' + section, listColumn: 'ESCROW LINES', noAnswer: true, noun: 'Line', signed: true, answerOf: () => 'Yes',
@@ -7788,8 +7723,9 @@
             groupField(parent, 'Agent Loan Input', agentLoanParts(SETTINGS_IO.get, SETTINGS_IO.put), { lines: true,
                 help: 'Your estimate of the seller’s loan, until they add theirs. Everything here but the original loan amount and date and the daily interest calculation locks once the seller answers it (their interest rate replaces the estimate). Daily Interest Calculation: the days a year’s interest is split into for Remaining Interest; Auto is 360 for a DSCR or hard money loan, 365 for the rest.' });
             groupField(parent, 'Client Loan Input', clientLoanParts(CLIENT_IO.get, CLIENT_IO.put), { io: CLIENT_IO, help: 'The seller’s own answers, from a recent statement.' });
-            groupField(document.getElementById('client-hoa-fields'), 'Client HOA Input', clientHoaParts(CLIENT_IO.get, CLIENT_IO.put), { io: CLIENT_IO,
+            groupField(document.getElementById('g-hoa-fields'), 'Client HOA Input', clientHoaParts(CLIENT_IO.get, CLIENT_IO.put), { io: CLIENT_IO,
                 help: 'The seller’s own HOA answers. Once they’re in, the HOA section’s HOA, Primary Dues and Master Dues are locked to them.' });
+            [...parent.children, document.getElementById('g-hoa-fields').lastElementChild].forEach(w => { w.lockKind = 'settled'; });
         }
 
         // Sellers: Seller Type under the sellers, like the Buyer Type: As Individual(s), or an LLC or trust that every
@@ -7909,7 +7845,6 @@
             paragraphsField(document.getElementById('ls-general-fields'), 'Listing Description', 'LISTING DESCRIPTION',
                 { help: 'Shown on the listing pages as About This Home. A blank line starts a new paragraph.' });
             if (isFlip()) {
-                document.querySelector('#photos-card h2').textContent = 'Global Settings';
                 document.querySelector('#photos-card .card-intro').textContent = 'The same on every version of this flip: the people, the property, its HOA and the listing. The listing pages show these, with the Sale Settings’ Additions.';
             }
         }
@@ -7917,18 +7852,26 @@
         // --- Seller Net settings: Sellers, the sale, the seller's loan payoff, and the seller's costs ---
         function setupSellerFields() {
             document.getElementById('people-label').textContent = 'Sellers';
-            document.getElementById('global-people-fields').append(document.getElementById('people-picker').closest('.field'));
+            document.getElementById('g-people-fields').append(document.getElementById('people-picker').closest('.field'), document.getElementById('collab-picker').closest('.field'));
             sellerTypeQuestions();
             document.getElementById('people-help').textContent = 'The owners selling this home. Seller 1 is the primary seller. Up to ' + MAX_BUYERS + ' sellers.';
-            document.getElementById('collab-help').textContent = 'Collaborators can view this page but aren’t selling.';
-            document.getElementById('lender-field').hidden = true;
+            document.getElementById('collab-help').textContent = 'Collaborators can view this page but aren’t selling. The same on every version.';
+            loanCard.querySelector('.card-eyebrow').textContent = 'The Sale';
+            loanCard.querySelector('h2').textContent = 'Sale Settings';
+            document.getElementById('lender-field').closest('.settings-section').hidden = true;
             document.getElementById('loan-product-field').hidden = true;
             document.getElementById('inspection-section').hidden = true;
+            document.getElementById('loan-payoff-section').hidden = false;
             document.getElementById('purchase-title').textContent = 'Sale';
+            // (at Closed: the saved escrow lines, in place of the other Sale Settings)
+            const saved = document.getElementById('saved-lines-section');
+            saved.querySelector('h3').textContent = 'Sale Escrow Lines';
+            saved.querySelector('.field-help').textContent = 'Saved when the sale closed, so new title rates or settings don’t change them. Each line is a charge or a credit, as the Escrow Breakdown shows it.';
+            savedLinesFields(document.getElementById('saved-lines-fields'), SALE_LINE_SECTIONS, 'sale');
             document.getElementById('loan-title').textContent = 'Payoff Fees';
 
             setupListingFields();
-            const home = document.getElementById('property-fields');
+            const home = document.getElementById('g-property-fields');
             choiceField(home, 'Property Type', 'PROPERTY TYPE', ['Single Family', 'Townhome', 'Condo', 'Manufactured'].map(v => ({ value: v, main: v, icon: 'home' })));
             wholeField(home, 'Year Built', 'YEAR BUILT', { key: 'YEAR BUILT' });
             wholeField(home, 'Beds', 'BEDS');
@@ -7941,9 +7884,7 @@
 
             sellerVersionFields(false);
             validateSettings();
-            makeEditable(homeCard);
-            makeEditable(listingCard);
-            makeEditable(loanCard);
+            [listingCard, loanCard, buyerSettingsCard].forEach(makeEditable);
         }
         // A Seller Net's Version Settings: the sale, the payoff fees, the HOA, the seller's other costs and the expected buyer.
         // flip: a Flip page's sale (no seller's loan questions: its payoff is worked out; the HOA's fees are the purchase's,
@@ -7967,8 +7908,7 @@
             parent.append(f.wrap);
         }
         // (a Flip page's sections are in the Sale Settings and Expected Buyer Settings cards)
-        const FLIP_SALE_IDS = { 'purchase-fields': 'sale-fields', 'loan-fields': 'sale-payoff-fields', 'hoa-fields': 'sale-hoa-fields', 'misc-fields': 'sale-misc-fields',
-            'buyer-inputs-section': 'buyer-settings-card', 'buyer-inputs-fields': 'eb-fields' };
+        const FLIP_SALE_IDS = { 'purchase-fields': 'sale-fields', 'loan-fields': 'sale-payoff-fields', 'hoa-fields': 'sale-hoa-fields', 'misc-fields': 'sale-misc-fields' };
         function sellerVersionFields(flip) {
             const byId = id => document.getElementById(flip ? FLIP_SALE_IDS[id] || id : id);
             const YES_NO = [['TRUE', 'Yes'], ['FALSE', 'No']];
@@ -8030,8 +7970,7 @@
                 rowsOf: sellerOtherFeeRows, answerOf: sellerOtherAnswer, payers: false, statuses: true, help: 'Any other costs the seller pays at closing.' });
 
             // Buyer Inputs: the buyer's side of the escrow breakdown
-            byId('buyer-inputs-section').hidden = false;
-            const buyerIn = byId('buyer-inputs-fields');
+            const buyerIn = document.getElementById('eb-fields');
             // Loan Product, or Cash (BUYER FINANCING Cash; the product stays picked for switching back). The product's type
             // (fixed, adjustable or VA) also decides the title fees: there's no Buyer's Financing to pick anymore.
             const CASH_CHOICE = '__cash__';
@@ -8113,10 +8052,11 @@
                 edit.setAttribute('aria-label', 'Edit ' + label.textContent);
                 row.append(name, value, edit);
                 field.prepend(row);
-                // Flip: a setting that's locked in (field.lockKind; Purchase Settings but the lender: the purchase) has a lock
-                // right of its pencil while it's final (lockFinal), and a warning before each change
-                const lockKind = !isFlip() ? '' : field.lockKind || (loanCard.contains(field) && field.id !== 'lender-field' ? 'purchase' : '');
-                if (isFlip()) {
+                // Flip and Seller Net: a setting that's locked in (field.lockKind; Purchase Settings but the lender: the purchase; a
+                // Seller Net's Sale Settings: the sale) has a lock right of its pencil while it's final (lockFinal), and a warning
+                // before each change
+                const lockKind = !softUi() ? '' : field.lockKind || (loanCard.contains(field) && field.id !== 'lender-field' ? (isFlip() ? 'purchase' : 'sale') : '');
+                if (softUi()) {
                     field.dataset.lock = lockKind;
                     const lock = el('span', 'line-lock set-lock', lockKind ? LOCK_ICON : '');
                     if (lockKind) lock.title = 'Locked in';
@@ -8129,8 +8069,8 @@
                 // Errors stay at the bottom, under the Done button
                 // (the field's own, not one inside its body)
                 const error = field.querySelector(':scope > .field-error');
-                // (Flip: the pop-up has its own Cancel and Save)
-                if (!isFlip()) field.insertBefore(done, error);
+                // (Flip and Seller Net: the pop-up has its own Cancel and Save)
+                if (!softUi()) field.insertBefore(done, error);
                 // (note: Flip, a follow-up question after another setting's change; it says why, and skips the warning)
                 field.openEditor = async (note, chain) => {
                     // (Seller Net: the client's answer, changed in Client HOA Input)
@@ -8144,7 +8084,7 @@
                     // (in the field's own scope: after the warning's pop-up, the click that set it is over)
                     if (field.groupSync) inScope(Boolean(field.closest('[data-scope="sale"]')), field.groupSync);
                     refreshDisplays();
-                    if (isFlip()) { field.classList.add('is-editing'); openFieldDialog(field, label.textContent, note, chain); lockRows(); return; }
+                    if (softUi()) { field.classList.add('is-editing'); openFieldDialog(field, label.textContent, note, chain); lockRows(); return; }
                     animateRow(field, () => field.classList.add('is-editing'));
                     lockRows();
                     const first = field.querySelector('.set-input, .picker-btn, .seg button');
@@ -8169,12 +8109,13 @@
             markSaved();
         }
 
-        // Flip: a setting opened in the edit pop-up. It's moved into the pop-up (with its events) and back to its place when
+        // Flip and Seller Net: a setting opened in the edit pop-up. It's moved into the pop-up (with its events) and back to its place when
         // the pop-up closes. Save first asks whatever else the change calls for (nextQuestion), each in its own pop-up with a
         // note saying why, then saves them all together; calling off any of them undoes them all.
         // (chain: a follow-up's; what was there before the first change, and what's been asked already)
         function openFieldDialog(field, title, note, chain) {
-            chain = chain || { errorsBefore: { ...fieldErrors }, shownBefore: new Set(editableFields.filter(x => x.field.getClientRects().length).map(x => x.field)), asked: new Set() };
+            const fieldsWhere = test => new Set(editableFields.map(x => x.field).filter(test));
+            chain = chain || { errorsBefore: { ...fieldErrors }, shownBefore: fieldsWhere(f => f.getClientRects().length), missingBefore: fieldsWhere(f => f.classList.contains('is-missing')), asked: new Set() };
             chain.asked.add(field);
             const spot = document.createComment('setting');
             field.before(spot);
@@ -8200,7 +8141,7 @@
             field.addEventListener('input', () => { msg.textContent = ''; });
             dialog.querySelector('[data-save]').addEventListener('click', async e => {
                 msg.textContent = '';
-                if (!peoplePicker.value().length) { msg.textContent = 'Choose Flipper 1.'; return; }
+                if (!peoplePicker.value().length) { msg.textContent = isFlip() ? 'Choose Flipper 1.' : 'Choose Seller 1.'; return; }
                 // (its own error is already showing)
                 if (settingsBlocks.some(b => field.contains(b.error) && fieldErrors[b.key])) return;
                 refreshDisplays();
@@ -8236,16 +8177,19 @@
             if (first) setTimeout(() => first.focus({ preventScroll: true }), 50);
         }
 
-        // Flip: the next setting a change to this one calls for: one it made wrong (an error that wasn't there before), or one
-        // it brought up that's blank and needs an answer (not one whose help says it can be left blank)
-        function nextQuestion(now, { errorsBefore, shownBefore, asked }) {
+        // Flip and Seller Net: the next setting a change to this one calls for: one it made wrong (an error that wasn't there before), or one
+        // it brought up that's blank and needs an answer (not one whose help says it can be left blank), or (Seller Net) one it
+        // left missing, but the seller's own answers
+        function nextQuestion(now, { errorsBefore, shownBefore, missingBefore, asked }) {
             for (const { field, sale } of editableFields) {
-                if (field === now || !field.getClientRects().length) continue;
+                // (not one locked to the seller's answer)
+                if (field === now || !field.getClientRects().length || (field.clientLock && field.clientLock())) continue;
                 if (settingsBlocks.some(b => field.contains(b.error) && fieldErrors[b.key] && fieldErrors[b.key] !== errorsBefore[b.key])) return { field, note: 'The change you just made affects this setting. They’re saved together.' };
-                if (asked.has(field) || shownBefore.has(field) || field.dataset.empty) continue;
+                if (asked.has(field)) continue;
+                const missing = field.classList.contains('is-missing') && !missingBefore.has(field) && !/^Client /.test(field.querySelector('.vk').textContent);
                 const help = field.querySelector(':scope > .field-help');
-                if (help && /blank|optional|0 for none/i.test(help.textContent)) continue;
-                if (inScope(sale, () => displayOf(field)) === '') return { field, note: 'The change you just made calls for this setting. Please fill it in; they’re saved together.' };
+                const blank = !shownBefore.has(field) && !field.dataset.empty && !(help && /blank|optional|0 for none/i.test(help.textContent)) && inScope(sale, () => displayOf(field)) === '';
+                if (missing || blank) return { field, note: 'The change you just made calls for this setting. Please fill it in; they’re saved together.' };
             }
             return null;
         }
@@ -8363,11 +8307,13 @@
                 field.classList.toggle('is-missing', !!name && rows.has(name.textContent) && field.style.display !== 'none' && !field.hidden);
             });
         }
-        // Flip: what's locked in, and when. The purchase from Building on, the sale at Closed, the Rehab Finished Date from Listed.
-        const lockFinal = kind => (kind === 'purchase' ? !flipBefore() : kind === 'sale' ? flipClosed() : kind === 'rehab' ? flipFrom('Listed') : false);
+        // Flip and Seller Net: what's locked in, and when. The purchase from Building on, the sale at Closed, the Rehab Finished Date from Listed.
+        const lockFinal = kind => (kind === 'purchase' ? !flipBefore() : ['sale', 'settled'].includes(kind) ? flipClosed() : kind === 'rehab' ? flipFrom('Listed') : false);
         const LOCK_WARNINGS = {
             purchase: status => ['Change The Purchase?', 'The status is ' + status + ', so the purchase is locked in. A change here changes the purchase on every version of this flip.'],
             sale: status => ['Change The Sale?', 'The status is ' + status + ', so the sale is locked in. A change here changes this version’s sale.'],
+            // (a Seller Net's loan payoff and HOA answers)
+            settled: () => ['Change It After Closing?', 'The sale has closed and its numbers are saved, so a change here won’t change them.'],
             rehab: status => ['Change The Rehab Finished Date?', 'The status is ' + status + ', so the rehab finished date is locked in. A change here changes it on every version of this flip.'],
         };
         // Each setting's lock (and a card with one shown keeps the lock's spot on every row); the Rehab Finished Date shows
@@ -8376,7 +8322,7 @@
             inScope(false, () => {
                 const purchase = savedLinesOf(current('ESCROW LINES')) !== null;
                 document.getElementById('saved-lines-section').hidden = !purchase;
-                ['purchase-fields', 'hoa-fields', 'misc-fields', 'inspection-fields'].forEach(id => document.getElementById(id).closest('.settings-section').classList.toggle('is-swapped', purchase));
+                ['purchase-fields', 'hoa-fields', 'misc-fields', 'inspection-fields'].concat(isSellerNet() ? 'loan-fields' : []).forEach(id => document.getElementById(id).closest('.settings-section').classList.toggle('is-swapped', purchase));
             });
             const sale = inScope(true, () => savedLinesOf(current('ESCROW LINES')) !== null);
             saleSettingsCard.querySelectorAll('.settings-section').forEach(sec => { if (sec.id === 'sale-saved-lines-section') sec.hidden = !sale; else sec.classList.toggle('is-swapped', sale); });
@@ -8386,7 +8332,7 @@
             [loanCard, listingCard, saleSettingsCard].forEach(card => card.classList.toggle('has-final', [...card.querySelectorAll('.field.is-final')].some(f => f.style.display !== 'none' && !f.closest('.settings-section[hidden], .settings-section.is-swapped'))));
         }
         function refreshDisplays() {
-            if (isFlip() && data.isAdmin) refreshLocks();
+            if (softUi() && data.isAdmin) refreshLocks();
             // Closed settings show what's in the draft (Client HOA Input can change the HOA dues)
             editableFields.forEach(({ field, sale }) => { if (field.syncInputs && !field.classList.contains('is-editing')) inScope(sale, field.syncInputs); });
             showHoaFields();
@@ -8755,7 +8701,6 @@
         // A fresh Settings card for the version now showing
         function rebuildSettings() {
             loanCard.innerHTML = settingsTemplate;
-            homeCard.innerHTML = homeTemplate;
             listingCard.innerHTML = listingTemplate;
             saleSettingsCard.innerHTML = saleSettingsTemplate;
             buyerSettingsCard.innerHTML = buyerSettingsTemplate;
@@ -8824,7 +8769,7 @@
         // PAGE TYPE "Flip" (step 4a of the flip build): for now, the Buyer Breakdown's purchase (with the hard money loan),
         // versions sharing the people, status and property, and Listing Settings with the Flip statuses
         function showFlip() {
-            document.body.classList.add('flip-page', 'house-view');
+            document.body.classList.add('soft-ui', 'house-view');
             document.querySelector('#house-card .card-eyebrow').textContent = 'The Property';
             document.querySelector('#escrow-card h2').textContent = 'Purchase Escrow Breakdown';
             showBuyerBreakdown();
@@ -8846,27 +8791,24 @@
 
         // PAGE TYPE "Seller Net": property details, the seller's escrow breakdown, and the admin settings card
         function showSellerNet() {
-            // (the settings menus list every setting on its own line)
-            document.body.classList.add('seller-net');
-            document.getElementById('escrow-eyebrow').textContent = 'Net Proceeds';
-            document.getElementById('cash-total').hidden = true;
-            document.getElementById('buyer-note').hidden = true;
-            document.getElementById('seller-note').hidden = false;
+            // (seller-net: the settings menus list every setting on its own line)
+            document.body.classList.add('soft-ui', 'seller-net', 'house-view');
+            // (its expected buyer is its own settings, not SALE ... ones)
+            buyerSettingsCard.removeAttribute('data-scope');
+            document.querySelector('#sale-card h2').textContent = 'Escrow Breakdown';
+            document.getElementById('sale-note').textContent = 'These are estimates. The loan payoff is the projected principal balance on the closing date; the lender’s payoff statement will also include interest owed through the payoff date. '
+                + 'HOA dues are credited from the closing date through the end of that month. The property tax line is the seller’s share of this year’s taxes (January 1 through the day before closing), minus the first-half payment once it comes due on October 1.';
             update();
             setupVersionPicker();
-            if (data.isAdmin) {
-                setupAccessPickers();
-                setupSellerFields();
-            }
+            if (data.isAdmin) rebuildSettings();
             statusCard.hidden = true;
             // The home card takes the hero's place
-            document.body.classList.add('house-view');
-            [document.getElementById('house-card'), escrowCard].forEach(c => { c.hidden = false; });
-            homeCard.hidden = !data.isAdmin;
-            loanCard.hidden = !data.isAdmin;
-            document.getElementById('math-card').hidden = !data.isAdmin;
+            document.getElementById('house-card').hidden = false;
+            [loanCard, buyerSettingsCard, document.getElementById('math-card')].forEach(c => { c.hidden = !data.isAdmin; });
             setupDeleteCard();
             initReveal();
+            // (Closed before its lines were saved: they're saved now)
+            if (data.isAdmin) freezeEscrowLines().then(saved => { if (saved) { update(); rebuildSettings(); } });
         }
 
         // --- Listing Settings (Seller Net, admins). Its Listing Pages and Listing Photos, and General Settings, show once
