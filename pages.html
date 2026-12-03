@@ -618,7 +618,7 @@
         /* The Proforma: a row per number, a column each for Original, Spent To Date and Projected */
         .proforma { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
         .proforma th, .proforma td { padding: 12px 6px; text-align: right; border-bottom: 1px solid rgba(78, 81, 62, 0.12); white-space: nowrap; }
-        .proforma th:first-child, .proforma td:first-child { text-align: left; white-space: normal; padding-left: 0; }
+        .proforma th:first-child, .proforma td:first-child { text-align: left; white-space: normal; }
         .proforma thead th { font-size: 0.72rem; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.7; }
         .proforma tr.is-total :is(th, td) { font-weight: bold; border-bottom: none; border-top: 2px solid var(--navy); font-size: 1.05rem; }
         .proforma .is-tbd { opacity: 0.5; letter-spacing: 1px; }
@@ -626,7 +626,7 @@
         .proforma .is-gain { color: #2f7d4a; }
         /* The rows read in three groups: what it's bought for, what it costs (indented, lighter), what it sells for; then the profit */
         .proforma tbody th { font-weight: 600; }
-        .proforma tr.is-cost th { font-weight: normal; padding-left: 14px; }
+        .proforma tr.is-cost th { font-weight: normal; padding-left: 20px; }
         .proforma tr.is-arv th, .proforma tr.is-arv td { padding-top: 20px; font-weight: bold; }
         .proforma .n-short, .proforma .l-short { display: none; }
         @media (max-width: 560px) { .proforma th, .proforma td { padding: 12px 4px; font-size: 0.92rem; } .proforma thead th { font-size: 0.66rem; letter-spacing: 1px; } }
@@ -635,10 +635,12 @@
             .proforma .c-spent { display: none; }
             .proforma .l-full { display: none; }
             .proforma .l-short { display: inline; }
-            .proforma tr.is-cost th { padding-left: 10px; }
+            .proforma tr.is-cost th { padding-left: 14px; }
         }
-        /* (the smallest phones: shortened amounts, like $557.5K) */
-        @media (max-width: 350px) { .proforma .n-full { display: none; } .proforma .n-short { display: inline; } }
+        /* (full amounts don't fit, fitProforma: shortened ones, like $557.5K) */
+        .proforma.is-tight .n-full { display: none; }
+        .proforma.is-tight .n-short { display: inline; }
+        .proforma.is-tight thead th { letter-spacing: 0; }
         @media (max-width: 560px) { .flip-card .flip-line { grid-template-columns: 1fr 120px auto; } }
         @media (max-width: 560px) {
             body.house-view header { padding-bottom: 120px; }
@@ -1418,6 +1420,7 @@
         body.flip-page .proforma th, body.flip-page .proforma td { border-bottom: 1px solid var(--nm-line); }
         body.flip-page .proforma thead th { color: var(--olive); opacity: 1; }
         body.flip-page .proforma tr.is-total :is(th, td) { border-top: none; border-bottom: none; color: var(--navy); font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.12rem; padding-top: 18px; }
+        @media (max-width: 480px) { body.flip-page .proforma tr.is-total :is(th, td) { font-size: min(1.12rem, 3.95vw); } }
         body.flip-page .proforma tr.is-total td.is-loss { color: var(--rust); }
         body.flip-page .proforma tr.is-total td.is-gain { color: #2f7d4a; }
         body.flip-page .proforma tr.is-cost th, body.flip-page .proforma tr.is-cost td { color: rgba(79, 45, 44, 0.82); }
@@ -5413,6 +5416,14 @@
             update();
         });
         const CLOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M12 7v5l3 2"/></svg>';
+        // The Proforma's amounts are shortened when the full ones would make the table wider than its box
+        function fitProforma() {
+            const box = document.getElementById('proforma-body'), table = box.querySelector('.proforma');
+            if (!table || !box.clientWidth) return;
+            table.classList.remove('is-tight');
+            table.classList.toggle('is-tight', table.offsetWidth > box.clientWidth - 2 * parseFloat(getComputedStyle(box).paddingLeft) + 1);
+        }
+        new ResizeObserver(fitProforma).observe(document.getElementById('proforma-body'));
         function renderProforma(model) {
             const card = document.getElementById('proforma-card');
             card.hidden = false;
@@ -5432,6 +5443,7 @@
             document.getElementById('proforma-body').innerHTML = '<table class="proforma"><thead><tr><th scope="col"><span class="sr-only">Row</span></th><th scope="col">Original</th><th scope="col" class="c-spent">Spent To Date</th><th scope="col">Projected</th></tr></thead><tbody>'
                 + ROWS.map(([full, short, key]) => row(key === 'arv' ? 'is-arv' : key === 'purchasePrice' ? 'is-price' : 'is-cost', label(full, short), key, false)).join('')
                 + row('is-total', 'Profit', 'profit', true) + '</tbody></table>';
+            fitProforma();
             renderCostDetails(model);
             // (the first time it scrolls into view, its numbers count up)
             if (!proformaWatch && 'IntersectionObserver' in window) {
