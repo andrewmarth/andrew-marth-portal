@@ -1227,17 +1227,40 @@ async function saveClientInput_(id, account, body) {
 // Each is a list on the page (JSON). Completed ones are shared by every version (the version saving has the whole shared
 // list); projected ones are each version's own, and one completed on any version leaves the others' projections.
 //   FLIP TRANSACTIONS [{ ID, DESCRIPTION, DATE (YYYY-MM-DD), AMOUNT, CATEGORY, STATUS }]
-//   FLIP DRAWS        [{ ID, DATE, STATUS, LINES: { draw item ID: amount } }]
+//   FLIP DRAWS        [{ ID, DATE, STATUS, LINES: { draw item ID: amount } }]: the rehab's phases (first by date: Phase 1), each
+//                     with its draw request (none without a hard money loan)
+//   FLIP REHAB        [{ ID, DESCRIPTION, AMOUNT, PHASE (its phase's number), ITEM (a draw item's ID, or blank), STATUS }]
 //   FLIP PAYMENTS     [{ DATE (a payment's 1st), AMOUNT, STATUS }]: completed payments, and projected ones whose amount was overwritten
-// Completed must be dated today or earlier, projected today or later (Arizona time).
+// Transactions and draws: completed must be dated today or earlier, projected today or later (Arizona time). A rehab line has
+// its phase's date; a payment can be completed any time.
 // The original draw items (FLIP DRAW ITEMS) and the draws expected (HM EXPECTED DRAWS) are the purchase's: each version's own
 // before Building, shared from Building on. Flippers and collaborators can change the draw items only while Searching or
-// Under Contract For Purchase; admins any time. (The draw fee is a Purchase Setting.)
-const FLIP_CATEGORIES = ['Buying Cost', 'Rehab Cost', 'Selling Cost'];
+// Under Contract For Purchase; after that, only add new ones at $0 (from a rehab line). Admins any time. (The draw fee is a
+// Purchase Setting.)
+const FLIP_CATEGORIES = ['Buying Cost', 'Holding Cost', 'Selling Cost'];
 const FLIP_STATUSES = ['Completed', 'Projected'];
-const FLIP_LISTS = { transactions: 'FLIP TRANSACTIONS', draws: 'FLIP DRAWS', payments: 'FLIP PAYMENTS' };
+const FLIP_LISTS = { transactions: 'FLIP TRANSACTIONS', draws: 'FLIP DRAWS', rehab: 'FLIP REHAB', payments: 'FLIP PAYMENTS' };
 const flipList_ = (page, column) => { try { const x = JSON.parse(String(page[column] || '').trim() || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } };
 const flipItemKey_ = (column, item) => (column === 'FLIP PAYMENTS' ? item.DATE : item.ID);
+
+// A Flip page from before the Rehab card: its Rehab Cost transactions (on every version that has any) move into the Rehab
+// card (FLIP REHAB) in Phase 1, keeping their status, with no draw-sheet line yet; a version with no phases gets a projected
+// Phase 1 dated today.
+async function moveRehabCosts_(page) {
+  const versions = (await sellerNetVersions_(page)).filter(p => flipList_(p, 'FLIP TRANSACTIONS').some(t => t && t.CATEGORY === 'Rehab Cost'));
+  for (const p of versions) {
+    const tx = flipList_(p, 'FLIP TRANSACTIONS');
+    const rehab = flipList_(p, 'FLIP REHAB');
+    const moving = tx.filter(t => t && t.CATEGORY === 'Rehab Cost' && !rehab.some(r => r.ID === t.ID));
+    const keep = tx.filter(t => !(t && t.CATEGORY === 'Rehab Cost'));
+    const fields = {
+      'FLIP TRANSACTIONS': keep.length ? JSON.stringify(keep) : '',
+      'FLIP REHAB': JSON.stringify(rehab.concat(moving.map(t => ({ ID: t.ID, DESCRIPTION: t.DESCRIPTION, AMOUNT: t.AMOUNT, PHASE: 1, ITEM: '', STATUS: t.STATUS })))),
+    };
+    if (!flipList_(p, 'FLIP DRAWS').length) fields['FLIP DRAWS'] = JSON.stringify([{ ID: 'phase1', DATE: phoenixToday_(), STATUS: 'Projected', LINES: {} }]);
+    await update('pages', p._id, fields);
+  }
+}
 
 async function saveFlip_(id, account, body) {
   const found = await findPage_(body.pageId);
@@ -1259,35 +1282,16 @@ async function saveFlip_(id, account, body) {
   const status_ = String(page['LISTING STATUS'] || '').trim();
   const beforePurchase = FLIP_BEFORE_PURCHASE.includes(status_);
   if ('drawItems' in body) {
-    if (!isAdmin && !beforePurchase) return { ok: false, error: 'draw_items_locked' };
     const v = cleanSetting_('drawItems', JSON.stringify(body.drawItems || []));
     if (v === null) return { ok: false, error: 'invalid_draw_items' };
+    // (after the purchase, a flipper or collaborator only adds new lines at $0, from a rehab line)
+    if (!isAdmin && !beforePurchase) {
+      const was = flipList_(page, 'FLIP DRAW ITEMS');
+      const next = flipList_({ x: v }, 'x');
+      const same = was.every(w => next.some(n => n.ID === w.ID && n.NAME === w.NAME && Number(n.AMOUNT) === Number(w.AMOUNT)));
+      if (!same || next.some(n => !was.some(w => w.ID === n.ID) && Number(n.AMOUNT) !== 0)) return { ok: false, error: 'draw_items_locked' };
+    }
     fields['FLIP DRAW ITEMS'] = v === '[]' ? '' : v;
-  }
-  // Rehab Projections: [{ ID, DESCRIPTION, AMOUNT }]. Financing Projections: { HOLD MONTHS, SET: { line key: amount } }
-  // (a line key: "pay:YYYY-MM-DD" or "fee:" + a draw's ID). Both are this version's own.
-  if ('rehabProjections' in body) {
-    const out = [];
-    for (const r of Array.isArray(body.rehabProjections) ? body.rehabProjections : [null]) {
-      const item = { ID: cleanSetting_('id', r && r.ID), DESCRIPTION: cleanText_(r && r.DESCRIPTION, 120), AMOUNT: money(r && r.AMOUNT) };
-      if (!item.ID || !item.DESCRIPTION || item.AMOUNT === null || out.some(x => x.ID === item.ID)) return { ok: false, error: 'invalid_rehab_projection' };
-      out.push(item);
-    }
-    if (out.length > 100) return { ok: false, error: 'too_many' };
-    fields['REHAB PROJECTIONS'] = out.length ? JSON.stringify(out) : '';
-  }
-  if ('financingProjections' in body) {
-    const f = body.financingProjections || {};
-    const months = cleanSetting_('int', f['HOLD MONTHS']);
-    if (months === null || (months !== '' && months > 60)) return { ok: false, error: 'invalid_hold_months' };
-    const set = {};
-    for (const [k, v] of Object.entries(f.SET || {})) {
-      const a = money(v);
-      if (a === null || !/^(pay:\d{4}-\d{2}-01|fee:[A-Za-z0-9_-]{1,64})$/.test(k)) return { ok: false, error: 'invalid_financing_projection' };
-      set[k] = a;
-    }
-    if (Object.keys(set).length > 200) return { ok: false, error: 'too_many' };
-    fields['FINANCING PROJECTIONS'] = months === '' && !Object.keys(set).length ? '' : JSON.stringify({ 'HOLD MONTHS': months, SET: set });
   }
   // The Timeline: the Rehab Finished Date (every version's; from Listed on, only admins change it, in Global Settings), and
   // this version's sale's Offer Acceptance Date (the page works it out from the Days On Market and the List Date it shows).
@@ -1342,13 +1346,26 @@ async function saveFlip_(id, account, body) {
     if (items.some(x => (byLine[x.ID] || 0) > x.AMOUNT + 0.005)) return { ok: false, error: 'over_draw_line' };
     lists['FLIP DRAWS'] = out;
   }
+  if ('rehab' in body) {
+    const items = flipList_({ x: 'drawItems' in body ? fields['FLIP DRAW ITEMS'] : page['FLIP DRAW ITEMS'] }, 'x');
+    const out = [];
+    for (const r of Array.isArray(body.rehab) ? body.rehab : [null]) {
+      const phase = Number(r && r.PHASE);
+      const item = { ID: cleanSetting_('id', r && r.ID), DESCRIPTION: cleanText_(r && r.DESCRIPTION, 120), AMOUNT: money(r && r.AMOUNT),
+        PHASE: Number.isInteger(phase) && phase >= 1 && phase <= 100 ? phase : null, ITEM: String((r && r.ITEM) || ''), STATUS: status(r && r.STATUS) };
+      if (!item.ID || !item.DESCRIPTION || item.AMOUNT === null || item.PHASE === null || !item.STATUS || out.some(x => x.ID === item.ID)
+        || (item.ITEM && !items.some(x => x.ID === item.ITEM))) return { ok: false, error: 'invalid_rehab' };
+      out.push(item);
+    }
+    if (out.length > 300) return { ok: false, error: 'too_many' };
+    lists['FLIP REHAB'] = out;
+  }
   if ('payments' in body) {
     const out = [];
     for (const p of Array.isArray(body.payments) ? body.payments : [null]) {
       const item = { DATE: day(p && p.DATE), AMOUNT: money(p && p.AMOUNT), STATUS: status(p && p.STATUS) };
       if (Object.values(item).some(v => v === null) || !item.DATE.endsWith('-01') || out.some(x => x.DATE === item.DATE)) return { ok: false, error: 'invalid_payment' };
-      // (a payment's date is set by the schedule; only a completed one must be due already)
-      if (item.STATUS === 'Completed' && item.DATE > today) return { ok: false, error: 'bad_date', id: item.DATE };
+      // (a payment's date is set by the schedule; it can be completed early)
       out.push(item);
     }
     if (out.length > 120) return { ok: false, error: 'too_many' };
@@ -4442,6 +4459,10 @@ async function pageData_(id, account, pageId) {
   const found = await findPage_(pageId);
   // (a trashed page can't be opened, by anyone, until it's restored)
   if (!found || !canSeePage_(found.row, id, account) || isTrashed_(found.row)) return { ok: false, error: 'page_not_found' };
+  if (pageTypeOf_(found.row) === 'flip' && flipList_(found.row, 'FLIP TRANSACTIONS').some(t => t && t.CATEGORY === 'Rehab Cost')) {
+    await moveRehabCosts_(found.row);
+    found.row = (await findPage_(pageId)).row;
+  }
   const page = found.row;
   const isAdmin = isAdmin_(account);
 

@@ -169,20 +169,25 @@ export function financingSchedule(terms, loan, purchaseClose, saleClose, draws =
     const end = dayOf(saleClose);
     // (draws before interest starts: in the closing month)
     while (queue.length && queue[0].date < start) takeDraw(queue.shift());
-    let accrued = 0, days = 0;
+    // (lo / hi: the loan outstanding while each payment builds up)
+    let accrued = 0, days = 0, lo = Infinity, hi = -Infinity;
     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
         if (d.getDate() === 1 && d > start) {
             const key = keyOf(d);
             const due = key in set ? num(set[key]) : cents(accrued);
             const fromReserve = cents(Math.min(reserveLeft, due));
             reserveLeft = cents(reserveLeft - fromReserve);
-            payments.push({ date: new Date(d), key, amount: due, reserve: fromReserve, flippers: cents(due - fromReserve) });
+            payments.push({ date: new Date(d), key, amount: due, reserve: fromReserve, flippers: cents(due - fromReserve), balanceLow: cents(lo), balanceHigh: cents(hi) });
             accrued = 0;
+            lo = Infinity;
+            hi = -Infinity;
             days = 0;
         }
         while (queue.length && queue[0].date <= d) takeDraw(queue.shift());
         const balance = terms.dutch ? amount : amount - holdbackLeft - reserveLeft - feeLeft;
         accrued += Math.max(0, balance) * daily;
+        lo = Math.min(lo, Math.max(0, balance));
+        hi = Math.max(hi, Math.max(0, balance));
         days++;
     }
     while (queue.length) takeDraw(queue.shift());
