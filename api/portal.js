@@ -59,7 +59,7 @@ const HOA_DUES_INTERVALS = ['Monthly', 'Quarterly', 'Bi-Annually', 'Annually'];
 //   date: m/d/yyyy   payer: Buyer or Seller   text: any short text   [list]: one of those values
 //   cents: a number that may have up to 2 decimals (like 2.5 baths)
 const PAGE_SETTING_FIELDS = {
-  'PURCHASE PRICE': 'money', 'LIST PRICE': 'money', 'LISTING DESCRIPTION': 'paragraphs', 'SELLER CREDIT': 'rate', 'PROPERTY TYPE': ['Single Family', 'Townhome', 'Condo', 'Manufactured'],
+  'PURCHASE PRICE': 'money', 'LIST PRICE': 'money', 'LIST DATE': 'date', 'LISTING DESCRIPTION': 'paragraphs', 'SELLER CREDIT': 'rate', 'PROPERTY TYPE': ['Single Family', 'Townhome', 'Condo', 'Manufactured'],
   'SQFT': 'int', 'BEDS': 'int', 'BATHS': 'cents', 'YEAR BUILT': 'int', 'HAS POOL': 'bool', 'YEARLY TAXES': 'money',
   'CENSUS DESIGNATION': ['Low', 'Moderate', 'Middle', 'Upper'], 'OFFER ACCEPTANCE DATE': 'date', 'ESCROW DURATION': 'int',
   'EARNEST MONEY DEPOSIT': 'money', 'GIFT FUNDS': 'money',
@@ -1099,7 +1099,7 @@ async function copyFlipPurchase_(fromDocId, docIds) {
 // status and listing, and the property's details with its HOA's facts (who pays each HOA fee is the purchase's: HOA OTHER
 // FEES keep each version's own PAYER). The sale's Additions (SALE BEDS, ...) are each version's own.
 // The purchase is each version's own while Searching or Under Contract For Purchase; from Building on, it's shared too.
-const FLIP_GLOBAL_FIELDS = ['BUYER ENTITY TYPE', 'BUYER ENTITY NAME', 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION',
+const FLIP_GLOBAL_FIELDS = ['BUYER ENTITY TYPE', 'BUYER ENTITY NAME', 'LISTING STATUS', 'LIST PRICE', 'LIST DATE', 'LISTING DESCRIPTION',
   'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'SEWER SYSTEM', 'CENSUS DESIGNATION',
   'HAS HOA', 'HAS MASTER ASSOCIATION', 'HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA OTHER FEE', 'HAS HOA OTHER FEES', 'HOA OTHER FEES',
   'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES', 'HOA PRIMARY DUES INTERVAL', 'HOA MASTER DUES INTERVAL', 'HOA PREPAID DUES MONTHS'];
@@ -1108,7 +1108,7 @@ const FLIP_BEFORE_PURCHASE = ['Searching', 'Under Contract For Purchase'];
 const FLIP_ADDITIONS = ['PROPERTY TYPE', 'BEDS', 'BATHS', 'SQFT', 'SEWER SYSTEM', 'YEARLY TAXES', 'YEAR BUILT', 'HAS POOL', 'CENSUS DESIGNATION'];
 // What's never part of a Flip page's shared purchase: its version's name and date, its people (shared on their own), and
 // the sale (SALE ..., step 4c: each version's own)
-const flipVersionOnly_ = c => ['VERSION TITLE', 'VERSION DATE', PAGE_MORE_COLLABORATORS, PAGE_LENDER_COLUMN, 'ORIGINAL PROJECTIONS', 'REHAB PROJECTIONS', 'FINANCING PROJECTIONS'].includes(c) || c.startsWith('SALE ')
+const flipVersionOnly_ = c => ['VERSION TITLE', 'VERSION DATE', PAGE_MORE_COLLABORATORS, PAGE_LENDER_COLUMN, 'REHAB FINISHED DATE', 'ORIGINAL PROJECTIONS', 'REHAB PROJECTIONS', 'FINANCING PROJECTIONS'].includes(c) || c.startsWith('SALE ')
   || PAGE_PEOPLE_COLUMNS.includes(c) || PAGE_ROLE_COLUMNS.includes(c) || PAGE_SIGNER_COLUMNS.includes(c);
 const SELLER_NET_GLOBAL_FIELDS = () => ['SELLER TYPE', 'LLC NAME', 'TRUST NAME', 'FOREIGN SELLER', 'SELLER NON PROFIT', 'HAS SEPTIC', 'SEWER SYSTEM', 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION', 'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES',
   'ORIGINAL LOAN AMOUNT', 'ORIGINAL LOAN DATE', 'LOAN TERM MONTHS', 'LOAN TYPE', 'DAILY INTEREST BASIS', 'CLIENT ANSWERED'].concat(CLIENT_INPUT_FIELDS);
@@ -1273,6 +1273,14 @@ async function saveFlip_(id, account, body) {
     }
     if (Object.keys(set).length > 200) return { ok: false, error: 'too_many' };
     fields['FINANCING PROJECTIONS'] = months === '' && !Object.keys(set).length ? '' : JSON.stringify({ 'HOLD MONTHS': months, SET: set });
+  }
+  // The Timeline: this version's Rehab Finished Date, and the sale's Offer Acceptance Date (the page works it out from the
+  // Days On Market and the List Date it shows). m/d/yyyy, or blank.
+  for (const [key, column] of [['rehabFinished', 'REHAB FINISHED DATE'], ['saleOfferAcceptance', 'SALE OFFER ACCEPTANCE DATE']]) {
+    if (!(key in body)) continue;
+    const v = cleanSetting_('date', body[key]);
+    if (v === null) return { ok: false, error: 'invalid_date' };
+    fields[column] = v;
   }
   if ('expectedDraws' in body) {
     const v = cleanSetting_('int', body.expectedDraws);

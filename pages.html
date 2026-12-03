@@ -1403,18 +1403,18 @@
         body.flip-page .money-list .k small.is-warning, body.flip-page .cash-list .k small.is-warning { border: none; background: #ece2cf; box-shadow: var(--nm-inset-sm); }
 
         /* Totals (Cash Breakdown, Net Proceeds) and the approval: pressed-in wells */
-        body.flip-page .total-box, body.flip-page .pay-grand { background: var(--nm-bg); color: var(--brown); box-shadow: var(--nm-inset); border-radius: 26px; padding: calc(var(--nm-well-y) + 8px) var(--nm-well-x); }
+        body.flip-page .total-box, body.flip-page .pay-grand { background: var(--nm-bg); color: var(--brown); box-shadow: var(--nm-raise-sm); border-radius: 26px; padding: calc(var(--nm-well-y) + 8px) var(--nm-well-x); }
         body.flip-page .total-box .label, body.flip-page .pay-grand .label { color: var(--navy); }
         body.flip-page .cash-group-title { color: var(--rust); border-bottom: 2px solid var(--nm-line); box-shadow: var(--nm-groove); }
         body.flip-page .cash-list li { border-bottom: 1px solid var(--nm-line); }
         body.flip-page .cash-list li.is-total .v { color: var(--navy); }
         body.flip-page .status-pill { box-shadow: var(--nm-raise-xs); }
         body.flip-page .approval-box .status-pill.is-pending { background: var(--nm-bg); }
-        body.flip-page .net-waiting, body.flip-page .dual-empty { border: none; background: var(--nm-bg); box-shadow: var(--nm-inset); padding: calc(var(--nm-well-y) + 10px) var(--nm-well-x); }
+        body.flip-page .net-waiting, body.flip-page .dual-empty { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); padding: calc(var(--nm-well-y) + 10px) var(--nm-well-x); }
 
         /* The Proforma: a pressed-in well, with Profit set in the display face */
         body.flip-page #proforma-body .proforma { border-collapse: separate; border-spacing: 0; }
-        body.flip-page #proforma-body { padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; box-shadow: var(--nm-inset); }
+        body.flip-page #proforma-body { padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; box-shadow: var(--nm-raise-sm); }
         body.flip-page .proforma th, body.flip-page .proforma td { border-bottom: 1px solid var(--nm-line); }
         body.flip-page .proforma thead th { color: var(--olive); opacity: 1; }
         body.flip-page .proforma tr.is-total :is(th, td) { border-top: none; border-bottom: none; color: var(--navy); font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.12rem; padding-top: 18px; }
@@ -1521,7 +1521,7 @@
         body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable.is-missing .view-row .vv { color: #b3392f; }
         body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-error { color: #b3392f; }
         body.flip-page :is(#loan-card, #home-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-success { color: var(--olive); }
-        body.flip-page #buyer-card .total-box { background: var(--nm-bg); border: none; box-shadow: var(--nm-inset); }
+        body.flip-page #buyer-card .total-box { background: var(--nm-bg); border: none; box-shadow: var(--nm-raise-sm); }
         body.flip-page #buyer-card .total-box .label, body.flip-page #buyer-card .cash-list li.is-total .v { color: var(--navy); }
         body.flip-page #buyer-card .dual-empty { color: var(--brown); }
         body.flip-page #math-card :is(.math-schedule summary, .math-sub) { color: var(--rust); }
@@ -1573,7 +1573,8 @@
         body.flip-page #draws-card { order: 6; }
         body.flip-page #fin-card { order: 7; }
         body.flip-page #finp-card { order: 8; }
-        body.flip-page #sale-card { order: 9; }
+        body.flip-page #timeline-card { order: 9; }
+        body.flip-page #sale-card { order: 10; }
         body.flip-page #photos-card { order: 20; margin-top: 28px; }
         body.flip-page #loan-card { order: 21; }
         body.flip-page #sale-settings-card { order: 22; }
@@ -1582,6 +1583,26 @@
         body.flip-page #orig-card { order: 25; }
         body.flip-page #math-card { order: 26; }
         body.flip-page #delete-card { order: 27; }
+        /* The Draws card's Drawn Or Projected: a raised box of its own */
+        body.flip-page #draws-card .status-box ~ .money-list li.is-total { box-shadow: var(--nm-raise-sm); padding: 18px 22px; border-radius: 22px; }
+        /* How The Numbers Work: each part in its own raised box (none folded; the card itself still folds) */
+        body.flip-page #math-card .math-box { padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); }
+        body.flip-page #math-card .math-box + .math-box { margin-top: 22px; }
+        body.flip-page #math-card .math-box > .money-section-title { display: flex; align-items: center; gap: 10px; padding-top: 4px; }
+        body.flip-page #math-card .math-box > .math-intro { margin: 10px 0 4px 0; }
+        body.flip-page #buyer-card .total-box + .fold-toggle { margin-top: 18px; }
+        /* (room inside the folds, so the raised boxes' shadows aren't cut off at their edges) */
+        body.flip-page :is(#math-card, #buyer-card) .card-fold > div { padding: 0 14px; margin: 0 -14px; }
+        body.flip-page :is(#math-list, #buyer-card-list) { padding: 8px 0 18px; }
+        /* The Timeline: a row per date, the date on the right with its pencil (or a lock when it's not to be changed here) */
+        body.flip-page .tl-row { padding: 12px 2px; border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
+        body.flip-page .tl-row:last-child { border-bottom: none; box-shadow: none; }
+        body.flip-page .tl-row .vk small { display: block; margin-top: 2px; font-weight: 400; font-size: 0.82rem; opacity: 0.7; }
+        body.flip-page .tl-lock { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; color: var(--olive); box-shadow: var(--nm-inset-sm); opacity: 0.8; }
+        body.flip-page .tl-lock svg { width: 16px; height: 16px; }
+        body.flip-page .tl-note { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 2px 0; padding: 10px 14px; border-radius: 14px; background: #ece2cf; box-shadow: var(--nm-inset-sm); color: #8a5a1c; font-size: 0.86rem; line-height: 1.4; }
+        body.flip-page .tl-note svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
+        @media (max-width: 600px) { body.flip-page .view-row .tl-lock { grid-column: 2; grid-row: 1 / span 3; } }
         /* Purchase Settings from Building on: a lock on each row (but the lender's) */
         body.flip-page .purchase-lock { display: none; }
         body.flip-page #loan-card.is-purchase-locked .purchase-lock { display: inline-flex; }
@@ -1621,14 +1642,14 @@
         }
 
         /* The escrow breakdowns: the line items sit in their own pressed-in well, folded under the summary */
-        body.flip-page .escrow-well { margin-top: 18px; padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) + 4px); border-radius: 26px; box-shadow: var(--nm-inset); }
+        body.flip-page .escrow-well { margin-top: 18px; padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) + 4px); border-radius: 26px; box-shadow: var(--nm-raise-sm); }
         body.flip-page .escrow-well .money-section + .money-section { margin-top: 18px; }
         body.flip-page .escrow-well .money-section:first-child .money-section-title { padding-top: 4px; }
         body.flip-page #escrow-card.is-folded #escrow-list, body.flip-page #escrow-card.is-folded #cash-total, body.flip-page #escrow-card.is-folded #buyer-note,
         body.flip-page #sale-card:has(#sale-escrow-list[hidden]) #sale-note { display: none; }
         body.flip-page .escrow-well.is-opening, body.flip-page #escrow-card:not(.is-folded) #cash-total { animation: nm-open 0.42s var(--nm-settle) both; }
         /* The summary: a short list in a well, Cash To Close at the bottom */
-        body.flip-page .escrow-summary { margin-top: 4px; padding: var(--nm-well-y) var(--nm-well-x); border-radius: 26px; box-shadow: var(--nm-inset); }
+        body.flip-page .escrow-summary { margin-top: 4px; padding: var(--nm-well-y) var(--nm-well-x); border-radius: 26px; box-shadow: var(--nm-raise-sm); }
         body.flip-page .escrow-summary li.is-total { margin: 4px -8px 10px -8px; }
         /* From Building on, the purchase's lines are locked: a small padlock beside each amount, and a note above */
         .line-lock { display: inline-flex; vertical-align: -2px; margin-right: 8px; color: var(--olive); opacity: 0.7; }
@@ -1637,7 +1658,7 @@
         body.flip-page .locked-note svg { width: 16px; height: 16px; flex-shrink: 0; }
         /* The Proforma's cost details: each category in its own pressed-in box, each line Paid (locked) or Upcoming */
         body.flip-page .cost-details.is-opening { animation: nm-open 0.42s var(--nm-settle) both; }
-        body.flip-page .cost-details .cost-cat-box { margin-top: 20px; padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; box-shadow: var(--nm-inset); }
+        body.flip-page .cost-details .cost-cat-box { margin-top: 20px; padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) - 4px); border-radius: 26px; box-shadow: var(--nm-raise-sm); }
         body.flip-page .cost-details .cost-cat-box + .cost-cat-box { margin-top: 22px; }
         body.flip-page .cost-details .cost-cat-box .money-section-title { padding-top: 4px; color: var(--rust); }
         body.flip-page .ci-status { display: flex; align-items: center; gap: 6px; width: fit-content; margin-top: 5px; padding: 3px 11px; border-radius: 999px;
@@ -1837,6 +1858,14 @@
             <span class="card-eyebrow">The Loan</span>
             <h2>Financing</h2>
             <div id="fin-body"></div>
+        </section>
+
+        <!-- 2e2. Flip: the Timeline, the purchase's and the sale's dates (flippers, collaborators and admins set the rehab's finish
+             and the days on the market; the rest come from the settings) -->
+        <section class="main-card reveal flip-chain" id="timeline-card" hidden>
+            <span class="card-eyebrow">The Dates</span>
+            <h2>Timeline</h2>
+            <div id="timeline-body"></div>
         </section>
 
         <!-- 2f. Flip: the sale (a Seller Net's math, with the purchase loan's payoff), last in the chain from the purchase.
@@ -3285,11 +3314,15 @@
             document.getElementById('buyer-card-sub').textContent = buyerReady
                 ? 'The buyer’s escrow breakdown: what the buyer pays (' + buyerSub + '). Only admins see this card.'
                 : 'The buyer’s escrow breakdown. Only admins see this card.';
-            document.getElementById('buyer-card-list').innerHTML = buyerReady
-                ? [...new Set(lines.map(l => l.section))].map(name => '<section class="money-section"><h3 class="money-section-title">' + escapeHtml(name) + '</h3>'
-                    + '<ul class="money-list">' + lines.filter(l => l.section === name).map(l => lineHtml({ ...l, key: '' })).join('') + '</ul></section>').join('')
-                    + buyerTotalHtml(b)
-                : '<p class="dual-empty">' + escapeHtml((b && b.missing) || 'Add the Buyer Inputs to see the buyer’s side.') + '</p>';
+            const buyerSections = buyerReady ? [...new Set(lines.map(l => l.section))].map(name => '<section class="money-section"><h3 class="money-section-title">' + escapeHtml(name) + '</h3>'
+                + '<ul class="money-list">' + lines.filter(l => l.section === name).map(l => lineHtml({ ...l, key: '' })).join('') + '</ul></section>').join('') : '';
+            document.getElementById('buyer-card-list').innerHTML = !buyerReady
+                ? '<p class="dual-empty">' + escapeHtml((b && b.missing) || 'Add the Buyer Inputs to see the buyer’s side.') + '</p>'
+                : isFlip() ? buyerTotalHtml(b)
+                    + '<button type="button" class="fold-toggle" id="buyer-list-fold" aria-expanded="' + flipOpen.buyer + '" aria-controls="buyer-escrow-list"><span>' + (flipOpen.buyer ? 'Hide The Full Breakdown' : 'Show The Full Breakdown')
+                    + '</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>'
+                    + '<div class="escrow-well" id="buyer-escrow-list"' + (flipOpen.buyer ? '' : ' hidden') + '>' + buyerSections + '</div>'
+                : buyerSections + buyerTotalHtml(b);
         }
 
         // Seller Net: what the sale brings in, what comes out of it, and what's left for the seller
@@ -3476,7 +3509,10 @@
             const warnHtml = ws => (ws || []).map(w => '<small class="is-warning">' + CAUTION_ICON + '<span>' + escapeHtml(w) + '</span></small>').join('');
             const tag = (yes, text) => '<span class="cc-tag ' + (yes ? 'is-yes' : 'is-no') + '">' + escapeHtml(text) + '</span>';
             // Each part folds open (closed to start; the ones opened stay open as the numbers change), its key number on the right
-            const section = (title, rows, intro = '', value = '') => '<details class="money-section math-group" data-group="' + escapeHtml(title) + '"' + (mathOpen.has(title) ? ' open' : '') + '>'
+            const section = (title, rows, intro = '', value = '') => (isFlip()
+                ? '<section class="money-section math-group math-box"><h3 class="money-section-title"><span>' + escapeHtml(title) + '</span>' + (value ? '<span class="math-group-v">' + escapeHtml(value) + '</span>' : '') + '</h3>'
+                    + (intro ? '<p class="math-intro">' + escapeHtml(intro) + '</p>' : '') + '<ul class="money-list math-list">' + rows.join('') + '</ul></section>' : '')
+                || '<details class="money-section math-group" data-group="' + escapeHtml(title) + '"' + (mathOpen.has(title) ? ' open' : '') + '>'
                 + '<summary class="money-section-title"><span>' + escapeHtml(title) + '</span>' + (value ? '<span class="math-group-v">' + escapeHtml(value) + '</span>' : '') + '</summary>'
                 + (intro ? '<p class="math-intro">' + escapeHtml(intro) + '</p>' : '') + '<ul class="money-list math-list">' + rows.join('') + '</ul></details>';
             const out = [];
@@ -4318,10 +4354,100 @@
             renderRehabProjections();
             renderFinancingProjections();
             renderTransactions();
+            renderTimeline();
             const hm = Boolean(flipPurchase && flipPurchase.result.hm);
             document.getElementById('draws-card').hidden = !hm;
             document.getElementById('fin-card').hidden = !hm;
             if (hm) { renderDraws(); renderFinancing(); }
+        }
+
+        // The Timeline's dates, from the page (with any unsaved edits). Before it's Listed, the List Date can't be in the past or
+        // before the Rehab Finished Date; the sale's Offer Acceptance Date can't be before the List Date, nor (through Listed) in
+        // the past. Either one that can't be what's saved is moved (with a note saying why), and the moved dates are the ones
+        // the numbers use. → { purchaseAccept, purchaseClose, rehab, list, listNote, saleAccept, saleNote, dom, finalClose }
+        const sheetDate = d => (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear();
+        function flipTimeline(page) {
+            const all = listingStatuses().all;
+            const at = all.indexOf(text(col(page, 'LISTING STATUS')));
+            const listed = all.indexOf('Listed');
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const dateOf = c => parseDate(col(page, c));
+            const purchaseAccept = dateOf('OFFER ACCEPTANCE DATE');
+            const purchaseClose = purchaseAccept ? addDays(purchaseAccept, num(col(page, 'ESCROW DURATION'))) : null;
+            const rehab = dateOf('REHAB FINISHED DATE');
+            let list = dateOf('LIST DATE'), listNote = '';
+            if (list && at < listed) {
+                const floor = rehab && rehab > today ? rehab : today;
+                if (floor > list) {
+                    listNote = 'The saved list date (' + fmtDate(list) + ') is ' + (floor === rehab ? 'before the Rehab Finished Date, so that date is used.' : 'in the past, so today is used.');
+                    list = floor;
+                }
+            }
+            let saleAccept = dateOf('SALE OFFER ACCEPTANCE DATE'), saleNote = '';
+            if (saleAccept) {
+                const past = at <= listed && today > saleAccept;
+                const beforeList = Boolean(list) && list > saleAccept;
+                if (past || beforeList) {
+                    const useList = beforeList && (!past || list >= today);
+                    saleNote = 'The saved offer acceptance date (' + fmtDate(saleAccept) + ') is ' + (useList ? 'before the List Date, so the List Date is used.' : 'in the past, so today is used.');
+                    saleAccept = useList ? list : today;
+                }
+            }
+            const finalClose = saleAccept ? addDays(saleAccept, num(col(page, 'SALE ESCROW DURATION'))) : null;
+            const dom = list && saleAccept ? Math.round((saleAccept - list) / 864e5) : null;
+            return { purchaseAccept, purchaseClose, rehab, list, listNote, saleAccept, saleNote, dom, finalClose };
+        }
+        // The Timeline card: everyone on the page sees it; flippers, collaborators and admins set the Rehab Finished Date and
+        // the Days On Market (which sets the sale's Offer Acceptance Date, from the List Date shown); the rest are locked here
+        function renderTimeline() {
+            document.getElementById('timeline-card').hidden = false;
+            const t = flipTimeline({ ...data.page, ...rawDraft() });
+            const can = canEditFlip();
+            const day = (d, blank = 'TBD') => (d ? escapeHtml(fmtDate(d)) : blank);
+            const row = (label, value, opts = {}) => '<div class="tl-row"><div class="view-row"><span class="vk">' + escapeHtml(label) + (opts.sub ? '<small>' + escapeHtml(opts.sub) + '</small>' : '') + '</span>'
+                + '<span class="vv' + (/^(TBD|Not set)$/.test(value) ? ' is-empty' : '') + '">' + value + '</span>'
+                + (opts.edit && can ? '<button type="button" class="edit-btn" data-edit="' + opts.edit + '" title="Edit" aria-label="Edit ' + escapeHtml(label) + '"' + (flipEdit ? ' disabled' : '') + '>' + PENCIL_ICON + '</button>'
+                    : '<span class="tl-lock" title="Locked" aria-label="Locked">' + LOCK_ICON + '</span>') + '</div>'
+                + (opts.note ? '<p class="tl-note">' + CAUTION_ICON + '<span>' + escapeHtml(opts.note) + '</span></p>' : '') + '</div>';
+            document.getElementById('timeline-body').innerHTML = row('Purchase Offer Acceptance Date', day(t.purchaseAccept))
+                + row('Purchase Close Date', day(t.purchaseClose))
+                + row('Rehab Finished Date', day(t.rehab, 'Not set'), { edit: 'rehab' })
+                + row('List Date', day(t.list), { note: t.listNote })
+                + row('Selling Offer Acceptance Date', day(t.saleAccept), { edit: 'dom', note: t.saleNote, sub: t.dom === null ? '' : t.dom + (t.dom === 1 ? ' day' : ' days') + ' on the market' })
+                + row('Final Close Date', day(t.finalClose));
+            const slot = editSlot('timeline', () => (flipEdit.key === 'rehab' ? 'Rehab Finished Date' : 'Days On Market'));
+            if (!slot) return;
+            const form = el('div', 'flip-form');
+            const rehab = flipEdit.key === 'rehab';
+            form.innerHTML = rehab
+                ? formField('Rehab Finished Date', '<input type="date" name="d" value="' + (t.rehab ? isoOf(t.rehab) : '') + '">') + formButtons(false)
+                : formField('Days On Market', '<input type="text" inputmode="numeric" name="n" value="' + (t.dom === null ? '' : t.dom) + '" placeholder="30" autocomplete="off">')
+                    + '<p class="field-help" data-preview></p>' + formButtons(false);
+            form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
+            const msg = form.querySelector('.flip-msg');
+            if (rehab) {
+                form.querySelector('[data-save]').addEventListener('click', () => {
+                    const v = form.querySelector('[name="d"]').value;
+                    saveFlip({ rehabFinished: v ? toSheetDate(v) : '' }, form);
+                });
+            } else {
+                const box = form.querySelector('[name="n"]');
+                const preview = () => {
+                    const v = box.value.trim();
+                    form.querySelector('[data-preview]').textContent = !t.list ? 'The List Date isn’t set yet (in Global Settings), so the days on the market can’t be counted.'
+                        : 'From the List Date, ' + fmtDate(t.list) + (/^\d{1,3}$/.test(v) ? ': the offer is accepted ' + fmtDate(addDays(t.list, Number(v))) + '.' : '.');
+                };
+                box.addEventListener('input', preview);
+                preview();
+                form.querySelector('[data-save]').addEventListener('click', () => {
+                    const v = box.value.trim();
+                    if (!t.list) { msg.textContent = 'Set the List Date first.'; return; }
+                    if (v !== '' && !/^\d{1,3}$/.test(v)) { msg.textContent = 'Please enter the days (up to 999), or leave it blank.'; return; }
+                    saveFlip({ saleOfferAcceptance: v === '' ? '' : sheetDate(addDays(t.list, Number(v))) }, form);
+                });
+            }
+            slot.append(form);
         }
 
         // Transactions: description, date, amount, Completed / Projected, and Buying, Rehab or Selling Cost
@@ -4587,7 +4713,7 @@
             return form;
         }
         // Edit and Add buttons (one row at a time)
-        ['tx', 'draws', 'fin', 'rehabp', 'finp', 'orig'].forEach(name => {
+        ['tx', 'draws', 'fin', 'rehabp', 'finp', 'orig', 'timeline'].forEach(name => {
             const card = document.getElementById(name + '-card');
             card.addEventListener('click', e => {
                 const edit = e.target.closest('[data-edit]');
@@ -4609,7 +4735,7 @@
             const box = document.getElementById('sale-waiting');
             box.hidden = !waiting;
             box.innerHTML = !waiting ? '' : '<h3>The Sale Isn’t Ready Yet</h3>' + (data.isAdmin
-                ? '<p>Still needed in Version Settings: ' + escapeHtml(listText(missing)) + '.</p>'
+                ? '<p>Still needed in Sale Settings: ' + escapeHtml(listText(missing.map(m => (m === 'Offer Acceptance Date' ? 'Days On Market' : m)))) + '.</p>'
                 : '<p class="net-waiting-agent">Waiting on Andrew Marth</p>');
             renderEscrow(result, { list: 'sale-escrow-list', total: 'sale-total-list' });
         }
@@ -4618,6 +4744,9 @@
         // → { result (with .missing: what the sale still needs), page }
         function flipSaleOf(pageWithSale, purchase) {
             const page = saleView(pageWithSale);
+            // (the Timeline's: moved when the saved one can't be)
+            const accepted = flipTimeline(pageWithSale).saleAccept;
+            if (accepted) page['OFFER ACCEPTANCE DATE'] = sheetDate(accepted);
             const buyer = buyerSide(page);
             const result = calculateSellerNet(page, buyer);
             result.buyer = buyer;
@@ -4638,7 +4767,7 @@
         }
 
         // --- Flip: the escrow breakdowns, summed up, with the line items folded under them ---
-        const flipOpen = { purchase: false, sale: false, proforma: false };
+        const flipOpen = { purchase: false, sale: false, proforma: false, buyer: false };
         // The purchase in a few lines (each a group of the line items, signed as they are), then Cash To Close
         const HELD_BACK = ['Construction Holdback', 'Interest Reserve', 'Draw Fee Holdback'];
         const PAID_AHEAD = ['Earnest Money Deposit', 'Appraisal Deposit', 'Gift Funds'];
@@ -4679,6 +4808,16 @@
             flipOpen.purchase = !flipOpen.purchase;
             update();
             if (flipOpen.purchase) document.getElementById('escrow-list').classList.add('is-opening');
+        });
+        document.getElementById('buyer-card').addEventListener('click', e => {
+            const btn = e.target.closest('#buyer-list-fold');
+            if (!btn) return;
+            flipOpen.buyer = !flipOpen.buyer;
+            btn.setAttribute('aria-expanded', String(flipOpen.buyer));
+            btn.querySelector('span').textContent = flipOpen.buyer ? 'Hide The Full Breakdown' : 'Show The Full Breakdown';
+            const list = document.getElementById('buyer-escrow-list');
+            list.hidden = !flipOpen.buyer;
+            list.classList.toggle('is-opening', flipOpen.buyer);
         });
         document.getElementById('sale-fold').addEventListener('click', () => {
             flipOpen.sale = !flipOpen.sale;
@@ -4748,24 +4887,23 @@
         const sumOf = list => (list === null ? null : round2(list.reduce((t, x) => t + num(x.AMOUNT), 0)));
         const addUp = (...parts) => (parts.some(p => p === null) ? null : round2(parts.reduce((t, p) => t + p, 0)));
 
-        // Financing Projections: the hold time (months); its interest lines are the schedule with the sale at the purchase
-        // closing + the hold time and the Draws card's draws, its draw-fee lines one per draw. Lines can be overwritten
-        // (FINANCING PROJECTIONS' SET). → { months, lines: [{ key, label, amount, calc, kind: 'pay' | 'fee' }], tbd }
+        // Financing Projections: its interest lines are the schedule from the purchase closing to the Timeline's Final Close
+        // Date with the Draws card's draws, its draw-fee lines one per draw. Lines can be overwritten (FINANCING PROJECTIONS'
+        // SET). → { end, lines: [{ key, label, amount, calc, kind: 'pay' | 'fee' }], tbd }
         const flipJson = (page, column) => { try { const x = JSON.parse(text(col(page, column)) || '{}'); return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; } catch (e) { return {}; } };
         function finProjection(purchase) {
             const fp = flipJson(purchase.page, 'FINANCING PROJECTIONS');
             const set = fp.SET || {};
-            const months = num(fp['HOLD MONTHS']);
-            if (!purchase.result.hm) return { months, lines: [], tbd: false };
+            if (!purchase.result.hm) return { lines: [], tbd: false };
             const st = flipDrawsState(purchase);
             const line = (key, label, calc, kind) => ({ key, label, calc, amount: key in set ? num(set[key]) : calc, kind, overwritten: key in set });
             const fees = st.draws.slice().sort((a, b) => shownDate(a).localeCompare(shownDate(b))).map(d => line('fee:' + d.ID, 'Draw fee, ' + shortDay(shownDate(d)), st.fee, 'fee'));
             const closing = purchase.result.closing;
-            if (!months || purchase.result.tbd || !closing) return { months, lines: fees, tbd: Boolean(months) };
-            const end = new Date(closing.getFullYear(), closing.getMonth() + months, closing.getDate());
+            const end = flipTimeline(purchase.page).finalClose;
+            if (purchase.result.tbd || !closing || !end) return { lines: fees, tbd: true };
             const sched = flipScheduleOf(purchase, end, false);
             const pays = sched.payments.map(p => line('pay:' + p.key, 'Interest, ' + shortDay(p.key), p.amount, 'pay'));
-            return { months, end, lines: pays.concat(fees), tbd: false };
+            return { end, lines: pays.concat(fees), tbd: false };
         }
 
         // Original Projections, as they follow their sources (while Searching or Under Contract For Purchase, or re-synced)
@@ -4984,37 +5122,20 @@
             const fp = flipJson(flipPurchase.page, 'FINANCING PROJECTIONS');
             const set = { ...(fp.SET || {}) };
             const fin = finProjection(flipPurchase);
-            const saveSet = (nextSet, months, form) => saveFlip({ financingProjections: { 'HOLD MONTHS': months, SET: nextSet } }, form);
-            const months = text(fp['HOLD MONTHS']);
-            const editingHold = flipEdit && flipEdit.card === 'finp' && flipEdit.key === 'hold';
+            const saveSet = (nextSet, form) => saveFlip({ financingProjections: { 'HOLD MONTHS': '', SET: nextSet } }, form);
             const row = l => ('<li><span class="k">' + escapeHtml(l.label) + (l.overwritten ? '<small>Set by hand (calculated: ' + escapeHtml(wholeMoney.format(l.calc)) + ')</small>' : '') + '</span>'
                     + '<span class="v-wrap"><span class="v">' + wholeMoney.format(l.amount) + '</span>' + editButton('finp', l.key) + '</span></li>');
-            document.getElementById('finp-body').innerHTML = '<ul class="money-list">' + ('<li><span class="k">Expected Hold Time<small>' + escapeHtml(fin.end ? 'From the purchase closing to ' + fmtDate(fin.end) : 'From the purchase closing to the sale') + '</small></span>'
-                        + '<span class="v-wrap"><span class="v">' + (months ? escapeHtml(months) + (num(months) === 1 ? ' month' : ' months') : '—') + '</span>' + editButton('finp', 'hold') + '</span></li>') + '</ul>'
-                + (fin.tbd ? '<p class="flip-empty">The interest lines show once the loan amount is known and the purchase has a closing date.</p>' : '')
-                + (!months && !fin.tbd ? '<p class="flip-empty">Add the expected hold time to project the interest payments.</p>' : '')
+            document.getElementById('finp-body').innerHTML = (fin.tbd ? '<p class="flip-empty">The interest lines show once the loan amount is known and the Timeline has the purchase and final close dates.</p>' : '')
+                + (!fin.tbd && !fin.lines.length ? '<p class="flip-empty">No interest or draw fees projected.</p>' : '')
                 + (fin.lines.length ? '<ul class="money-list">' + fin.lines.map(row).join('')
                     + '<li class="is-total"><span class="k">Projected Interest & Draw Fees</span><span class="v">' + wholeMoney.format(sumOf(fin.lines.map(l => ({ AMOUNT: l.amount })))) + '</span></li></ul>' : '');
-            const slot = editSlot('finp', () => (flipEdit.key === 'hold' ? 'Expected Hold Time' : 'Edit ' + ((fin.lines.find(x => x.key === flipEdit.key) || {}).label || 'Line')));
+            const slot = editSlot('finp', () => 'Edit ' + ((fin.lines.find(x => x.key === flipEdit.key) || {}).label || 'Line'));
             if (!slot) return;
-            if (editingHold) {
-                const form = el('div', 'flip-form');
-                form.innerHTML = formField('Expected Hold Time (Months)', '<input type="text" inputmode="numeric" name="n" value="' + escapeHtml(months) + '" placeholder="6">') + formButtons(false);
-                form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
-                form.querySelector('[data-save]').addEventListener('click', () => {
-                    const v = form.querySelector('[name="n"]').value.trim();
-                    if (v !== '' && !(/^\d{1,2}$/.test(v) && Number(v) <= 60)) { form.querySelector('.flip-msg').textContent = 'Please enter the months (up to 60), or leave it blank.'; return; }
-                    // (the interest lines are new for a new hold time: what was set by hand on them goes)
-                    const kept = Object.fromEntries(Object.entries(set).filter(([k]) => !k.startsWith('pay:') || v === months));
-                    saveSet(kept, v, form);
-                });
-                slot.append(form);
-                return;
-            }
             const l = fin.lines.find(x => x.key === flipEdit.key);
+            if (!l) { flipEdit = null; return; }
             slot.append(simpleLineForm({ description: null, amount: l.amount,
-                save: (d, a, form) => saveSet({ ...set, [l.key]: a }, months, form),
-                reset: l.overwritten ? form => { const next = { ...set }; delete next[l.key]; saveSet(next, months, form); } : null }));
+                save: (d, a, form) => saveSet({ ...set, [l.key]: a }, form),
+                reset: l.overwritten ? form => { const next = { ...set }; delete next[l.key]; saveSet(next, form); } : null }));
         }
 
         // Original Projections (admins): while Searching or Under Contract For Purchase (or once re-synced) they follow their
@@ -7356,7 +7477,12 @@
         function setupListingFields() {
             choiceField(document.getElementById('listing-fields'), 'Listing Status', 'LISTING STATUS',
                 listingStatuses().all.map(v => ({ value: v, main: v, icon: 'home' })));
-            moneyField(document.getElementById('ls-general-fields'), 'List Price', 'LIST PRICE', { help: 'Shown on the listing pages. Blank shows “Price coming soon.”' });
+            const general = document.getElementById('ls-general-fields');
+            if (isFlip()) {
+                dateField(general, 'List Date', 'LIST DATE', { help: 'Until it’s Listed, a date in the past shows (and counts) as today, and one before the Rehab Finished Date as that date.' });
+                general.closest('.settings-section').classList.remove('ls-listed');
+            }
+            moneyField(general, 'List Price', 'LIST PRICE', { help: 'Shown on the listing pages. Blank shows “Price coming soon.”' });
             paragraphsField(document.getElementById('ls-general-fields'), 'Listing Description', 'LISTING DESCRIPTION',
                 { help: 'Shown on the listing pages as About This Home. A blank line starts a new paragraph.' });
             if (isFlip()) {
@@ -7399,6 +7525,24 @@
         // A Seller Net's Version Settings: the sale, the payoff fees, the HOA, the seller's other costs and the expected buyer.
         // flip: a Flip page's sale (no seller's loan questions: its payoff is worked out; the HOA's fees are the purchase's,
         // only who pays them is the sale's; the sewer is here, with no home card)
+        // Flip, Sale Settings: Days On Market (from the List Date the Timeline shows), saved as the sale's Offer Acceptance Date
+        function daysOnMarketField(parent) {
+            const tl = () => flipTimeline({ ...data.page, ...rawDraft() });
+            const domText = t => (t.dom === null ? '' : String(t.dom));
+            const f = fieldShell('Days On Market', { key: 'DAYS ON MARKET', help: 'From the List Date to the offer’s acceptance. Sets the sale’s Offer Acceptance Date (the Timeline’s Selling Offer Acceptance Date).' });
+            const box = textBox({ value: domText(tl()), suffix: 'days', placeholder: '0', onInput: i => {
+                i.value = digits(i.value).slice(0, 3);
+                const t = tl();
+                if (!t.list && i.value !== '') { fieldBad('DAYS ON MARKET', 'Set the List Date in Global Settings first.'); settingsEdited(); return; }
+                fieldBad('DAYS ON MARKET', '');
+                setDraft('SALE OFFER ACCEPTANCE DATE', i.value === '' ? '' : sheetDate(addDays(t.list, Number(i.value))));
+            } });
+            f.body.append(box.wrap);
+            f.wrap.dataset.display = 'group';
+            f.wrap.groupDisplay = () => { const t = tl(); return t.dom === null ? (t.saleAccept ? fmtDate(t.saleAccept) : '') : t.dom + (t.dom === 1 ? ' day' : ' days') + ' · ' + fmtDate(t.saleAccept); };
+            f.wrap.syncInputs = () => { box.input.value = domText(tl()); };
+            parent.append(f.wrap);
+        }
         // (a Flip page's sections are in the Sale Settings and Expected Buyer Settings cards)
         const FLIP_SALE_IDS = { 'purchase-fields': 'sale-fields', 'loan-fields': 'sale-payoff-fields', 'hoa-fields': 'sale-hoa-fields', 'misc-fields': 'sale-misc-fields',
             'buyer-inputs-section': 'buyer-settings-card', 'buyer-inputs-fields': 'eb-fields' };
@@ -7408,7 +7552,7 @@
             const sale = byId('purchase-fields');
             moneyField(sale, 'Sale Price', 'PURCHASE PRICE', flip ? { help: 'Also the After Repair Value for the purchase loan.' } : {});
             percentField(sale, 'Seller Credit To Buyer', 'SELLER CREDIT');
-            dateField(sale, 'Offer Acceptance Date', 'OFFER ACCEPTANCE DATE');
+            if (flip) daysOnMarketField(sale); else dateField(sale, 'Offer Acceptance Date', 'OFFER ACCEPTANCE DATE');
             wholeField(sale, 'Escrow Duration', 'ESCROW DURATION', { suffix: 'days' });
 
             if (!flip) loanPayoffFields(document.getElementById('loan-payoff-fields'));
