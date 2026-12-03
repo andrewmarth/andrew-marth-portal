@@ -1546,13 +1546,14 @@
            bridge, the same surface as the cards, filling the gap between them edge to edge so the three read as one piece.
            It sits on top of both cards' shadows (none of them fall across it), meets each card with a curved fillet on
            either side, and casts its own shadow only to its sides: light on the left, dark on the right, clipped at the
-           cards' edges so nothing spills onto them. An arrow flows down it.
+           cards' edges so nothing spills onto them.
            (--nm-gap: the gap between cards; the fillets are the corner squares, each a quarter circle cut out) */
         body.flip-page main { --nm-gap: 36px; }
         body.flip-page :is(.flip-chain, .sub-chain, #nm-chain-boost) { position: relative; overflow: visible; }
         body.flip-page :is(.flip-chain, .sub-chain, #nm-chain-boost)::before {
             --w: 44px; --r: 14px; right: auto; bottom: auto; border-radius: 0; pointer-events: none;
-            content: ''; position: absolute; z-index: 1; left: 50%; top: calc(-1 * var(--nm-gap)); height: var(--nm-gap);
+            /* (a hair over the gap, so no line shows where it meets the cards) */
+            content: ''; position: absolute; z-index: 1; left: 50%; top: calc(-1 * var(--nm-gap) - 0.7px); height: calc(var(--nm-gap) + 1.4px);
             width: calc(var(--w) + 2 * var(--r)); margin-left: calc(-0.5 * (var(--w) + 2 * var(--r)));
             background:
                 radial-gradient(circle at 0 100%, transparent var(--r), var(--nm-bg) calc(var(--r) + 0.5px)) left top / var(--r) var(--r) no-repeat,
@@ -1563,12 +1564,7 @@
             filter: drop-shadow(5px 0 5px var(--nm-lo-soft)) drop-shadow(-4px 0 5px var(--nm-hi));
             clip-path: inset(0 -24px);
         }
-        body.flip-page :is(.flip-chain, .sub-chain, #nm-chain-boost)::after {
-            right: auto; bottom: auto; border-radius: 0; pointer-events: none;
-            content: ''; position: absolute; z-index: 2; left: 50%; top: -27px; width: 18px; height: 18px; margin-left: -9px;
-            background: no-repeat center / 18px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a5d40' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-            animation: nm-flow 1.8s ease-in-out infinite;
-        }
+        body.flip-page :is(.flip-chain, .sub-chain, #nm-chain-boost)::after { content: none; }
         /* The cards' order: what the clients see, in one chain from the Property card to the Selling Escrow Breakdown, then
            the admin cards in a chain of their own (Global Settings starts it, apart from the one above) */
         body.flip-page main > * { order: 50; }
@@ -1595,14 +1591,21 @@
         body.flip-page .status-box .fold-toggle { margin-top: 10px; }
         body.flip-page #rehab-body .status-box { padding-bottom: 22px; }
         body.flip-page .cost-details .cost-cat-box .btn { width: 100%; margin: 14px 0 12px 0; }
-        /* The current phase: outlined just inside its edge, so the arrows' bridges don't cut through it */
-        body.flip-page .status-box.is-current { box-shadow: var(--nm-raise-sm), inset 0 0 0 2px var(--rust); }
-        /* (its badge: like the admin cards', in the corner; above the title when there's no room beside it) */
+        /* The current phase's badge: like the admin cards', in the corner; above the title when there's no room beside it */
         body.flip-page .status-box.is-current > .money-section-title:first-child { display: flex; flex-wrap: wrap-reverse; align-items: center; justify-content: space-between; gap: 8px 10px; }
         body.flip-page .phase-badge {
+            position: relative; isolation: isolate; overflow: hidden;
             margin-left: auto; padding: 5px 12px 5px 30px; border-radius: 999px; white-space: nowrap;
-            background: var(--nm-bg) no-repeat 11px center / 13px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a5d40' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z'/%3E%3Cpath d='M4 22v-7'/%3E%3C/svg%3E");
             box-shadow: var(--nm-raise-xs); font-size: 0.72rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--rust);
+        }
+        /* (its border: a light that slowly circles its edge, turning behind the badge's face) */
+        body.flip-page .phase-badge::before {
+            content: ''; position: absolute; z-index: -2; left: -10%; top: 50%; width: 120%; aspect-ratio: 1; translate: 0 -50%;
+            background: conic-gradient(rgba(154, 93, 64, 0.22) 50%, var(--rust) 92%, rgba(154, 93, 64, 0.22)); animation: spin 6s linear infinite;
+        }
+        body.flip-page .phase-badge::after {
+            content: ''; position: absolute; z-index: -1; inset: 2px; border-radius: inherit;
+            background: var(--nm-bg) no-repeat 9px center / 13px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a5d40' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z'/%3E%3Cpath d='M4 22v-7'/%3E%3C/svg%3E");
         }
         body.flip-page #rehab-body .rehab-line > .k { color: rgba(79, 45, 44, 0.78); font-weight: 600; }
         body.flip-page .status-box .money-section-title.draw-title { margin-top: 38px; }
@@ -1611,10 +1614,10 @@
         body.flip-page .row-edit.slot-add > span { visibility: hidden; }
         body.flip-page .row-edit.slot-add::before { content: '+'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.25rem; line-height: 1; }
         body.flip-page .row-edit.slot-add::after { inset: 3px; border-width: 1.5px; }
-        /* (Add Phase: as wide as the phases, joined to the last one) */
-        body.flip-page .phase-add .slot-add { width: 100%; margin: 0; }
-        body.flip-page .phase-add { margin-top: 22px; }
-        body.flip-page .phase-add.sub-chain { --nm-gap: 30px; margin-top: var(--nm-gap); }
+        /* (Add Phase, Add Transaction: as wide as their text, joined to the box above) */
+        body.flip-page .chain-add { display: grid; justify-items: center; margin-top: 22px; }
+        body.flip-page .chain-add .slot-add { justify-self: center; }
+        body.flip-page .chain-add.sub-chain { --nm-gap: 30px; margin-top: var(--nm-gap); }
         body.flip-page .needs-pick { color: #b3392f; font-weight: bold; }
         body.flip-page .flip-card .flip-form select { width: 100%; box-sizing: border-box; padding: 12px 16px; border-radius: 14px; border: none; font: inherit; font-size: 1rem; background-color: var(--nm-bg); box-shadow: var(--nm-inset-sm); color: var(--brown); }
         /* The draw's menu: a box per draw-sheet line (its name, then how it stands), each number with a round lock or pencil */
@@ -1660,7 +1663,6 @@
         @media (max-width: 600px) { body.flip-page .has-final .view-row { grid-template-columns: 1fr auto auto; } body.flip-page .view-row .set-lock { grid-column: 3; grid-row: 1 / span 3; } }
         /* A follow-up question's note in the pop-up: why it's being asked */
         body.flip-page .setting-note { margin: 10px 0 4px 0; padding: 12px 16px; border-radius: 16px; box-shadow: var(--nm-inset-sm); color: var(--rust); font-size: 0.92rem; line-height: 1.45; }
-        @keyframes nm-flow { 0% { transform: translateY(-7px); opacity: 0; } 35% { opacity: 1; } 75% { opacity: 1; } 100% { transform: translateY(9px); opacity: 0; } }
 
         /* A card's Completed and Projected sections (Transactions): each its own raised box, the Projected one linked to the
            Completed one by the same bridge as the cards (its gap is the bridge's height) */
@@ -1673,7 +1675,6 @@
         body.flip-page :is(.draws-title, .flip-summary) + .status-box { margin-top: 18px; }
         body.flip-page .status-box + .money-list { margin-top: 22px; }
         body.flip-page .ci-status { white-space: nowrap; }
-        /* (phones: the Edit button under the amount, so the line's name and pill have the room) */
         /* (phones: the status label gives way, so it never pushes the amount and Edit past the other rows') */
         @media (max-width: 480px) {
             body.flip-page .status-box .money-list .k { min-width: 0; }
@@ -1681,9 +1682,20 @@
             /* (the Current Phase badge fits beside its title: tighter lettering, and no flag) */
             body.flip-page #rehab-body .money-section-title { letter-spacing: 1px; }
             body.flip-page .status-box.is-current > .money-section-title:first-child { gap: 8px 6px; }
-            body.flip-page .phase-badge { padding: 4px 9px; background-image: none; font-size: 0.64rem; letter-spacing: 0.6px; }
+            body.flip-page .phase-badge { padding: 4px 9px; font-size: 0.64rem; letter-spacing: 0.6px; }
+            body.flip-page .phase-badge::after { background-image: none; }
         }
-        @media (max-width: 480px) { body.flip-page .status-box .v-wrap { flex-direction: column; align-items: flex-end; gap: 8px; } body.flip-page .status-box .row-edit { margin-left: 0; } }
+        /* (phones: a line's name, amount and Edit share the first row; its description and status go under them, full width.
+           Too narrow for that: Edit goes under the amount) */
+        @media (min-width: 341px) and (max-width: 480px) {
+            body.flip-page .status-box li:has(.row-edit) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; line-height: 1.35; overflow-wrap: anywhere; }
+            body.flip-page .status-box li:has(.row-edit) > .k { display: contents; }
+            body.flip-page .status-box li:has(.row-edit) > .k > small { grid-column: 1 / -1; }
+            body.flip-page .status-box li:has(.row-edit) > .v-wrap { grid-area: 1 / 2; }
+            body.flip-page .flip-card .status-box .row-edit { margin-left: 8px; padding: 6px 11px; }
+            body.flip-page #rehab-body .cost-cat-box { padding-left: 14px; padding-right: 14px; }
+        }
+        @media (max-width: 340px) { body.flip-page .status-box .v-wrap { flex-direction: column; align-items: flex-end; gap: 8px; } body.flip-page .status-box .row-edit { margin-left: 0; } }
         body.flip-page .status-box + .flip-add { margin-top: 22px; }
 
         /* The edit pop-up: its form sits right on the pop-up (no panel of its own), with room between its sections, and on
@@ -4536,7 +4548,7 @@
                     + statusPill(x.STATUS === 'Completed', shownDate(x)) + pastNote(x) + '</span>'
                     + '<span class="v-wrap"><span class="v is-debit">' + signedMoney(-num(x.AMOUNT)) + '</span>' + editButton('tx', x.ID) + '</span></li>');
             document.getElementById('tx-body').innerHTML = flipSections(items, row, true)
-                + (canEditFlip() ? '<button type="button" class="slot-add flip-add" data-add' + (flipEdit ? ' disabled' : '') + '>+ Add Transaction</button>' : '');
+                + (canEditFlip() ? '<div class="chain-add sub-chain"><button type="button" class="slot-add" data-add' + (flipEdit ? ' disabled' : '') + '>+ Add Transaction</button></div>' : '');
             const slot = editSlot('tx');
             if (slot) { const x = items.find(i => i.ID === flipEdit.key) || null; slot.append(transactionForm(items, x), x ? 'Edit Transaction' : 'New Transaction'); }
         }
@@ -4663,8 +4675,8 @@
                 + (hm ? '<small>' + (x.ITEM && itemName(x.ITEM) ? escapeHtml(itemName(x.ITEM)) : '<span class="needs-pick">Pick its draw-sheet line</span>') + '</small>' : '')
                 + (date ? statusPill(x.STATUS === 'Completed', date) : '') + '</span>'
                 + '<span class="v-wrap"><span class="v is-debit">' + signedMoney(-num(x.AMOUNT)) + '</span>' + editButton('rehab', x.ID) + '</span></li>';
-            // (the current phase: the first one not completed)
-            const now = phases.find(p => p.STATUS !== 'Completed');
+            // (the current phase: the first one not completed, once the property's bought)
+            const now = flipBefore() ? null : phases.find(p => p.STATUS !== 'Completed');
             // Details that fold under a summary line (open ones stay open)
             const fold = (key, of, inner) => {
                 const open = Boolean(flipOpen[key]);
@@ -4698,7 +4710,7 @@
             const lost = lines.filter(x => !(num(x.PHASE) >= 1 && num(x.PHASE) <= phases.length));
             document.getElementById('rehab-body').innerHTML = (lost.length ? '<section class="money-section status-box is-projected"><h3 class="money-section-title">No Phase</h3><ul class="money-list">' + lost.map(x => lineRow(x, '')).join('') + '</ul></section>' : '')
                 + (phases.length ? phases.map(phaseHtml).join('') : '<p class="flip-empty">No phases yet. Add Phase 1' + (hm ? ' (the first draw)' : '') + ', then its rehab lines.</p>')
-                + (canEditFlip() ? '<div class="phase-add' + (phases.length ? ' sub-chain' : '') + '"><button type="button" class="slot-add" data-edit="new-phase"' + dis + '>+ Add Phase</button></div>' : '');
+                + (canEditFlip() ? '<div class="chain-add' + (phases.length ? ' sub-chain' : '') + '"><button type="button" class="slot-add" data-edit="new-phase"' + dis + '>+ Add Phase</button></div>' : '');
             const slot = editSlot('rehab');
             if (!slot) return;
             if (flipEdit.key === 'new-phase' || flipEdit.key.startsWith('phase:')) {
