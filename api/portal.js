@@ -4315,7 +4315,7 @@ async function createProperty_(account, body) {
   const home = {
     'PROPERTY TYPE': facts.propertyType, 'SQFT': facts.sqft, 'YEAR BUILT': facts.yearBuilt, 'YEARLY TAXES': facts.taxes,
     ...(role === 'BUYER' ? {} : { 'BEDS': facts.beds, 'BATHS': facts.baths }),
-    ...(role === 'SELLER' ? answered : { 'HAS HOA': facts.hasHoa, ...(facts.hasHoa === 'Yes' ? { 'HOA PRIMARY MONTHLY DUES': facts.hoaDues, 'HOA PRIMARY DUES INTERVAL': facts.hoaInterval,
+    ...(role === 'SELLER' ? answered : { 'HAS POOL': facts.pool ?? '', 'HAS HOA': facts.hasHoa, ...(facts.hasHoa === 'Yes' ? { 'HOA PRIMARY MONTHLY DUES': facts.hoaDues, 'HOA PRIMARY DUES INTERVAL': facts.hoaInterval,
       'HAS MASTER ASSOCIATION': facts.masterDues ? 'Yes' : '', 'HOA MASTER MONTHLY DUES': facts.masterDues, 'HOA MASTER DUES INTERVAL': facts.masterInterval } : {}) }),
   };
   // (no HOA, or no master association: its dues are $0)
@@ -4352,7 +4352,7 @@ async function createProperty_(account, body) {
     Object.assign(values, { 'CASH PURCHASE': values['RETAIL LOAN PRODUCT NAME'] === 'Cash', 'RETAIL LOAN PRODUCT NAME': product ? values['RETAIL LOAN PRODUCT NAME'] : '',
       'RETAIL LOAN PRODUCT ID': product ? String(product['ACCOUNT ID'] || '').trim() : '', 'BUYER ENTITY TYPE': entityType, 'BUYER ENTITY NAME': entityName,
       [PAGE_LENDER_COLUMN]: answers[PAGE_LENDER_COLUMN] || '' });
-    if (values['HAS POOL'] === false) values['HOME INSPECTOR POOL'] = false;
+    if (home['HAS POOL'] === false) values['HOME INSPECTOR POOL'] = false;
   }
   // (no title company: the old rates)
   if (!values['TITLE COMPANY']) Object.assign(values, { 'ESCROW FEE RATE': 0.002, 'OWNERS TITLE RATE': 0, 'ALTA TITLE RATE': 0.004 });
@@ -4375,7 +4375,7 @@ async function createProperty_(account, body) {
   });
   if (!isAdmin) {
     const blank = [['PROPERTY TYPE', 'Property Type'], ['BEDS', 'Beds'], ['BATHS', 'Baths'], ['SQFT', 'Sqft'], ['YEAR BUILT', 'Year Built'], ['YEARLY TAXES', 'Yearly Taxes'], ['HAS HOA', 'HOA'],
-      ['HOA PRIMARY MONTHLY DUES', 'HOA Primary Dues'], ['HOA MASTER MONTHLY DUES', 'HOA Master Dues']].filter(([c]) => home[c] === '').map(([, label]) => label)
+      ['HOA PRIMARY MONTHLY DUES', 'HOA Primary Dues'], ['HOA MASTER MONTHLY DUES', 'HOA Master Dues'], ['HAS POOL', 'Pool']].filter(([c]) => home[c] === '').map(([, label]) => label)
       .concat(role === 'SELLER' && answered['LOAN TYPE'] !== 'No Loan' ? ['Original Loan Amount', 'Original Loan Date'] : [], role === 'FLIPPER' ? ['Sale Price'] : [],
         blankFields(fields.filter(f => !f.optional && !f.personal), checkFields(fields, answers, lists).values).map(f => (f.key.startsWith('SALE ') && f.key !== 'SALE TYPE' ? 'Sale: ' : '') + f.label));
     // (a default or generic preference the client's own loan doesn't allow)

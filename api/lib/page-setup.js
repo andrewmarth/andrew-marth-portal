@@ -92,7 +92,6 @@ const MORTGAGE_INSURANCE = [
   pick('PREPAID MI APPLIED', 'Upfront Mortgage Insurance', [['TRUE', 'Financed'], ['FALSE', 'Paid At Closing']], { start: 'TRUE' }),
 ];
 const OWNERS_POLICY = pick('WHO PAYS OWNERS POLICY', 'Owner’s Policy Paid By', PAYER, { optional: true });
-const POOL = pick('HAS POOL', 'Pool', YES_NO);
 const CENSUS = pick('CENSUS DESIGNATION', 'Census Designation', same(['Low', 'Moderate', 'Middle', 'Upper']));
 const SEWER = pick('SEWER SYSTEM', 'Sewer', same(['Sewer', 'Septic', 'Alternate System']), { start: 'Sewer' });
 // A fee, with whether it's Estimated or Final once there's an amount
@@ -147,7 +146,7 @@ const sale = list => list.map(f => ({ ...f, key: 'SALE ' + f.key, loan: f.loan &
 
 export const PAGE_DEFAULTS = {
   BUYER: [
-    { name: 'Property', fields: [POOL, CENSUS] },
+    { name: 'Property', fields: [CENSUS] },
     { name: 'Purchase', fields: [offer(1), ESCROW, GIFT, SALE_TYPE, INSURANCE, ...MORTGAGE_INSURANCE, OWNERS_POLICY, LENDER] },
     { name: 'HOA', fields: hoa('Buyer') },
   ],
@@ -158,7 +157,7 @@ export const PAGE_DEFAULTS = {
     { name: 'Expected Buyer', fields: EXPECTED_BUYER.concat(CENSUS) },
   ],
   FLIP: [
-    { name: 'Property', fields: [POOL, CENSUS, SEWER] },
+    { name: 'Property', fields: [CENSUS, SEWER] },
     // (the loan amount and points: for a loan that isn't hard money)
     { name: 'Purchase', fields: [offer(1), ESCROW, EARNEST, GIFT, SALE_TYPE, INSURANCE, LOAN_AMOUNT, POINTS, ...MORTGAGE_INSURANCE, OWNERS_POLICY, ...INSPECTORS, LENDER] },
     { name: 'HOA', fields: hoa('Buyer') },

@@ -1,4 +1,4 @@
-// Beds, baths, sqft, yearly taxes (and property type / year built when known) for an address, and its HOA, from the same
+// Beds, baths, sqft, yearly taxes (and property type / year built when known) for an address, and its HOA and pool, from the same
 // RapidAPI property APIs the wholesale deal extractor uses (wholesale-extractor/index.js), tried in the same order. For the
 // home page's New Property form.
 //
@@ -26,7 +26,7 @@ const FACTS = ['beds', 'baths', 'sqft', 'taxes'];
 export class OutOfRequestsError extends Error {}
 
 /**
- * { beds, baths, sqft, taxes, propertyType, yearBuilt, hasHoa (Yes / No), hoaDues, hoaInterval, masterDues, masterInterval }:
+ * { beds, baths, sqft, taxes, propertyType, yearBuilt, hasHoa (Yes / No), hoaDues, hoaInterval, masterDues, masterInterval, pool (true / false) }:
  * '' for anything not found. withHoa: keep asking until the HOA is known too (Redfin Base doesn't have it).
  * address: { street, city, state, zip } (a unit may be in street as "#12"). Never throws for a lookup problem.
  */
@@ -34,7 +34,7 @@ export async function lookupPropertyFacts(address, withHoa) {
   const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
   const m = clean(address.street).match(/^(.*?)[\s,]*(?:#|\b(?:unit|apt|apartment|ste|suite)\b\.?)\s*#?\s*([\w-]*\d[\w-]*|[a-z])$/i);
   const a = { street: m ? clean(m[1]) : clean(address.street), unit: m ? m[2] : '', city: clean(address.city), state: clean(address.state), zip: clean(address.zip).slice(0, 5) };
-  const empty = { beds: '', baths: '', sqft: '', taxes: '', propertyType: '', yearBuilt: '', hasHoa: '', hoaDues: '', hoaInterval: '', masterDues: '', masterInterval: '' };
+  const empty = { beds: '', baths: '', sqft: '', taxes: '', propertyType: '', yearBuilt: '', hasHoa: '', hoaDues: '', hoaInterval: '', masterDues: '', masterInterval: '', pool: '' };
   if (!process.env.RAPIDAPI_KEY || !a.street || !a.zip) return empty;
 
   const status = {};
@@ -56,15 +56,17 @@ export async function lookupPropertyFacts(address, withHoa) {
   return facts;
 }
 
-// The HOA from an API's listing details ([name, value], such as ['Association Fee 2 Frequency', 'Semi-Annually'])
-function hoaFacts_(details) {
+// The HOA and pool from an API's listing details ([name, value], such as ['Association Fee 2 Frequency', 'Semi-Annually'])
+function listingFacts_(details) {
   const said = {};
   details.forEach(([name, value]) => { said[String(name).toUpperCase().replace(/[^A-Z0-9]/g, '')] = String(value).trim(); });
   const fee = v => Math.round(toNumber_(String(v || '').replace(/[$,]/g, ''))) || '';
   const often = v => (/month/i.test(v) ? 'Monthly' : /quarter/i.test(v) ? 'Quarterly' : /semi|bi-?ann|twice/i.test(v) ? 'Bi-Annually' : /ann|year/i.test(v) ? 'Annually' : '');
   const dues = fee(said.ASSOCIATIONFEE), master = fee(said.ASSOCIATIONFEE2);
   const yn = said.ASSOCIATIONYN || said.ASSOCIATION || '';
+  const pool = said.POOLPRIVATEYN || said.POOLPRIVATE || '';
   return {
+    pool: /^(yes|private|has)/i.test(pool) ? true : /^no/i.test(pool) ? false : '',
     hasHoa: dues || /^(yes|has)/i.test(yn) ? 'Yes' : /^no/i.test(yn) ? 'No' : '',
     // (a fee with no frequency could be for any stretch, so it's left out)
     hoaDues: often(said.ASSOCIATIONFEEFREQUENCY) ? dues : '', hoaInterval: often(said.ASSOCIATIONFEEFREQUENCY),
@@ -118,7 +120,8 @@ async function redfinLookup(a) {
   const d = (await rapidApiGet_(host, 'REDFIN.COM DATA', '/properties/details', { url: home.url })).data || {};
   const facts = redfinFacts_((d.aboveTheFold && d.aboveTheFold.addressSectionInfo) || {}, (d.belowTheFold && d.belowTheFold.publicRecordsInfo) || {}, d.statsInfo || {});
   const amenities = (((d.belowTheFold && d.belowTheFold.amenitiesInfo) || {}).superGroups || []).flatMap(s => s.amenityGroups || []).flatMap(g => g.amenityEntries || []);
-  return facts && { ...facts, ...hoaFacts_(amenities.map(e => [e.referenceName, (e.amenityValues || [])[0]])) };
+  const listing = listingFacts_(amenities.map(e => [e.referenceName, (e.amenityValues || [])[0]]));
+  return facts && { ...facts, ...listing, pool: listing.pool === '' ? facts.pool : listing.pool };
 }
 
 // --- Redfin Base (tvhaudev/redfin-base): detail (address -> home), then public records ---
@@ -158,6 +161,8 @@ function redfinFacts_(info, records, stats) {
     taxes: latestTax ? Math.round(Number(latestTax.taxesDue)) : '',
     propertyType,
     yearBuilt: toNumber_(year ?? basic.yearBuilt),
+    // (given for a home that's for sale; costOfHomeOwnershipDetails has one for every home, but it says no for any off the market)
+    pool: ((records.mortgageCalculatorInfo || {}).homeInsuranceData || {}).hasPrivatePool ?? '',
   };
   return Object.values(facts).some(v => v !== '') ? facts : null;
 }
@@ -184,7 +189,7 @@ async function realtorStyleLookup(a, host, status, search, detail) {
     propertyType: typeof desc.type === 'string' ? desc.type : '',
     yearBuilt: toNumber_(desc.year_built),
     // ("Association Fee: 191")
-    ...hoaFacts_((d.details || []).flatMap(x => x.text || []).map(line => String(line).split(/:s*/))),
+    ...listingFacts_((d.details || []).flatMap(x => x.text || []).map(line => String(line).split(/:s*/))),
   };
   return Object.values(facts).some(v => v !== '') ? facts : null;
 }
