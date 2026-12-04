@@ -16,6 +16,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});</script>
     <script src="/app-gate.js"></script>
+    <script type="module" src="/inputs.js"></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -546,12 +547,12 @@
         /* --- Seller Net and Flip: the home card, rising into the hero. The address up top, then (Seller Net) the proceeds. --- */
         body.house-view .hero-content { display: none; }
         body.house-view header { padding-bottom: 130px; }
-        body.house-view main { margin-top: -100px; }
-        .house-card { position: relative; overflow: hidden; }
+        body.house-view main { margin-top: -100px; --hero-lap: 100px; }
+        .house-card { position: relative; }
         /* A faint roofline watermark in the corner */
         .house-card::before {
-            content: ''; position: absolute; right: -28px; top: -18px; width: 210px; height: 170px; pointer-events: none;
-            background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 100' fill='none' stroke='%2399724b' stroke-width='3' stroke-linejoin='round'%3E%3Cpath d='M8 52 60 10l52 42'/%3E%3Cpath d='M20 44v50h80V44'/%3E%3Cpath d='M50 94V68h20v26'/%3E%3Cpath d='M82 30V14h10v24'/%3E%3C/svg%3E");
+            content: ''; position: absolute; right: 0; top: 0; width: 182px; height: 152px; border-radius: 0 32px 0 0; pointer-events: none;
+            background: no-repeat 3px -18px / 204px 170px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 100' fill='none' stroke='%2399724b' stroke-width='3' stroke-linejoin='round'%3E%3Cpath d='M8 52 60 10l52 42'/%3E%3Cpath d='M20 44v50h80V44'/%3E%3Cpath d='M50 94V68h20v26'/%3E%3Cpath d='M82 30V14h10v24'/%3E%3C/svg%3E");
             opacity: 0.16;
         }
         .house-top { position: relative; }
@@ -625,8 +626,8 @@
         @media (max-width: 560px) { .flip-card .flip-line { grid-template-columns: 1fr 120px auto; } }
         @media (max-width: 560px) {
             body.house-view header { padding-bottom: 120px; }
-            body.house-view main { margin-top: -90px; }
-            .house-card::before { width: 150px; height: 120px; right: -24px; top: -14px; }
+            body.house-view main { margin-top: -90px; --hero-lap: 90px; }
+            .house-card::before { width: 126px; height: 106px; border-radius: 0 28px 0 0; background-position: 3px -14px; background-size: 144px 120px; }
             .house-street { padding-right: 40px; }
             .house-stats { font-size: 0.85rem; gap: 6px; }
             .house-stats span { padding: 5px 11px; }
@@ -843,7 +844,6 @@
 
         /* --- Loan product picker: same look as the address suggestions on andrewmarth.com --- */
         .field .field-label { display: block; font-size: 0.9rem; font-weight: bold; margin: 0 0 8px 6px; }
-        .picker { position: relative; z-index: 5; }
         .picker-btn {
             width: 100%;
             min-height: 54px;
@@ -861,70 +861,11 @@
             cursor: pointer;
             transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
         }
-        .picker-btn:focus-visible, .picker.is-open .picker-btn { outline: none; background-color: var(--white); border-color: var(--tan); box-shadow: 0 0 0 4px rgba(192, 144, 80, 0.22); }
-        /* The list opens inside the card (this is the last card, so a floating list would cover the footer) */
-        .picker-list {
-            display: none;
-            margin-top: 8px;
-            background: var(--white);
-            border: 2px solid var(--navy);
-            border-radius: 20px;
-            box-shadow: 6px 6px 0px var(--navy);
-            padding: 6px;
-        }
-        .picker.is-open .picker-list { display: block; animation: pickerIn 0.18s ease both; }
-        @keyframes pickerIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-        .picker-option {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            min-height: 52px;
-            padding: 10px 14px;
-            border-radius: 14px;
-            cursor: pointer;
-            color: var(--brown);
-            -webkit-tap-highlight-color: transparent;
-        }
-        .picker-option > svg { width: 20px; height: 20px; flex-shrink: 0; color: var(--gold); }
+        .picker-btn:focus-visible { outline: none; background-color: var(--white); border-color: var(--tan); box-shadow: 0 0 0 4px rgba(192, 144, 80, 0.22); }
         .picker-text { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.3; }
         .picker-main { font-weight: bold; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .picker-secondary { font-size: 0.85rem; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .picker-check { width: 18px; height: 18px; flex-shrink: 0; color: var(--olive); visibility: hidden; }
-        .picker-option[aria-selected="true"] .picker-check { visibility: visible; }
-        .picker-option.is-active, .picker-option:active { background-color: #f4efe8; }
-        @media (hover: hover) { .picker-option:hover { background-color: #f4efe8; } }
-        .picker-option[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
         .picker-btn .picker-main.is-placeholder { font-weight: normal; opacity: 0.55; }
-
-        /* Checkbox version (choose several) */
-        .picker-box {
-            width: 22px;
-            height: 22px;
-            flex-shrink: 0;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border: 2px solid var(--navy);
-            border-radius: 7px;
-            background: var(--white);
-            color: var(--cream);
-            transition: background-color 0.15s ease, border-color 0.15s ease;
-        }
-        .picker-box svg { width: 14px; height: 14px; opacity: 0; transition: opacity 0.15s ease; }
-        .picker-option[aria-selected="true"] .picker-box { background: var(--olive); border-color: var(--olive); }
-        .picker-option[aria-selected="true"] .picker-box svg { opacity: 1; }
-        .picker-tag {
-            flex-shrink: 0;
-            padding: 3px 10px;
-            border-radius: 999px;
-            background: rgba(192, 144, 80, 0.18);
-            color: var(--rust);
-            font-size: 0.72rem;
-            font-weight: 700;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-        }
-        .picker-count { padding: 6px 14px 4px 14px; font-size: 0.78rem; font-weight: bold; opacity: 0.6; text-align: right; }
 
         :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field + .field { margin-top: 22px; }
         /* Settings: each value on its own row with an edit (pencil) button */
@@ -1049,7 +990,7 @@
         .field label.check-line input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--navy); cursor: pointer; }
         .sub-field { min-width: 0; }
         /* An open list wraps long names (a closed picker still ends them with "…") */
-        .sub-field .picker-list .picker-main, .sub-field .picker-list .picker-secondary { white-space: normal; overflow-wrap: anywhere; }
+
         .sub-label { display: block; margin: 0 0 6px 6px; font-size: 0.82rem; font-weight: bold; opacity: 0.8; }
         /* A long question or a list of lines takes the whole line */
         .sub-grid > .sub-field.is-wide { grid-column: 1 / -1; }
@@ -1092,30 +1033,6 @@
         /* Seller Net: the version dropdown in the home card */
         .house-version { position: relative; max-width: 360px; margin-top: 20px; }
         .house-version .field-label { display: block; margin-bottom: 6px; font-size: 0.72rem; letter-spacing: 2px; text-transform: uppercase; color: var(--rust); }
-        /* "+ New Version" at the top of the list instead of the bottom */
-        .picker-add.is-first { margin: 0 0 4px 0; border-top: none; border-bottom: 1px solid rgba(78, 81, 62, 0.15); border-radius: 14px 14px 0 0; }
-        /* "+ New Version" at the bottom of the version list (admins) */
-        .picker-add {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            width: 100%;
-            min-height: 52px;
-            margin-top: 4px;
-            padding: 10px 14px;
-            border: none;
-            border-top: 1px solid rgba(78, 81, 62, 0.15);
-            border-radius: 0 0 14px 14px;
-            background: transparent;
-            color: var(--rust);
-            font-family: inherit;
-            font-size: 1rem;
-            font-weight: bold;
-            text-align: left;
-            cursor: pointer;
-        }
-        .picker-add svg { width: 20px; height: 20px; flex-shrink: 0; }
-        @media (hover: hover) { .picker-add:hover { background: #f4efe8; } }
         .version-dialog { max-width: 480px; }
         .version-dialog .dialog-scroll { padding-top: 18px; padding-bottom: 20px; }
 
@@ -1279,8 +1196,8 @@
             .money-list li { gap: 12px; }
             .total-box { padding: 20px 18px 14px 18px; }
             .cash-list li.is-total .v { font-size: 1.2rem; }
-            .picker-list { padding: 4px; box-shadow: 4px 4px 0px var(--navy); }
-            .picker-option { min-height: 46px; padding: 7px 12px; gap: 10px; }
+
+
             .access-actions .btn { width: 100%; }
             .settings-grid { grid-template-columns: 1fr; }
             .pair:not(.pair-even) { grid-template-columns: 1fr; }
@@ -1348,14 +1265,14 @@
             background-color: var(--nm-bg);
             box-shadow: var(--nm-inset-sm);
         }
-        body.soft-ui .set-input:focus, body.soft-ui .picker-btn:focus-visible, body.soft-ui .picker.is-open .picker-btn,
+        body.soft-ui .set-input:focus, body.soft-ui .picker-btn:focus-visible,
         body.soft-ui .flip-card .flip-form input:focus {
             outline: none;
             background-color: var(--nm-bg);
             box-shadow: var(--nm-inset-sm), 0 0 0 3px rgba(192, 144, 80, 0.55);
         }
-        body.soft-ui .picker-list { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); border-radius: 22px; }
-        body.soft-ui .picker-option.is-active, body.soft-ui .picker-option:active { background-color: rgba(146, 125, 101, 0.12); }
+
+
 
         /* Choices: a pressed-in track with the picked one raised out of it */
         body.soft-ui .seg { background: var(--nm-bg); box-shadow: var(--nm-inset-sm); gap: 8px; padding: 6px; }
@@ -2016,6 +1933,7 @@
         import { firebaseConfig, isConfigured, PORTAL_API_URL, FIREBASE_SDK } from '/firebase-config.js';
         import { monthlyIncome, monthlyDebts, createIncomeEditor, ensureDialogStyles, lockPageScroll } from '/income-editor.js';
         import { ensureStepFormStyles } from '/task-form.js';
+        import { openChoices } from '/inputs.js';
         import { saleFees, pickableTitleDiscounts, pickableFees, hasCertifyInvestor, qualifiersOf, PAGE_QUALIFIERS, PICKED_QUALIFIERS, businessDaysAfter } from '/title-fees.js';
         import { lenderFees, productDtiTiers, dtiTierFor, minCreditScore } from '/loan-products.js';
         import { productMarkups, productBuydown, productTodayRate, RATE_BASES } from '/rate-markups.js';
@@ -5787,9 +5705,8 @@
 
         // --- Settings card pickers (admins only) ---
         // A dropdown in the style of the website's address suggestions.
-        // items: [{ value, main, secondary }]. Single choice closes on pick; multiple shows checkboxes (up to max).
-        const CHECK_ICON = '<svg class="picker-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-        const BOX_ICON = '<span class="picker-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>';
+        // items: [{ value, main, secondary, icon }]: a button that opens them (/inputs.js). multiple: any number, up to max. add: a last
+        // (or first) row that does something else, { text, onClick, first }.
         const ICONS = {
             person: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
             bank: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-6 9 6"/><path d="M5 10v9"/><path d="M19 10v9"/><path d="M9 10v9"/><path d="M15 10v9"/><path d="M3 21h18"/></svg>',
@@ -5802,115 +5719,35 @@
         };
         let pickerCount = 0;
         // max can be a number or a function (when two pickers share a limit); blocked(value) marks choices taken elsewhere
-        function makePicker({ mount, labelId, items, multiple = false, max = Infinity, blocked = () => false, summary, selected = [], placeholder = 'Choose...', tag, onChange }) {
+        function makePicker({ mount, labelId, items, multiple = false, max = Infinity, blocked = () => false, summary, selected = [], placeholder = 'Choose...', tag, add, onChange }) {
             const maxNow = () => (typeof max === 'function' ? max() : max);
             const uid = 'picker-' + (++pickerCount);
             let chosen = selected.filter(v => items.some(it => it.value === v)).slice(0, typeof max === 'number' ? max : Infinity);
             const summaryText = n => (summary ? summary(n) : n + ' of ' + maxNow() + ' selected');
-            let highlighted = -1;
-
-            mount.innerHTML = '<div class="picker">'
-                + '<button type="button" class="picker-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="' + uid + '-list" aria-labelledby="' + labelId + ' ' + uid + '-btn" id="' + uid + '-btn">'
-                + '<span class="picker-text"><span class="picker-main"></span><span class="picker-secondary"></span></span></button>'
-                + '<div class="picker-list" id="' + uid + '-list" role="listbox" aria-labelledby="' + labelId + '"' + (multiple ? ' aria-multiselectable="true"' : '') + '>'
-                + items.map((it, i) => '<div class="picker-option" role="option" id="' + uid + '-opt-' + i + '">'
-                    + (multiple ? BOX_ICON : (ICONS[it.icon] || ICONS.bank))
-                    + '<span class="picker-text"><span class="picker-main">' + escapeHtml(it.main) + '</span>'
-                    + (it.secondary ? '<span class="picker-secondary">' + escapeHtml(it.secondary) + '</span>' : '') + '</span>'
-                    + (multiple ? '<span class="picker-tag" hidden>' + escapeHtml(tag || '') + '</span>' : CHECK_ICON) + '</div>').join('')
-                + (multiple ? '<div class="picker-count"></div>' : '')
-                + '</div></div>';
-            const picker = mount.firstElementChild;
-            const button = picker.querySelector('.picker-btn');
-            const options = [...picker.querySelectorAll('.picker-option')];
-            const count = picker.querySelector('.picker-count');
-
+            mount.innerHTML = '<button type="button" class="picker-btn" aria-haspopup="dialog" aria-labelledby="' + labelId + ' ' + uid + '-btn" id="' + uid + '-btn">'
+                + '<span class="picker-text"><span class="picker-main"></span><span class="picker-secondary"></span></span></button>';
+            const button = mount.firstElementChild;
+            const [main, sub] = button.firstElementChild.children;
             function render() {
-                const full = chosen.length >= maxNow();
-                options.forEach((o, i) => {
-                    const on = chosen.includes(items[i].value);
-                    o.setAttribute('aria-selected', String(on));
-                    if (!multiple) o.setAttribute('aria-disabled', String(!on && blocked(items[i].value)));
-                    if (multiple) {
-                        o.setAttribute('aria-disabled', String(!on && (full || blocked(items[i].value))));
-                        // Tag the first pick (e.g. "Buyer")
-                        const t = o.querySelector('.picker-tag');
-                        if (t) t.hidden = !(tag && chosen[0] === items[i].value);
-                    }
-                });
                 const picked = chosen.map(v => items.find(it => it.value === v));
-                const main = button.querySelector('.picker-main');
-                const sub = button.querySelector('.picker-secondary');
-                if (!picked.length) {
-                    main.textContent = placeholder;
-                    sub.textContent = '';
-                } else if (multiple) {
-                    main.textContent = picked.map(p => p.main).join(', ');
-                    sub.textContent = summaryText(picked.length);
-                } else {
-                    main.textContent = picked[0].main;
-                    sub.textContent = picked[0].secondary || '';
-                }
+                main.textContent = picked.map(p => p.main).join(', ') || placeholder;
+                sub.textContent = !picked.length ? '' : multiple ? summaryText(picked.length) : picked[0].secondary || '';
                 main.classList.toggle('is-placeholder', !picked.length);
-                if (count) count.textContent = summaryText(chosen.length) + (full ? ' (limit reached)' : '');
             }
-            function highlight(i) {
-                highlighted = i;
-                options.forEach((o, j) => o.classList.toggle('is-active', j === i));
-                if (i >= 0) button.setAttribute('aria-activedescendant', options[i].id);
-                else button.removeAttribute('aria-activedescendant');
-            }
-            const isOpen = () => picker.classList.contains('is-open');
-            function open() {
-                picker.classList.add('is-open');
-                button.setAttribute('aria-expanded', 'true');
-                highlight(Math.max(0, items.findIndex(it => chosen.includes(it.value))));
-            }
-            function close() {
-                picker.classList.remove('is-open');
-                button.setAttribute('aria-expanded', 'false');
-                highlight(-1);
-            }
-            function pick(i) {
-                const value = items[i].value;
-                if (multiple) {
-                    if (chosen.includes(value)) chosen = chosen.filter(v => v !== value);
-                    else if (chosen.length < maxNow() && !blocked(value)) chosen = chosen.concat([value]);
-                    else return; // already at the limit
-                } else {
-                    // (taken on another line)
-                    if (chosen[0] !== value && blocked(value)) return;
-                    close();
-                    if (chosen[0] === value) return;
-                    chosen = [value];
-                }
+            function pick(value) {
+                if (multiple) chosen = chosen.includes(value) ? chosen.filter(v => v !== value) : chosen.concat([value]);
+                else if (chosen[0] === value) return;
+                else chosen = [value];
                 render();
                 if (onChange) onChange(multiple ? chosen.slice() : chosen[0]);
             }
-
-            button.addEventListener('click', () => isOpen() ? close() : open());
-            options.forEach((o, i) => {
-                // Keep focus on the button while tapping an option
-                o.addEventListener('pointerdown', e => e.preventDefault());
-                o.addEventListener('click', () => { pick(i); button.focus(); });
-            });
-            button.addEventListener('keydown', e => {
-                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                    e.preventDefault();
-                    if (!isOpen()) { open(); return; }
-                    highlight((highlighted + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length);
-                } else if ((e.key === 'Enter' || e.key === ' ') && isOpen()) {
-                    e.preventDefault();
-                    if (highlighted >= 0) pick(highlighted); else close();
-                } else if (e.key === 'Escape' && isOpen()) {
-                    e.preventDefault();
-                    close();
-                }
-            });
-            // Tap or click anywhere else to close
-            document.addEventListener('pointerdown', e => { if (!picker.contains(e.target)) close(); });
-            button.addEventListener('blur', () => setTimeout(() => { if (!picker.contains(document.activeElement)) close(); }, 120));
-
+            button.addEventListener('click', () => openChoices({
+                title: (document.getElementById(labelId) || {}).textContent || placeholder, from: button, multiple, add, onPick: pick,
+                // (the tag is the first pick's, e.g. "Buyer")
+                items: () => { const full = multiple && chosen.length >= maxNow(); return items.map(it => { const on = chosen.includes(it.value);
+                    return { value: it.value, main: it.main, sub: it.secondary, icon: ICONS[it.icon] || ICONS.bank, on, disabled: !on && (full || blocked(it.value)), tag: tag && chosen[0] === it.value ? tag : '' }; }); },
+                note: () => summaryText(chosen.length) + (chosen.length >= maxNow() ? ' (limit reached)' : ''),
+            }));
             render();
             return { value: () => (multiple ? chosen.slice() : chosen[0]), refresh: render };
         }
@@ -5995,7 +5832,7 @@
                     label.id = mount.id + '-line-' + i;
                     const holder = el('div', 'slot-picker');
                     row.append(label, holder);
-                    const picker = makePicker({ mount: holder, labelId: label.id, items, selected: [id],
+                    const picker = makePicker({ mount: holder, labelId: label.id, items: items.map(x => ({ icon: 'person', ...x })), selected: [id],
                         placeholder: 'Choose ' + noun.toLowerCase() + ' ' + (i + 1),
                         blocked: v => v !== slots[i] && (slots.some((s, j) => j !== i && s === v) || taken(v)),
                         onChange: v => { slots[i] = v; onChange(); } });
@@ -8136,28 +7973,12 @@
                 })),
                 selected: [pageId],
                 onChange: id => switchVersion(id),
+                add: data.isAdmin ? { text: 'New Version', onClick: openVersionDialog, first: isSellerNet() } : null,
             });
-            if (data.isAdmin) addNewVersionRow('house-version-picker', isSellerNet());
         }
 
         // --- New version (admins) ---
-        const PLUS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
         const CLOSE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
-        // "+ New Version" at the bottom of the open dropdown (first: at the top)
-        function addNewVersionRow(mountId, first) {
-            const picker = document.querySelector('#' + mountId + ' .picker');
-            const add = el('button', 'picker-add' + (first ? ' is-first' : ''), PLUS_ICON + '<span>New Version</span>');
-            add.type = 'button';
-            add.addEventListener('pointerdown', e => e.preventDefault());
-            add.addEventListener('click', () => {
-                picker.classList.remove('is-open');
-                picker.querySelector('.picker-btn').setAttribute('aria-expanded', 'false');
-                openVersionDialog();
-            });
-            if (first) picker.querySelector('.picker-list').prepend(add);
-            else picker.querySelector('.picker-list').append(add);
-        }
-
         let versionDialog = null;
         function openVersionDialog() {
             if (!versionDialog) versionDialog = buildVersionDialog();

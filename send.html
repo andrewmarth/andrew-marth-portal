@@ -16,6 +16,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});</script>
     <script src="/app-gate.js"></script>
+    <script type="module" src="/inputs.js"></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -649,7 +650,6 @@
         [hidden] { display: none !important; }
 
         /* Category dropdown (same look as the client dropdowns on the home page) */
-        .picker { position: relative; }
         .picker-btn {
             width: 100%;
             min-height: 54px;
@@ -670,31 +670,8 @@
         }
         .picker-btn .is-placeholder { font-weight: normal; opacity: 0.55; }
         .picker-btn > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .picker-btn:focus-visible, .picker.is-open .picker-btn { outline: none; background-color: var(--white); border-color: var(--tan); box-shadow: 0 0 0 4px rgba(192, 144, 80, 0.22); }
-        .picker-list {
-            display: none;
-            margin-top: 8px;
-            background: var(--white);
-            border: 2px solid var(--navy);
-            border-radius: 20px;
-            box-shadow: 6px 6px 0px rgba(0, 0, 0, 0.35);
-            padding: 6px;
-            color: var(--brown);
-        }
-        .picker-list { max-height: 320px; overflow-y: auto; scrollbar-width: none; }
-        .picker-list::-webkit-scrollbar { display: none; }
+        .picker-btn:focus-visible { outline: none; background-color: var(--white); border-color: var(--tan); box-shadow: 0 0 0 4px rgba(192, 144, 80, 0.22); }
         .picker-btn:disabled { cursor: default; }
-        .picker.is-open .picker-list { display: block; animation: pickerIn 0.18s ease both; }
-        @keyframes pickerIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-        .picker-option { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 9px 14px; border-radius: 14px; cursor: pointer; }
-        .picker-option > svg { width: 20px; height: 20px; flex-shrink: 0; color: var(--gold); }
-        .picker-option .cp-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
-        .picker-option .cp-main { font-weight: bold; }
-        .picker-option .cp-sub { font-size: 0.85rem; opacity: 0.7; }
-        .picker-option .cp-check { width: 18px; height: 18px; flex-shrink: 0; color: var(--olive); visibility: hidden; }
-        .picker-option[aria-selected="true"] .cp-check { visibility: visible; }
-        .picker-option.is-active, .picker-option:active { background-color: #f4efe8; }
-        @media (hover: hover) { .picker-option:hover { background-color: #f4efe8; } }
 
         /* Property address: Google's suggestions under the street box */
         .addr-wrap { position: relative; }
@@ -734,8 +711,7 @@
             .stepper button.is-current { padding-right: 12px; }
             .stepper button:not(.is-current) .step-name { display: none; }
             .placer-bar { margin: 0 -4px 12px -4px; }
-            .picker-list { padding: 4px; }
-            .picker-option { min-height: 46px; padding: 7px 12px; gap: 10px; }
+
         }
     </style>
 </head>
@@ -879,6 +855,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script type="module">
         import { firebaseConfig, isConfigured, PORTAL_API_URL, FIREBASE_SDK } from '/firebase-config.js';
+        import { openChoices } from '/inputs.js';
 
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
         const $ = sel => document.querySelector(sel);
@@ -923,65 +900,23 @@
         // --- Step 1: category (Property documents need the property's address) ---
         const HOUSE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>';
         const DOC_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h6"/></svg>';
-        const CHECK_ICON = '<svg class="cp-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
         const CATEGORIES = [
             { value: 'Property', sub: 'About a property, so it needs the address', icon: HOUSE_ICON },
             { value: 'General', sub: 'Anything else, no address needed', icon: DOC_ICON },
         ];
-        // A dropdown like the client dropdowns on the home page (used for the category and for adding signers).
+        // A button that opens its choices (/inputs.js), for the category and for adding signers.
         // setOptions([{ main, sub, icon }], chosen index or -1, button text, whether that text is a placeholder) fills it.
         function makePicker(mount, { id, labelledBy, onPick }) {
-            mount.innerHTML = '<div class="picker">'
-                + '<button type="button" class="picker-btn" id="' + id + '-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="' + id + '-list" aria-labelledby="' + labelledBy + ' ' + id + '-btn"><span></span></button>'
-                + '<div class="picker-list" id="' + id + '-list" role="listbox" aria-labelledby="' + labelledBy + '"></div></div>';
-            const picker = mount.firstElementChild;
-            const button = picker.querySelector('.picker-btn');
-            const label = button.firstElementChild;
-            const list = picker.querySelector('.picker-list');
-            let options = [];
-            let chosen = -1;
-            let highlighted = -1;
-            function highlight(i) {
-                highlighted = i;
-                options.forEach((o, j) => o.classList.toggle('is-active', j === i));
-                if (i >= 0) { button.setAttribute('aria-activedescendant', options[i].id); options[i].scrollIntoView({ block: 'nearest' }); }
-                else button.removeAttribute('aria-activedescendant');
-            }
-            const isOpen = () => picker.classList.contains('is-open');
-            function open() { if (!options.length) return; picker.classList.add('is-open'); button.setAttribute('aria-expanded', 'true'); highlight(Math.max(0, chosen)); }
-            function close() { picker.classList.remove('is-open'); button.setAttribute('aria-expanded', 'false'); highlight(-1); }
-            function pick(i) { close(); onPick(i); }
-            button.addEventListener('click', () => isOpen() ? close() : open());
-            button.addEventListener('keydown', e => {
-                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                    e.preventDefault();
-                    if (!isOpen()) { open(); return; }
-                    highlight((highlighted + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length);
-                } else if ((e.key === 'Enter' || e.key === ' ') && isOpen()) {
-                    e.preventDefault();
-                    if (highlighted >= 0) pick(highlighted); else close();
-                } else if (e.key === 'Escape' && isOpen()) {
-                    e.preventDefault();
-                    close();
-                }
-            });
-            document.addEventListener('pointerdown', e => { if (!picker.contains(e.target)) close(); });
-            button.addEventListener('blur', () => setTimeout(() => { if (!picker.contains(document.activeElement)) close(); }, 120));
+            mount.innerHTML = '<button type="button" class="picker-btn" id="' + id + '-btn" aria-haspopup="dialog" aria-labelledby="' + labelledBy + ' ' + id + '-btn"><span></span></button>';
+            const button = mount.firstElementChild;
+            let items = [];
+            button.addEventListener('click', () => openChoices({ title: document.getElementById(labelledBy).textContent, from: button, items: () => items, onPick }));
             return {
-                setOptions(items, selected, text, isPlaceholder) {
-                    chosen = selected;
-                    list.innerHTML = items.map((c, i) => '<div class="picker-option" role="option" id="' + id + '-opt-' + i + '" aria-selected="' + (i === selected) + '">' + c.icon
-                        + '<span class="cp-text"><span class="cp-main">' + escapeHtml(c.main) + '</span>' + (c.sub ? '<span class="cp-sub">' + escapeHtml(c.sub) + '</span>' : '') + '</span>'
-                        + CHECK_ICON + '</div>').join('');
-                    options = [...list.querySelectorAll('.picker-option')];
-                    options.forEach((o, i) => {
-                        o.addEventListener('pointerdown', e => e.preventDefault());
-                        o.addEventListener('click', () => { button.focus(); pick(i); });
-                    });
-                    label.textContent = text;
-                    label.classList.toggle('is-placeholder', isPlaceholder);
-                    button.disabled = !items.length;
-                    if (!items.length) close();
+                setOptions(list, selected, text, isPlaceholder) {
+                    items = list.map((c, i) => ({ ...c, value: i, on: i === selected }));
+                    button.firstElementChild.textContent = text;
+                    button.firstElementChild.classList.toggle('is-placeholder', isPlaceholder);
+                    button.disabled = !list.length;
                 },
             };
         }

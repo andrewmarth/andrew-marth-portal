@@ -4,6 +4,7 @@
 // Columns the API sends that LAYOUT doesn't mention are asked under "Other".
 // Uses the same pop-up styles as the income editor: a card on wide screens, a swipe-up sheet on phones.
 import { ensureDialogStyles, lockPageScroll } from '/income-editor.js';
+import { openChoices, openField } from '/inputs.js';
 import { QUOTE_CREDIT, QUOTE_DTI, QUOTE_LTV, quoteIndex, rateQuotes, markupModel, rateBaseOfType,
     BUYDOWN_POINTS, BUYDOWN_SCENARIO, buydownQuotes, buydownBase, buydownModel } from '/rate-markups.js';
 import { MI_CREDIT, MI_DTI, MI_LTV, MI_REQUIRED_ABOVE, MI_REFERENCE, MI_MAX_QUOTE, FHA_UFMIP, VA_FUNDING_FEES, VA_DOWN_LABELS,
@@ -20,10 +21,6 @@ const CSS = `
 .loan-dialog .lp-cond { display: contents; }
 .loan-dialog .lp-cond[hidden] { display: none; }
 /* A dropdown of checkboxes (professions / groups, census designations): pick any number */
-.loan-dialog .lp-multi-list { max-height: 320px; overflow-y: auto; }
-.loan-dialog .field label.lp-multi-option, .loan-dialog label.lp-multi-option { display: flex; align-items: center; gap: 12px; margin: 0; padding: 10px 12px; font-size: 0.95rem; font-weight: bold; line-height: 1.3; cursor: pointer; }
-.loan-dialog .field .lp-multi-option input, .loan-dialog .lp-multi-option input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; border-radius: 4px; accent-color: var(--olive); cursor: pointer; }
-.loan-dialog .lp-multi-option:has(input:checked) { background: #eef0e6; }
 .loan-dialog .lp-multi.is-invalid .lp-picker-btn { border-color: var(--rust); background-color: #fdf2f2; }
 /* "4 to 1", "3 years": a number with words after it */
 .loan-dialog .lp-ratio { display: flex; align-items: center; gap: 10px; }
@@ -38,7 +35,7 @@ const CSS = `
 .loan-dialog .lp-qual-value:empty { display: none; }
 .loan-dialog .lp-qual-value > label, .loan-dialog .lp-qual-label { margin: 0 0 0 6px; font-size: 0.86rem; font-weight: bold; }
 .loan-dialog .lp-qual-none { margin: 0 0 0 6px; font-size: 0.86rem; opacity: 0.75; }
-.loan-dialog .lp-add-fee[hidden], .loan-dialog .lp-option[hidden] { display: none; }
+.loan-dialog .lp-add-fee[hidden] { display: none; }
 /* Lender credits: each one's description, when it applies (and what that needs), its type and its amount */
 .loan-dialog .lp-credits { display: grid; gap: 10px; }
 .loan-dialog .lp-credit-list { display: grid; gap: 10px; }
@@ -91,31 +88,16 @@ const CSS = `
 /* Dropdowns (Product Type, Rate Type, Loan Term): a button that opens its choices in the form, like the Loan Product
    picker on the pages. The real select stays underneath (hidden) and holds the answer. */
 .loan-dialog .lp-native { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.loan-dialog .lp-picker { position: relative; }
 .loan-dialog .lp-picker-btn { width: 100%; min-height: 54px; display: flex; align-items: center; gap: 12px; padding: 8px 46px 8px 10px; border: 2px solid var(--navy); border-radius: 999px;
     background: #f7f4f0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234e513e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 18px center / 16px;
     box-shadow: inset 0 2px 4px rgba(0,0,0,0.03); font-family: inherit; font-size: 0.98rem; color: var(--brown); text-align: left; cursor: pointer; transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease; -webkit-tap-highlight-color: transparent; }
-.loan-dialog .lp-picker.is-open .lp-picker-btn { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234e513e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m18 15-6-6-6 6'/%3E%3C/svg%3E"); }
-.loan-dialog .lp-picker-btn:focus-visible, .loan-dialog .lp-picker.is-open .lp-picker-btn { outline: none; background-color: var(--white); border-color: var(--tan); box-shadow: 0 0 0 4px rgba(192, 144, 80, 0.22); }
+.loan-dialog .lp-picker-btn:focus-visible { outline: none; background-color: var(--white); border-color: var(--tan); box-shadow: 0 0 0 4px rgba(192, 144, 80, 0.22); }
 .loan-dialog .lp-native.is-invalid + .lp-picker .lp-picker-btn { border-color: var(--rust); background-color: #fdf2f2; }
 .loan-dialog .lp-picker-btn.is-empty .lp-pick-text { opacity: 0.55; }
 .loan-dialog .lp-pick-icon { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; background: #ece5db; color: var(--tan); }
 .loan-dialog .lp-pick-icon svg { width: 18px; height: 18px; }
 .loan-dialog .lp-picker-btn.is-empty .lp-pick-icon { background: transparent; color: rgba(78, 81, 62, 0.45); }
 .loan-dialog .lp-pick-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: bold; }
-.loan-dialog .lp-picker-list { display: none; position: absolute; z-index: 20; top: 100%; left: 0; right: 0; min-width: 240px; margin-top: 8px; padding: 6px; background: var(--white); border: 2px solid var(--navy); border-radius: 20px; box-shadow: 5px 5px 0 var(--navy); }
-.loan-dialog .lp-picker.is-open .lp-picker-list { display: grid; gap: 2px; animation: lpPickerIn 0.18s ease both; }
-@keyframes lpPickerIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-.loan-dialog .lp-option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 12px; border: none; border-radius: 14px; background: transparent; font-family: inherit; color: var(--brown); text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color 0.15s ease; }
-.loan-dialog .lp-option:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }
-@media (hover: hover) { .loan-dialog .lp-option:hover { background: #f2ede6; } }
-.loan-dialog .lp-option.is-picked { background: var(--olive); color: var(--cream); }
-.loan-dialog .lp-option.is-picked .lp-pick-icon { background: var(--cream); color: var(--olive); }
-.loan-dialog .lp-option-text { display: grid; gap: 1px; min-width: 0; }
-.loan-dialog .lp-option-main { font-weight: bold; font-size: 0.98rem; }
-.loan-dialog .lp-option-sub { font-size: 0.84rem; opacity: 0.75; }
-.loan-dialog .lp-check { margin-left: auto; flex: 0 0 auto; width: 18px; height: 18px; opacity: 0; }
-.loan-dialog .lp-option.is-picked .lp-check { opacity: 1; }
 /* Lender fees: the standard ones (a set name and a price), then any others (a name, a price and a remove button) */
 .loan-dialog .lp-fees-help { margin: -2px 0 0 6px; font-size: 0.86rem; opacity: 0.75; }
 .loan-dialog .lp-fees { display: grid; gap: 8px; }
@@ -311,7 +293,7 @@ const CHOICES = {
     'Home Price Maximum': { icon: ICON('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 14h6"/>'), sub: 'The price can’t be over a limit' },
 };
 const MULTI_ICON = ICON('<path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>');
-const CHECK_ICON = '<svg class="lp-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+
 const EMPTY_ICON = ICON('<circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/>');
 
 // Labels that change with another answer: { col, when: [that column, its value], label }
@@ -560,7 +542,7 @@ const signedDecimal = (v, places) => (/^\s*-/.test(v) ? '-' : '') + decimalOnly(
 function multiHtml(attrs, options, placeholder) {
     return '<div class="lp-picker lp-multi" ' + attrs + ' data-placeholder="' + escapeHtml(placeholder) + '">'
         + '<button type="button" class="lp-picker-btn is-empty" aria-haspopup="true" aria-expanded="false"><span class="lp-pick-icon">' + MULTI_ICON + '</span><span class="lp-pick-text">' + escapeHtml(placeholder) + '</span></button>'
-        + '<div class="lp-picker-list lp-multi-list">' + options.map(o => '<label class="lp-option lp-multi-option"><input type="checkbox" value="' + escapeHtml(o) + '"><span>' + escapeHtml(o) + '</span></label>').join('') + '</div></div>';
+        + '<div hidden>' + options.map(o => '<input type="checkbox" value="' + escapeHtml(o) + '">').join('') + '</div></div>';
 }
 // Shows what a dropdown of checkboxes has picked (one or two by name, else how many)
 function syncMulti(picker) {
@@ -791,50 +773,19 @@ function build() {
         sectionsEl.querySelectorAll('select').forEach(makePicker);
     }
 
-    // A select → a styled picker: a button showing the choice, and a list floating under it (scrolled into view when
-    // opened) of each choice with its icon and description. The select keeps the answer and gets a change event.
+    // A select → a button showing its choice with its icon, which opens them (/inputs.js). The select keeps the answer.
     function makePicker(select) {
         select.classList.add('lp-native');
         select.tabIndex = -1;
         select.setAttribute('aria-hidden', 'true');
-        const picker = document.createElement('div');
-        picker.className = 'lp-picker';
         const btnId = select.id + '-btn';
         const label = sectionsEl.querySelector('label[for="' + select.id + '"]');
-        if (label) label.htmlFor = btnId;
-        const options = [...select.options].filter(o => o.value);
-        picker.innerHTML = '<button type="button" class="lp-picker-btn" id="' + btnId + '" aria-haspopup="listbox" aria-expanded="false"></button>'
-            + '<div class="lp-picker-list" role="listbox">' + options.map(o => {
-                const info = CHOICES[o.value] || {};
-                return '<button type="button" class="lp-option" role="option" data-value="' + escapeHtml(o.value) + '"><span class="lp-pick-icon">' + (info.icon || EMPTY_ICON) + '</span>'
-                    + '<span class="lp-option-text"><span class="lp-option-main">' + escapeHtml(info.main || o.text) + '</span>'
-                    + (info.sub ? '<span class="lp-option-sub">' + escapeHtml(info.sub) + '</span>' : '') + '</span>' + CHECK_ICON + '</button>';
-            }).join('') + '</div>';
-        select.after(picker);
-        const btn = picker.querySelector('.lp-picker-btn');
-        const open = on => {
-            if (on) sectionsEl.querySelectorAll('.lp-picker.is-open').forEach(p => { if (p !== picker) p.classList.remove('is-open'); });
-            picker.classList.toggle('is-open', on);
-            btn.setAttribute('aria-expanded', String(on));
-            if (on) { const list = picker.querySelector('.lp-picker-list'); list.scrollIntoView({ block: 'nearest' }); (list.querySelector('.is-picked') || list.querySelector('.lp-option')).focus({ preventScroll: true }); }
-        };
-        btn.addEventListener('click', () => open(!picker.classList.contains('is-open')));
-        picker.querySelectorAll('.lp-option').forEach(o => o.addEventListener('click', () => {
-            select.value = o.dataset.value;
-            select.dispatchEvent(new Event('change', { bubbles: true }));
-            syncPicker(select);
-            open(false);
-            btn.focus({ preventScroll: true });
-        }));
-        picker.addEventListener('keydown', e => {
-            if (e.key === 'Escape' && picker.classList.contains('is-open')) { e.preventDefault(); e.stopPropagation(); open(false); btn.focus(); }
-            if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && picker.classList.contains('is-open')) {
-                e.preventDefault();
-                const all = [...picker.querySelectorAll('.lp-option')];
-                const i = all.indexOf(document.activeElement);
-                all[(i + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length].focus();
-            }
-        });
+        if (label) { label.htmlFor = btnId; select.setAttribute('aria-label', label.textContent); }
+        [...select.options].forEach(o => { const info = CHOICES[o.value]; if (info) o.choice = { main: info.main || o.text, sub: info.sub, icon: info.icon || EMPTY_ICON }; });
+        select.insertAdjacentHTML('afterend', '<div class="lp-picker"><button type="button" class="lp-picker-btn" id="' + btnId + '" aria-haspopup="dialog"></button></div>');
+        const btn = select.nextElementSibling.firstElementChild;
+        btn.addEventListener('click', () => openField(select, btn));
+        select.addEventListener('change', () => syncPicker(select));
         syncPicker(select);
     }
     // Shows the select's choice on its picker button
@@ -846,7 +797,7 @@ function build() {
         const btn = picker.querySelector('.lp-picker-btn');
         btn.classList.toggle('is-empty', !opt);
         btn.innerHTML = '<span class="lp-pick-icon">' + (opt ? info.icon || EMPTY_ICON : EMPTY_ICON) + '</span><span class="lp-pick-text">' + escapeHtml(opt ? info.main || opt.text : 'Choose...') + '</span>';
-        picker.querySelectorAll('.lp-option').forEach(o => { const on = o.dataset.value === select.value; o.classList.toggle('is-picked', on); o.setAttribute('aria-selected', String(on)); });
+
     }
     // An added lender fee: its name, its amount and a remove button
     const feeRow = (f = {}) => '<div class="lp-fee-row is-extra field"><input type="text" data-fee-k="name" maxlength="100" autocomplete="off" aria-label="Fee name" placeholder="Fee name" value="' + escapeHtml(f.name || '') + '">'
@@ -920,12 +871,9 @@ function build() {
         // A dropdown of checkboxes: its button opens and closes it
         const multiBtn = e.target.closest('.lp-multi > .lp-picker-btn');
         if (multiBtn) {
-            const picker = multiBtn.parentElement;
-            const on = !picker.classList.contains('is-open');
-            sectionsEl.querySelectorAll('.lp-picker.is-open').forEach(p => { if (p !== picker) p.classList.remove('is-open'); });
-            picker.classList.toggle('is-open', on);
-            multiBtn.setAttribute('aria-expanded', String(on));
-            if (on) picker.querySelector('.lp-picker-list').scrollIntoView({ block: 'nearest' });
+            const boxes = [...multiBtn.parentElement.querySelectorAll('input')];
+            openChoices({ title: multiBtn.parentElement.dataset.placeholder.replace(/\.+$/, ''), from: multiBtn, multiple: true, items: () => boxes.map(b => ({ value: b.value, main: b.value, on: b.checked })),
+                onPick: v => { const b = boxes.find(x => x.value === v); b.checked = !b.checked; b.dispatchEvent(new Event('change', { bubbles: true })); } });
             return;
         }
         if (e.target.closest('[data-add-credit]')) {
@@ -1012,11 +960,6 @@ function build() {
             showMiOut();
         }
     });
-    // Closes an open picker when something else is clicked
-    dialog.addEventListener('click', e => {
-        if (!e.target.closest('.lp-picker')) sectionsEl.querySelectorAll('.lp-picker.is-open').forEach(p => { p.classList.remove('is-open'); p.querySelector('.lp-picker-btn').setAttribute('aria-expanded', 'false'); });
-    });
-
     // Rates: the 27 quote boxes, one table per credit score (debt-to-income down the side, loan-to-value across)
     const pctText = v => String(Math.round(v * 100)) + '%';
     const quoteLabel = (c, d, l) => QUOTE_CREDIT[c] + ' credit score, ' + pctText(QUOTE_DTI[d]) + ' DTI, ' + pctText(QUOTE_LTV[l]) + ' LTV';
@@ -1600,7 +1543,7 @@ function build() {
     function syncQuals() {
         const rows = qualRows();
         const used = rows.map(r => r.querySelector('[data-qual-type]').value);
-        rows.forEach((r, i) => r.querySelectorAll('.lp-picker:not(.lp-multi) .lp-option').forEach(o => { o.hidden = used.some((u, j) => j !== i && u === o.dataset.value); }));
+        rows.forEach((r, i) => [...r.querySelector('[data-qual-type]').options].forEach(o => { o.hidden = o.value !== '' && used.some((u, j) => j !== i && u === o.value); }));
         const add = sectionsEl.querySelector('[data-add-qual]');
         if (add) add.hidden = rows.length >= QUALIFICATIONS.length;
     }
@@ -1766,7 +1709,7 @@ function build() {
         sectionsEl.querySelectorAll('select.lp-native').forEach(syncPicker);
         syncLabels();
         showScopes();
-        sectionsEl.querySelectorAll('.lp-picker.is-open').forEach(p => p.classList.remove('is-open'));
+
         showGates();
         showConds();
         syncTiers();

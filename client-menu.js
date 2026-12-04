@@ -45,6 +45,8 @@ function openClientMenu({ title, clients, chosen, pick, onAdd }) {
             + '<span><b>' + escapeHtml(c.name || formatPhone(c.id)) + '</b>' + (c.name ? '<small>' + escapeHtml(formatPhone(c.id)) + '</small>' : '') + '</span>' + (chosen === c ? CHECK_ICON : '') + '</button>').join('')
         + '<p class="cm-empty" hidden>No one matches.</p></div></div>'
         + (onAdd ? '<div class="dialog-foot"><div class="form-actions"><button type="button" class="btn" data-add>Add New Client</button></div></div>' : ''));
+    // (floating, like every dropdown: /inputs.js)
+    dialog.classList.add('float-dialog');
     const search = dialog.querySelector('input');
     const options = [...dialog.querySelectorAll('.cm-option')];
     const filter = () => {

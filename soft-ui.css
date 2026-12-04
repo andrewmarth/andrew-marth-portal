@@ -39,6 +39,13 @@ body.soft-ui .main-card {
     box-shadow: var(--nm-raise);
     padding: 32px 30px 28px 30px;
 }
+/* The first card rises into the hero (--hero-lap: how far), which covers its shadow: the shadow is drawn on its own, cut off
+   at the hero's bottom edge, so no glow shows over the video */
+body.soft-ui :is(main > .card-group:first-child > .main-card:first-child, #house-card, #status-card) { position: relative; overflow: visible; box-shadow: none; }
+body.soft-ui :is(main > .card-group:first-child > .main-card:first-child, #house-card, #status-card)::after {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--nm-raise); pointer-events: none;
+    clip-path: inset(var(--hero-lap, 70px) -50px -50px -50px);
+}
 body.soft-ui .main-card h2 { color: var(--navy); letter-spacing: -0.3px; }
 body.soft-ui .card-eyebrow { color: var(--rust); }
 body.soft-ui .card-eyebrow::before { width: 8px; height: 8px; border-radius: 50%; background: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
@@ -208,11 +215,11 @@ body.soft-ui .card-group ~ .card-group { margin-top: 28px; }
    income), on the same surface --- */
 /* Dropdowns: the button pressed in, its list raised */
 body.soft-ui .income-dialog .lp-picker-btn { border: none; background-color: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
-body.soft-ui .income-dialog :is(.lp-picker.is-open .lp-picker-btn, .lp-picker-btn:focus-visible) { box-shadow: var(--nm-inset-sm), 0 0 0 3px rgba(192, 144, 80, 0.55); }
+body.soft-ui .income-dialog .lp-picker-btn:focus-visible { box-shadow: var(--nm-inset-sm), 0 0 0 3px rgba(192, 144, 80, 0.55); }
 body.soft-ui .income-dialog :is(.lp-multi.is-invalid .lp-picker-btn, .lp-native.is-invalid + .lp-picker .lp-picker-btn) { background-color: #fdf2f2; box-shadow: var(--nm-inset-sm), 0 0 0 2px var(--rust); }
-body.soft-ui .income-dialog :is(.addr-suggestions, .lp-picker-list) { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); }
-body.soft-ui .income-dialog :is(.addr-option.is-active, .addr-option:active, .lp-multi-option:has(input:checked)) { background: rgba(146, 125, 101, 0.14); }
-@media (hover: hover) { body.soft-ui .income-dialog :is(.addr-option, .lp-option:not(.is-picked), .tf-cal-day:not(.is-picked, :disabled)):hover { background: rgba(146, 125, 101, 0.14); } }
+body.soft-ui .income-dialog .addr-suggestions { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); }
+body.soft-ui .income-dialog :is(.addr-option.is-active, .addr-option:active) { background: rgba(146, 125, 101, 0.14); }
+@media (hover: hover) { body.soft-ui .income-dialog :is(.addr-option, .tf-cal-day:not(.is-picked, :disabled)):hover { background: rgba(146, 125, 101, 0.14); } }
 /* Choices: a pressed-in track with the picked one raised out of it */
 body.soft-ui .income-dialog .type-picker { background: none; box-shadow: var(--nm-inset-sm); }
 body.soft-ui .income-dialog .type-picker input:checked + label { background: var(--nm-bg); color: var(--rust); box-shadow: var(--nm-raise-xs); }
@@ -221,7 +228,7 @@ body.soft-ui .income-dialog :is(.tf-person, .tf-time, .lp-tile label, .lp-check-
 body.soft-ui .income-dialog :is(.tf-time[aria-pressed="true"], .lp-tile input:checked + label) { background: var(--nm-accent); color: var(--cream); }
 body.soft-ui .income-dialog :is(.tf-person[aria-pressed="true"], .lp-check-row:has(input:checked)) { box-shadow: var(--nm-inset-sm); }
 body.soft-ui .income-dialog :is(.tf-person-icon, .lp-tile-icon, .lp-pick-icon, .lp-fixed-icon) { background: none; }
-body.soft-ui .income-dialog :is(.lp-tile input:checked + label .lp-tile-icon, .lp-option.is-picked .lp-pick-icon) { background: none; color: inherit; }
+body.soft-ui .income-dialog .lp-tile input:checked + label .lp-tile-icon { background: none; color: inherit; }
 body.soft-ui .income-dialog :is(.tf-times, .tf-list) { gap: 12px; }
 /* Notes and tracks: pressed in */
 body.soft-ui .income-dialog :is(.snw-bar, .lp-min-row, .lp-markup-sum, .ie-edited) { border: none; background: none; box-shadow: var(--nm-inset-sm); }

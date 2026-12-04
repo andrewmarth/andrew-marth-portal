@@ -16,6 +16,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});</script>
     <script src="/app-gate.js"></script>
+    <script type="module" src="/inputs.js"></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -340,7 +341,7 @@
         .rh-dialog .rh-error { margin: 6px 0 0 8px; font-size: 0.82rem; font-weight: bold; color: var(--rust); }
         .rh-dialog .rh-error:empty { display: none; }
         .rh-time { display: flex; align-items: center; gap: 8px; }
-        .rh-dialog .field .rh-time select { flex: 1 1 0; min-width: 0; min-height: 50px; padding: 10px 34px 10px 16px; background-position: right 12px center; }
+        .rh-dialog .field .rh-time select { flex: 1 1 0; min-width: 0; min-height: 50px; padding: 10px 26px 10px 13px !important; background-position: right 9px center !important; }
         .rh-colon { flex: 0 0 auto; font-weight: bold; font-size: 1.2rem; }
         .rh-ampm { flex: 0 0 auto; display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: #f2ede6; }
         .rh-ampm button { min-width: 46px; min-height: 42px; padding: 0 10px; border: none; border-radius: 999px; background: none; color: var(--brown); font-family: inherit; font-size: 0.95rem; font-weight: bold; cursor: pointer; transition: background-color 0.2s ease, color 0.2s ease; }
