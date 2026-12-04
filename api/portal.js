@@ -113,13 +113,13 @@ const PAGE_SETTING_FIELDS = {
   'CLIENT QUALIFIES AS': 'list', 'BUYER QUALIFIES AS': 'list', 'BUYER PROFESSION GROUPS': 'list', 'BUYER ALSO QUALIFIES AS': 'list',
   // Buyer Breakdown: Buyer Type (checked against the buyers' own LLCs and trusts when saved)
   'BUYER ENTITY TYPE': BUYER_ENTITY_TYPES, 'BUYER ENTITY NAME': 'text',
-  // Flip: the purchase's loan product (a Buyer Breakdown's is picked in the link instead)
-  'RETAIL LOAN PRODUCT NAME': 'text', 'RETAIL LOAN PRODUCT ID': 'text',
+  // The purchase's loan product, and (Buyer Breakdown, once it's under contract) its frozen interest rate
+  'RETAIL LOAN PRODUCT NAME': 'text', 'RETAIL LOAN PRODUCT ID': 'text', 'LOCKED INTEREST RATE': 'rate',
   // Flip: the Draws card's original draw items (JSON [{ ID, NAME, AMOUNT }], saved from the Draws card: saveFlip_) and the
   // lender's fee per draw (blank: the loan product's; a Purchase Setting). Both part of the purchase.
   'FLIP DRAW ITEMS': 'drawItems', 'FLIP DRAW FEE': 'money',
   // Flip: the escrow lines saved once the purchase went through (ESCROW LINES) and, at Closed, the sale's (SALE ESCROW LINES;
-  // a Seller Net's are its ESCROW LINES),
+  // a Seller Net's and a Buyer Breakdown's are their ESCROW LINES),
   // in place of the ones the page works out (saveFlipLines_ saves the first copy; admins edit them in the settings)
   'ESCROW LINES': 'escrowLines',
   'HOA TRANSFER FEE': 'money', 'WHO PAYS TRANSFER FEE': 'payer', 'HOA CAP FEE': 'money', 'WHO PAYS CAP FEE': 'payer',
@@ -181,14 +181,16 @@ const PAGE_SETTING_FIELDS = {
   'SELLER TYPE': ['Individual(s)', 'LLC', 'Trust'], 'LLC NAME': 'text', 'TRUST NAME': 'text',
 };
 
-// Each page type's own LISTING STATUS list (a Flip page: looking to buy, buying, rehabbing, then selling)
+// Each page type's own LISTING STATUS list (a Flip page: looking to buy, buying, rehabbing, then selling). A Buyer Breakdown's
+// is its purchase's (blank: Shopping).
 const LISTING_STATUS_LISTS = {
+  'buyer breakdown': ['Shopping', 'Under Contract', 'Closed'],
   'seller net': ['Nurturing', 'Prelisting', 'Listed', 'Under Contract', 'Closed'],
   'flip': ['Searching', 'Under Contract For Purchase', 'Building', 'Prelisting', 'Listed', 'Under Contract', 'Closed'],
 };
 const pageTypeOf_ = p => String(p['PAGE TYPE'] || '').trim().toLowerCase();
-// Seller Net and Flip pages have versions that share Global Settings (versionKey_), and a listing (Listing Settings)
-const hasListing_ = p => pageTypeOf_(p) in LISTING_STATUS_LISTS;
+// Every type's versions share Global Settings (versionKey_); Seller Net and Flip pages have a listing too (Listing Settings)
+const hasListing_ = p => ['seller net', 'flip'].includes(pageTypeOf_(p));
 
 // Checks one submitted setting. Returns the value to write, or null if it isn't allowed. Blank is always allowed.
 export function cleanSetting_(kind, value) {
@@ -1053,12 +1055,12 @@ async function updatePageAccess_(id, account, body) {
     }
   }
 
-  // Seller Net and Flip: the other versions (found before saving, while they still have the same sellers as this one)
-  const siblings = hasListing_(found.row) ? await otherVersions_(found) : [];
-  // Seller Net: the collaborators are the same on every version. Versions from before can differ: when this one's list
+  // The other versions (found before saving, while they still have the same buyers or sellers as this one)
+  const siblings = pageTypeOf_(found.row) in LISTING_STATUS_LISTS ? await otherVersions_(found) : [];
+  // The collaborators are the same on every version. Versions from before can differ: when this one's list
   // changes, whoever was only on another version joins it (and someone taken off here comes off every version).
   let shareCollaborators = pageTypeOf_(found.row) === 'flip';
-  if (isSellerNet && siblings.length) {
+  if (!shareCollaborators && siblings.length) {
     const before = collaboratorsOf_(found.row);
     const now = people.filter(p => p.type === 'Collaborator').map(p => p.id);
     shareCollaborators = before.length !== now.length || before.some(cid => !now.includes(cid));
@@ -1179,11 +1181,11 @@ function collaboratorsOf_(page) {
 async function shareGlobalSettings_(siblings, fields, sellers, purchase, everyone) {
   const shared = {};
   if (purchase) Object.keys(fields).forEach(c => { if (!flipVersionOnly_(c)) shared[c] = fields[c]; });
-  (siblings.length && pageTypeOf_(siblings[0]) === 'flip' ? FLIP_GLOBAL_FIELDS : SELLER_NET_GLOBAL_FIELDS()).forEach(c => { if (Object.prototype.hasOwnProperty.call(fields, c)) shared[c] = fields[c]; });
+  (siblings.length && pageTypeOf_(siblings[0]) === 'seller net' ? SELLER_NET_GLOBAL_FIELDS() : FLIP_GLOBAL_FIELDS).forEach(c => { if (Object.prototype.hasOwnProperty.call(fields, c)) shared[c] = fields[c]; });
   for (const p of siblings) {
     const own = Object.assign({}, shared);
-    // (Flip, before Building: the HOA's other fees, with this version's own who pays for each one it already has)
-    if (!purchase && pageTypeOf_(p) === 'flip' && own['HOA OTHER FEES']) own['HOA OTHER FEES'] = keepPayers_(own['HOA OTHER FEES'], p['HOA OTHER FEES']);
+    // (Buyer Breakdown, and Flip before Building: the HOA's other fees, with this version's own who pays for each one it has)
+    if (!purchase && pageTypeOf_(p) !== 'seller net' && own['HOA OTHER FEES']) own['HOA OTHER FEES'] = keepPayers_(own['HOA OTHER FEES'], p['HOA OTHER FEES']);
     if (sellers) {
       const sellerIds = sellers.map(s => s.id);
       const people = everyone ? sellers : sellers.concat(collaboratorsOf_(p).filter(cid => !sellerIds.includes(cid)).map(cid => ({ id: cid, type: 'Collaborator' })));
@@ -1436,17 +1438,20 @@ async function saveOriginals_(account, body) {
   return { ok: true, page: (await findPage_(body.pageId)).row };
 }
 
-// Admins: a Flip's or Seller Net's saved escrow lines (see pages.html). side: 'purchase' (Flip: ESCROW LINES, on every
-// version: the purchase is shared once it's saved) or 'sale' (this version's: a Flip's SALE ESCROW LINES, a Seller Net's
-// ESCROW LINES). lines: a list, or '' to drop them (a sale's on every version with allVersions).
+// Admins: what's saved as the deal moves along (see pages.html). side: 'purchase' (Flip: ESCROW LINES, on every version: the
+// purchase is shared once it's saved), 'sale' (this version's closing: a Flip's SALE ESCROW LINES, the others' ESCROW LINES)
+// or 'rate' (Buyer Breakdown: this version's LOCKED INTEREST RATE). lines: a list (or the rate), or '' to drop it (with
+// allVersions, on every version).
 async function saveFlipLines_(account, body) {
   if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
   const found = await findPage_(body.pageId);
   const type = found ? pageTypeOf_(found.row) : '';
-  if (!['flip', 'seller net'].includes(type) || isTrashed_(found.row)) return { ok: false, error: 'page_not_found' };
-  const column = (type === 'flip' ? { purchase: 'ESCROW LINES', sale: 'SALE ESCROW LINES' } : { sale: 'ESCROW LINES' })[body.side];
+  if (!(type in LISTING_STATUS_LISTS) || isTrashed_(found.row)) return { ok: false, error: 'page_not_found' };
+  const column = { flip: { purchase: 'ESCROW LINES', sale: 'SALE ESCROW LINES' }, 'seller net': { sale: 'ESCROW LINES' },
+    'buyer breakdown': { sale: 'ESCROW LINES', rate: 'LOCKED INTEREST RATE' } }[type][body.side];
   if (!column) return { ok: false, error: 'invalid_side' };
-  const value = body.lines === '' ? '' : Array.isArray(body.lines) ? cleanSetting_('escrowLines', JSON.stringify(body.lines)) : null;
+  const value = body.lines === '' ? '' : body.side === 'rate' ? cleanSetting_('rate', body.lines) || null
+    : Array.isArray(body.lines) ? cleanSetting_('escrowLines', JSON.stringify(body.lines)) : null;
   if (value === null) return { ok: false, error: 'invalid_lines' };
   const every = body.side === 'purchase' || (value === '' && body.allVersions === true);
   const targets = every ? (await sellerNetVersions_(found.row)).filter(p => !isTrashed_(p)) : [found.row];

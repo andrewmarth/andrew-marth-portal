@@ -572,8 +572,8 @@
         .house-sale { padding: 10px 18px; border-radius: 16px; box-shadow: var(--nm-inset-sm); font-size: 0.85rem; text-align: right; }
         .house-sale b { display: block; margin-top: 2px; font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.2rem; font-weight: 800; color: var(--navy); font-variant-numeric: tabular-nums; }
         .house-sale b.is-tbd { opacity: 0.4; letter-spacing: 2px; }
-        /* (Flip: the home card is the Property card, with no proceeds) */
-        body.soft-ui:not(.seller-net) .proceeds-panel { display: none; }
+        /* (Flip: the home card is the Property card, with no numbers) */
+        .proceeds-panel[hidden] { display: none; }
         .money-list .v.is-tbd { opacity: 0.55; letter-spacing: 1px; font-weight: bold; }
         /* Flip: Transactions, Draws and Financing */
         .flip-card .money-list li { align-items: center; }
@@ -666,7 +666,7 @@
         }
         /* --- Buyer breakdown --- */
         .main-card[hidden] { display: none; }
-        .detail-list, .money-list { list-style: none; margin-top: 4px; }
+        .money-list { list-style: none; margin-top: 4px; }
         /* Escrow sections: Financial, Prorations, Loan, Title, Miscellaneous */
         .money-section + .money-section { margin-top: 22px; }
         .money-section-title {
@@ -683,7 +683,7 @@
         }
         .money-section .money-list { margin-top: 0; }
         .money-section .money-list li:last-child { border-bottom: none; }
-        .detail-list li, .money-list li {
+        .money-list li {
             display: flex;
             justify-content: space-between;
             align-items: baseline;
@@ -691,9 +691,7 @@
             padding: 13px 2px;
             border-bottom: 1px solid rgba(78, 81, 62, 0.15);
         }
-        .detail-list li:last-child { border-bottom: none; }
-        .detail-list .k, .money-list .k { font-weight: bold; }
-        .detail-list .v { text-align: right; overflow-wrap: anywhere; }
+        .money-list .k { font-weight: bold; }
         .money-list .k small { display: block; font-weight: normal; font-size: 0.82rem; opacity: 0.7; }
         /* Credit-cap notes: caution icon in gold, text in rust */
         /* Disclaimers: the same yellow box everywhere (caution notes on escrow lines and the rate note) */
@@ -935,19 +933,12 @@
         .view-row .vk { font-weight: bold; flex: 0 1 auto; }
         .view-row .vv { flex: 1; min-width: 0; text-align: right; overflow-wrap: anywhere; }
         .view-row .vv.is-empty { font-style: italic; opacity: 0.55; }
-        .edited-tag { display: none; flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; background: rgba(192, 144, 80, 0.2); color: var(--rust); font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-changed { box-shadow: inset 4px 0 0 var(--gold); padding-left: 16px; background: linear-gradient(90deg, rgba(192, 144, 80, 0.08), transparent 60%); }
-        .field.editable.is-changed .edited-tag { display: inline-block; }
-        .field.editable.is-changed .view-row .vv { color: var(--rust); font-weight: bold; }
         .field.editable:not(.is-editing) > .field-label,
         .field.editable:not(.is-editing) > .field-body,
         .field.editable:not(.is-editing) > .field-help,
-        .field.editable:not(.is-editing) > div:not(.view-row):not(.edit-done),
-        .field.editable:not(.is-editing) > .edit-done { display: none; }
+        .field.editable:not(.is-editing) > div:not(.view-row) { display: none; }
         .field.editable.is-editing > .view-row { display: none; }
         .field.editable.is-editing { padding: 16px 14px; margin: 6px -14px; border-radius: 18px; background: #fbf9f6; border-bottom-color: transparent; }
-        .edit-done { display: flex; justify-content: flex-end; margin-top: 12px; }
-        .done-btn { min-height: 38px; padding: 6px 20px; border: 2px solid var(--navy); border-radius: 999px; background: var(--olive); color: var(--cream); font-family: inherit; font-size: 0.9rem; font-weight: bold; cursor: pointer; }
         .edit-btn {
             flex: 0 0 auto;
             width: 40px;
@@ -1097,7 +1088,6 @@
         .access-message.is-success { color: var(--olive); }
 
         /* Version dropdown in Property Details */
-        .version-field { margin-top: 18px; }
         /* Seller Net: the version dropdown in the home card */
         .house-version { position: relative; max-width: 360px; margin-top: 20px; }
         .house-version .field-label { display: block; margin-bottom: 6px; font-size: 0.72rem; letter-spacing: 2px; text-transform: uppercase; color: var(--rust); }
@@ -1262,19 +1252,9 @@
         #math-card .math-list li .v.is-credit { color: #9fd8a9; }
         #math-card .math-list li .v.is-debit { color: #f2b8a8; }
         /* Buyer Breakdown: each part folds open (its key number on the right) */
-        #math-card details.math-group + details.math-group { margin-top: 10px; }
-        #math-card .math-group > summary { list-style: none; cursor: pointer; padding: 10px 2px 8px; -webkit-tap-highlight-color: transparent; }
-        #math-card .math-group > summary::-webkit-details-marker { display: none; }
-        #math-card .math-group > summary::before { content: ''; flex: none; width: 8px; height: 8px; margin: 0 4px 2px 2px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform 0.2s ease; }
-        #math-card .math-group[open] > summary::before { transform: rotate(45deg); }
-        #math-card .math-group > summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 6px; }
         #math-card .math-group-v { margin-left: auto; font-size: 0.92rem; letter-spacing: 0; text-transform: none; color: var(--cream); font-variant-numeric: tabular-nums; white-space: nowrap; }
         #math-card .math-group > .math-intro { margin: 10px 0 4px 0; }
-        @media (hover: hover) { #math-card .math-group > summary:hover { color: var(--cream); } }
         :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable { border-bottom-color: rgba(233, 226, 216, 0.15); }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-changed { background: linear-gradient(90deg, rgba(192, 144, 80, 0.18), transparent 60%); }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-changed .view-row .vv { color: var(--gold); }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .edited-tag { background: rgba(192, 144, 80, 0.25); color: var(--gold); }
         /* Missing (Seller Net): the same look as Edited, in red */
         .missing-tag { display: none; flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; background: rgba(224, 96, 79, 0.25); color: #f2b8a8; font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
         .field.editable.is-missing .missing-tag { display: inline-block; }
@@ -1295,8 +1275,6 @@
         .btn.is-loading .btn-spinner { display: inline-block; }
 
         @media (max-width: 600px) {
-            .detail-list li { flex-direction: column; gap: 2px; }
-            .detail-list .v { text-align: left; }
             .money-list li { gap: 12px; }
             .total-box { padding: 20px 18px 14px 18px; }
             .cash-list li.is-total .v { font-size: 1.2rem; }
@@ -1310,11 +1288,11 @@
             .view-row .vk { grid-column: 1; }
             .view-row .vv { grid-column: 1; text-align: left; opacity: 0.85; }
             .view-row .edit-btn { grid-column: 2; grid-row: 1 / span 3; }
-            .view-row .edited-tag, .view-row .missing-tag, .view-row .client-tag { grid-column: 1; justify-self: start; }
+            .view-row .missing-tag, .view-row .client-tag { grid-column: 1; justify-self: start; }
         }
 
         /* ===================================================================================================================
-           Flip and Seller Net pages: neumorphism (soft UI), a look the rest of the site may take on later, so it lives only
+           Every page type here: neumorphism (soft UI), a look the rest of the site may take on later, so it lives only
            under body.soft-ui. One warm stone surface (the site's cream, a shade deeper) that everything is carved from:
            raised for cards and buttons, pressed in for fields, wells and totals, lit from the top left. The site's navy,
            olive, rust and gold stay as ink and accents.
@@ -1369,7 +1347,7 @@
 
         /* Section titles and list rows: engraved lines instead of drawn ones */
         body.soft-ui .money-section-title { border-bottom: 2px solid var(--nm-line); box-shadow: var(--nm-groove); color: var(--olive); }
-        body.soft-ui .detail-list li, body.soft-ui .money-list li { border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
+        body.soft-ui .money-list li { border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
         body.soft-ui .money-section .money-list li:last-child { box-shadow: none; }
         body.soft-ui .money-list li.is-total { border-bottom: none; box-shadow: none; margin-top: 6px; padding: 14px 18px; border-radius: 18px; background: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
         body.soft-ui .money-list li.is-total .k, body.soft-ui .money-list li.is-total .v { font-family: 'Bricolage Grotesque', sans-serif; color: var(--navy); }
@@ -1461,7 +1439,6 @@
         body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable { border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
         body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-editing,
         body.soft-ui .flip-card .flip-form { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); border-radius: 24px; }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card) .field.editable.is-changed { background: linear-gradient(90deg, rgba(192, 144, 80, 0.12), transparent 60%); }
 
         /* Admin cards: the same light style, on a light terracotta (warm clay red) surface of their own (with the shadows and highlights to match),
            and an Admin badge in the corner, so they read as apart from what clients see. The shared variables are redefined
@@ -1498,8 +1475,6 @@
         body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list li, body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable { border-bottom-color: var(--nm-line); }
         body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-credit, body.soft-ui #math-card .math-list li .v.is-credit { color: #2f7d4a; }
         body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-debit, body.soft-ui #math-card .math-list li .v.is-debit { color: #b3392f; }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable.is-changed .view-row .vv { color: var(--rust); }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .edited-tag { background: rgba(154, 93, 64, 0.14); color: var(--rust); }
         body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable.is-missing .view-row .vv { color: #b3392f; }
         body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-error { color: #b3392f; }
         body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-success { color: var(--olive); }
@@ -1508,7 +1483,6 @@
         body.soft-ui #buyer-card .dual-empty { color: var(--brown); }
         body.soft-ui #math-card :is(.math-schedule summary, .math-sub) { color: var(--rust); }
         body.soft-ui #math-card .math-group-v { color: var(--navy); }
-        @media (hover: hover) { body.soft-ui #math-card .math-group > summary:hover { color: var(--rust); } }
         body.soft-ui #math-card .math-list li.is-result { border-top-color: var(--nm-line); }
         body.soft-ui #math-card .math-table-wrap { border-color: var(--nm-line); }
         body.soft-ui #math-card .math-table th { background: #dcbba7; color: var(--rust); }
@@ -1546,7 +1520,7 @@
         body.soft-ui #house-card { order: 1; }
         body.soft-ui #proforma-card { order: 2; }
         body.soft-ui #escrow-card { order: 3; }
-        body.soft-ui #sheet-card { order: 4; }
+        body.soft-ui :is(#sheet-card, #payment-card) { order: 4; }
         body.soft-ui #tx-card { order: 5; }
         body.soft-ui #rehab-card { order: 6; }
         body.soft-ui #fin-card { order: 7; }
@@ -1696,9 +1670,9 @@
         body.soft-ui .escrow-well { margin-top: 18px; padding: var(--nm-well-y) var(--nm-well-x) calc(var(--nm-well-y) + 4px); border-radius: 26px; box-shadow: var(--nm-raise-sm); }
         body.soft-ui .escrow-well .money-section + .money-section { margin-top: 18px; }
         body.soft-ui .escrow-well .money-section:first-child .money-section-title { padding-top: 4px; }
-        body.soft-ui #escrow-card.is-folded #escrow-list, body.soft-ui #escrow-card.is-folded #cash-total, body.soft-ui #escrow-card.is-folded #buyer-note,
+        body.soft-ui #escrow-card.is-folded #escrow-fold ~ *,
         body.soft-ui #sale-card:has(#sale-escrow-list[hidden]) #sale-note { display: none; }
-        body.soft-ui .escrow-well.is-opening, body.soft-ui #escrow-card:not(.is-folded) #cash-total { animation: nm-open 0.42s var(--nm-settle) both; }
+        body.soft-ui .escrow-well.is-opening, body.soft-ui #escrow-card:not(.is-folded) #escrow-fold ~ #cash-total { animation: nm-open 0.42s var(--nm-settle) both; }
         /* The summary: a short list in a well, Cash To Close at the bottom */
         body.soft-ui .escrow-summary { margin-top: 4px; padding: var(--nm-well-y) var(--nm-well-x); border-radius: 26px; box-shadow: var(--nm-raise-sm); }
         body.soft-ui .escrow-summary li:last-child { border-bottom: none; box-shadow: none; }
@@ -1787,7 +1761,7 @@
         }
     </style>
 </head>
-<body class="is-checking">
+<body class="is-checking soft-ui">
     <div class="page-loader" role="status">
         <span class="loader-badge" aria-hidden="true"><svg class="loader-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg></span>
         <span class="sr-only">Loading</span>
@@ -1838,19 +1812,8 @@
             </a>
         </section>
 
-        <!-- 1. The home -->
-        <section class="main-card reveal" id="property-card" hidden>
-            <span class="card-eyebrow">The Home</span>
-            <h2>Property Details</h2>
-            <ul class="detail-list" id="property-list"></ul>
-            <!-- Other versions of this address (only shown when there's more than one) -->
-            <div class="field version-field" id="version-field" hidden>
-                <span class="field-label" id="version-label">Version</span>
-                <div id="version-picker"></div>
-            </div>
-        </section>
-
-        <!-- 1. Seller Net: the home (its proceeds panel lights up once the net sheet is ready) -->
+        <!-- 1. The home, with its two main numbers (Seller Net: the proceeds and the sale price; Buyer Breakdown: the cash to
+             close and the monthly payment) -->
         <section class="main-card house-card reveal" id="house-card" hidden>
             <div class="house-top">
                 <span class="card-eyebrow">Your Home</span>
@@ -1858,17 +1821,17 @@
                 <p class="house-city" id="house-city"></p>
                 <p class="house-stats" id="house-stats"></p>
             </div>
-            <!-- Versions of this net sheet (shown when there's more than one, or to admins) -->
+            <!-- Its versions (shown when there's more than one, or to admins) -->
             <div class="field house-version" id="house-version-field" hidden>
                 <span class="field-label" id="house-version-label">Version</span>
                 <div id="house-version-picker"></div>
             </div>
             <div class="proceeds-panel">
                 <div class="proceeds-main">
-                    <span class="proceeds-label">Proceeds From The Sale</span>
+                    <span class="proceeds-label" id="house-main-label">Proceeds From The Sale</span>
                     <span class="proceeds-value" id="house-proceeds">TBD</span>
                 </div>
-                <p class="house-sale">Sale Price <b id="house-price">TBD</b></p>
+                <p class="house-sale"><span id="house-side-label">Sale Price</span> <b id="house-price">TBD</b></p>
             </div>
         </section>
 
@@ -1885,9 +1848,11 @@
         <section class="main-card reveal flip-chain" id="escrow-card" hidden>
             <span class="card-eyebrow">Cash To Close</span>
             <h2>Escrow Breakdown</h2>
-            <!-- Flip: the purchase in a few lines, the approval, and the button that unfolds the line items and cash breakdown -->
-            <div id="escrow-summary" hidden></div>
-            <div id="escrow-list"></div>
+            <!-- The purchase in a few lines, then the button that unfolds what's under it (a Buyer Breakdown's Cash Breakdown is
+                 moved above it: always in view) -->
+            <div id="escrow-summary"></div>
+            <button type="button" class="fold-toggle" id="escrow-fold" aria-expanded="false" aria-controls="escrow-list"><span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+            <div class="escrow-well" id="escrow-list"></div>
             <div class="total-box" id="cash-total">
                 <h3 class="label">Cash Breakdown</h3>
                 <div class="cash-group">
@@ -1899,7 +1864,7 @@
                     <ul class="cash-list" id="cash-closing"></ul>
                 </div>
             </div>
-            <p class="fine-note" id="buyer-note">
+            <p class="fine-note">
                 These are estimates, not a loan offer. Prepaid interest and HOA dues are counted from the closing date
                 through the end of that month. The property tax credit is the seller's share of this year's taxes
                 (January 1 through the day before closing), minus the first-half payment once it comes due on October 1.
@@ -1963,7 +1928,7 @@
         </section>
 
         <!-- 3. Monthly payment -->
-        <section class="main-card reveal" id="payment-card" hidden>
+        <section class="main-card reveal flip-chain" id="payment-card" hidden>
             <span class="card-eyebrow">Monthly Cost</span>
             <h2 id="payment-title">Payment &amp; Approval</h2>
             <div id="payment-list"></div>
@@ -2119,13 +2084,6 @@
                 <h3 class="money-section-title">Inspections</h3>
                 <div class="settings-grid" id="inspection-fields"></div>
             </div>
-            <div class="access-actions">
-                <p class="access-message" id="access-message" role="status"></p>
-                <button type="button" class="btn" id="access-save" disabled>
-                    <span class="btn-spinner" aria-hidden="true"></span>
-                    Save Settings
-                </button>
-            </div>
         </section>
 
         <!-- 5a. Flip, admins only: this version's sale (its settings are saved as SALE ...), with the Additions the rehab makes,
@@ -2235,7 +2193,6 @@
 
         const statusCard = document.getElementById('status-card');
         const statusText = document.getElementById('status-text');
-        const propertyCard = document.getElementById('property-card');
         const loanCard = document.getElementById('loan-card');
         const listingCard = document.getElementById('listing-settings');   // Listing Settings' Property Status and General Settings
         const escrowCard = document.getElementById('escrow-card');
@@ -2682,7 +2639,9 @@
             // closing to month end) and the draw fees held back by the lender. No mortgage insurance, impounds, points or
             // down payment assistance; its rate is the product's own.
             const hm = !isCash && isHardMoney(c => col(product, c));
-            const hmTerms = hm ? hardMoneyTerms(c => col(product, c)) : null;
+            // (Buyer Breakdown: frozen when the purchase went under contract)
+            const lockedRate = text(col(page, 'LOCKED INTEREST RATE')) === '' ? null : num(col(page, 'LOCKED INTEREST RATE'));
+            const hmTerms = hm ? { ...hardMoneyTerms(c => col(product, c)), ...(lockedRate === null ? {} : { rate: lockedRate }) } : null;
             const hmAcceptance = parseDate(col(page, 'OFFER ACCEPTANCE DATE'));
             const blankOr = c => (text(col(page, c)) === '' ? null : col(page, c));
             const hmSized = hm ? sizeHardMoney(hmTerms, { price, rehab: col(page, 'HM REHAB BUDGET'), arv: col(page, 'HM AFTER REPAIR VALUE'),
@@ -2729,7 +2688,7 @@
             // the 30 year fixed; a quoted product the kind its quotes were measured from)
             const todayRate = productTodayRate(name => col(product, name), c => col(rateRow, c));
             // (a down payment assistance program can raise the first loan's rate: its average markup)
-            const rate = hm ? hmTerms.rate : todayRate.rate + markup + (dpaI ? dpaI.rateMarkup : 0) - buydownAmount;
+            const rate = hm ? hmTerms.rate : lockedRate !== null ? lockedRate : todayRate.rate + markup + (dpaI ? dpaI.rateMarkup : 0) - buydownAmount;
             // Each part of the rate, for the admin How The Numbers Work card
             const rateParts = { today: todayRate.rate, base: todayRate.base, quoted: Boolean(markups), creditTier: creditTier(creditScore),
                 start: markups ? markups.start : 0, credit: markups ? markups.credit(creditScore) : markup, dti: markups ? markups.dti(dtiUsed) : 0,
@@ -3032,7 +2991,7 @@
             };
 
             return { isCash, hm: hm ? { terms: hmTerms, sized: hmSized, termMonths: months } : null, lines: allLines, cashToClose, cashLabel: cashLine.label, earnestMoney, giftFunds, appraisalDeposit,
-                payment, rate, creditScore, hasScore, acceptance, closing, yearlyTaxes, usesQuotes: Boolean(markups), dtiKnown, dtiUsed,
+                payment, rate, creditScore, hasScore, acceptance, closing, yearlyTaxes, usesQuotes: Boolean(markups) && lockedRate === null, rateLocked: lockedRate !== null, dtiKnown, dtiUsed,
                 // For the admin How The Numbers Work card
                 math: { price, ltv, baseLoan, loan, prepaidMI, miFinanced, secondLoan, dpaI, rateParts, pointsPurchased, daysInMonth, daysLeft,
                     escrowDays: num(col(page, 'ESCROW DURATION')), hoPremium, insuranceMonths, months, mi, maxSellerPct, sellerPct, secondRate, secondMonths, skippedCredits },
@@ -3254,25 +3213,6 @@
             return (dollars > 0 ? '+' : '−') + wholeMoney.format(Math.abs(dollars));
         }
 
-        function renderProperty(page, result) {
-            const address = [text(col(page, 'STREET ADDRESS')), text(col(page, 'CITY')), [text(col(page, 'STATE')), text(col(page, 'ZIP'))].filter(Boolean).join(' ')]
-                .filter(Boolean).join(', ');
-            const rows = [
-                ['Address', address],
-                ['Property Type', text(col(page, 'PROPERTY TYPE'))],
-                ['Year Built', text(col(page, 'YEAR BUILT'))],
-                ['Yearly Property Taxes', money.format(result.yearlyTaxes)],
-                ['Projected Offer Acceptance Date', fmtDate(result.acceptance)],
-                ['Projected Close Of Escrow', fmtDate(result.closing)],
-            ];
-            document.getElementById('property-list').innerHTML = rows
-                .map(([k, v]) => '<li><span class="k">' + escapeHtml(k) + '</span><span class="v">' + escapeHtml(v || '-') + '</span></li>').join('');
-
-
-            document.getElementById('hero-title').textContent = text(col(page, 'STREET ADDRESS')) || 'Your Home';
-            document.getElementById('hero-sub').textContent = [text(col(page, 'CITY')), [text(col(page, 'STATE')), text(col(page, 'ZIP'))].filter(Boolean).join(' ')].filter(Boolean).join(', ') || 'Estimated costs to buy this home.';
-        }
-
         // Caution triangle in the site's gold, instead of the yellow emoji
         // A padlock (Seller Net: an answer the client gave, locked for the agent)
         const LOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
@@ -3283,7 +3223,7 @@
             // (Flip: a line that depends on the loan's missing rehab or After Repair Value is TBD, with no warnings)
             const isTbd = l => Boolean(result.tbd && result.tbd.lines.has(lineId(l)));
             // (a Flip's purchase, from Building on, and its sale at Closed: each line locked, since it's happened)
-            const lineLock = result.sellerNet ? (saleFinal(result) ? finalLock(true) : '') : isFlip() && !flipBefore() ? finalLock(false) : '';
+            const lineLock = (result.sellerNet ? saleFinal(result) : purchaseFinal(result)) ? finalLock(Boolean(result.sellerNet)) : '';
             const lineHtml = l => {
                 const shown = toDollars(l.amount);
                 const tbd = isTbd(l);
@@ -3304,10 +3244,8 @@
                 '<section class="money-section"><h3 class="money-section-title">' + escapeHtml(name) + '</h3>'
                 + '<ul class="money-list">' + lines.filter(l => l.section === name).map(lineHtml).join('') + '</ul></section>').join('');
             if (!result.sellerNet) {
-                // (Flip: the hard money approval goes in this card; there's no Payment & Approval card)
                 document.getElementById(list).innerHTML = sectionsOf(shownLines);
-                // (Flip: the purchase summed up, with the approval, above the line items, which unfold)
-                if (isFlip()) renderPurchaseSummary(result);
+                renderPurchaseSummary(result);
                 renderCashBreakdown(result);
                 return;
             }
@@ -3352,6 +3290,8 @@
         }
         // The sale has closed, and its numbers are the saved ones
         const saleFinal = result => Boolean(result.savedLines) && flipClosed();
+        // The purchase has gone through (Flip: from Building on)
+        const purchaseFinal = result => (isFlip() ? !flipBefore() : saleFinal(result));
         // Seller Net: what the buyer pays during escrow and brings to closing (like a Buyer Breakdown's Cash Breakdown)
         function buyerTotalHtml(b) {
             const amount = n => (toDollars(n) < 0 ? '−' : '') + wholeMoney.format(Math.abs(toDollars(n)));
@@ -3523,13 +3463,9 @@
                 + '</span><span class="v' + (plain ? '' : amountClass(amount)) + '">' + (plain ? escapeHtml(plain) : signedMoney(amount)) + '</span></li>';
             const warnHtml = ws => (ws || []).map(w => '<small class="is-warning">' + CAUTION_ICON + '<span>' + escapeHtml(w) + '</span></small>').join('');
             const tag = (yes, text) => '<span class="cc-tag ' + (yes ? 'is-yes' : 'is-no') + '">' + escapeHtml(text) + '</span>';
-            // Each part folds open (closed to start; the ones opened stay open as the numbers change), its key number on the right
-            const section = (title, rows, intro = '', value = '') => (isFlip()
-                ? '<section class="money-section math-group math-box"><h3 class="money-section-title"><span>' + escapeHtml(title) + '</span>' + (value ? '<span class="math-group-v">' + escapeHtml(value) + '</span>' : '') + '</h3>'
-                    + (intro ? '<p class="math-intro">' + escapeHtml(intro) + '</p>' : '') + '<ul class="money-list math-list">' + rows.join('') + '</ul></section>' : '')
-                || '<details class="money-section math-group" data-group="' + escapeHtml(title) + '"' + (mathOpen.has(title) ? ' open' : '') + '>'
-                + '<summary class="money-section-title"><span>' + escapeHtml(title) + '</span>' + (value ? '<span class="math-group-v">' + escapeHtml(value) + '</span>' : '') + '</summary>'
-                + (intro ? '<p class="math-intro">' + escapeHtml(intro) + '</p>' : '') + '<ul class="money-list math-list">' + rows.join('') + '</ul></details>';
+            // Each part in its own box, its key number on the right
+            const section = (title, rows, intro = '', value = '') => '<section class="money-section math-group math-box"><h3 class="money-section-title"><span>' + escapeHtml(title) + '</span>' + (value ? '<span class="math-group-v">' + escapeHtml(value) + '</span>' : '') + '</h3>'
+                + (intro ? '<p class="math-intro">' + escapeHtml(intro) + '</p>' : '') + '<ul class="money-list math-list">' + rows.join('') + '</ul></section>';
             const out = [];
 
             // 1. The closing date (prorations and prepaid interest count from it)
@@ -3545,6 +3481,8 @@
                 const t = result.hm.terms;
                 out.push(section('Interest Rate', [resultRow('Interest Rate', 0, 'The hard money loan product’s rate, the same for every borrower. '
                     + (t.dutch ? 'Dutch: interest on the full loan from closing' : 'Non-Dutch: interest only on what’s been released (the loan less the money still held back)'), ratePct(result.rate))], '', ratePct(result.rate)));
+            } else if (result.rateLocked && !result.isCash) {
+                out.push(section('Interest Rate', [resultRow('Interest Rate', 0, 'Frozen when the purchase went under contract (Purchase Settings)', ratePct(result.rate))], '', ratePct(result.rate)));
             } else if (!result.isCash) {
                 const r = m.rateParts;
                 const scoreHow = result.hasScore ? (result.scoreCount > 1 ? 'The purchasers’ average score' : 'The purchaser’s score')
@@ -3648,12 +3586,6 @@
 
             document.getElementById('math-list').innerHTML = out.join('');
         }
-        // The How The Numbers Work parts left open (by title), so a redraw keeps them open
-        const mathOpen = new Set();
-        document.getElementById('math-list').addEventListener('toggle', e => {
-            const group = e.target.closest && e.target.closest('details.math-group');
-            if (group) { if (group.open) mathOpen.add(group.dataset.group); else mathOpen.delete(group.dataset.group); }
-        }, true);
         // A rate change with its sign: "+0.125%", "−0.25%"
         const signedPct = n => (n < -1e-12 ? '−' : '+') + ratePct(Math.abs(n));
 
@@ -3672,7 +3604,8 @@
             document.getElementById('cash-escrow').innerHTML = list([
                 ['Earnest Money Deposit', result.earnestMoney],
                 ...(result.isCash ? [] : [['Appraisal Deposit', result.appraisalDeposit]]),
-                ...inspectionRow('Home Inspection', insp.home),
+                // (once it's bought, too late to say one wasn't chosen)
+                ...inspectionRow('Home Inspection', purchaseFinal(result) && !insp.home.amount ? null : insp.home),
                 ...inspectionRow('Sewer Inspection', insp.sewer),
                 ...inspectionRow('Termite Inspection', insp.termite),
             ], 'Total');
@@ -4214,10 +4147,10 @@
         const isSellerNet = () => text(data && data.pageType).toLowerCase() === 'seller net';
         // Flip pages: a Buyer Breakdown's purchase (with the hard money loan), plus versions and a listing like a Seller Net's
         const isFlip = () => text(data && data.pageType).toLowerCase() === 'flip';
-        // The pages with the soft look, whose settings each open in a menu and save from it
-        const softUi = () => isFlip() || isSellerNet();
+        const isBuyer = () => text(data && data.pageType).toLowerCase() === 'buyer breakdown';
         // Each page type's Listing Status list, and the statuses its Listing Settings' listing sections stay hidden for
         const LISTING_STATUSES = {
+            'buyer breakdown': { all: ['Shopping', 'Under Contract', 'Closed'], before: ['', 'Shopping'] },
             'seller net': { all: ['Nurturing', 'Prelisting', 'Listed', 'Under Contract', 'Closed'], before: ['Nurturing'] },
             'flip': { all: ['Searching', 'Under Contract For Purchase', 'Building', 'Prelisting', 'Listed', 'Under Contract', 'Closed'], before: ['Searching', 'Under Contract For Purchase'] },
         };
@@ -5033,13 +4966,12 @@
         }
 
         // --- Flip: the escrow breakdowns, summed up, with the line items folded under them ---
-        const flipOpen = { purchase: false, sale: false, proforma: false, buyer: false };
+        const flipOpen = { purchase: false, sale: false, proforma: false, buyer: false, payment: false };
         // The purchase in a few lines (each a group of the line items, signed as they are), then Cash To Close
         const HELD_BACK = ['Construction Holdback', 'Interest Reserve', 'Draw Fee Holdback'];
         const PAID_AHEAD = ['Earnest Money Deposit', 'Appraisal Deposit', 'Gift Funds'];
         function renderPurchaseSummary(result) {
             const box = document.getElementById('escrow-summary');
-            box.hidden = false;
             const groups = { price: { amount: 0, tbd: false }, loan: { amount: 0, tbd: false }, held: { amount: 0, tbd: false, any: false }, costs: { amount: 0, tbd: false }, paid: { amount: 0, tbd: false } };
             result.lines.forEach(l => {
                 if (l.hidden || l.label === result.cashLabel) return;
@@ -5048,8 +4980,9 @@
                 groups[g].amount += l.amount;
                 if (g === 'held') groups.held.any = true;
             });
-            // (from Building on the purchase has happened: each line is locked)
-            const lock = flipBefore() ? '' : finalLock(false);
+            // (the purchase has happened: each line is locked)
+            const lock = purchaseFinal(result) ? finalLock(false) : '';
+            escrowCard.querySelector('.fine-note').hidden = Boolean(lock);
             const row = (label, g, note) => '<li><span class="k">' + label + (note ? '<small>' + note + '</small>' : '') + '</span><span class="v' + (g.tbd ? ' is-tbd' : '') + '">'
                 + (g.tbd ? 'TBD' : signedMoney(round2(g.amount))) + lock + '</span></li>';
             const cashTbd = Boolean(result.tbd && result.tbd.cash);
@@ -5061,11 +4994,11 @@
                 + row('Already Paid', groups.paid, 'Earnest money and deposits')
                 + '<li><span class="k">' + escapeHtml(result.cashLabel) + '</span><span class="v' + (cashTbd ? ' is-tbd' : '') + '">'
                 + (cashTbd ? 'TBD' : wholeMoney.format(Math.abs(toDollars(result.cashToClose)))) + lock + '</span></li></ul>'
-                // (the approval is for buying it: once it's Building, it's bought)
-                + (result.hm && flipBefore() ? hardMoneyApproval(result) : '')
-                + '<button type="button" class="fold-toggle" id="escrow-fold" aria-expanded="' + flipOpen.purchase + '" aria-controls="escrow-list">'
-                + '<span>' + (flipOpen.purchase ? 'Hide The Full Breakdown' : 'Show The Full Breakdown') + '</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>';
-            document.getElementById('escrow-list').classList.add('escrow-well');
+                // (the approval is for buying it: once it's Building, it's bought. A Buyer Breakdown's is in its payment card.)
+                + (isFlip() && result.hm && flipBefore() ? hardMoneyApproval(result) : '');
+            const fold = document.getElementById('escrow-fold');
+            fold.setAttribute('aria-expanded', String(flipOpen.purchase));
+            fold.querySelector('span').textContent = flipOpen.purchase ? 'Hide The Full Breakdown' : 'Show The Full Breakdown';
             document.getElementById('escrow-card').classList.toggle('is-folded', !flipOpen.purchase);
         }
         // Show / hide the full breakdowns (the unfolding plays only when it opens)
@@ -5098,9 +5031,7 @@
         // --- Flip: projections and the Proforma ---
         // Another version's purchase and sale, worked out as the page would show them (for freezing its Original Projections)
         function flipModelOf(vpage) {
-            const name = text(col(vpage, 'RETAIL LOAN PRODUCT NAME'));
-            const idx = data.loanProducts.findIndex(p => !isDpaProduct(p) && text(col(p, 'LOAN PRODUCT NAME')) === name);
-            const product = data.loanProducts[idx >= 0 ? idx : Math.max(0, data.loanProducts.findIndex(p => !isDpaProduct(p)))] || {};
+            const product = data.loanProducts[loanIndexOf(vpage)] || {};
             const sources = flipSources(vpage);
             const page = { ...vpage, 'HM REHAB BUDGET': sources.rehab ?? '', 'HM AFTER REPAIR VALUE': sources.arv ?? '', 'HM EXPECTED DRAWS': String(flipExpectedDraws(vpage)) };
             const fp = { ...product, 'DRAW FEE': String(flipDrawFee(vpage, product)) };
@@ -5212,25 +5143,60 @@
             Object.assign(result, { price: sum(result.lines.filter(l => l.label === 'Sale Price')), payoffs: sum(result.lines.filter(l => l.payoff)),
                 costs: sum(result.lines.filter(l => !l.payoff && l.label !== 'Sale Price')), net: sum(result.lines), tbd: null, missing: [], savedLines: true });
         }
-        // Saving them (admins): the purchase's once it's past Under Contract For Purchase (every version has the same purchase),
-        // each version's sale at Closed, for any not saved yet whose lines are all known. → whether any were saved
-        async function freezeEscrowLines() {
+        // Saving them (admins), for any not saved yet whose numbers are all known. A Flip's purchase lines, once it's past Under
+        // Contract For Purchase (every version has the same purchase). A Buyer Breakdown's interest rate, each version its own, from
+        // Under Contract on (back at Shopping they're dropped). At Closed, the lines of the version that closed.
+        // → whether anything was saved
+        async function freezeNumbers() {
             let saved = false;
-            const put = async (id, side, lines) => {
-                const r = await api({ action: 'saveFlipLines', pageId: id, side, lines }).catch(() => null);
+            const put = async (id, side, lines, more = {}) => {
+                const r = await api({ action: 'saveFlipLines', pageId: id, side, lines, ...more }).catch(() => null);
                 if (r && r.ok && id === pageId) data.page = r.page;
                 saved = saved || Boolean(r && r.ok);
             };
-            const purchase = isFlip() && !flipBefore() && !savedLinesOf(col(data.page, 'ESCROW LINES')) && flipPurchase ? linesToSave(flipPurchase.result) : null;
-            if (purchase) await put(pageId, 'purchase', purchase);
-            if (!flipClosed()) return saved;
-            for (const v of data.versions || [{ page: data.page }]) {
-                const id = text(col(v.page, 'PAGE ID'));
-                if (savedLinesOf(col(id === pageId ? data.page : v.page, saleLinesColumn()))) continue;
-                const lines = linesToSave(id === pageId && flipSale ? flipSale : isFlip() ? flipModelOf(v.page).sale : sellerSaleOf(v.page));
-                if (lines) await put(id, 'sale', lines);
+            if (isFlip() && !flipBefore() && !savedLinesOf(col(data.page, 'ESCROW LINES')) && flipPurchase) {
+                const lines = linesToSave(flipPurchase.result);
+                if (lines) await put(pageId, 'purchase', lines);
+            }
+            if (isBuyer()) {
+                const pages = sameVersions().map(v => (pageIdOf(v) === pageId ? data.page : v.page));
+                const locked = page => text(col(page, 'LOCKED INTEREST RATE')) !== '';
+                if (flipBefore()) { if (pages.some(locked)) await put(pageId, 'rate', '', { allVersions: true }); }
+                else for (const page of pages.filter(p => !locked(p) && !isTrue(col(p, 'CASH PURCHASE')))) {
+                    await put(text(col(page, 'PAGE ID')), 'rate', Math.round(workOut(page, data.loanProducts[loanIndexOf(page)] || {}).rate * 1e6) / 1e6);
+                }
+                if (saved) update();
+            }
+            if (flipClosed() && sameVersions().length < 2 && !savedLinesOf(col(data.page, saleLinesColumn()))) {
+                const lines = linesToSave(isBuyer() ? flipPurchase.result : flipSale);
+                if (lines) await put(pageId, 'sale', lines);
             }
             return saved;
+        }
+        // The versions for the same buyers (or sellers) as this one: a Buyer Breakdown's list can have another buyer's page for the
+        // same address
+        const pageIdOf = v => text(col(v.page, 'PAGE ID'));
+        const buyersOf = page => PEOPLE_COLUMNS.filter((c, i) => text(col(page, TYPE_COLUMNS[i])).toLowerCase() !== 'collaborator').map(c => idOf(col(page, c))).filter(Boolean).sort().join();
+        const sameVersions = () => (data.versions || []).filter(v => buyersOf(v.page) === buyersOf(data.page));
+        // At Closed only the version that closed stays: asks which. → its PAGE ID, or '' (called off)
+        const pickClosedVersion = () => pickVersion({ title: 'Which Version Closed?', button: 'This One Closed',
+            ask: 'Only the version that closed stays. The others move to the trash, where an admin can restore them (the Trash card on the home page).' });
+        async function keepVersion(id) {
+            for (const other of sameVersions().map(pageIdOf).filter(x => x !== id)) {
+                const r = await api({ action: 'trashPage', pageId: other, confirmPageId: other }).catch(() => null);
+                if (r && r.ok) data.versions = data.versions.filter(v => pageIdOf(v) !== other);
+            }
+            await switchVersion(id);
+            setupVersionPicker();
+        }
+        // When an admin opens the page: Closed with more than one version asks which closed, and any numbers due to be final are
+        // saved
+        async function settleNumbers() {
+            if (flipClosed() && sameVersions().length > 1) {
+                const id = await pickClosedVersion();
+                if (id) await keepVersion(id);
+            }
+            if (await freezeNumbers()) { update(); rebuildSettings(); }
         }
         // This version's Original Projections: frozen (saved) ones, or as they follow their sources
         const frozenOriginals = page => { const o = flipJson(page, 'ORIGINAL PROJECTIONS'); return Object.keys(o).length ? o : null; };
@@ -5543,15 +5509,16 @@
         // facts, the status and the listing), Purchase Settings (this version's purchase, with its lender; locked in from
         // Building on, with a warning before each change), Sale Settings (this version's sale, with the Additions the rehab
         // makes) and Expected Buyer Settings. Each setting saves from its own pop-up, so there are no Save Settings buttons.
-        function setupFlipSettings() {
+        function setupPurchaseSettings() {
             loanCard.querySelector('.card-eyebrow').textContent = 'The Purchase';
             loanCard.querySelector('h2').textContent = 'Purchase Settings';
             document.getElementById('g-people-fields').append(document.getElementById('people-picker').closest('.field'), document.getElementById('collab-picker').closest('.field'));
             flipGlobalFields();
             setupListingFields();
             document.getElementById('lender-field').append(el('p', 'field-help', 'This version’s own: the lender sees only the versions they’re on.'));
-            savedLinesFields(document.getElementById('saved-lines-fields'), ['Financial', 'Prorations', 'Loan', 'Title', 'Miscellaneous'], 'purchase');
+            savedLinesFields(document.getElementById('saved-lines-fields'), ['Financial', 'Prorations', 'Loan', 'Title', 'Miscellaneous'], isFlip() ? 'purchase' : 'sale');
             setupSettingsFields();
+            if (isBuyer()) { makeEditable(listingCard); return; }
             inScope(true, () => {
                 savedLinesFields(document.getElementById('sale-saved-lines-fields'), SALE_LINE_SECTIONS, 'sale');
                 sellerVersionFields(true);
@@ -5564,13 +5531,15 @@
         // facts (who pays each fee is in the Purchase and Sale Settings)
         function flipGlobalFields() {
             const home = document.getElementById('g-property-fields');
-            choiceField(home, 'Property Type', 'PROPERTY TYPE', PROPERTY_TYPES.map(v => ({ value: v, main: v, icon: 'home' })), { help: 'At purchase.' });
-            wholeField(home, 'Beds', 'BEDS');
-            decimalField(home, 'Baths', 'BATHS');
+            choiceField(home, 'Property Type', 'PROPERTY TYPE', PROPERTY_TYPES.map(v => ({ value: v, main: v, icon: 'home' })), isFlip() ? { help: 'At purchase.' } : {});
+            if (isFlip()) {
+                wholeField(home, 'Beds', 'BEDS');
+                decimalField(home, 'Baths', 'BATHS');
+            }
             wholeField(home, 'Sqft', 'SQFT', { commas: true, suffix: 'sq ft' });
             const sewer = fieldShell('Sewer', { help: 'Septic or an alternate system adds the title company’s septic fee.' });
             sewer.body.append(segToggle(SEWER_SYSTEMS.map(v => [v, v]), sewerSystem(current), v => setDraft('SEWER SYSTEM', v), 'Sewer'));
-            home.append(sewer.wrap);
+            if (isFlip()) home.append(sewer.wrap);
             moneyField(home, 'Yearly Taxes', 'YEARLY TAXES');
             wholeField(home, 'Year Built', 'YEAR BUILT', { key: 'YEAR BUILT' });
             toggleField(home, 'Pool', 'HAS POOL', [['TRUE', 'Yes'], ['FALSE', 'No']]);
@@ -5651,21 +5620,19 @@
             shown();
         }
 
-        // Seller Net: the home card. Sale price and proceeds are "TBD" until the net sheet is ready; then (the first time) the
-        // numbers count up.
+        // Seller Net and Buyer Breakdown: the home card. stats: its facts, as chips (HTML). main, side: its two numbers ([label,
+        // amount]), "TBD" until they're ready; then (the first time) they count up.
         let houseCounted = false;
-        function renderHouse(page, result, ready) {
+        const houseStat = (value, one, many) => '<span><b>' + escapeHtml(value || '–') + '</b> ' + (num(value) === 1 ? one : many) + '</span>';
+        const houseSqft = page => { const sqft = text(col(page, 'SQFT')); return houseStat(sqft === '' ? '' : withCommas(digits(sqft)), 'Sq Ft', 'Sq Ft'); };
+        function renderHouse(page, stats, [mainLabel, main], [sideLabel, side], ready) {
             document.getElementById('house-street').textContent = text(col(page, 'STREET ADDRESS')) || 'Your Home';
             document.getElementById('house-city').textContent = [text(col(page, 'CITY')), [text(col(page, 'STATE')), text(col(page, 'ZIP'))].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-            const beds = text(col(page, 'BEDS'));
-            const baths = text(col(page, 'BATHS'));
-            const sqft = text(col(page, 'SQFT'));
-            const stat = (value, one, many) => '<span><b>' + escapeHtml(value || '–') + '</b> ' + (num(value) === 1 ? one : many) + '</span>';
-            document.getElementById('house-stats').innerHTML = [stat(beds, 'Bed', 'Beds'), stat(baths, 'Bath', 'Baths'), stat(sqft === '' ? '' : withCommas(digits(sqft)), 'Sq Ft', 'Sq Ft')].join('<i aria-hidden="true"></i>');
-            const price = toDollars(result.price);
-            const net = toDollars(result.net);
+            document.getElementById('house-stats').innerHTML = stats.join('<i aria-hidden="true"></i>');
+            document.getElementById('house-main-label').textContent = mainLabel;
+            document.getElementById('house-side-label').textContent = sideLabel;
             const fmt = n => (n < 0 ? '−' : '') + wholeMoney.format(Math.abs(n));
-            const boxes = [['house-price', price], ['house-proceeds', net]];
+            const boxes = [['house-price', toDollars(side)], ['house-proceeds', toDollars(main)]];
             boxes.forEach(([id, n]) => {
                 const box = document.getElementById(id);
                 box.classList.toggle('is-tbd', !ready);
@@ -5686,12 +5653,32 @@
             houseCounted = true;
         }
 
+        // A purchase worked out for its buyers. Quoted rates (and quoted mortgage insurance): the DTI markup depends on the payment,
+        // which depends on the rate, so it's worked out again with the buyer's DTI until the payment settles. Each round changes it
+        // less: a few rounds for a typical buyer, more the higher the DTI (around 160% DTI, each round only halves the change), so
+        // up to 30.
+        function workOut(page, product) {
+            const score = String(purchaserCreditScore().score);
+            const opts = { vaUse: purchaserVaUse(), dpaBuyers: dpaBuyers() };
+            let result = calculate(page, product, data.interestRate || {}, score, null, opts);
+            if ((!result.usesQuotes && !result.usesMiQuotes) || result.isCash) return result;
+            for (let i = 0; i < 30; i++) {
+                const dti = buyerDti(result.payment.totalMonthly);
+                if (dti === null) break;
+                const next = calculate(page, product, data.interestRate || {}, score, dti, opts);
+                const settled = Math.abs(next.rate - result.rate) < 1e-8 && Math.abs(next.payment.totalMonthly - result.payment.totalMonthly) < 0.005;
+                result = next;
+                if (settled) break;
+            }
+            return result;
+        }
         function update() {
             // Seller Net: the numbers with any unsaved settings edits
             if (isSellerNet()) {
                 const page = { ...data.page, ...rawDraft() };
                 flipSale = sellerSaleOf(page);
-                renderHouse(page, flipSale, !flipSale.missing.length);
+                renderHouse(page, [houseStat(text(col(page, 'BEDS')), 'Bed', 'Beds'), houseStat(text(col(page, 'BATHS')), 'Bath', 'Baths'), houseSqft(page)],
+                    ['Proceeds From The Sale', flipSale.net], ['Sale Price', flipSale.price], !flipSale.missing.length);
                 renderSellerSale(flipSale);
                 if (data.isAdmin) renderMath(page, flipSale.worked, saleFinal(flipSale));
                 setupPhotosCard();
@@ -5704,29 +5691,14 @@
             const sources = isFlip() ? flipSources({ ...data.page, ...rawDraft() }) : null;
             const page = { ...data.page, ...rawDraft(), 'CASH PURCHASE': cashSelected ? 'TRUE' : 'FALSE',
                 ...(sources ? { 'HM REHAB BUDGET': sources.rehab ?? '', 'HM AFTER REPAIR VALUE': sources.arv ?? '' } : {}) };
-            const vaUse = purchaserVaUse();
-            const opts = { vaUse, dpaBuyers: dpaBuyers() };
             // (Flip: the draw fee setting and the draws it holds the fees back for)
             const flipProduct = isFlip() ? { ...product, 'DRAW FEE': String(flipDrawFee(page, product)) } : product;
             if (isFlip()) page['HM EXPECTED DRAWS'] = String(flipExpectedDraws(page));
-            let result = calculate(page, flipProduct, data.interestRate || {}, String(credit.score), null, opts);
-            if (sources && result.hm) result.tbd = flipTbd(page, flipProduct, credit, opts, sources);
+            const result = workOut(page, flipProduct);
+            if (sources && result.hm) result.tbd = flipTbd(page, flipProduct, credit, { vaUse: purchaserVaUse(), dpaBuyers: dpaBuyers() }, sources);
             if (sources) result.flipArv = sources.arv;
-            // Quoted rates (and quoted mortgage insurance): the DTI markup depends on the payment, which depends on the rate,
-            // so work it out again with the buyer's DTI until the payment settles. Each round changes it less: a few rounds
-            // for a typical buyer, more the higher the DTI (around 160% DTI, each round only halves the change), so up to 30
-            if ((result.usesQuotes || result.usesMiQuotes) && !result.isCash) {
-                for (let i = 0; i < 30; i++) {
-                    const dti = buyerDti(result.payment.totalMonthly);
-                    if (dti === null) break;
-                    const next = calculate(page, product, data.interestRate || {}, String(credit.score), dti, opts);
-                    const settled = Math.abs(next.rate - result.rate) < 1e-8 && Math.abs(next.payment.totalMonthly - result.payment.totalMonthly) < 0.005;
-                    result = next;
-                    if (settled) break;
-                }
-            }
-            // (Flip: the purchase's saved lines, once it's gone through)
-            if (isFlip()) useSavedPurchase(result, page);
+            // (its saved lines, once the purchase has gone through)
+            useSavedPurchase(result, page);
             result.hasScore = !credit.missing;
             result.scoreCount = credit.count;
             // Admins have every inspector's prices, so a newly picked inspector previews right away
@@ -5735,11 +5707,15 @@
                 ? { home: findInspector(data.inspectorRows.home, 'HOME INSPECTOR'), sewer: findInspector(data.inspectorRows.sewer, 'SEWER INSPECTOR'), termite: findInspector(data.inspectorRows.termite, 'TERMITE INSPECTOR') }
                 : data.inspectors || {};
             result.inspections = inspections(page, lists);
-            renderProperty(page, result);
-            if (isFlip()) renderFlipHouse(page);
             renderEscrow(result);
-            if (isFlip()) { flipPurchase = { result, page, product: flipProduct }; renderFlipSale(); renderFlipCards(); }
-            if (!isFlip()) renderPayment(result, product);
+            flipPurchase = { result, page, product: flipProduct };
+            if (isFlip()) { renderFlipHouse(page); renderFlipSale(); renderFlipCards(); }
+            else {
+                const built = text(col(page, 'YEAR BUILT'));
+                renderHouse(page, ['<span><b>' + escapeHtml(text(col(page, 'PROPERTY TYPE')) || '–') + '</b></span>', houseSqft(page), built ? '<span>Built <b>' + escapeHtml(built) + '</b></span>' : ''].filter(Boolean),
+                    [result.cashLabel, Math.abs(result.cashToClose)], ['Monthly Payment', result.payment.totalMonthly], true);
+                renderPayment(result, product);
+            }
             if (data.isAdmin) renderBuyerMath(result, product);
             if (isFlip()) setupPhotosCard();
         }
@@ -5785,81 +5761,63 @@
             document.getElementById('house-stats').innerHTML = [stat('BEDS', 'Bed', 'Beds'), stat('BATHS', 'Bath', 'Baths'), stat('SQFT', 'Sq Ft', 'Sq Ft', sqft)].join('<i aria-hidden="true"></i>');
         }
 
-        // Principal & Interest line: the rate and term, plus a disclaimer (*) when a credit score had to be estimated
-        function principalInterestRow(result) {
-            const p = result.payment;
-            // With quoted rates, a DTI that isn't known yet is estimated too
-            const dtiGuess = result.usesQuotes && !result.dtiKnown;
-            const terms = p.termYears ? (result.rate * 100).toFixed(3) + '%' + (result.hasScore && !dtiGuess ? '' : '*') + ' for ' + p.termYears + ' years' : '';
+        // The interest rate's disclaimer: when a credit score or (with quoted rates) the DTI had to be estimated ('' when neither)
+        function rateNote(result) {
+            if (result.isCash || result.hm || result.rateLocked) return '';
             const notes = [];
             if (!result.hasScore) notes.push(result.scoreCount > 1
                 ? 'Not every purchaser has a credit score on file, so ' + FALLBACK_CREDIT_SCORE + ' was used for anyone missing one. This rate uses their average score of ' + result.creditScore + '.'
                 : 'We don\'t have a credit score on file yet, so this rate is estimated using a ' + FALLBACK_CREDIT_SCORE + ' credit score.');
-            if (dtiGuess) notes.push('Until every purchaser\'s income is entered, this rate assumes a ' + Math.round(FALLBACK_DTI * 100) + '% debt-to-income ratio.');
-            const disclaimer = notes.length ? '* ' + notes.join(' ') + ' Your actual rate may be higher or lower.' : '';
-            return '<li><span class="k">Principal &amp; Interest'
-                + (terms ? '<small>' + escapeHtml(terms) + '</small>' : '')
-                + (disclaimer ? '<small class="rate-note">' + escapeHtml(disclaimer) + '</small>' : '')
-                + '</span><span class="v">' + wholeMoney.format(toDollars(p.principalInterest)) + '</span></li>';
+            if (result.usesQuotes && !result.dtiKnown) notes.push('Until every purchaser\'s income is entered, this rate assumes a ' + Math.round(FALLBACK_DTI * 100) + '% debt-to-income ratio.');
+            return notes.length ? '* ' + notes.join(' ') + ' Your actual rate may be higher or lower.' : '';
         }
 
-        // Payment & Approval card: mortgage payment, then HOA dues, each with a total
+        // Payment & Approval card: the total and the approval, then the payment's parts, which unfold. (Once the purchase has
+        // closed, or with no loan, it's just Payment.)
         function renderPayment(result, product) {
             const p = result.payment;
+            const closed = flipClosed();
             const row = (k, v, note) => '<li><span class="k">' + escapeHtml(k) + (note ? '<small>' + escapeHtml(note) + '</small>' : '') + '</span><span class="v">' + wholeMoney.format(toDollars(v)) + '</span></li>';
             const total = (k, v) => '<li class="is-total"><span class="k">' + escapeHtml(k) + '</span><span class="v">' + wholeMoney.format(toDollars(v)) + '</span></li>';
-            // Cash purchase: no mortgage, so one "Monthly Payments" list (taxes, insurance, HOA dues),
-            // the Total Monthly Obligation, and no income or approval sections (so the card is just "Payment")
-            document.getElementById('payment-title').textContent = result.isCash ? 'Payment' : 'Payment & Approval';
+            const section = (title, rows) => '<section class="money-section"><h3 class="money-section-title">' + title + '</h3><ul class="pay-list">' + rows.join('') + '</ul></section>';
+            const dues = [row('Monthly Primary HOA Dues', p.primaryDues), row('Monthly Master HOA Dues', p.masterDues)];
+            const note = rateNote(result);
+            let caption, parts;
             if (result.isCash) {
-                document.getElementById('payment-list').innerHTML =
-                    '<section class="money-section"><h3 class="money-section-title">Monthly Payments</h3><ul class="pay-list">'
-                    + row('Taxes', p.monthlyTaxes)
-                    + row('Insurance', p.monthlyInsurance)
-                    + row('Monthly Primary HOA Dues', p.primaryDues)
-                    + row('Monthly Master HOA Dues', p.masterDues)
-                    + '</ul></section>'
-                    + '<div class="pay-grand"><span class="label">Total Monthly Obligation<span class="caption">Taxes, insurance and HOA dues</span></span><span class="amount">' + wholeMoney.format(toDollars(p.totalMonthly)) + '</span></div>';
-                return;
-            }
-            // A Hard Money loan: the monthly interest (interest only), then the other monthly holding costs, and approval by
-            // the product's minimums and limits
-            if (result.hm) {
+                caption = 'Taxes, insurance and HOA dues';
+                parts = section('Monthly Payments', [row('Taxes', p.monthlyTaxes), row('Insurance', p.monthlyInsurance), ...dues]);
+            } else if (result.hm) {
+                // A Hard Money loan: the monthly interest (interest only), then the other monthly holding costs
                 const t = result.hm.terms;
-                document.getElementById('payment-list').innerHTML =
-                    '<section class="money-section"><h3 class="money-section-title">Loan Payment</h3><ul class="pay-list">'
-                    + row('Interest (Interest Only)', p.principalInterest, ratePct(t.rate) + (t.dutch ? ' on the full loan (Dutch)' : ' on what’s been released (non-Dutch)') + ' · ' + result.hm.termMonths + ' month term')
-                    + row('Taxes', p.monthlyTaxes)
-                    + row('Insurance', p.monthlyInsurance)
-                    + total('Total Loan Payment & Holding Costs', p.mortgagePayment)
-                    + '</ul></section>'
-                    + '<section class="money-section"><h3 class="money-section-title">HOA Dues</h3><ul class="pay-list">'
-                    + row('Monthly Primary HOA Dues', p.primaryDues)
-                    + row('Monthly Master HOA Dues', p.masterDues)
-                    + '</ul></section>'
-                    + '<div class="pay-grand"><span class="label">Total Monthly Obligation<span class="caption">Interest, taxes, insurance and HOA dues</span></span><span class="amount">' + wholeMoney.format(toDollars(p.totalMonthly)) + '</span></div>'
-                    + hardMoneyApproval(result);
-                return;
+                caption = 'Interest, taxes, insurance and HOA dues';
+                parts = section('Loan Payment', [
+                    row('Interest (Interest Only)', p.principalInterest, ratePct(t.rate) + (t.dutch ? ' on the full loan (Dutch)' : ' on what’s been released (non-Dutch)') + ' · ' + result.hm.termMonths + ' month term'),
+                    row('Taxes', p.monthlyTaxes), row('Insurance', p.monthlyInsurance), total('Total Loan Payment & Holding Costs', p.mortgagePayment)]) + section('HOA Dues', dues);
+            } else {
+                caption = 'Mortgage payment plus HOA dues';
+                parts = section('Mortgage Payment', [
+                    row('Principal & Interest', p.principalInterest, p.termYears ? (result.rate * 100).toFixed(3) + '%' + (note ? '*' : '') + ' for ' + p.termYears + ' years' : ''),
+                    // (hidden when it doesn't apply, or rounds to $0)
+                    toDollars(p.monthlyPMI) > 0 ? row('Mortgage Insurance', p.monthlyPMI, p.miNote) : '',
+                    // (a second mortgage from down payment assistance)
+                    toDollars(p.secondPayment) > 0 ? row('Second Mortgage (Down Payment Assistance)', p.secondPayment, p.secondNote) : '',
+                    row('Taxes', p.monthlyTaxes), row('Insurance', p.monthlyInsurance), total('Total Mortgage Payment', p.mortgagePayment)]) + section('HOA Dues', dues);
             }
-            document.getElementById('payment-list').innerHTML =
-                '<section class="money-section"><h3 class="money-section-title">Mortgage Payment</h3><ul class="pay-list">'
-                + principalInterestRow(result)
-                // Hidden when it doesn't apply (or rounds to $0)
-                + (toDollars(p.monthlyPMI) > 0 ? row('Mortgage Insurance', p.monthlyPMI, p.miNote) : '')
-                // A second mortgage from down payment assistance
-                + (toDollars(p.secondPayment) > 0 ? row('Second Mortgage (Down Payment Assistance)', p.secondPayment, p.secondNote) : '')
-                + row('Taxes', p.monthlyTaxes)
-                + row('Insurance', p.monthlyInsurance)
-                + total('Total Mortgage Payment', p.mortgagePayment)
-                + '</ul></section>'
-                + '<section class="money-section"><h3 class="money-section-title">HOA Dues</h3><ul class="pay-list">'
-                + row('Monthly Primary HOA Dues', p.primaryDues)
-                + row('Monthly Master HOA Dues', p.masterDues)
-                + '</ul></section>'
-                + '<div class="pay-grand"><span class="label">Total Monthly Obligation<span class="caption">Mortgage payment plus HOA dues</span></span><span class="amount">' + wholeMoney.format(toDollars(p.totalMonthly)) + '</span></div>'
-                + renderApproval(result, product);
+            document.getElementById('payment-title').textContent = result.isCash || closed ? 'Payment' : 'Payment & Approval';
+            document.getElementById('payment-list').innerHTML = '<div class="pay-grand"><span class="label">Total Monthly Obligation<span class="caption">' + caption + '</span></span><span class="amount">' + wholeMoney.format(toDollars(p.totalMonthly)) + '</span></div>'
+                + (result.isCash || closed ? '' : result.hm ? hardMoneyApproval(result) : renderApproval(result, product))
+                + (note ? '<p class="tl-note rate-note">' + CAUTION_ICON + '<span>' + escapeHtml(note) + '</span></p>' : '')
+                + '<button type="button" class="fold-toggle" id="payment-fold" aria-expanded="' + flipOpen.payment + '" aria-controls="payment-parts"><span>' + (flipOpen.payment ? 'Hide The Payment Details' : 'Show The Payment Details')
+                + '</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>'
+                + '<div class="escrow-well" id="payment-parts"' + (flipOpen.payment ? '' : ' hidden') + '>' + parts + '</div>';
             document.querySelectorAll('[data-enter-income]').forEach(btn => btn.addEventListener('click', openOwnIncome));
         }
+        document.getElementById('payment-card').addEventListener('click', e => {
+            if (!e.target.closest('#payment-fold')) return;
+            flipOpen.payment = !flipOpen.payment;
+            update();
+            if (flipOpen.payment) document.getElementById('payment-parts').classList.add('is-opening');
+        });
 
         // --- Estimated approval ---
         // Each client's monthly income (same math as the settings page) and monthly debts, then two DTI checks
@@ -6131,15 +6089,16 @@
                 selected: [cashSelected ? 'cash' : String(loanIndex)],
                 onChange: value => {
                     // Re-run the checks (seller credit, loan amount...) against the product just picked.
-                    // The breakdown keeps the old product until Save Settings.
+                    // The breakdown keeps the old product until it's saved.
                     pickedCash = value === 'cash';
                     if (!pickedCash) pickedLoanIndex = Number(value);
-                    // (a Flip page saves its loan product)
-                    if (isFlip() && !pickedCash) {
+                    if (!pickedCash) {
                         const p = products[pickedLoanIndex] || {};
                         setDraft('RETAIL LOAN PRODUCT NAME', text(col(p, 'LOAN PRODUCT NAME')));
                         setDraft('RETAIL LOAN PRODUCT ID', text(col(p, 'ACCOUNT ID')));
                     }
+                    // (cash has no interest rate to keep: a loan later on freezes its own)
+                    if (isBuyer()) { if (pickedCash) setDraft('LOCKED INTEREST RATE', ''); else delete draft['LOCKED INTEREST RATE']; }
                     onSettingsChanged();
                     // (a Hard Money product's settings replace the mortgage ones)
                     showHmFields();
@@ -6148,20 +6107,17 @@
             });
         }
 
-        // Flip: the loan product saved on the page (RETAIL LOAN PRODUCT NAME), by its place in data.loanProducts, or -1
-        function savedLoanIndex() {
-            const name = text(col(data.page, 'RETAIL LOAN PRODUCT NAME'));
-            return data.loanProducts.findIndex(p => !isDpaProduct(p) && text(col(p, 'LOAN PRODUCT NAME')) === name);
+        // The loan product saved on a page (RETAIL LOAN PRODUCT NAME), by its place in data.loanProducts: the first one when it's gone
+        // (never a Down Payment Assistance product: that's a second loan)
+        function loanIndexOf(page) {
+            const name = text(col(page, 'RETAIL LOAN PRODUCT NAME'));
+            const index = data.loanProducts.findIndex(p => !isDpaProduct(p) && text(col(p, 'LOAN PRODUCT NAME')) === name);
+            return index >= 0 ? index : Math.max(0, data.loanProducts.findIndex(p => !isDpaProduct(p)));
         }
-
-        // After a save: the breakdown switches to the picked product (cash is saved;
-        // a loan product lives in the link as ?loan= so a shared link opens the same product; a Flip page saves it)
-        function applyPickedLoan() {
-            cashSelected = pickedCash;
-            loanIndex = pickedLoanIndex;
-            if (cashSelected || isFlip()) return;
-            params.set('loan', text(col(data.loanProducts[loanIndex], 'LOAN PRODUCT NAME')));
-            history.replaceState(null, '', location.pathname + '?' + params.toString());
+        // This page's loan product, or cash
+        function readLoan() {
+            loanIndex = pickedLoanIndex = loanIndexOf(data.page);
+            cashSelected = pickedCash = isTrue(col(data.page, 'CASH PURCHASE'));
         }
 
         // People (PRIMARY + ALT 1-5, each a Purchaser or Collaborator) and the lender who can see this page
@@ -6294,13 +6250,6 @@
         }
         function setupAccessPickers() {
             const accounts = data.accounts || [];
-            // (Flip and Seller Net: each setting saves from its own pop-up, so there's no Save Settings button)
-            const pageSave = document.getElementById('access-save');
-            const message = document.getElementById('access-message');
-            if (softUi()) pageSave.closest('.access-actions').remove();
-            const setMessage = (msg, kind) => { message.textContent = msg; message.className = 'access-message' + (msg ? ' is-' + kind : ''); };
-            const setSaveDisabled = off => { pageSave.disabled = off; };
-
             const accountItems = accounts.map(a => ({ value: a.id, main: a.name || phone(a.id), secondary: phone(a.id) }));
             const onPage = PEOPLE_COLUMNS.map((c, i) => ({ id: idOf(col(data.page, c)), collaborator: isCollaborator(i) })).filter(p => p.id);
             let people = null;
@@ -6324,8 +6273,8 @@
             collabField.groupDisplay = () => collaborators.value().map(nameOfAccount).join(', ');
             if (!isSellerNet()) {
                 document.getElementById('people-label').textContent = 'Buyers';
-                document.getElementById('people-help').textContent = 'Buyer 1 is the primary buyer. Up to ' + MAX_BUYERS + ' buyers: their incomes count toward approval, and their credit scores are averaged for the rate.';
-                document.getElementById('collab-help').textContent = 'Collaborators can view this page but aren\u2019t part of the loan.';
+                document.getElementById('people-help').textContent = 'Buyer 1 is the primary buyer. Up to ' + MAX_BUYERS + ' buyers: their incomes count toward approval, and their credit scores are averaged for the rate. The same on every version.';
+                document.getElementById('collab-help').textContent = 'Collaborators can view this page but aren\u2019t part of the loan. The same on every version.';
                 if (isFlip()) {
                     document.getElementById('people-label').textContent = 'Flippers';
                     document.getElementById('people-help').textContent = 'Flipper 1 is the primary flipper. Up to ' + MAX_BUYERS + ' flippers, all buying with the same LLC (or all as individuals). The same on every version.';
@@ -6357,13 +6306,8 @@
                 collaborators.refresh();
                 onPeopleChanged();
                 validateSettings();
-                setMessage('', '');
-                setSaveDisabled(!people.value().length || Object.keys(fieldErrors).length > 0);
-                if (!people.value().length) setMessage('Choose Buyer 1.', 'error');
-                else if (Object.keys(fieldErrors).length) setMessage('Please fix the highlighted settings before saving.', 'error');
             }
 
-            pageSave.addEventListener('click', () => saveSettings(pageSave));
             // Saves every edit. → true, what went wrong, or nothing (one of its questions was called off)
             saveSettings = async saveBtn => {
                 // Flip: moving the status past Under Contract For Purchase shares the purchase, so with other versions, ask
@@ -6390,13 +6334,17 @@
                     dropPurchase = await askKeepOr('Drop The Saved Purchase Lines?', 'They were saved when the purchase went through. Dropping them works every version’s Purchase Escrow Breakdown out from the settings again (with today’s title rates), which replaces any edits made to the lines.', 'Drop Them');
                     if (!dropPurchase) return;
                 }
-                if (softUi() && flipClosed() && current('LISTING STATUS') !== 'Closed' && versionPages.some(p => savedLinesOf(col(p, saleLinesColumn())))) {
-                    dropSale = await askKeepOr('Drop The Saved Sale Lines?', 'They were saved when the sale closed. Dropping them works every version’s ' + (isFlip() ? 'Selling ' : '') + 'Escrow Breakdown out from its Sale Settings again (with today’s title rates), which replaces any edits made to the lines.', 'Drop Them');
+                if (flipClosed() && current('LISTING STATUS') !== 'Closed' && versionPages.some(p => savedLinesOf(col(p, saleLinesColumn())))) {
+                    dropSale = await askKeepOr('Drop The Saved ' + (isBuyer() ? 'Purchase' : 'Sale') + ' Lines?', 'They were saved when the ' + (isBuyer() ? 'purchase' : 'sale') + ' closed. Dropping them works the ' + (isFlip() ? 'Selling ' : '') + 'Escrow Breakdown out from the ' + (isBuyer() ? 'Purchase' : 'Sale') + ' Settings again (with today’s title rates), which replaces any edits made to the lines.', 'Drop Them');
                     if (!dropSale) return;
                 }
-                setSaveDisabled(true);
+                // (Closed: only the version that closed stays)
+                let closedVersion = '';
+                if (!flipClosed() && current('LISTING STATUS') === 'Closed' && sameVersions().length > 1) {
+                    closedVersion = await pickClosedVersion();
+                    if (!closedVersion) return;
+                }
                 saveBtn.classList.add('is-loading');
-                setMessage('', '');
                 try {
                     // The API marks the HOA disclosure fee as seller-paid itself (and won't take that column from here)
                     // (Flip, Sale mode: the sale's SALE ... columns)
@@ -6418,13 +6366,13 @@
                         const r = await api({ action: 'saveFlipLines', pageId, side, lines: '', allVersions: true }).catch(() => null);
                         if (r && r.ok) data.page = r.page;
                     }
-                    if (softUi() && data.isAdmin) { draft = newDraft(); update(); await freezeEscrowLines(); }
                     draft = newDraft();
-                    setTimeout(markSaved, 0);
-                    if (!isSellerNet()) applyPickedLoan();
+                    if (!isSellerNet()) readLoan();
+                    update();
+                    if (closedVersion) await keepVersion(closedVersion);
+                    await freezeNumbers();
                     update();
                     setupVersionPicker();
-                    setMessage('Saved! Your settings have been updated.', 'success');
                     return true;
                 } catch (err) {
                     console.error(err);
@@ -6437,10 +6385,7 @@
                         too_many_sellers: 'A page can have up to ' + MAX_BUYERS + ' sellers. Remove one before saving.',
                         pick_purchase_version: 'Choose the version whose purchase every version gets, then save again.',
                     };
-                    const problem = SAVE_ERRORS[err.message] || 'We couldn\'t save your settings. Please try again.';
-                    setMessage(problem, 'error');
-                    setSaveDisabled(false);
-                    return problem;
+                    return SAVE_ERRORS[err.message] || 'We couldn\'t save your settings. Please try again.';
                 } finally {
                     saveBtn.classList.remove('is-loading');
                 }
@@ -6449,7 +6394,7 @@
 
         // --- Settings fields (admins) ---
         // Every edit goes into "draft" (field -> the exact value that will be saved) and the page
-        // previews it right away. Save Settings saves the draft to the page.
+        // previews it right away. Its pop-up's Save saves the draft to the page.
         // The draft (each edit: column → value). On a Flip page the sale's settings are filed under SALE ... : while a sale
         // setting is being worked on (saleMode), draft[column] reads and writes draft['SALE ' + column]. rawDraft(): the
         // columns as they'll be saved.
@@ -7213,14 +7158,6 @@
             const purchase = document.getElementById('purchase-fields');
             moneyField(purchase, 'Purchase Price', 'PURCHASE PRICE').input.addEventListener('input', () => { priceChanged(); settingsEdited(); });
             percentField(purchase, 'Seller Credit', 'SELLER CREDIT');
-            if (!isFlip()) {
-                choiceField(purchase, 'Property Type', 'PROPERTY TYPE', PROPERTY_TYPES.map(v => ({ value: v, main: v, icon: 'home' })));
-                wholeField(purchase, 'Square Feet', 'SQFT', { commas: true, suffix: 'sq ft' });
-                wholeField(purchase, 'Year Built', 'YEAR BUILT', { key: 'YEAR BUILT' });
-                toggleField(purchase, 'Pool', 'HAS POOL', [['TRUE', 'Yes'], ['FALSE', 'No']]);
-                moneyField(purchase, 'Yearly Taxes', 'YEARLY TAXES');
-                choiceField(purchase, 'Census Designation', 'CENSUS DESIGNATION', CENSUS_DESIGNATIONS.map(v => ({ value: v, main: v, icon: 'map' })), { help: CENSUS_HELP });
-            }
             dateField(purchase, 'Offer Acceptance Date', 'OFFER ACCEPTANCE DATE');
             wholeField(purchase, 'Escrow Duration', 'ESCROW DURATION', { suffix: 'days' });
             moneyField(purchase, 'Earnest Money Deposit', 'EARNEST MONEY DEPOSIT');
@@ -7228,6 +7165,11 @@
 
             const loan = document.getElementById('loan-fields');
             const pickedProduct = () => (pickedCash ? null : data.loanProducts[pickedLoanIndex] || null);
+            // Buyer Breakdown, from Under Contract on: the frozen interest rate
+            if (isBuyer() && !flipBefore() && !cashSelected) {
+                percentField(loan, 'Interest Rate', 'LOCKED INTEREST RATE', { help: 'Frozen when the purchase went under contract. Leave it blank to freeze today’s rate instead.' });
+                loan.lastElementChild.followsLoan = true;
+            }
             hardMoneyFields(loan, pickedProduct, () => {
                 const start = loan.children.length;
                 loanAmountField(loan);
@@ -7240,19 +7182,7 @@
             lenderFeesField(loan, () => (pickedCash ? null : data.loanProducts[pickedLoanIndex] || null), () => pickedCash);
 
             const hoa = document.getElementById('hoa-fields');
-            if (isFlip()) flipSaleHoaFields(hoa);
-            else {
-            const hoaStart = hoaQuestion(hoa);
-            feeWithPayer(hoa, 'HOA Transfer Fee', 'HOA TRANSFER FEE', 'WHO PAYS TRANSFER FEE');
-            feeWithPayer(hoa, 'HOA Cap Fee', 'HOA CAP FEE', 'WHO PAYS CAP FEE');
-            // The seller always pays the disclosure fee
-            moneyField(hoa, 'HOA Disclosure Fee', 'HOA DISCLOSURE FEE', { help: 'Always paid by the seller.' }).input.addEventListener('input', () => { draft['WHO PAYS DISCLOSURE FEE'] = 'Seller'; });
-            hoaOtherFeesField(hoa, false);
-            duesField(hoa, 'HOA Primary Dues', 'PRIMARY', { help: 'The amount of each payment, and how often it’s paid.' });
-            duesField(hoa, 'HOA Master Dues', 'MASTER', { help: 'The amount of each payment, and how often it’s paid.' });
-            prepaidDuesField(hoa, false);
-            hoaFields.push(...[...hoa.children].slice(hoaStart).map(w => ({ w, sale: saleMode })));
-            }
+            flipSaleHoaFields(hoa);
 
             const misc = document.getElementById('misc-fields');
             titleEscrowField(misc, 'buyer');
@@ -7836,8 +7766,13 @@
         // Listing Settings (Seller Net and Flip): the Listing Status, then its General Settings (Global Settings: blank until
         // they're set)
         function setupListingFields() {
-            choiceField(document.getElementById('listing-fields'), 'Listing Status', 'LISTING STATUS',
-                listingStatuses().all.map(v => ({ value: v, main: v, icon: 'home' })));
+            const status = document.getElementById('listing-fields');
+            choiceField(status, isBuyer() ? 'Purchase Status' : 'Listing Status', 'LISTING STATUS', listingStatuses().all.map(v => ({ value: v, main: v, icon: 'home' })));
+            if (isBuyer()) {
+                status.lastElementChild.dataset.empty = 'Shopping';
+                document.querySelector('#photos-card .card-intro').textContent = 'The same on every version for these buyers: the people, the property, its HOA and where the purchase stands.';
+                return;
+            }
             const general = document.getElementById('ls-general-fields');
             if (isFlip()) {
                 dateField(general, 'Rehab Finished Date', 'REHAB FINISHED DATE', { help: 'The same on every version. Flippers and collaborators can change it in the Timeline until it’s Listed.' });
@@ -8035,9 +7970,7 @@
         }
 
         // --- View / edit rows ---
-        // Each setting shows its current value with a pencil; the pencil opens the input, Done closes it again. Only one
-        // is open at a time: while one is open the other pencils are dimmed, and pressing one brings the open setting
-        // into view and points to its Done button. Opening and closing animates the row to its new size.
+        // Each setting shows its current value with a pencil, which opens it in a pop-up (openFieldDialog)
         const PENCIL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg>';
         const editableFields = [];
         function makeEditable(card) {
@@ -8056,64 +7989,37 @@
                 edit.setAttribute('aria-label', 'Edit ' + label.textContent);
                 row.append(name, value, edit);
                 field.prepend(row);
-                // Flip and Seller Net: a setting that's locked in (field.lockKind; Purchase Settings but the lender: the purchase; a
-                // Seller Net's Sale Settings: the sale) has a lock right of its pencil while it's final (lockFinal), and a warning
-                // before each change
-                const lockKind = !softUi() ? '' : field.lockKind || (loanCard.contains(field) && field.id !== 'lender-field' ? (isFlip() ? 'purchase' : 'sale') : '');
-                if (softUi()) {
-                    field.dataset.lock = lockKind;
-                    const lock = el('span', 'line-lock set-lock', lockKind ? LOCK_ICON : '');
-                    if (lockKind) lock.title = 'Locked in';
-                    row.append(lock);
-                }
-                const done = el('div', 'edit-done');
-                const doneBtn = el('button', 'done-btn', 'Done');
-                doneBtn.type = 'button';
-                done.append(doneBtn);
-                // Errors stay at the bottom, under the Done button
-                // (the field's own, not one inside its body)
-                const error = field.querySelector(':scope > .field-error');
-                // (Flip and Seller Net: the pop-up has its own Cancel and Save)
-                if (!softUi()) field.insertBefore(done, error);
-                // (note: Flip, a follow-up question after another setting's change; it says why, and skips the warning)
+                // A setting that's locked in (field.lockKind; a Flip's Purchase Settings but the lender: the purchase; the others' Sale or
+                // Purchase Settings: the closing) has a lock right of its pencil while it's final (lockFinal), and a warning before
+                // each change
+                const lockKind = field.lockKind || (loanCard.contains(field) && field.id !== 'lender-field' ? (isFlip() ? 'purchase' : 'sale') : '');
+                field.dataset.lock = lockKind;
+                const lock = el('span', 'line-lock set-lock', lockKind ? LOCK_ICON : '');
+                if (lockKind) lock.title = 'Locked in';
+                row.append(lock);
+                // (note: a follow-up question after another setting's change; it says why, and skips the warning)
                 field.openEditor = async (note, chain) => {
                     // (Seller Net: the client's answer, changed in Client HOA Input)
                     if (field.clientLock && field.clientLock()) return;
-                    // One setting open at a time: another one open is pointed to instead
-                    const open = openEditable();
-                    if (open && open !== field) { nudgeOpen(open); return; }
-                    if (open === field) return;
+                    if (openEditable()) return;
                     if (lockKind && !note && lockFinal(lockKind) && !await askConfirm(...LOCK_WARNINGS[lockKind](text(col(data.page, 'LISTING STATUS'))), 'Change It')) return;
                     // A group re-reads its values (another group may have changed one they share)
                     // (in the field's own scope: after the warning's pop-up, the click that set it is over)
                     if (field.groupSync) inScope(Boolean(field.closest('[data-scope="sale"]')), field.groupSync);
                     refreshDisplays();
-                    if (softUi()) { field.classList.add('is-editing'); openFieldDialog(field, label.textContent, note, chain); lockRows(); return; }
-                    animateRow(field, () => field.classList.add('is-editing'));
+                    field.classList.add('is-editing');
+                    openFieldDialog(field, label.textContent, note, chain);
                     lockRows();
-                    const first = field.querySelector('.set-input, .picker-btn, .seg button');
-                    if (first) first.focus({ preventScroll: true });
                 };
                 edit.addEventListener('click', () => field.openEditor());
-                doneBtn.addEventListener('click', () => {
-                    animateRow(field, () => {
-                        field.classList.remove('is-editing');
-                        refreshDisplays();
-                    });
-                    lockRows();
-                    edit.focus({ preventScroll: true });
-                });
-                const tag = el('span', 'edited-tag', 'Edited');
-                row.insertBefore(tag, value);
                 row.insertBefore(el('span', 'missing-tag', 'Missing'), value);
                 if (field.clientLock) row.insertBefore(el('span', 'client-tag', LOCK_ICON + 'Client'), value);
-                editableFields.push({ field, value, saved: null, sale: Boolean(field.closest('[data-scope="sale"]')) });
+                editableFields.push({ field, value, sale: Boolean(field.closest('[data-scope="sale"]')) });
             });
             refreshDisplays();
-            markSaved();
         }
 
-        // Flip and Seller Net: a setting opened in the edit pop-up. It's moved into the pop-up (with its events) and back to its place when
+        // A setting opened in the edit pop-up. It's moved into the pop-up (with its events) and back to its place when
         // the pop-up closes. Save first asks whatever else the change calls for (nextQuestion), each in its own pop-up with a
         // note saying why, then saves them all together; calling off any of them undoes them all.
         // (chain: a follow-up's; what was there before the first change, and what's been asked already)
@@ -8145,7 +8051,7 @@
             field.addEventListener('input', () => { msg.textContent = ''; });
             dialog.querySelector('[data-save]').addEventListener('click', async e => {
                 msg.textContent = '';
-                if (!peoplePicker.value().length) { msg.textContent = isFlip() ? 'Choose Flipper 1.' : 'Choose Seller 1.'; return; }
+                if (!peoplePicker.value().length) { msg.textContent = 'Choose ' + (isFlip() ? 'Flipper' : isSellerNet() ? 'Seller' : 'Buyer') + ' 1.'; return; }
                 // (its own error is already showing)
                 if (settingsBlocks.some(b => field.contains(b.error) && fieldErrors[b.key])) return;
                 refreshDisplays();
@@ -8181,7 +8087,7 @@
             if (first) setTimeout(() => first.focus({ preventScroll: true }), 50);
         }
 
-        // Flip and Seller Net: the next setting a change to this one calls for: one it made wrong (an error that wasn't there before), or one
+        // The next setting a change to this one calls for: one it made wrong (an error that wasn't there before), or one
         // it brought up that's blank and needs an answer (not one whose help says it can be left blank), or (Seller Net) one it
         // left missing, but the seller's own answers
         function nextQuestion(now, { errorsBefore, shownBefore, missingBefore, asked }) {
@@ -8190,6 +8096,8 @@
                 if (field === now || !field.getClientRects().length || (field.clientLock && field.clientLock())) continue;
                 if (settingsBlocks.some(b => field.contains(b.error) && fieldErrors[b.key] && fieldErrors[b.key] !== errorsBefore[b.key])) return { field, note: 'The change you just made affects this setting. They’re saved together.' };
                 if (asked.has(field)) continue;
+                // (a new loan product: its frozen interest rate)
+                if (field.followsLoan && !pickedCash && pickedLoanIndex !== loanIndex) return { field, note: 'The change you just made affects this setting. They’re saved together.' };
                 const missing = field.classList.contains('is-missing') && !missingBefore.has(field) && !/^Client /.test(field.querySelector('.vk').textContent);
                 const help = field.querySelector(':scope > .field-help');
                 const blank = !shownBefore.has(field) && !field.dataset.empty && !(help && /blank|optional|0 for none/i.test(help.textContent)) && inScope(sale, () => displayOf(field)) === '';
@@ -8223,56 +8131,6 @@
             });
         }
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-        // Pressing another pencil while a setting is open: the open one comes into view and its Done button pulses
-        function nudgeOpen(field) {
-            const done = field.querySelector(':scope > .edit-done .done-btn');
-            field.scrollIntoView({ block: 'nearest', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
-            if (!done) return;
-            done.focus({ preventScroll: true });
-            if (reduceMotion.matches || !done.animate) return;
-            done.animate([
-                { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(192, 144, 80, 0.75)' },
-                { transform: 'scale(1.08)', boxShadow: '0 0 0 8px rgba(192, 144, 80, 0.25)' },
-                { transform: 'scale(1)', boxShadow: '0 0 0 12px rgba(192, 144, 80, 0)' },
-            ], { duration: 650, easing: 'ease-out' });
-        }
-        // Opens or closes a row (change() swaps it) with an animation: the row grows or shrinks from its old size, spacing
-        // and background to its new ones, and what's now showing fades in. Skipped when the device asks for less motion.
-        const ROW_BOX = ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'marginTop', 'marginRight', 'marginBottom', 'marginLeft',
-            'backgroundColor', 'borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius', 'borderBottomRightRadius'];
-        function rowBox(field) {
-            const cs = getComputedStyle(field);
-            const box = { height: field.getBoundingClientRect().height + 'px' };
-            ROW_BOX.forEach(p => { box[p] = cs[p]; });
-            return box;
-        }
-        function animateRow(field, change) {
-            if (reduceMotion.matches || !field.animate) { change(); return; }
-            field.getAnimations().forEach(a => { if (a.id === 'row') a.cancel(); });
-            const from = rowBox(field);
-            change();
-            const to = rowBox(field);
-            field.style.overflow = 'hidden';
-            const anim = field.animate([from, to], { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
-            anim.id = 'row';
-            anim.onfinish = () => {
-                field.style.overflow = '';
-                if (field.classList.contains('is-editing')) field.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-            };
-            anim.oncancel = () => { field.style.overflow = ''; };
-            [...field.children].forEach(c => {
-                if (!c.getClientRects().length) return;
-                c.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }],
-                    { duration: 260, delay: 70, easing: 'ease-out', fill: 'backwards' });
-            });
-        }
-
-        // Whatever the rows show right now becomes the "saved" version (on load and after Save Settings)
-        function markSaved() {
-            editableFields.forEach(f => { f.saved = inScope(f.sale, () => displayOf(f.field)); });
-            refreshDisplays();
-        }
-
         // What a field currently holds, read from its inputs: "$900,000", "3%", "Yes", "$50 · Buyer Pays"...
         function displayOf(field) {
             // Loan amount shows both: the % of the price and what that comes to
@@ -8311,11 +8169,12 @@
                 field.classList.toggle('is-missing', !!name && rows.has(name.textContent) && field.style.display !== 'none' && !field.hidden);
             });
         }
-        // Flip and Seller Net: what's locked in, and when. The purchase from Building on, the sale at Closed, the Rehab Finished Date from Listed.
+        // What's locked in, and when. The purchase from Building on, the sale at Closed, the Rehab Finished Date from Listed.
         const lockFinal = kind => (kind === 'purchase' ? !flipBefore() : ['sale', 'settled'].includes(kind) ? flipClosed() : kind === 'rehab' ? flipFrom('Listed') : false);
         const LOCK_WARNINGS = {
             purchase: status => ['Change The Purchase?', 'The status is ' + status + ', so the purchase is locked in. A change here changes the purchase on every version of this flip.'],
-            sale: status => ['Change The Sale?', 'The status is ' + status + ', so the sale is locked in. A change here changes this version’s sale.'],
+            sale: status => (isBuyer() ? ['Change The Purchase?', 'The status is ' + status + ', so the purchase is locked in.']
+                : ['Change The Sale?', 'The status is ' + status + ', so the sale is locked in. A change here changes this version’s sale.']),
             // (a Seller Net's loan payoff and HOA answers)
             settled: () => ['Change It After Closing?', 'The sale has closed and its numbers are saved, so a change here won’t change them.'],
             rehab: status => ['Change The Rehab Finished Date?', 'The status is ' + status + ', so the rehab finished date is locked in. A change here changes it on every version of this flip.'],
@@ -8336,7 +8195,7 @@
             [loanCard, listingCard, saleSettingsCard].forEach(card => card.classList.toggle('has-final', [...card.querySelectorAll('.field.is-final')].some(f => f.style.display !== 'none' && !f.closest('.settings-section[hidden], .settings-section.is-swapped'))));
         }
         function refreshDisplays() {
-            if (softUi() && data.isAdmin) refreshLocks();
+            if (data.isAdmin) refreshLocks();
             // Closed settings show what's in the draft (Client HOA Input can change the HOA dues)
             editableFields.forEach(({ field, sale }) => { if (field.syncInputs && !field.classList.contains('is-editing')) inScope(sale, field.syncInputs); });
             showHoaFields();
@@ -8344,13 +8203,11 @@
             showTitleRateFields();
             showMiFields();
             showHmFields();
-            editableFields.forEach(({ field, value, saved, sale }) => {
+            editableFields.forEach(({ field, value, sale }) => {
                 const text = inScope(sale, () => displayOf(field));
                 // (an Addition left blank is Unchanged)
                 value.textContent = text || field.dataset.empty || 'Not set';
                 value.classList.toggle('is-empty', !text || text === field.dataset.empty);
-                // Edited = different from the saved value (changing it back clears this)
-                field.classList.toggle('is-changed', saved !== null && text !== saved);
             });
             markMissingRows();
             lockRows();
@@ -8426,15 +8283,13 @@
         function setupVersionPicker() {
             if (!data.versions) return;
             const versions = sortedVersions();
-            // Seller Net: the dropdown is in the house card
-            const prefix = isSellerNet() || isFlip() ? 'house-version' : 'version';
-            const field = document.getElementById(prefix + '-field');
+            const field = document.getElementById('house-version-field');
             field.hidden = versions.length < 2 && !data.isAdmin;
             if (field.hidden) return;
             const dateText = d => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
             makePicker({
-                mount: document.getElementById(prefix + '-picker'),
-                labelId: prefix + '-label',
+                mount: document.getElementById('house-version-picker'),
+                labelId: 'house-version-label',
                 // Named by VERSION TITLE, with the VERSION DATE underneath
                 items: versions.map((x, i) => ({
                     value: text(col(x.v.page, 'PAGE ID')),
@@ -8445,7 +8300,7 @@
                 selected: [pageId],
                 onChange: id => switchVersion(id),
             });
-            if (data.isAdmin) addNewVersionRow(prefix + '-picker', isSellerNet());
+            if (data.isAdmin) addNewVersionRow('house-version-picker', isSellerNet());
         }
 
         // --- New version (admins) ---
@@ -8468,7 +8323,6 @@
 
         let versionDialog = null;
         function openVersionDialog() {
-            if (hasUnsavedSettings() && !confirm('Your unsaved settings changes won’t be copied into the new version and will be lost. Continue?')) return;
             if (!versionDialog) versionDialog = buildVersionDialog();
             versionDialog.open();
         }
@@ -8555,19 +8409,21 @@
                 btn.addEventListener('click', open(all));
             });
         }
-        // Flip: which version's purchase (price, loan and purchase escrow settings) every version gets once the purchase is
-        // shared. Resolves to that version's PAGE ID, or '' when cancelled.
-        function pickPurchaseVersion() {
+        // Flip: which version's purchase (price, loan and purchase escrow settings) every version gets once the purchase is shared
+        const pickPurchaseVersion = () => pickVersion({ title: 'Which Purchase?', button: 'Use This Purchase',
+            ask: 'From here on, every version shares one purchase: its price, loan and purchase escrow settings. Choose the version whose purchase every version gets. The others’ purchases are replaced.' });
+        // Asks for one of the versions. → its PAGE ID, or '' when cancelled
+        function pickVersion({ title, ask, button }) {
             ensureDialogStyles();
             const dialog = document.createElement('dialog');
             dialog.className = 'income-dialog delete-dialog';
             dialog.setAttribute('aria-labelledby', 'purchase-pick-title');
-            const versions = sortedVersions();
+            const mine = sameVersions().map(pageIdOf);
+            const versions = sortedVersions().filter(x => mine.includes(pageIdOf(x.v)));
             const dateText = d => (d ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '');
             dialog.innerHTML = '<form class="income-form" novalidate>'
-                + '<div class="dialog-head"><h2 id="purchase-pick-title">Which Purchase?</h2><button type="button" class="close-btn" data-close aria-label="Close">' + CLOSE_ICON + '</button></div>'
-                + '<div class="dialog-scroll"><p class="delete-text">From here on, every version shares one purchase: its price, loan and purchase escrow settings. '
-                + 'Choose the version whose purchase every version gets. The others’ purchases are replaced.</p>'
+                + '<div class="dialog-head"><h2 id="purchase-pick-title">' + escapeHtml(title) + '</h2><button type="button" class="close-btn" data-close aria-label="Close">' + CLOSE_ICON + '</button></div>'
+                + '<div class="dialog-scroll"><p class="delete-text">' + escapeHtml(ask) + '</p>'
                 + '<div class="purchase-pick" role="radiogroup" aria-labelledby="purchase-pick-title">' + versions.map((x, i) => {
                     const id = text(col(x.v.page, 'PAGE ID'));
                     return '<label class="purchase-pick-row"><input type="radio" name="purchase-from" value="' + escapeHtml(id) + '"' + (id === pageId ? ' checked' : '') + '>'
@@ -8576,7 +8432,7 @@
                 }).join('') + '</div></div>'
                 + '<div class="dialog-foot"><p class="form-message" role="alert"></p>'
                 + '<div class="form-actions"><button type="button" class="btn btn-secondary" data-close>Cancel</button>'
-                + '<button type="submit" class="btn">Use This Purchase</button></div></div></form>';
+                + '<button type="submit" class="btn">' + escapeHtml(button) + '</button></div></div></form>';
             document.body.append(dialog);
             return new Promise(resolve => {
                 let answer = '';
@@ -8670,23 +8526,18 @@
             const fresh = await api({ action: 'page', pageId: made.pageId });
             if (!fresh.ok) throw new Error(fresh.error);
             data.versions = fresh.versions || data.versions;
-            await switchVersion(made.pageId, true);
+            await switchVersion(made.pageId);
             setupVersionPicker();
         }
-        // Admin edits that haven't been saved yet (switching would throw them away)
-        const hasUnsavedSettings = () => data.isAdmin && (Object.keys(rawDraft()).length > 0 || pickedLoanIndex !== loanIndex || pickedCash !== cashSelected);
-        async function switchVersion(id, skipCheck) {
-            let chosen = (data.versions || []).find(v => text(col(v.page, 'PAGE ID')) === id);
+        async function switchVersion(id) {
+            let chosen = (data.versions || []).find(v => pageIdOf(v) === id);
             if (!chosen || id === pageId) return;
-            if (!skipCheck && hasUnsavedSettings() && !confirm('Switch versions? Your unsaved settings changes will be lost.')) { setupVersionPicker(); return; }
-            // Seller Net and Flip: load it fresh (Global Settings saved since this page opened are on every version)
-            if (isSellerNet() || isFlip()) {
-                const fresh = await api({ action: 'page', pageId: id }).catch(() => null);
-                if (fresh && fresh.ok) {
-                    data.versions = fresh.versions || data.versions;
-                    data.sellers = fresh.sellers;
-                    chosen = { ...chosen, page: fresh.page };
-                }
+            // (loaded fresh: Global Settings saved since this page opened are on every version)
+            const fresh = await api({ action: 'page', pageId: id }).catch(() => null);
+            if (fresh && fresh.ok) {
+                data.versions = fresh.versions || data.versions;
+                data.sellers = fresh.sellers;
+                chosen = { ...chosen, page: fresh.page };
             }
             pageId = id;
             data.page = chosen.page;
@@ -8695,10 +8546,7 @@
             data.creditScore = chosen.creditScore;
             params.set('page', id);
             history.replaceState(null, '', location.pathname + '?' + params.toString());
-            cashSelected = isTrue(col(data.page, 'CASH PURCHASE'));
-            pickedCash = cashSelected;
-            if (isFlip()) loanIndex = Math.max(0, savedLoanIndex());
-            pickedLoanIndex = loanIndex;
+            if (!isSellerNet()) readLoan();
             update();
             if (data.isAdmin) rebuildSettings();
         }
@@ -8722,81 +8570,57 @@
             loanMode = 'percent';
             loanDollars = '';
             onSettingsChanged = () => {};
-            // Flip: Global, Purchase, Sale and Expected Buyer Settings
-            if (isFlip()) {
-                setupLoanPicker();
-                setupAccessPickers();
-                setupFlipSettings();
-                return;
-            }
-            // Seller Net has its own settings (and no loan product picker)
-            if (isSellerNet()) {
-                setupAccessPickers();
-                setupSellerFields();
-                return;
-            }
-            setupLoanPicker();
+            if (!isSellerNet()) setupLoanPicker();
             setupAccessPickers();
-            setupSettingsFields();
+            if (isSellerNet()) setupSellerFields(); else setupPurchaseSettings();
         }
 
-        // PAGE TYPE "Buyer Breakdown": property details, escrow breakdown, and the admin settings card
-        function showBuyerBreakdown() {
-            if (!(data.loanProducts || []).length) { showProblem('No loan products are set up yet. Please check back soon.'); return; }
-            // A shared link can name the loan product (?loan=); otherwise use the first one
-            // (never a Down Payment Assistance product: that's a second loan)
-            // (a Flip page uses the loan product saved on it)
-            const named = isFlip() ? savedLoanIndex() : data.loanProducts.findIndex(p => !isDpaProduct(p) && text(col(p, 'LOAN PRODUCT NAME')) === params.get('loan'));
-            loanIndex = named >= 0 ? named : Math.max(0, data.loanProducts.findIndex(p => !isDpaProduct(p)));
-            cashSelected = isTrue(col(data.page, 'CASH PURCHASE'));
-            pickedLoanIndex = loanIndex;
-            pickedCash = cashSelected;
+        // PAGE TYPE "Buyer Breakdown" and "Flip": the purchase. → whether it can be shown
+        function openPurchase() {
+            if (!(data.loanProducts || []).length) { showProblem('No loan products are set up yet. Please check back soon.'); return false; }
+            // The home card takes the hero's place
+            document.body.classList.add('house-view');
+            readLoan();
             update();
             setupVersionPicker();
-            if (data.isAdmin && isFlip()) rebuildSettings();
-            else if (data.isAdmin) {
-                setupLoanPicker();
-                setupAccessPickers();
-                setupSettingsFields();
-            }
+            if (data.isAdmin) rebuildSettings();
             statusCard.hidden = true;
-            [propertyCard, escrowCard, paymentCard].forEach(c => { c.hidden = false; });
-            // Only admins can change the inputs; everyone else sees the numbers for the chosen product
-            loanCard.hidden = !data.isAdmin;
-            // ...and only admins see how they're worked out
-            document.getElementById('math-intro').textContent = 'Step by step: the interest rate, every line of the escrow breakdown, the monthly payment, and the closing costs with which ones credits can pay.' + (isFlip() ? '' : ' Includes any unsaved settings edits.');
-            document.getElementById('math-card').hidden = !data.isAdmin;
+            [document.getElementById('house-card'), escrowCard].forEach(c => { c.hidden = false; });
+            // Only admins can change the inputs (and see how the numbers are worked out)
+            [loanCard, document.getElementById('math-card')].forEach(c => { c.hidden = !data.isAdmin; });
+            document.getElementById('math-intro').textContent = 'Step by step: the interest rate, every line of the escrow breakdown, the monthly payment, and the closing costs with which ones credits can pay.';
             setupDeleteCard();
             initReveal();
+            return true;
         }
-
-        // PAGE TYPE "Flip" (step 4a of the flip build): for now, the Buyer Breakdown's purchase (with the hard money loan),
-        // versions sharing the people, status and property, and Listing Settings with the Flip statuses
+        function showBuyerBreakdown() {
+            document.querySelector('#house-card .card-eyebrow').textContent = 'The Home';
+            // (its Cash Breakdown is always in view)
+            document.getElementById('escrow-fold').before(document.getElementById('cash-total'));
+            if (!openPurchase()) return;
+            paymentCard.hidden = false;
+            // (Global Settings, with no listing)
+            photosCard.hidden = !data.isAdmin;
+            photosCard.classList.add('is-nurturing');
+            if (data.isAdmin) settleNumbers();
+        }
         function showFlip() {
-            document.body.classList.add('soft-ui', 'house-view');
             document.querySelector('#house-card .card-eyebrow').textContent = 'The Property';
+            document.querySelector('#house-card .proceeds-panel').hidden = true;
             document.querySelector('#escrow-card h2').textContent = 'Purchase Escrow Breakdown';
-            showBuyerBreakdown();
-            if (!statusCard.hidden) return;
-            // (the Property card in place of Property Details; the approval is in the escrow card, so no Payment & Approval)
-            document.getElementById('house-card').hidden = false;
-            document.getElementById('property-card').hidden = true;
-            paymentCard.hidden = true;
+            if (!openPurchase()) return;
             saleSettingsCard.hidden = !data.isAdmin;
             buyerSettingsCard.hidden = !data.isAdmin;
-            update();
             if (data.isAdmin) (async () => {
-                if (!flipBefore() && !frozenOriginals(data.page)) await freezeOriginals();
-                const saved = await freezeEscrowLines();
-                update();
-                if (saved) { refreshDisplays(); markSaved(); }
+                if (!flipBefore() && !frozenOriginals(data.page)) { await freezeOriginals(); update(); }
+                await settleNumbers();
             })();
         }
 
         // PAGE TYPE "Seller Net": property details, the seller's escrow breakdown, and the admin settings card
         function showSellerNet() {
             // (seller-net: the settings menus list every setting on its own line)
-            document.body.classList.add('soft-ui', 'seller-net', 'house-view');
+            document.body.classList.add('seller-net', 'house-view');
             // (its expected buyer is its own settings, not SALE ... ones)
             buyerSettingsCard.removeAttribute('data-scope');
             document.querySelector('#sale-card h2').textContent = 'Escrow Breakdown';
@@ -8811,8 +8635,7 @@
             [loanCard, buyerSettingsCard, document.getElementById('math-card')].forEach(c => { c.hidden = !data.isAdmin; });
             setupDeleteCard();
             initReveal();
-            // (Closed before its lines were saved: they're saved now)
-            if (data.isAdmin) freezeEscrowLines().then(saved => { if (saved) { update(); rebuildSettings(); } });
+            if (data.isAdmin) settleNumbers();
         }
 
         // --- Listing Settings (Seller Net, admins). Its Listing Pages and Listing Photos, and General Settings, show once
