@@ -6,6 +6,7 @@ import { verifyPhone, folderFiles, driveImage, createDriveFile, updateDriveFile,
 import { db } from './lib/store.js';
 import { putGithubFile } from './lib/github.js';
 import { lookupPropertyFacts, phoenixStamp } from './lib/property-facts.js';
+import { firebaseUsage, neonUsage } from './lib/usage.js';
 import { roadhouseShows, saveRoadhouseShows, completeRoadhouseStep, undoRoadhouseStep } from './lib/roadhouse-shows.js';
 import { roadhouseSchedule, saveRoadhouseShowtime, saveRoadhouseSchedule, roadhouseAssignments, completeRoadhouseAssignment, undoRoadhouseAssignment } from './lib/roadhouse-schedule.js';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -697,11 +698,6 @@ export async function handle(body, query) {
     // settings.html: the admin Usage card
     if (body.action === 'adminUsage') return await adminUsage_(account);
     if (body.action === 'resumeGemini') return await resumeGemini_(account);
-    // settings.html: the admin Marketing Points card (points to customize a seller page with; images go to Drive)
-    if (body.action === 'marketingPoints') return await marketingPoints_(account);
-    if (body.action === 'saveMarketingPoint') return await saveMarketingPoint_(account, body);
-    if (body.action === 'deleteMarketingPoint') return await deleteMarketingPoint_(account, body);
-    if (body.action === 'marketingPointImage') return await marketingPointImage_(account, body);
     // pages.html: a Seller Net's admin Listing Photos card (photos in Drive, linked to the home's address)
     if (body.action === 'listingPhotos') return await listingPhotos_(account, body);
     if (body.action === 'uploadListingPhoto') return await uploadListingPhoto_(account, body);
@@ -2333,7 +2329,7 @@ async function wholesaleProperties_(account) {
 // The admin Usage card. propertyApis: each wholesaleStatus document (one per property API the wholesale deal
 // extractor uses, written by it at the end of every run), in the order the extractor tries them. zillow: the Zillow
 // API's apiStatus/ZILLOW (counted with every request, lib/zillow.js), or null before its first request. Values are as
-// stored; times are text "YYYY-MM-DD HH:MM:SS", Phoenix time.
+// stored; times are text "YYYY-MM-DD HH:MM:SS", Phoenix time. firebase, neon: lib/usage.js, or { error: true }.
 const PROPERTY_API_ORDER = ['REDFIN.COM DATA', 'REALTOR SEARCH', 'REDFIN BASE', 'REALTOR API DATA', 'US REALTOR'];
 async function adminUsage_(account) {
   if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
@@ -2364,7 +2360,9 @@ async function adminUsage_(account) {
     lastRequest: str(g['LAST REQUEST']), lastError: str(g['LAST ERROR']), lastErrorAt: str(g['LAST ERROR AT']),
     model: str(g['MODEL']), checkedAt: str(g['CHECKED AT']), retryRequestedAt: str(g['RETRY REQUESTED AT']),
   };
-  return { ok: true, propertyApis, zillow, gemini };
+  // (one that can't be read leaves the others)
+  const [firebase, neon] = await Promise.all([firebaseUsage, neonUsage].map(read => read().catch(err => { console.error(err); return { error: true }; })));
+  return { ok: true, propertyApis, zillow, gemini, firebase, neon };
 }
 
 // Settings > Gemini API > Try Again Now (after adding credits): ends the out-of-credits pause, so the extractor's
@@ -2764,89 +2762,6 @@ async function deleteTitleCompany_(account, body) {
   return { ok: true, companies: await titleCompanyList_() };
 }
 
-// --- Marketing Points (settings.html, admins) ---
-// One marketingPoints document per point: TITLE, DESCRIPTION, LINK and LINK TEXT (optional) and an optional image, saved in the
-// Marketing Points Drive folder (IMAGE DRIVE FILE ID, IMAGE NAME). In the order they were added.
-const MARKETING_FOLDER_ID = process.env.MARKETING_FOLDER_ID || '1Z4PRK8FDbLXMJNUQ-Iyf056X0hJjL-UX';
-const MARKETING_IMAGE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/heic': 'heic', 'image/heif': 'heif' };
-const MARKETING_IMAGE_MAX = 10 * 1024 * 1024;
-
-async function marketingPointList_() {
-  return (await rows('marketingPoints')).map(r => ({
-    id: r._id,
-    title: String(r['TITLE'] || '').trim(),
-    description: String(r['DESCRIPTION'] || '').trim(),
-    link: String(r['LINK'] || '').trim(),
-    linkText: String(r['LINK TEXT'] || '').trim(),
-    imageId: String(r['IMAGE DRIVE FILE ID'] || '').trim(),
-    imageName: String(r['IMAGE NAME'] || '').trim(),
-  }));
-}
-
-async function marketingPoints_(account) {
-  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
-  return { ok: true, points: await marketingPointList_() };
-}
-
-// Adds a point (no id) or changes one. image: { name, type, data (base64) } for a new picture; removeImage: true drops
-// the picture from the point (the file stays in the Drive folder).
-async function saveMarketingPoint_(account, body) {
-  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
-  const title = cleanText_(body.title, 100);
-  // The description keeps its line breaks
-  const description = String(body.description || '').replace(/\r\n?/g, '\n').split('\n')
-    .map(l => l.replace(/[ \t]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim().replace(/^[=+\-@]+/, '').slice(0, 2000);
-  let link = String(body.link || '').trim().slice(0, 500);
-  if (link && !/^https?:\/\//i.test(link)) link = 'https://' + link;
-  if (!title) return { ok: false, error: 'missing_title' };
-  if (!description) return { ok: false, error: 'missing_description' };
-  if (link && !/^https?:\/\/[^\s/.]+(\.[^\s/.]+)+(\/\S*)?$/i.test(link)) return { ok: false, error: 'invalid_link' };
-  // The words shown as the link (blank: the page shows the web address)
-  const linkText = cleanText_(body.linkText, 100);
-  if (linkText && !link) return { ok: false, error: 'missing_link' };
-
-  const existing = body.id ? await getRow('marketingPoints', String(body.id)) : null;
-  if (body.id && !existing) return { ok: false, error: 'not_found' };
-
-  const fields = { 'TITLE': title, 'DESCRIPTION': description, 'LINK': link, 'LINK TEXT': linkText };
-  if (body.image && body.image.data) {
-    const type = String(body.image.type || '').toLowerCase();
-    const ext = MARKETING_IMAGE_TYPES[type];
-    if (!ext) return { ok: false, error: 'invalid_image' };
-    const bytes = Buffer.from(String(body.image.data), 'base64');
-    if (!bytes.length || bytes.length > MARKETING_IMAGE_MAX) return { ok: false, error: 'image_too_big' };
-    const safeTitle = title.replace(/[\\/:*?"<>|]+/g, '').slice(0, 60).trim() || 'Marketing Point';
-    const name = safeTitle + ' ' + new Date().toLocaleDateString('en-CA', { timeZone: 'America/Phoenix' }) + '.' + ext;
-    const file = await createDriveFile(MARKETING_FOLDER_ID, name, type, bytes);
-    fields['IMAGE DRIVE FILE ID'] = file.id;
-    fields['IMAGE NAME'] = name;
-  } else if (body.removeImage) {
-    fields['IMAGE DRIVE FILE ID'] = '';
-    fields['IMAGE NAME'] = '';
-  }
-  let id = existing ? existing._id : '';
-  if (existing) await update('marketingPoints', id, fields);
-  else id = (await add('marketingPoints', fields)).id;
-  return { ok: true, id, points: await marketingPointList_() };
-}
-
-// Deletes a point (its picture stays in the Drive folder)
-async function deleteMarketingPoint_(account, body) {
-  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
-  const existing = body.id ? await getRow('marketingPoints', String(body.id)) : null;
-  if (!existing) return { ok: false, error: 'not_found' };
-  await remove('marketingPoints', existing._id);
-  return { ok: true, points: await marketingPointList_() };
-}
-
-// A point's picture, web-sized (only pictures that belong to a point)
-async function marketingPointImage_(account, body) {
-  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
-  const imageId = String(body.imageId || '');
-  if (!imageId || !(await marketingPointList_()).some(p => p.imageId === imageId)) return { ok: false, error: 'not_found' };
-  return wholesaleImage_(imageId, Math.min(1600, Math.max(200, Number(body.width) || 640)));
-}
-
 // --- Listing Photos (pages.html, a Seller Net's admin card) ---
 // One listingPhotos document per photo, linked to the home by its ADDRESS KEY (addressKey_: street, city and zip), so
 // every version of a net sheet shows the same photos. The photo is in the Listing Photos Drive folder, named
@@ -2855,6 +2770,7 @@ async function marketingPointImage_(account, body) {
 const LISTING_PHOTOS_FOLDER_ID = process.env.LISTING_PHOTOS_FOLDER_ID || '1Z4PRK8FDbLXMJNUQ-Iyf056X0hJjL-UX';
 // (as base64 in the request, 20 MB stays under Cloud Run's 32 MB limit)
 const LISTING_PHOTO_MAX = 20 * 1024 * 1024;
+const LISTING_PHOTO_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/heic': 'heic', 'image/heif': 'heif' };
 
 const listingPhotoFileName_ = (date, name, ext) => '[' + date + '] Listing Photo (' + name + ').' + ext;
 // A photo's name, without characters Drive or the file name's brackets would trip on
@@ -2890,7 +2806,7 @@ async function uploadListingPhoto_(account, body) {
   if (!name) return { ok: false, error: 'missing_name' };
   const image = body.image || {};
   const type = String(image.type || '').toLowerCase();
-  const ext = MARKETING_IMAGE_TYPES[type];
+  const ext = LISTING_PHOTO_TYPES[type];
   if (!ext) return { ok: false, error: 'invalid_image' };
   const bytes = Buffer.from(String(image.data || ''), 'base64');
   if (!bytes.length || bytes.length > LISTING_PHOTO_MAX) return { ok: false, error: 'image_too_big' };

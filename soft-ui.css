@@ -231,3 +231,49 @@ body.soft-ui .income-dialog :is(.lp-step, .lp-fee-remove, .ie-edit) { border: no
 body.soft-ui .income-dialog .ie-add { background: none; }
 body.soft-ui .income-dialog .lp-markup-table th { background: var(--nm-bg); }
 body.soft-ui .income-dialog :is(.lp-tip, .ie-confirm-card) { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); }
+
+/* --- The client menu and the New Client form (client-menu.js) --- */
+/* The client chosen in a card: a pressed-in field that opens the client menu */
+.client-picker-btn {
+    width: 100%; min-height: 56px; padding: 9px 46px 9px 22px; border: none; border-radius: 999px;
+    background: var(--nm-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234e513e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 18px center / 18px;
+    box-shadow: var(--nm-inset-sm);
+    font-family: inherit; font-size: 1.05rem; font-weight: bold; color: var(--brown); text-align: left; cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.client-picker-btn.is-placeholder { font-weight: normal; color: rgba(79, 45, 44, 0.7); }
+.client-saved { margin: 12px 4px 0 4px; font-weight: bold; color: var(--olive); }
+.client-saved:empty { display: none; }
+/* The client menu: a search box over the list */
+.client-menu.income-dialog .dialog-scroll { padding-top: 18px; padding-bottom: 22px; }
+.client-menu .cm-search { padding: 8px 28px 10px 28px; }
+@media (max-width: 600px) { .client-menu .cm-search { padding: 8px 20px 10px 20px; } }
+.cm-list { display: flex; flex-direction: column; gap: 14px; }
+.cm-empty { padding: 16px 18px; border-radius: 22px; box-shadow: var(--nm-inset-sm); text-align: center; }
+.cm-empty[hidden] { display: none; }
+.cm-option {
+    display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 18px; border: none; border-radius: 20px;
+    background: var(--nm-bg); box-shadow: var(--nm-raise-xs); color: var(--brown); font: inherit; text-align: left; cursor: pointer;
+}
+.cm-option[hidden] { display: none; }
+.cm-option svg { width: 20px; height: 20px; flex-shrink: 0; color: var(--rust); }
+.cm-option > span { flex: 1; min-width: 0; line-height: 1.3; }
+.cm-option b, .cm-option small { display: block; overflow-wrap: anywhere; }
+.cm-option small { font-size: 0.85rem; opacity: 0.75; }
+.cm-option[aria-current="true"], .cm-option:active { box-shadow: var(--nm-inset-sm); }
+.cm-option:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+/* New Client: the roles as tiles that press in when picked */
+.nc-dialog .field { margin-top: 18px; }
+.nc-dialog .field[hidden] { display: none; }
+.nc-dialog .field-label { display: block; margin: 0 0 8px 6px; font-size: 0.9rem; font-weight: bold; }
+.nc-names { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.nc-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.nc-tile { position: relative; }
+.nc-tile input { position: absolute; opacity: 0; pointer-events: none; }
+.nc-dialog .nc-tiles .nc-tile label { margin: 0; font-size: 1rem; display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 14px 8px 10px; border-radius: 20px; box-shadow: var(--nm-raise-xs); font-weight: bold; cursor: pointer; }
+.nc-tile-icon { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; color: var(--tan); }
+.nc-tile-icon svg { width: 21px; height: 21px; }
+.nc-tile input:checked + label { background: var(--nm-accent); color: var(--cream); }
+.nc-tile input:checked + label .nc-tile-icon { color: inherit; }
+.nc-tile input:focus-visible + label { outline: 3px solid var(--gold); outline-offset: 3px; }
+@media (max-width: 400px) { .nc-dialog .nc-tiles .nc-tile label { font-size: 0.92rem; gap: 4px; padding-left: 6px; } }
