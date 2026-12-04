@@ -5,7 +5,7 @@
 //   <option>: option.choice = { main, sub, icon } shows more than its text. An empty choice ending in "..." isn't listed.
 // A field built from a button opens the same pop-up with openChoices (it keeps its own value):
 //   openChoices({ title, items: () => [{ value, main, sub, icon, on, disabled, tag }], onPick(value),
-//     multiple (stays open, with Done), note: () => text under the list, add: { text, onClick, first }, typed (text of its own is allowed) })
+//     multiple (stays open, with Done), search (a search box even on a short list), note: () => text under the list, add: { text, onClick, first }, typed (text of its own is allowed) })
 import { fitSheetToKeyboard } from '/keyboard-fit.js';
 
 const svg = (d, w = 2.4) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
@@ -60,9 +60,9 @@ dialog.ui-pop::backdrop { background: rgba(14, 42, 59, 0.45); }
 .ui-type input { width: 100%; min-height: 48px; padding: 8px 18px; border: none; border-radius: 999px; background: var(--ui-bg); box-shadow: var(--ui-in); }
 .ui-type input[aria-invalid="true"] { box-shadow: var(--ui-in), 0 0 0 2px #9a5d40 !important; }
 .ui-type input:focus { outline: none; box-shadow: var(--ui-in), 0 0 0 3px rgba(192, 144, 80, 0.55); }
-.ui-list { flex: 1; min-height: 0; padding: 4px 14px 14px 14px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-top: 1px solid rgba(146, 125, 101, 0.28); }
+.ui-list { flex: 1; min-height: 0; padding: 4px 20px 20px 20px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-top: 1px solid rgba(146, 125, 101, 0.28); }
 .ui-list::-webkit-scrollbar { display: none; }
-.ui-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; margin-top: 6px; padding: 8px 14px; border-radius: 18px; text-align: left; line-height: 1.3; }
+.ui-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin-top: 12px; padding: 8px 16px; border-radius: 18px; box-shadow: var(--ui-out); text-align: left; line-height: 1.3; }
 .ui-item > span:not([class]) { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: bold; }
 .ui-item small { display: block; font-size: 0.85rem; font-weight: normal; opacity: 0.75; }
 .ui-icon { flex: none; color: #c09050; }
@@ -124,8 +124,8 @@ function openPop(title, html, from) {
     return pop;
 }
 
-export function openChoices({ title, items, onPick, multiple, note, add, typed, from }) {
-    const search = typed !== undefined || items().length > 8;
+export function openChoices({ title, items, onPick, multiple, search: always, note, add, typed, from }) {
+    const search = always || typed !== undefined || items().length > 8;
     const dialog = openPop(title, (search ? '<div class="ui-type"><input type="text" autocomplete="off" spellcheck="false" placeholder="' + (typed !== undefined ? 'Type or choose' : 'Search') + '" aria-label="' + (typed !== undefined ? esc(title) : 'Search') + '"></div>' : '')
         + '<div class="ui-list" role="listbox"' + (multiple ? ' aria-multiselectable="true"' : '') + '></div>'
         + (multiple ? '<div class="ui-foot"><span></span><button type="button" class="is-main" data-close>Done</button></div>' : ''), from);
