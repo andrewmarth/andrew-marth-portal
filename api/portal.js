@@ -6,6 +6,7 @@ import { verifyPhone, folderFiles, driveImage, createDriveFile, updateDriveFile,
 import { db } from './lib/store.js';
 import { putGithubFile } from './lib/github.js';
 import { lookupPropertyFacts, phoenixStamp } from './lib/property-facts.js';
+import { PREFERENCES, PREFERENCE_COLUMN, PAGE_DEFAULTS, SELLER_QUESTIONS, genericFields, defaultFields, withStarts, columnsOf, checkFields, blankFields } from './lib/page-setup.js';
 import { firebaseUsage, neonUsage } from './lib/usage.js';
 import { roadhouseShows, saveRoadhouseShows, completeRoadhouseStep, undoRoadhouseStep } from './lib/roadhouse-shows.js';
 import { roadhouseSchedule, saveRoadhouseShowtime, saveRoadhouseSchedule, roadhouseAssignments, completeRoadhouseAssignment, undoRoadhouseAssignment } from './lib/roadhouse-schedule.js';
@@ -718,10 +719,9 @@ export async function handle(body, query) {
     if (body.action === 'saveCommissionSplit') return await saveCommissionSplit_(account, body);
     if (body.action === 'saveTitleCompany') return await saveTitleCompany_(account, body);
     if (body.action === 'deleteTitleCompany') return await deleteTitleCompany_(account, body);
-    // Home page (admins): add a new property for a buyer
+    // Home page: a client's new property (or, for an admin, any client's), and Settings' Default Values for it (admins)
     if (body.action === 'createProperty') return await createProperty_(account, body);
-    // index.html's New Seller Net form (admins): beds, baths, sqft and taxes for an address, from the property APIs
-    if (body.action === 'propertyFacts') return await propertyFacts_(account, body);
+    if (body.action === 'savePageDefaults') return await savePageDefaults_(account, body);
     // pages.html (admins): copy the page into a new version
     if (body.action === 'createVersion') return await createVersion_(id, account, body);
     // pages.html (admins): change who can see the page
@@ -1500,19 +1500,21 @@ async function createVersion_(id, account, body) {
   if (!title) return { ok: false, error: 'missing_title' };
   const found = await findPage_(body.pageId);
   if (!found || !canSeePage_(found.row, id, account)) return { ok: false, error: 'page_not_found' };
-  const source = (await db.collection('pages').doc(found.docId).get()).data();
-  const newId = await withLock('pages', async () => {
-    const next = await nextPageId_();
-    const copy = Object.assign({}, source);
+  return { ok: true, pageId: await copyPage_(found.docId, { 'VERSION TITLE': title }) };
+}
+// A copy of a page as a new version dated today, with these changes. → its PAGE ID
+async function copyPage_(docId, changes) {
+  const source = (await db.collection('pages').doc(docId).get()).data();
+  return withLock('pages', async () => {
+    const next = String(await nextPageId_());
+    const copy = Object.assign({}, source, changes);
     delete copy._order;
     const today = new Date();
-    copy['PAGE ID'] = String(next);
-    copy['VERSION TITLE'] = title;
+    copy['PAGE ID'] = next;
     copy['VERSION DATE'] = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    await add('pages', copy, String(next));
+    await add('pages', copy, next);
     return next;
   });
-  return { ok: true, pageId: String(newId) };
 }
 
 // This account's latest bank balance (the newest Date) and every one of its transactions.
@@ -2295,7 +2297,7 @@ async function wholesaleProperties_(account) {
     const property = {
       row: newest.row,
       address,
-      // (its parts, for New Flip from the map)
+      // (its parts, for Start A Flip)
       parts: { street: line1, city: newest.city, state: newest.state, zip: newest.zip },
       date: newest.date,
       price: prices.length ? Math.min.apply(null, prices) : null,
@@ -3289,6 +3291,9 @@ const CLIENT_FIELDS = [
   // they last owned a home for first-time homebuyer programs and whether they're an investor for title discounts come
   // from it. It replaced LAST OWNED HOME ('Never', or a year), still used until it's answered (saving it clears it).
   { col: 'REAL ESTATE OWNED', type: 'reo', optional: true },
+  // What each role's new properties start with (see lib/page-setup.js). Asked when the role is turned on, not when a client
+  // is added.
+  ...Object.keys(PREFERENCES).map(role => ({ col: PREFERENCE_COLUMN(role), type: 'preferences', optional: true, role })),
 ];
 // A client's credit score: their income document's CREDIT SCORE (Edit Clients shows and saves it with the rest)
 const CLIENT_CREDIT = 'CREDIT SCORE';
@@ -3498,7 +3503,8 @@ async function adminClients_(account) {
     })
     .filter(c => c.id)
     .sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id));
-  return { ok: true, clients };
+  // (and what their preferences and the Default Values card choose from)
+  return { ok: true, clients, setupLists: await setupLists_(), pageDefaults: await pageDefaultsRow_() };
 }
 
 // Saves the given fields for one account (only the CLIENT_FIELDS columns; anything else is ignored)
@@ -3530,11 +3536,20 @@ async function adminUpdateClient_(account, body) {
       if (f.type === 'llcs') Object.assign(next, OLD_LLC_CLEARED);
       // (the real estate owned replaces the old when-did-you-last-own-a-home answer)
       if (f.type === 'reo') next['LAST OWNED HOME'] = '';
+    } else if (f.type === 'preferences') {
+      const checked = await checkPreferences_(f.role, found.row, raw);
+      if (checked.errors) return { ok: false, error: 'invalid_preferences', errors: checked.errors };
+      next[f.col] = JSON.stringify(checked.values);
     } else {
       const text = cleanText_(raw, 100);
       if (f.required && !text) return { ok: false, error: 'missing_' + f.col.toLowerCase().replace(/ /g, '_') };
       next[f.col] = text;
     }
+  }
+  // A role turned on needs its preferences
+  for (const role of Object.keys(PREFERENCES)) {
+    const column = PREFERENCE_COLUMN(role);
+    if (next[role] === true && !hasRole_(found.row, role) && !(column in next) && !savedJson_(found.row[column])) return { ok: false, error: 'missing_preferences' };
   }
   groupsSaved_(next);
   // (their credit score is kept with their income)
@@ -3580,7 +3595,7 @@ async function adminCreateClient_(account, body) {
       const email = String(raw || '').trim().toLowerCase().slice(0, 120);
       if (email && !/^[^\s@=+]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) return { ok: false, error: 'invalid_email' };
       values[f.col] = email;
-    } else if (f.type === 'groups' || f.type === 'llcs' || f.type === 'trusts' || f.type === 'reo') {
+    } else if (['groups', 'llcs', 'trusts', 'reo', 'preferences'].includes(f.type)) {
       // (not asked when a client is added)
       values[f.col] = f.type === 'groups' ? '[]' : '';
     } else {
@@ -4138,268 +4153,231 @@ async function nextPageId_() {
   return Math.floor(highest) + 1;
 }
 
-const PROPERTY_TYPES = ['Single Family', 'Townhome', 'Condo', 'Manufactured'];
-const CENSUS_DESIGNATIONS = ['Low', 'Moderate', 'Middle', 'Upper'];
-
-// Admins and flippers (New Seller Net, New Flip): what the property APIs know about an address (body.address: { street,
-// city, state, zip })
-async function propertyFacts_(account, body) {
-  if (!isAdmin_(account) && !hasRole_(account, 'FLIPPER')) return { ok: false, error: 'not_allowed' };
-  const a = body.address || {};
-  const address = { street: cleanText_(a.street, 120), city: cleanText_(a.city, 120), state: cleanText_(a.state, 20), zip: cleanText_(a.zip, 10) };
-  if (!address.street || !address.zip) return { ok: false, error: 'missing_address' };
-  const { facts, sources } = await lookupPropertyFacts(address);
-  return { ok: true, facts, sources };
+// --- New properties: the home page's New Property form, from a client's preferences and the Default Values (see
+// lib/page-setup.js) ---
+const PAGE_URL = 'https://portal.andrewmarth.com/pages?page=';
+const NEW_PAGE_TYPES = { BUYER: 'Buyer Breakdown', SELLER: 'Seller Net', FLIPPER: 'Flip' };
+const savedJson_ = raw => { try { return JSON.parse(String(raw || '').trim() || 'null'); } catch (e) { return null; } };
+async function pageDefaultsRow_() {
+  return (await rows('settings')).find(r => r._id === 'pageDefaults') || {};
 }
-
-// Seller Net: what the New Seller Net form asks besides the address, property type and sale price, sent as body.fields
-// and checked as in PAGE_SETTING_FIELDS. All are required: the property's details, the loan type and, with a loan, Agent
-// Loan Input's questions (SELLER_NET_LOAN_FIELDS, plus a DSCR loan's interest only questions or a Hard Money loan's
-// holdbacks), and the title company. Everything else starts at createProperty_'s defaults, changed later from Settings.
-const SELLER_NET_LOAN_FIELDS = ['ORIGINAL LOAN AMOUNT', 'ORIGINAL LOAN DATE', 'LOAN TERM MONTHS', 'ESTIMATED INTEREST RATE'];
-const SELLER_NET_CREATE_FIELDS = ['BEDS', 'BATHS', 'SQFT', 'YEAR BUILT', 'YEARLY TAXES', 'LOAN TYPE', 'TITLE COMPANY'];
-// The columns asked for these answers (by the loan type and the answers that follow from it)
-function sellerNetAsked_(fields) {
-  const v = c => cleanSetting_(PAGE_SETTING_FIELDS[c], fields[c]);
-  const type = v('LOAN TYPE');
-  if (!type || type === 'No Loan') return SELLER_NET_CREATE_FIELDS;
-  const cols = SELLER_NET_CREATE_FIELDS.concat(SELLER_NET_LOAN_FIELDS);
-  if (type === 'DSCR') {
-    cols.push('INTEREST ONLY PERIOD');
-    if (v('INTEREST ONLY PERIOD') === 'Yes') {
-      cols.push('DUE AFTER INTEREST ONLY');
-      if (v('DUE AFTER INTEREST ONLY') === 'No') cols.push('INTEREST ONLY MONTHS');
-    }
-  }
-  if (type === 'Hard Money') {
-    cols.push('OUTSTANDING CONSTRUCTION HOLDBACK', 'OUTSTANDING INTEREST RESERVE', 'OUTSTANDING DRAW FEE HOLDBACK', 'HAS OTHER HOLDBACKS');
-    if (v('HAS OTHER HOLDBACKS') === 'Yes') cols.push('OTHER HOLDBACKS');
-  }
-  return cols;
-}
-// Seller Net's expected buyer: a Conventional loan product (else the first one that isn't down payment assistance).
-// pages.html falls back the same way when the product saved on a page is later deleted.
-async function sellerNetBuyerProductName_() {
-  const type = p => String(p['PRODUCT TYPE'] || '').trim().toLowerCase();
-  const firsts = (await rows('loanProducts')).filter(p => String(p['LOAN PRODUCT NAME'] || '').trim() && type(p) !== 'down payment assistance');
-  const pick = firsts.find(p => type(p) === 'conventional') || firsts[0];
-  return pick ? String(pick['LOAN PRODUCT NAME']).trim() : '';
-}
-
-// A new Flip page's sale (SALE ... columns): a new Seller Net's defaults, but the listing agent at 1%, no sale price (and so
-// no earnest money yet), and the purchase's title company
-async function flipSaleDefaults_(titleCompany, acceptance) {
-  const sale = {
-    'SELLER CREDIT': 0, 'OFFER ACCEPTANCE DATE': acceptance, 'ESCROW DURATION': 30, 'SALE TYPE': 'Standard',
-    ...(titleCompany ? { 'TITLE COMPANY': titleCompany } : {}),
-    'RECORDING FEE': 0, 'RECORDING FEE STATUS': 'Estimated', 'PAYOFF STATEMENT FEE': 0, 'PAYOFF STATEMENT FEE STATUS': 'Estimated',
-    'HAS OTHER LOAN PAYOFF FEES': 'No',
-    'SELLER PAID BUYER COMMISSION %': 0.025, 'SELLER PAID BUYER COMMISSION $': 0,
-    'LISTING AGENT COMMISSION %': 0.01, 'LISTING AGENT COMMISSION $': 0,
-    'CORPORATE RELOCATION': false, '1031 EXCHANGE': false, 'HOLDBACK AMOUNT': 0, 'ELECTRONIC SERVICE': true, 'HAS SELLER OTHER FEES': 'No',
-    'WHO PAYS TRANSFER FEE': 'Seller', 'WHO PAYS CAP FEE': 'Seller', 'WHO PAYS OTHER FEE': 'Seller',
-    'BUYER LOAN PRODUCT': await sellerNetBuyerProductName_(), 'RETAIL LTV': 0.8, 'LENDER POINTS PURCHASED': 0, 'BUYER CREDIT SCORE': 700,
-    'HOMEOWNERS INSURANCE RATE': 0.0035, 'GIFT FUNDS': 0, 'BUYERS AGENT COMMISSION %': 0, 'BUYERS AGENT COMMISSION $': 0,
+// What the preferences and Default Values choose from. conventional: an expected buyer's loan product to start with (a
+// Conventional one, else the first; pages.html falls back the same way when the product saved on a page is later deleted)
+async function setupLists_() {
+  const text = v => String(v === undefined || v === null ? '' : v).trim();
+  const most = v => (text(v) === '' ? undefined : Number(v));
+  const products = (await rows('loanProducts')).filter(p => text(p['LOAN PRODUCT NAME']));
+  const isDpa = p => text(p['PRODUCT TYPE']).toLowerCase() === 'down payment assistance';
+  const choice = p => ({ value: text(p['LOAN PRODUCT NAME']), label: [text(p['LOAN PRODUCT NAME']), text(p['LENDER NAME'])].filter(Boolean).join(' · '), type: text(p['PRODUCT TYPE']) });
+  const firsts = products.filter(p => !isDpa(p)).map(p => ({ ...choice(p), maxLtv: most(p['MAX LTV']), maxCredit: most(p['MAX SELLER CREDIT %']) }));
+  const names = async (collection, column) => (await rows(collection)).map(r => text(r[column])).filter(Boolean).map(v => ({ value: v, label: v }));
+  const accounts = (await rows('accounts')).filter(r => phoneToId_(r['ACCOUNT ID']));
+  return {
+    products: firsts,
+    conventional: ((firsts.find(p => p.type.toLowerCase() === 'conventional') || firsts[0]) || {}).value || '',
+    dpa: products.filter(isDpa).map(p => {
+      const flat = text(p['SECOND LOAN AMOUNT TYPE']) === 'Flat Dollar Amount';
+      return { ...choice(p), flat, adjustable: text(p['SECOND LOAN ADJUSTABLE BY CLIENT']).toUpperCase() === 'TRUE', max: Number(p[flat ? 'SECOND LOAN FLAT AMOUNT' : 'SECOND LOAN LTV MAX']) || 0 };
+    }),
+    titleCompanies: (await titleCompanyList_()).map(c => ({ value: c.id, label: c.name })),
+    homeInspectors: await names('homeInspectors', 'HOME INSPECTOR'),
+    sewerInspectors: await names('sewerInspectors', 'SEWER INSPECTOR'),
+    termiteInspectors: await names('termiteInspectors', 'TERMITE INSPECTOR'),
+    lenders: accounts.filter(r => hasRole_(r, 'LENDER')).map(r => ({ value: phoneToId_(r['ACCOUNT ID']), label: [fullName_(r), text(r['LENDER BANK'])].filter(Boolean).join(' · ') })),
+    people: accounts.map(r => ({ value: phoneToId_(r['ACCOUNT ID']), label: fullName_(r) || phoneToId_(r['ACCOUNT ID']), roles: Object.keys(PREFERENCES).filter(role => hasRole_(r, role)) })),
   };
-  return Object.fromEntries(Object.entries(sale).map(([c, v]) => ['SALE ' + c, v]));
+}
+const entitiesOf_ = r => ({ LLC: holdingNames_(r['LLCS'], r['FLIPPER LLC']), Trust: holdingNames_(r['TRUSTS']) });
+// 'LLC: Sunrise Holdings' → ['LLC', 'Sunrise Holdings']; anything else: individuals
+const entityOf_ = v => { const m = /^(LLC|Trust): (.+)$/.exec(v || ''); return m ? [m[1], m[2]] : ['Individual(s)', '']; };
+const idsOf_ = v => String(v || '').split('|').map(phoneToId_).filter(Boolean);
+
+// A client's preferences from Edit Clients, checked: { values } or { errors: { key: message } }. All of them are required;
+// the LLC or trust has to be on every co-buyer's own list.
+async function checkPreferences_(role, client, given) {
+  const { values, errors } = checkFields(PREFERENCES[role], given || {}, { ...await setupLists_(), entities: entitiesOf_(client) }, true);
+  const id = phoneToId_(client['ACCOUNT ID']), co = idsOf_(values['CO-BUYERS']);
+  if (co.includes(id)) errors['CO-BUYERS'] = 'They can’t be their own co-buyer.';
+  else if (co.length >= MAX_BUYERS) errors['CO-BUYERS'] = 'Up to ' + (MAX_BUYERS - 1) + ' co-buyers.';
+  if (idsOf_(values['COLLABORATORS']).some(x => x === id || co.includes(x))) errors['COLLABORATORS'] = 'A collaborator can’t also be a buyer.';
+  const [type, name] = entityOf_(values['BUYER ENTITY']);
+  if (name && !errors['BUYER ENTITY']) {
+    const without = (await rows('accounts')).filter(r => co.includes(phoneToId_(r['ACCOUNT ID'])) && !entitiesOf_(r)[type].some(n => n.toLowerCase() === name.toLowerCase()));
+    if (without.length) errors['BUYER ENTITY'] = name + ' isn’t on ' + without.map(fullName_).join(' or ') + '’s own list.';
+  }
+  return Object.keys(errors).length ? { errors } : { values };
+}
+// What a client's new pages start with: their own preferences, with the generic ones (Default Values) for any they don't
+// have. → { values }, or { missing: [names] } when neither has them
+function preferencesOf_(role, client, defaults, lists) {
+  const fields = PREFERENCES[role], own = { ...lists, entities: entitiesOf_(client) };
+  const { values } = checkFields(fields, savedJson_(client[PREFERENCE_COLUMN(role)]), own);
+  const missing = blankFields(fields, values);
+  if (!missing.length) return { values };
+  const generic = savedJson_(defaults[PREFERENCE_COLUMN(role)]);
+  if (!generic) return { missing: missing.map(f => f.label) };
+  missing.forEach(f => columnsOf(f).forEach(c => { delete values[c]; }));
+  return { values: checkFields(fields, { ...generic, ...values }, own).values };
+}
+// The roles these accounts have that can't add a property yet: { account ID: { role: [the preferences missing] } }
+async function notReady_(accounts) {
+  accounts = accounts.filter(r => Object.keys(PREFERENCES).some(role => hasRole_(r, role)));
+  if (!accounts.length) return {};
+  const lists = await setupLists_(), defaults = await pageDefaultsRow_(), out = {};
+  accounts.forEach(r => Object.keys(PREFERENCES).filter(role => hasRole_(r, role)).forEach(role => {
+    const { missing } = preferencesOf_(role, r, defaults, lists);
+    if (missing) (out[phoneToId_(r['ACCOUNT ID'])] ||= {})[role] = missing;
+  }));
+  return out;
+}
+// Admins: saves some of the Default Values. body: { group: a page type (BUYER, SELLER, FLIP) or a role's generic preferences
+// (BUYER PREFERENCES, ...), values: { column: text } } (only what's sent changes; blank is allowed)
+async function savePageDefaults_(account, body) {
+  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
+  const role = Object.keys(PREFERENCES).find(r => PREFERENCE_COLUMN(r) === body.group);
+  if (!role && !Object.hasOwn(PAGE_DEFAULTS, String(body.group))) return { ok: false, error: 'bad_group' };
+  const given = body.values || {};
+  const fields = (role ? genericFields(role) : defaultFields(body.group)).filter(f => columnsOf(f).some(c => c in given));
+  const { values, errors } = checkFields(fields, given, await setupLists_());
+  if (Object.keys(errors).length) return { ok: false, error: 'invalid_value', errors };
+  const saved = await pageDefaultsRow_();
+  const next = { [body.group]: JSON.stringify({ ...savedJson_(saved[body.group]), ...Object.fromEntries(fields.flatMap(columnsOf).map(c => [c, values[c] || ''])) }) };
+  if (saved._id) await update('settings', 'pageDefaults', next); else await add('settings', next, 'pageDefaults');
+  return { ok: true, defaults: await pageDefaultsRow_() };
 }
 
-// Admins only: a new Buyer Breakdown page for a buyer (or, with pageType "Seller Net", a Seller Net page for a seller),
-// from the home page's New Property form.
-// The buyer (seller) goes in PRIMARY, then any other purchasers (sellers), then collaborators (six people at most).
-// Everything the form doesn't ask for starts at a standard placeholder; every other column stays blank.
+// A new page for a property: the client's own (a buyer's Buyer Breakdown, a seller's Seller Net or a flipper's Flip), or,
+// for an admin, any client's. body: { pageType, clientId (admins), address: { street, city, state, zip }, price,
+// answers (Seller Net: SELLER_QUESTIONS), newVersion (they already have it: a copy at this price), check (only whether they
+// already have it), facts ({ beds, baths, sqft } from the flip map, for what the lookup doesn't find) }
 async function createProperty_(account, body) {
-  const isSellerNet = String(body.pageType || '').trim().toLowerCase() === 'seller net';
-  // Flip (New Flip): admins, or a flipper for themselves alone (an admin adds anyone else later)
-  const isFlip = String(body.pageType || '').trim().toLowerCase() === 'flip';
+  const role = Object.keys(NEW_PAGE_TYPES).find(r => NEW_PAGE_TYPES[r].toLowerCase() === String(body.pageType || '').trim().toLowerCase());
   const isAdmin = isAdmin_(account);
-  if (!isAdmin && !(isFlip && hasRole_(account, 'FLIPPER'))) return { ok: false, error: 'not_admin' };
-  if (!isAdmin) body = Object.assign({}, body, { clientId: account['ACCOUNT ID'], purchasers: [], collaborators: [] });
-  const role = isSellerNet ? 'SELLER' : isFlip ? 'FLIPPER' : 'BUYER';
-  const byId = {};
-  (await rows('accounts')).forEach(r => { const aid = phoneToId_(r['ACCOUNT ID']); if (aid) byId[aid] = r; });
+  const accounts = await rows('accounts');
+  const clientId = phoneToId_((isAdmin && body.clientId) || account['ACCOUNT ID']);
+  const client = accounts.find(r => phoneToId_(r['ACCOUNT ID']) === clientId);
+  if (!role || !client || !hasRole_(client, role)) return { ok: false, error: 'bad_client' };
+  const lists = await setupLists_(), saved = await pageDefaultsRow_();
+  const preferences = preferencesOf_(role, client, saved, lists);
+  if (preferences.missing) return { ok: false, error: 'not_ready', missing: preferences.missing };
 
-  // People
-  const clientId = phoneToId_(body.clientId);
-  if (!byId[clientId] || !hasRole_(byId[clientId], role)) return { ok: false, error: 'bad_client' };
-  const people = [{ id: clientId, type: isSellerNet ? 'Seller' : 'Purchaser' }];
-  const addPeople = (list, type, mustHaveRole) => {
-    (Array.isArray(list) ? list : []).forEach(v => {
-      const pid = phoneToId_(v);
-      if (!pid || !byId[pid] || (mustHaveRole && !hasRole_(byId[pid], role))) return;
-      if (people.some(p => p.id === pid)) return;
-      people.push({ id: pid, type });
-    });
-  };
-  addPeople(body.purchasers, isSellerNet ? 'Seller' : 'Purchaser', true);
-  addPeople(body.collaborators, 'Collaborator', false);
-  if (people.length > PAGE_PEOPLE_COLUMNS.length) return { ok: false, error: 'too_many_people' };
-  // Flip: up to four flippers, buying with an LLC on every one's own list, or as individuals
-  const flippers = people.filter(p => p.type === 'Purchaser');
-  let entity = null;
-  if (isFlip) {
-    if (flippers.length > MAX_BUYERS) return { ok: false, error: 'too_many_buyers' };
-    const llc = cleanText_(body.llc, 100);
-    if (body.individual === true) entity = { 'BUYER ENTITY TYPE': 'Individual(s)', 'BUYER ENTITY NAME': '' };
-    else if (!llc) return { ok: false, error: 'missing_buyer_entity' };
-    else if (!flippers.every(f => holdingNames_(byId[f.id]['LLCS'], byId[f.id]['FLIPPER LLC']).some(n => n.toLowerCase() === llc.toLowerCase()))) return { ok: false, error: 'buyer_entity_not_shared' };
-    else entity = { 'BUYER ENTITY TYPE': 'LLC', 'BUYER ENTITY NAME': llc };
-  }
-
-  // Answers
-  const text = (v, max) => cleanText_(v, max || 120);
-  const whole = v => {
-    const digits = String(v == null ? '' : v).replace(/[^0-9]/g, '');
-    return digits === '' ? '' : Number(digits);
-  };
-  const address = body.address || {};
-  const street = text(address.street), city = text(address.city), state = text(address.state, 20), zip = text(address.zip, 10);
-  if (!street || !city || !state || !zip) return { ok: false, error: 'missing_address' };
-  const propertyType = PROPERTY_TYPES.filter(t => t === body.propertyType)[0];
-  if (!propertyType) return { ok: false, error: 'bad_property_type' };
-  const price = whole(body.purchasePrice);
+  const given = body.address || {};
+  const address = { street: cleanText_(given.street, 120), city: cleanText_(given.city, 120), state: cleanText_(given.state, 20), zip: cleanText_(given.zip, 10) };
+  if (!address.street || !address.city || !address.state || !address.zip) return { ok: false, error: 'missing_address' };
+  const where = { 'STREET ADDRESS': address.street, 'CITY': address.city, 'STATE': address.state, 'ZIP': address.zip };
+  const type = NEW_PAGE_TYPES[role];
+  const existing = (await rows('pages')).filter(p => String(p['PAGE ID'] || '').trim() && pageTypeOf_(p) === type.toLowerCase() && !isTrashed_(p)
+    && addressKey_(p) === addressKey_(where) && sellerKey_(p).split(',').includes(clientId)).pop();
+  if (body.check) return { ok: true, exists: Boolean(existing) };
+  const price = cleanSetting_('money', body.price);
   if (!(price > 0)) return { ok: false, error: 'missing_price' };
-  const product = isSellerNet ? null : (await rows('loanProducts'))[Number(body.loanProduct)];
-  if (!isSellerNet && !product) return { ok: false, error: 'bad_loan_product' };
-  if (isFlip && String(product['PRODUCT TYPE'] || '').trim().toLowerCase() !== LOAN_HM.toLowerCase()) return { ok: false, error: 'bad_loan_product' };
-  const census = CENSUS_DESIGNATIONS.filter(c => c === body.census)[0] || '';
-  const pool = body.hasPool === true || String(body.hasPool).toUpperCase() === 'TRUE';
-  const hoa = body.hoa || {};
+  // ('1%' of the price, to the nearest $100, or dollars)
+  const dollars = (v, of) => (String(v).endsWith('%') ? (of ? Math.round(of * parseFloat(v) / 1e4) * 100 : '') : v);
+  const tellAdmins = async (pageId, what) => {
+    if (isAdmin) return;
+    try {
+      await addTasks_(accounts.filter(isAdmin_).map(a => ({ 'ASSIGNED': phoneToId_(a['ACCOUNT ID']), 'SECTION': 'General', 'TYPE': 'General', 'TITLE': address.street,
+        'DESCRIPTION': fullName_(client) + ' ' + what, 'LINK': PAGE_URL + pageId })));
+    } catch (err) { console.error(err); }
+  };
 
-  const today = new Date();
-  const dayOnly = (d, plus) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + (plus || 0));
-
-  // Seller Net from the New Seller Net form: every required answer, checked
-  const asked = {};
-  if (isSellerNet && body.fields) {
-    const slug = column => column.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-    for (const column of sellerNetAsked_(body.fields)) {
-      const v = cleanSetting_(PAGE_SETTING_FIELDS[column], body.fields[column]);
-      if (v === null) return { ok: false, error: 'invalid_' + slug(column) };
-      if (v === '') return { ok: false, error: 'missing_' + slug(column) };
-      asked[column] = v;
-    }
-    // (a term and an interest only period are months over 0; Yes to other holdbacks needs at least one)
-    for (const column of ['LOAN TERM MONTHS', 'INTEREST ONLY MONTHS']) if (column in asked && !(asked[column] > 0)) return { ok: false, error: 'invalid_' + slug(column) };
-    if (asked['HAS OTHER HOLDBACKS'] === 'Yes' && !JSON.parse(asked['OTHER HOLDBACKS']).length) return { ok: false, error: 'missing_other_holdbacks' };
+  if (existing) {
+    if (body.newVersion !== true) return { ok: false, error: 'exists' };
+    // (once it's closed, or a flip has been bought, every version shares the final numbers)
+    const status = String(existing['LISTING STATUS'] || '').trim();
+    if (status === 'Closed' || (role === 'FLIPPER' && !FLIP_BEFORE_PURCHASE.includes(status))) return { ok: false, error: 'closed' };
+    address.street = String(existing['STREET ADDRESS']);
+    const earnest = preferences.values['EARNEST MONEY DEPOSIT'];
+    const pageId = await copyPage_(existing._id, { 'VERSION TITLE': 'Version ' + ((await sellerNetVersions_(existing)).length + 1), 'PURCHASE PRICE': price,
+      ...(earnest ? { 'EARNEST MONEY DEPOSIT': Number(dollars(earnest, price)) } : {}) });
+    await tellAdmins(pageId, 'made a new version of their ' + type + ' page.');
+    return { ok: true, pageId };
   }
 
-  // Seller Net: the sale, the HOA, and the seller's costs (the loan payoff is filled in later from Settings)
-  // The title company: the form's pick (Seller Net) or the first one (Buyer Breakdown); none on file keeps the old rates
-  const companies = await titleCompanyList_();
-  const defaultTitleCompany = companies.length ? companies[0].id : '';
-  if (isSellerNet && !companies.some(c => c.id === asked['TITLE COMPANY'])) return { ok: false, error: 'invalid_title_company' };
-  const values = isSellerNet ? {
-    'PAGE TYPE': 'Seller Net',
-    // A new seller always starts out Nurturing
-    'LISTING STATUS': 'Nurturing',
-    'STREET ADDRESS': street, 'CITY': city, 'STATE': state, 'ZIP': zip,
-    'PROPERTY TYPE': propertyType,
-    'YEAR BUILT': whole(body.yearBuilt),
-    'YEARLY TAXES': whole(body.yearlyTaxes),
-    'PURCHASE PRICE': price,
-    // Defaults for everything the form doesn't ask (each one changed later in Settings). The sale: no seller credit, the
-    // offer accepted 60 days from today, a 30-day escrow, a standard sale.
-    'SELLER CREDIT': 0,
-    'OFFER ACCEPTANCE DATE': dayOnly(today, 60),
-    'ESCROW DURATION': 30,
-    'SALE TYPE': 'Standard',
-    // The payoff fees: $0 recording and payoff statement fees (estimated), no other loan payoff fees
-    'RECORDING FEE': 0, 'RECORDING FEE STATUS': 'Estimated',
-    'PAYOFF STATEMENT FEE': 0, 'PAYOFF STATEMENT FEE STATUS': 'Estimated',
-    'HAS OTHER LOAN PAYOFF FEES': 'No',
-    // Both commissions 2.5% (+ $0); a sewer; no corporate relocation, 1031 exchange, holdback or other fees; the title
-    // company's electronic service
-    'SELLER PAID BUYER COMMISSION %': 0.025, 'SELLER PAID BUYER COMMISSION $': 0,
-    'LISTING AGENT COMMISSION %': 0.025, 'LISTING AGENT COMMISSION $': 0,
-    'SEWER SYSTEM': 'Sewer', 'CORPORATE RELOCATION': false, '1031 EXCHANGE': false, 'HOLDBACK AMOUNT': 0,
-    'ELECTRONIC SERVICE': true, 'HAS SELLER OTHER FEES': 'No',
-    // No HOA: its dues are $0 (final), as pages.html's HOA No does; the seller can still say there is one
-    'HAS HOA': 'No', 'HAS MASTER ASSOCIATION': 'No',
-    'HOA PRIMARY MONTHLY DUES': 0, 'HOA PRIMARY MONTHLY DUES STATUS': 'Final',
-    'HOA MASTER MONTHLY DUES': 0, 'HOA MASTER MONTHLY DUES STATUS': 'Final',
-    // (whoever pays an HOA fee, should there turn out to be one: the seller)
-    'WHO PAYS TRANSFER FEE': 'Seller',
-    'WHO PAYS CAP FEE': 'Seller',
-    'WHO PAYS DISCLOSURE FEE': 'Seller',
-    'WHO PAYS OTHER FEE': 'Seller',
-    // Buyer Inputs (the buyer's side): a Conventional loan product at 80% of the price, no points, a 700 credit score,
-    // insurance at 0.35% a year, 1% earnest money (to the nearest $100), no gift funds or buyer-paid commission. The
-    // lender fees, professions & groups, what they also qualify as, and the census designation start blank.
-    'BUYER LOAN PRODUCT': await sellerNetBuyerProductName_(),
-    'RETAIL LTV': 0.8,
-    'LENDER POINTS PURCHASED': 0,
-    'BUYER CREDIT SCORE': 700,
-    'HOMEOWNERS INSURANCE RATE': 0.0035,
-    'EARNEST MONEY DEPOSIT': Math.round(price * 0.01 / 100) * 100,
-    'GIFT FUNDS': 0,
-    'BUYERS AGENT COMMISSION %': 0,
-    'BUYERS AGENT COMMISSION $': 0,
-    'VERSION TITLE': 'Initial Version',
-    'VERSION DATE': dayOnly(today, 0),
-    ...asked,
-  } : {
-    'PAGE TYPE': 'Buyer Breakdown',
-    'STREET ADDRESS': street, 'CITY': city, 'STATE': state, 'ZIP': zip,
-    'PROPERTY TYPE': propertyType,
-    'SQFT': whole(body.sqft),
-    'YEAR BUILT': whole(body.yearBuilt),
-    'YEARLY TAXES': whole(body.yearlyTaxes),
-    'HAS POOL': pool, 'HOME INSPECTOR POOL': pool,
-    'PURCHASE PRICE': price,
-    'RETAIL LOAN PRODUCT ID': String(product['ACCOUNT ID'] || '').trim(),
-    'RETAIL LOAN PRODUCT NAME': String(product['LOAN PRODUCT NAME'] || '').trim(),
-    'HOA TRANSFER FEE': whole(hoa.transfer),
-    'HOA CAP FEE': whole(hoa.cap),
-    'HOA DISCLOSURE FEE': whole(hoa.disclosure),
-    'HOA OTHER FEE': whole(hoa.other),
-    'HOA PRIMARY MONTHLY DUES': whole(hoa.primary),
-    'HOA MASTER MONTHLY DUES': whole(hoa.master),
-    'CENSUS DESIGNATION': census,
-    // Placeholders
-    'SELLER CREDIT': 0,
-    // Escrow and title come from the first title company (Settings), for a standard sale
-    ...(defaultTitleCompany ? { 'TITLE COMPANY': defaultTitleCompany, 'SALE TYPE': 'Standard' }
-      : { 'ESCROW FEE RATE': 0.002, 'OWNERS TITLE RATE': 0, 'ALTA TITLE RATE': 0.004 }),
-    'HOMEOWNERS INSURANCE RATE': 0.0035,
-    'RETAIL LTV': 0.8,
-    'WHO PAYS TRANSFER FEE': 'Buyer',
-    'WHO PAYS CAP FEE': 'Buyer',
-    'WHO PAYS DISCLOSURE FEE': 'Seller',
-    'WHO PAYS OTHER FEE': 'Buyer',
-    'OFFER ACCEPTANCE DATE': dayOnly(today, 1),
-    'ESCROW DURATION': 30,
-    'LENDER POINTS PURCHASED': 0,
-    'BUYERS AGENT COMMISSION %': 0,
-    'BUYERS AGENT COMMISSION $': 0,
-    // 1% of the price, to the nearest $100
-    'EARNEST MONEY DEPOSIT': Math.round(price * 0.01 / 100) * 100,
-    'GIFT FUNDS': 0,
-    'PREPAID MI APPLIED': true,
-    'CASH PURCHASE': false,
-    'HOME INSPECTOR': '22 Home Inspect',
-    'HOME INSPECTOR SEWER': false,
-    'HOME INSPECTOR TERMITE': true,
-    'SEWER INSPECTOR': 'AZ Rooter',
-    'SELLER PAID BUYER COMMISSION %': 0.03,
-    'VERSION TITLE': 'Initial Version',
-    'VERSION DATE': dayOnly(today, 0),
-    // Flip: a Buyer Breakdown's purchase, always starting out Searching, with the property's beds and baths too
-    ...(isFlip ? { 'PAGE TYPE': 'Flip', 'LISTING STATUS': 'Searching', 'BEDS': whole(body.beds), 'BATHS': cleanSetting_('cents', body.baths) || '', ...entity,
-      'SEWER SYSTEM': 'Sewer', ...await flipSaleDefaults_(defaultTitleCompany, dayOnly(today, 60)) } : {}),
-  };
-  people.forEach((p, i) => {
-    values[PAGE_PEOPLE_COLUMNS[i]] = p.id;
-    values[PAGE_ROLE_COLUMNS[i]] = p.type;
-  });
+  // The seller's own answers about their loan and HOA: every one that's asked
+  const answered = {};
+  if (role === 'SELLER') {
+    for (const q of SELLER_QUESTIONS) {
+      if (q.when && !q.when(c => String(answered[c] ?? ''))) continue;
+      const v = cleanSetting_(PAGE_SETTING_FIELDS[q.key], (body.answers || {})[q.key]);
+      if (v === null || v === '' || (q.positive && !(v > 0)) || v === '[]') return { ok: false, error: 'missing_answer', field: q.key };
+      answered[q.key] = v;
+    }
+  }
 
-  const newId = await withLock('pages', async () => {
-    const next = await nextPageId_();
-    values['PAGE ID'] = String(next);
-    await add('pages', values, String(next));
+  const facts = await lookupPropertyFacts(address, role !== 'SELLER');
+  const known = body.facts || {};
+  ['beds', 'sqft'].forEach(k => { if (facts[k] === '') facts[k] = cleanSetting_('int', known[k]) || ''; });
+  if (facts.baths === '') facts.baths = cleanSetting_('cents', known.baths) || '';
+  const home = {
+    'PROPERTY TYPE': facts.propertyType, 'SQFT': facts.sqft, 'YEAR BUILT': facts.yearBuilt, 'YEARLY TAXES': facts.taxes,
+    ...(role === 'BUYER' ? {} : { 'BEDS': facts.beds, 'BATHS': facts.baths }),
+    ...(role === 'SELLER' ? answered : { 'HAS HOA': facts.hasHoa, ...(facts.hasHoa === 'Yes' ? { 'HOA PRIMARY MONTHLY DUES': facts.hoaDues, 'HOA PRIMARY DUES INTERVAL': facts.hoaInterval,
+      'HAS MASTER ASSOCIATION': facts.masterDues ? 'Yes' : '', 'HOA MASTER MONTHLY DUES': facts.masterDues, 'HOA MASTER DUES INTERVAL': facts.masterInterval } : {}) }),
+  };
+  // (no HOA, or no master association: its dues are $0)
+  if (home['HAS HOA'] === 'No') Object.assign(home, { 'HAS MASTER ASSOCIATION': 'No', 'HOA PRIMARY MONTHLY DUES': 0 });
+  if (home['HAS MASTER ASSOCIATION'] === 'No') home['HOA MASTER MONTHLY DUES'] = 0;
+  if (role === 'SELLER') {
+    Object.assign(home, { 'HOA PRIMARY MONTHLY DUES STATUS': 'Final', 'HOA MASTER MONTHLY DUES STATUS': 'Final',
+      'CLIENT ANSWERED': CLIENT_LOCK_FIELDS.filter(c => c in home).join(' | ') });
+  }
+
+  // Everything else: the Default Values, then the preferences
+  const group = role === 'FLIPPER' ? 'FLIP' : role;
+  const fields = defaultFields(group).concat(PREFERENCES[role]).filter(f => home['HAS HOA'] !== 'No' || !/^(HAS )?HOA /.test(f.key));
+  const answers = { ...withStarts(defaultFields(group), savedJson_(saved[group]), lists), ...preferences.values };
+  const today = new Date();
+  const on = days => new Date(today.getFullYear(), today.getMonth(), today.getDate() + days);
+  const values = {};
+  fields.forEach(f => columnsOf(f).forEach(c => {
+    const kind = PAGE_SETTING_FIELDS[c] || PAGE_SETTING_FIELDS[c.replace(/^SALE /, '')];
+    if (!kind) return;
+    let v = answers[c] === 'None' ? '' : answers[c] ?? '';
+    // (one of a percent and a dollar amount: the other is 0)
+    if (f.kind === 'both' && v === '' && columnsOf(f).some(x => answers[x])) v = '0';
+    // (a Flip has no sale price yet)
+    if (f.kind === 'amount') v = dollars(v, c.startsWith('SALE ') ? 0 : price);
+    values[c] = f.kind === 'days' && v !== '' ? on(Number(v)) : cleanSetting_(kind, v) ?? '';
+  }));
+  ['', 'SALE '].forEach(side => {
+    if (values[side + 'BUYER LOAN PRODUCT'] === 'Cash') Object.assign(values, { [side + 'BUYER LOAN PRODUCT']: '', [side + 'BUYER FINANCING']: 'Cash' });
+  });
+  if (role !== 'SELLER') {
+    const product = (await rows('loanProducts')).find(p => String(p['LOAN PRODUCT NAME'] || '').trim() === values['RETAIL LOAN PRODUCT NAME']);
+    const [entityType, entityName] = entityOf_(answers['BUYER ENTITY']);
+    Object.assign(values, { 'CASH PURCHASE': values['RETAIL LOAN PRODUCT NAME'] === 'Cash', 'RETAIL LOAN PRODUCT NAME': product ? values['RETAIL LOAN PRODUCT NAME'] : '',
+      'RETAIL LOAN PRODUCT ID': product ? String(product['ACCOUNT ID'] || '').trim() : '', 'BUYER ENTITY TYPE': entityType, 'BUYER ENTITY NAME': entityName,
+      [PAGE_LENDER_COLUMN]: answers[PAGE_LENDER_COLUMN] || '' });
+    if (values['HAS POOL'] === false) values['HOME INSPECTOR POOL'] = false;
+  }
+  // (no title company: the old rates)
+  if (!values['TITLE COMPANY']) Object.assign(values, { 'ESCROW FEE RATE': 0.002, 'OWNERS TITLE RATE': 0, 'ALTA TITLE RATE': 0.004 });
+  if (role === 'FLIPPER') values['SALE TITLE COMPANY'] = values['TITLE COMPANY'];
+  Object.assign(values, where, home, { 'PAGE TYPE': type, 'PURCHASE PRICE': price, 'WHO PAYS DISCLOSURE FEE': 'Seller', 'VERSION TITLE': 'Initial Version', 'VERSION DATE': on(0),
+    ...(role === 'BUYER' ? {} : { 'LISTING STATUS': role === 'SELLER' ? 'Nurturing' : 'Searching' }) });
+
+  // The people: the client and their co-buyers, then the collaborators
+  const main = role === 'SELLER' ? 'Seller' : 'Purchaser';
+  const co = idsOf_(answers['CO-BUYERS']).filter(x => x !== clientId);
+  const people = [clientId, ...co].map(id => ({ id, type: main })).concat(idsOf_(answers['COLLABORATORS']).filter(x => x !== clientId && !co.includes(x)).map(id => ({ id, type: 'Collaborator' })));
+  people.slice(0, PAGE_PEOPLE_COLUMNS.length).forEach((p, i) => { values[PAGE_PEOPLE_COLUMNS[i]] = p.id; values[PAGE_ROLE_COLUMNS[i]] = p.type; });
+  if (people.length > PAGE_PEOPLE_COLUMNS.length) values[PAGE_MORE_COLLABORATORS] = JSON.stringify(people.slice(PAGE_PEOPLE_COLUMNS.length).map(p => p.id));
+
+  const pageId = await withLock('pages', async () => {
+    const next = String(await nextPageId_());
+    values['PAGE ID'] = next;
+    await add('pages', values, next);
     return next;
   });
-  return { ok: true, pageId: String(newId) };
+  if (!isAdmin) {
+    const blank = [['PROPERTY TYPE', 'Property Type'], ['BEDS', 'Beds'], ['BATHS', 'Baths'], ['SQFT', 'Sqft'], ['YEAR BUILT', 'Year Built'], ['YEARLY TAXES', 'Yearly Taxes'], ['HAS HOA', 'HOA'],
+      ['HOA PRIMARY MONTHLY DUES', 'HOA Primary Dues'], ['HOA MASTER MONTHLY DUES', 'HOA Master Dues']].filter(([c]) => home[c] === '').map(([, label]) => label)
+      .concat(role === 'SELLER' && answered['LOAN TYPE'] !== 'No Loan' ? ['Original Loan Amount', 'Original Loan Date'] : [], role === 'FLIPPER' ? ['Sale Price'] : [],
+        blankFields(fields.filter(f => !f.optional && !f.personal), checkFields(fields, answers, lists).values).map(f => (f.key.startsWith('SALE ') && f.key !== 'SALE TYPE' ? 'Sale: ' : '') + f.label));
+    await tellAdmins(pageId, 'added a ' + type + ' page. ' + (blank.length ? 'Still blank: ' + [...new Set(blank)].join(', ') + '.' : 'Nothing is blank.'));
+  }
+  return { ok: true, pageId };
 }
 
 // A PAGES row for pages.html. Only people listed on the page get it; anyone else is told it doesn't exist.
@@ -4502,18 +4480,13 @@ async function myPagesData_(id, account) {
     result.myLoanProducts = await rebaseLenderProducts_(await lenderLoanProducts_(id));
     result.loanProductFields = loanProductFields_(await columns('loanProducts'), await todayRates_(), await miSettingsRow_());
   }
-  // For the New Property and New Flip forms: the loan products, by row (a flipper: only Hard Money Loans, for New Flip),
-  // and (New Flip) this account's name and LLCs
-  if (isAdmin_(account) || hasRole_(account, 'FLIPPER')) {
-    result.me = { id, name: fullName_(account), llcs: holdingNames_(account['LLCS'], account['FLIPPER LLC']), flipper: hasRole_(account, 'FLIPPER') };
-    result.loanProducts = (await rows('loanProducts')).map((p, i) => ({
-      index: i, name: String(p['LOAN PRODUCT NAME'] || '').trim(), lender: String(p['LENDER NAME'] || '').trim(),
-      type: String(p['PRODUCT TYPE'] || '').trim(),
-    })).filter(p => isAdmin_(account) || p.type.toLowerCase() === LOAN_HM.toLowerCase());
-  }
+  // (for the flip map's Start A Flip)
+  result.me = { id, flipper: hasRole_(account, 'FLIPPER') };
+  // New Property: whose preferences it's still waiting on (an admin: every client's)
+  result.notReady = await notReady_(isAdmin_(account) ? accounts : [account]);
   if (isAdmin_(account)) {
-    // Everyone (collaborators can be anyone), with their LLCs (New Flip's LLC must be on every flipper's list)
-    result.accounts = (await accountChoices_()).map(a => ({ id: a.id, name: a.name, llcs: a.llcs }));
+    // (for the New Task form)
+    result.accounts = (await accountChoices_()).map(a => ({ id: a.id, name: a.name }));
     // Every account with a role, by name
     const withRole = role => accounts
       .filter(r => hasRole_(r, role))
@@ -4550,7 +4523,6 @@ async function myPagesData_(id, account) {
     const onTrash = new Set(result.trashedPages.flatMap(p => p.people));
     result.trashPeople = accounts.map(r => ({ id: phoneToId_(r['ACCOUNT ID']), name: fullName_(r) })).filter(a => a.id && onTrash.has(a.id))
       .sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id));
-    result.titleCompanies = (await titleCompanyList_()).map(c => ({ id: c.id, name: c.name }));
     // Links are extra: if they can't be read, the page lists still load
     try {
       result.links = await adminLinks_();

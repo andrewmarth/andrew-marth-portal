@@ -204,16 +204,15 @@ body.soft-ui .card-group { display: flex; flex-direction: column; gap: var(--nm-
 body.soft-ui .card-group:not(:has(> :not([hidden]))) { display: none; }
 body.soft-ui .card-group ~ .card-group { margin-top: 28px; }
 
-/* --- What the portal's pop-up forms have of their own (New Property, New Seller Net Sheet, New Flip, New Task, loan products,
+/* --- What the portal's pop-up forms have of their own (New Property, New Task, loan products,
    income), on the same surface --- */
 /* Dropdowns: the button pressed in, its list raised */
-body.soft-ui .income-dialog :is(.mp-btn, .lp-picker-btn) { border: none; background-color: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
-body.soft-ui .income-dialog :is(.mp.is-open .mp-btn, .mp-btn:focus-visible, .lp-picker.is-open .lp-picker-btn, .lp-picker-btn:focus-visible) { box-shadow: var(--nm-inset-sm), 0 0 0 3px rgba(192, 144, 80, 0.55); }
-body.soft-ui .income-dialog :is(.mp-btn.is-invalid, .lp-multi.is-invalid .lp-picker-btn, .lp-native.is-invalid + .lp-picker .lp-picker-btn) { background-color: #fdf2f2; box-shadow: var(--nm-inset-sm), 0 0 0 2px var(--rust); }
-body.soft-ui .income-dialog :is(.mp-list, .addr-suggestions, .lp-picker-list) { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); }
-body.soft-ui .income-dialog :is(.mp-option:active, .addr-option.is-active, .addr-option:active, .lp-multi-option:has(input:checked)) { background: rgba(146, 125, 101, 0.14); }
-@media (hover: hover) { body.soft-ui .income-dialog :is(.mp-option:not(.is-disabled), .addr-option, .lp-option:not(.is-picked), .tf-cal-day:not(.is-picked, :disabled)):hover { background: rgba(146, 125, 101, 0.14); } }
-body.soft-ui .income-dialog .mp-option:not(.is-on) .mp-box { background: none; border-color: rgba(78, 81, 62, 0.5); }
+body.soft-ui .income-dialog .lp-picker-btn { border: none; background-color: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
+body.soft-ui .income-dialog :is(.lp-picker.is-open .lp-picker-btn, .lp-picker-btn:focus-visible) { box-shadow: var(--nm-inset-sm), 0 0 0 3px rgba(192, 144, 80, 0.55); }
+body.soft-ui .income-dialog :is(.lp-multi.is-invalid .lp-picker-btn, .lp-native.is-invalid + .lp-picker .lp-picker-btn) { background-color: #fdf2f2; box-shadow: var(--nm-inset-sm), 0 0 0 2px var(--rust); }
+body.soft-ui .income-dialog :is(.addr-suggestions, .lp-picker-list) { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); }
+body.soft-ui .income-dialog :is(.addr-option.is-active, .addr-option:active, .lp-multi-option:has(input:checked)) { background: rgba(146, 125, 101, 0.14); }
+@media (hover: hover) { body.soft-ui .income-dialog :is(.addr-option, .lp-option:not(.is-picked), .tf-cal-day:not(.is-picked, :disabled)):hover { background: rgba(146, 125, 101, 0.14); } }
 /* Choices: a pressed-in track with the picked one raised out of it */
 body.soft-ui .income-dialog .type-picker { background: none; box-shadow: var(--nm-inset-sm); }
 body.soft-ui .income-dialog .type-picker input:checked + label { background: var(--nm-bg); color: var(--rust); box-shadow: var(--nm-raise-xs); }
@@ -225,7 +224,7 @@ body.soft-ui .income-dialog :is(.tf-person-icon, .lp-tile-icon, .lp-pick-icon, .
 body.soft-ui .income-dialog :is(.lp-tile input:checked + label .lp-tile-icon, .lp-option.is-picked .lp-pick-icon) { background: none; color: inherit; }
 body.soft-ui .income-dialog :is(.tf-times, .tf-list) { gap: 12px; }
 /* Notes and tracks: pressed in */
-body.soft-ui .income-dialog :is(.snw-bar, .snw-found, .snw-defaults, .lp-min-row, .lp-markup-sum, .ie-edited) { border: none; background: none; box-shadow: var(--nm-inset-sm); }
+body.soft-ui .income-dialog :is(.snw-bar, .lp-min-row, .lp-markup-sum, .ie-edited) { border: none; background: none; box-shadow: var(--nm-inset-sm); }
 /* Round buttons */
 body.soft-ui .income-dialog :is(.lp-step, .lp-fee-remove, .ie-edit) { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-xs); }
 body.soft-ui .income-dialog .ie-add { background: none; }

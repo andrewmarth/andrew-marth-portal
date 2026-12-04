@@ -827,7 +827,7 @@
             <button type="button" class="photo-nav is-next" data-photo-step="1" aria-label="Next picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
         </div>
         <ul class="prop-details" id="sheet-details"></ul>
-        <!-- New Flip with this deal's address, price and size filled in (once there's a Hard Money Loan to pick) -->
+        <!-- New Property with this deal's address and price filled in -->
         <button type="button" class="btn sheet-flip" id="sheet-flip" hidden>Start A Flip</button>
         <!-- Admins only: every time this property was sent -->
         <div class="sheet-admin" id="sheet-admin" hidden>
@@ -1074,40 +1074,23 @@
         const sheet = document.getElementById('prop-sheet');
         let activePin = null;
 
-        // Start A Flip: New Flip for this deal (a flipper: for themselves; an admin: picks the flipper first), with what the
-        // home page's lists send (the Hard Money Loans, this account, and for admins the flippers and everyone)
+        // Start A Flip: New Property for this deal (a flipper: for themselves; an admin: picks the flipper first)
         let sheetProperty = null;
         let flipData = null;
         const flipBtn = document.getElementById('sheet-flip');
         async function loadFlipData() {
             const data = await api({ action: 'myPages' });
-            const loanProducts = (data.loanProducts || []).filter(p => /^hard money loan$/i.test(p.type || ''));
-            if (!data.ok || !data.me || !loanProducts.length) return;
-            const llcsOf = id => ((data.accounts || []).find(a => a.id === id) || {}).llcs || [];
-            flipData = { me: data.me, loanProducts, accounts: data.accounts || [], admin: Boolean(data.flippers),
-                flippers: (data.flippers || []).map(f => ({ ...f, llcs: llcsOf(f.id) })) };
-            flipBtn.hidden = !(flipData.admin ? flipData.flippers.length : flipData.me.flipper);
+            if (!data.ok) return;
+            flipData = data;
+            flipBtn.hidden = !(data.flippers ? data.flippers.length : data.me.flipper);
         }
         flipBtn.addEventListener('click', async () => {
             const p = sheetProperty;
             if (!p || !flipData) return;
-            const { openNewFlipForm } = await import('/new-seller-net.js');
+            const { openNewProperty } = await import('/new-property.js');
             const num = v => { const n = Number(String(v ?? '').replace(/[^0-9.]/g, '')); return n > 0 ? n : ''; };
-            openNewFlipForm({
-                ...(flipData.admin ? { pickClient: true, client: null, sellers: flipData.flippers, accounts: flipData.accounts } : { client: flipData.me, alone: true, sellers: [], accounts: [] }),
-                loanProducts: flipData.loanProducts,
-                prefill: { address: p.parts, price: num(p.price), facts: { beds: num(p.bed), baths: num(p.bath), sqft: num(p.sqft) } },
-                lookup: async address => {
-                    const json = await api({ action: 'propertyFacts', address });
-                    if (!json.ok) throw new Error(json.error || 'Lookup failed');
-                    return json;
-                },
-                submit: async answers => {
-                    const json = await api({ action: 'createProperty', ...answers });
-                    if (!json.ok) throw new Error(json.error || 'Request failed');
-                    location.href = '/pages?page=' + encodeURIComponent(json.pageId);
-                },
-            });
+            openNewProperty({ pageType: 'Flip', api, prefill: { address: p.parts, price: num(p.price), facts: { beds: num(p.bed), baths: num(p.bath), sqft: num(p.sqft) } },
+                ...(flipData.flippers ? { clients: flipData.flippers } : { missing: (flipData.notReady[flipData.me.id] || {}).FLIPPER }) });
         });
         function openSheet(p, pin) {
             if (activePin) activePin.classList.remove('is-active');
@@ -1425,7 +1408,7 @@
                 }
                 const properties = data.properties || [];
                 // (in the background: Start A Flip shows once it's in)
-                loadFlipData().catch(err => console.error('New Flip unavailable:', err));
+                loadFlipData().catch(err => console.error('Start A Flip unavailable:', err));
                 if (data.geoError) console.warn('Map positions: the geocoder said', data.geoError);
                 countEl.textContent = properties.length === 1 ? '1 property' : properties.length + ' properties';
                 renderList(properties);

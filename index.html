@@ -812,8 +812,7 @@
 
     <script type="module">
         import { firebaseConfig, isConfigured, PORTAL_API_URL, FIREBASE_SDK, phoneToId } from '/firebase-config.js';
-        import { openNewPropertyForm } from '/new-property.js';
-        import { openNewSellerNetForm, openNewFlipForm } from '/new-seller-net.js';
+        import { openNewProperty } from '/new-property.js';
         import { openLoanProductForm } from '/loan-products.js';
         import { openTaskForm } from '/task-form.js';
         import { mountClientPicker, openNewClient, formatPhone } from '/client-menu.js';
@@ -835,24 +834,26 @@
 
         // One linked row per page: street on top, then "City, ST 85000"
         function renderPages(pages) {
-            renderPageList(pageListEl, pages, 'No buyer breakdowns yet. They’ll show up here once Andrew makes one for you.');
+            renderPageList(pageListEl, pages, 'No buyer breakdowns yet. Start one with New Property.');
+            addNewProperty(pageListEl, 'BUYER');
         }
         const sellerNetListEl = document.getElementById('seller-net-list');
         function renderSellerNets(pages) {
-            renderPageList(sellerNetListEl, pages, 'No seller net sheets yet. They’ll show up here once Andrew makes one for you.');
+            renderPageList(sellerNetListEl, pages, 'No seller net sheets yet. Start one with New Property.');
+            addNewProperty(sellerNetListEl, 'SELLER');
         }
         const flipListEl = document.getElementById('flip-list');
-        // A flipper starts their own Flip page (just them on it), with the Hard Money Loans from the last page-list load
-        let me = null;   // { id, name, llcs }
-        let flipLoanProducts = [];
         function renderFlips(pages) {
-            renderPageList(flipListEl, pages, 'No proformas yet. Start one with New Flip.');
-            if (me) addNewFlipRow(flipListEl, () => ({ client: me, alone: true }));
+            renderPageList(flipListEl, pages, 'No proformas yet. Start one with New Property.');
+            addNewProperty(flipListEl, 'FLIPPER');
         }
-        // "New Flip", the last row of a Flip list (above View Older). who() → the form's client and people; prefill: from
-        // the flip map. Not shown until there's a Hard Money Loan to pick.
-        function addNewFlipRow(listEl, who) {
-            if (flipLoanProducts.length) addRow(listEl, 'New Flip', 'Start a flip proforma', () => openNewFlip(who()));
+        // "New Property", the last row of a page list (above View Older). client: whose it is in My Clients (else your own).
+        // notReady: the preferences still needed before someone can have one, by account and role.
+        let notReady = {}, myId = '';
+        const NEW_PAGES = { BUYER: ['Buyer Breakdown', 'Start a buyer breakdown'], SELLER: ['Seller Net', 'Start a seller net sheet'], FLIPPER: ['Flip', 'Start a flip proforma'] };
+        function addNewProperty(listEl, role, client) {
+            const [pageType, sub] = NEW_PAGES[role];
+            addRow(listEl, 'New Property', sub, () => openNewProperty({ pageType, client, api, missing: (notReady[client ? client.id : myId] || {})[role] }));
         }
         // An add button, the last row of a page list (above View Older)
         function addRow(listEl, title, sub, onClick) {
@@ -864,17 +865,6 @@
             add.addEventListener('click', onClick);
             const toggle = listEl.querySelector('.view-older');
             if (toggle) listEl.insertBefore(add, toggle); else listEl.append(add);
-        }
-        function openNewFlip(ctx, prefill) {
-            openNewFlipForm({
-                accounts: [], sellers: [], ...ctx, prefill, loanProducts: flipLoanProducts,
-                lookup: async address => {
-                    const json = await api({ action: 'propertyFacts', address });
-                    if (!json.ok) throw new Error(json.error || 'Lookup failed');
-                    return json;
-                },
-                submit: createProperty,
-            });
         }
         const RECENT_DAYS = 21;
         const CHEVRON_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -946,7 +936,7 @@
         // --- Clients ---
 
         let currentUser = null;
-        // Admins: everything the New Property form needs, from the last page-list load
+        // Admins: everyone, for the New Task form, from the last page-list load
         let adminData = null;
         const PLUS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
 
@@ -960,35 +950,15 @@
             return res.json();
         }
 
-        // Save the New Property form, then reload the lists so the new page shows under the buyer
-        async function createProperty(answers) {
-            const json = await api({ action: 'createProperty', ...answers });
-            if (!json.ok) throw new Error(json.error || 'Request failed');
-            await loadPages(currentUser);
-        }
-
         // --- My Clients (admins): the active buyers, sellers, flippers and landlords (Active is in Settings' Edit Clients). Picking one shows their pages, a section for each
         // of their roles (and any other kind of page they're on). ---
         let selectedClientId = null;
         function renderClients(data) {
             document.getElementById('clients-card').hidden = false;
-            const lookup = async address => {
-                const json = await api({ action: 'propertyFacts', address });
-                if (!json.ok) throw new Error(json.error || 'Lookup failed');
-                return json;
-            };
-            // (each flipper with their LLCs: New Flip's LLC must be on every flipper's list)
-            const withLlcs = f => ({ ...f, llcs: ((adminData.accounts || []).find(a => a.id === f.id) || {}).llcs || [] });
             const SECTIONS = [
-                { title: 'Buyer', people: data.buyers, pages: data.buyerPages, none: 'No buyer breakdowns yet.',
-                    add: (listEl, client) => addRow(listEl, 'New Property', 'Start a buyer breakdown', () => openNewPropertyForm({
-                        client, buyers: adminData.buyers, accounts: adminData.accounts, loanProducts: adminData.loanProducts, submit: createProperty })) },
-                // (one question at a time, with beds / baths / sqft / taxes looked up from the property APIs)
-                { title: 'Seller', people: data.sellers, pages: data.sellerPages, none: 'No seller net sheets yet.',
-                    add: (listEl, client) => addRow(listEl, 'New Property', 'Start a seller net sheet', () => openNewSellerNetForm({
-                        client, sellers: adminData.sellers, accounts: adminData.accounts, titleCompanies: adminData.titleCompanies, lookup, submit: createProperty })) },
-                { title: 'Flipper', people: data.flippers, pages: data.flipperPages, none: 'No proformas yet.',
-                    add: (listEl, client) => addNewFlipRow(listEl, () => ({ client: withLlcs(client), sellers: data.flippers.map(withLlcs), accounts: adminData.accounts })) },
+                { title: 'Buyer', role: 'BUYER', people: data.buyers, pages: data.buyerPages, none: 'No buyer breakdowns yet.' },
+                { title: 'Seller', role: 'SELLER', people: data.sellers, pages: data.sellerPages, none: 'No seller net sheets yet.' },
+                { title: 'Flipper', role: 'FLIPPER', people: data.flippers, pages: data.flipperPages, none: 'No proformas yet.' },
                 { title: 'Landlord', people: data.landlords, none: 'There are no landlord pages yet.' },
             ].map(x => ({ ...x, people: x.people || [], pages: x.pages || [] }));
             const clients = [...new Map(SECTIONS.flatMap(x => x.people).map(c => [c.id, c])).values()].filter(c => !(data.inactive || []).includes(c.id)).sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id));
@@ -1010,7 +980,7 @@
                         section.innerHTML = '<h3 class="links-section-title">' + x.title + '</h3><div></div>';
                         listEl.append(section);
                         renderPageList(section.lastElementChild, pages, x.none);
-                        if (hasRole && x.add) x.add(section.lastElementChild, client);
+                        if (hasRole && x.role) addNewProperty(section.lastElementChild, x.role, client);
                     });
                 },
                 // Saved: both menus close, and they're the client shown
@@ -1215,7 +1185,7 @@
         function taskParts(t, withButtons) {
             const type = String(t.type || '').toLowerCase();
             const clearBtn = '<button type="button" class="task-btn is-clear" data-clear>' + CLEAR_ICON + '<span>Clear Task</span></button>';
-            let icon = TASK_ICON, iconClass = 'is-task', actions = clearBtn;
+            let icon = TASK_ICON, iconClass = 'is-task', actions = (t.link ? '<a class="task-btn" href="' + escapeHtml(taskHref(t.link)) + '">' + HOUSE_ICON + '<span>Open Page</span></a>' : '') + clearBtn;
             if (type === 'signature') {
                 icon = SIGN_ICON; iconClass = 'is-sign';
                 actions = '<a class="task-btn" href="' + escapeHtml(taskHref(t.link)) + '">' + SIGN_ICON + '<span>Sign Document</span></a>';
@@ -1393,8 +1363,8 @@
                 });
                 const data = await res.json();
                 if (data.ok) {
-                    flipLoanProducts = (data.loanProducts || []).filter(p => /^hard money loan$/i.test(p.type || ''));
-                    me = data.me || null;
+                    notReady = data.notReady || {};
+                    myId = (data.me || {}).id;
                     renderPages(data.pages || []);
                     renderSellerNets(data.sellerNetPages || []);
                     renderFlips(data.flipPages || []);
@@ -1403,7 +1373,7 @@
                     if (data.loanProductFields) renderLoanProducts(data.myLoanProducts || [], data.loanProductFields);
                     // Only admins get the buyer list
                     if (data.buyers) {
-                        adminData = { buyers: data.buyers, sellers: data.sellers || [], accounts: data.accounts || [], loanProducts: data.loanProducts || [], titleCompanies: data.titleCompanies || [] };
+                        adminData = { accounts: data.accounts || [] };
                         document.getElementById('new-task-btn').hidden = false;
                         document.getElementById('wholesale-card').hidden = false;
                         renderClients(data);

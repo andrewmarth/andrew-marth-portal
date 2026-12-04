@@ -257,6 +257,21 @@
         .cf-input.is-invalid { background-color: #fdf2f2; box-shadow: var(--nm-inset-sm), 0 0 0 2px var(--rust); }
         .cf-editor.is-names { grid-template-columns: 1fr 1fr; }
 
+        /* What new properties start with: a client's preferences, and the Default Values card's menus (/setup-fields.js) */
+        .ps-field { padding: 16px 0; border-bottom: 1px solid var(--nm-line); }
+        .ps-field:last-child { border-bottom: none; }
+        .ps-field[hidden], .ps-preferences[hidden] { display: none; }
+        #defaults-list { margin-top: 22px; }
+        .ps-label { display: block; margin-bottom: 10px; font-weight: bold; }
+        .ps-field .mi-input { margin-top: 0; }
+        .ps-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+        .ps-yn label { display: flex; align-items: center; justify-content: center; min-width: 70px; padding: 10px 12px; line-height: 1.25; }
+        .ps-people { max-height: 260px; padding: 6px; overflow-y: auto; }
+        .ps-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--nm-line); }
+        .ps-line select.cf-input { width: auto; }
+        .ps-remove { padding: 8px 2px; border: none; background: none; cursor: pointer; font: inherit; font-weight: bold; color: var(--rust); text-decoration: underline; text-underline-offset: 3px; }
+        .ps-error { margin: 8px 0 0 0; font-size: 0.92rem; font-weight: bold; color: var(--rust); }
+        .ps-error:empty { display: none; }
         /* Yes / No */
         .yn { position: relative; display: inline-flex; gap: 6px; padding: 6px; border-radius: 999px; box-shadow: var(--nm-inset-sm); }
         .yn input { position: absolute; opacity: 0; pointer-events: none; }
@@ -326,7 +341,7 @@
         .reo-field.reo-wide { grid-column: 1 / -1; }
         .reo-field > span, .reo-label { display: block; margin: 0 0 6px 6px; font-size: 0.85rem; font-weight: bold; }
         .reo-form .cf-input { max-width: none; }
-        .reo-form select.cf-input { -webkit-appearance: none; appearance: none; padding-right: 40px; background: var(--nm-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234e513e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center / 14px; }
+        .reo-form select.cf-input, .ps-field select.cf-input { -webkit-appearance: none; appearance: none; padding-right: 40px; background: var(--nm-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234e513e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center / 14px; }
         .reo-form input[type="date"].cf-input:disabled { opacity: 0.45; }
         .reo-current { display: flex; align-items: center; gap: 8px; margin: 8px 0 0 6px; font-size: 0.9rem; font-weight: bold; cursor: pointer; }
         .reo-current input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--olive); }
@@ -919,6 +934,18 @@
             </div>
         </section>
 
+        <!-- Admins only: what a new property's page starts with, besides each client's own preferences (settings pageDefaults) -->
+        <section class="main-card admin-card" id="defaults-card" hidden>
+            <span class="card-eyebrow">New Properties</span>
+            <h2>Default Values</h2>
+            <div class="card-summary" id="defaults-summary">Loading...</div>
+            <button type="button" class="fold-toggle" data-fold aria-expanded="false" aria-controls="defaults-fold"><span>Show Default Values</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+            <div class="card-more" id="defaults-fold" hidden>
+                <p class="mp-intro">What a new property’s page starts with, besides the client’s preferences (Edit Clients) and the property lookup.</p>
+                <div id="defaults-list"></div>
+                <p class="cf-saved" id="defaults-saved" role="status"></p>
+            </div>
+        </section>
         <!-- Admins only: how commissions split between the agent and the brokerage (the brokerage gets the rest), the
              brokerage's flat fee and yearly cap, past transactions, and this year's progress toward the cap
              (settings commissionSplit). Each setting and each transaction is edited and saved on its own. -->
@@ -1199,6 +1226,8 @@
         import { PROFESSION_GROUPS, groupList } from '/dpa.js';
         import { MI_SETTINGS, miSettings } from '/mortgage-insurance.js';
         import { loadPlaces, ensurePickerStyles } from '/new-property.js';
+        import { mountSetupFields } from '/setup-fields.js';
+        import { PREFERENCES, PREFERENCE_COLUMN, PAGE_DEFAULTS, genericFields, withStarts, columnsOf, blankFields, checkFields } from '/api/lib/page-setup.js';
         import { mountClientPicker, openNewClient, openMenu, formatPhone } from '/client-menu.js';
         import { tableFee, titleQuote, refiQuote, saleFees, ENDORSEMENT_WHEN, TITLE_REQUIRED, missingRates, STANDARD_ENDORSEMENTS, splitEndorsements, unpricedEndorsements, DISCOUNT_SPECIAL, PICKED_QUALIFIERS, DISCOUNT_APPLIES, qualifiersOf, PRIOR_POLICY_COMPANY, FEE_WHEN, INVESTOR_RULES, investorRuleOf, ESCROW_DAY_TYPES } from '/title-fees.js';
 
@@ -2045,10 +2074,11 @@
             { group: 'Roles' },
             // (whether they're in the home page's My Clients)
             { key: 'active', label: 'Active', cols: ['ACTIVE'], kind: 'bool' },
-            { key: 'buyer', label: 'Buyer', cols: ['BUYER'], kind: 'bool' },
-            { key: 'seller', label: 'Seller', cols: ['SELLER'], kind: 'bool' },
+            // (a buyer's, seller's and flipper's own preferences come with their Yes: what their new properties start with)
+            { key: 'buyer', label: 'Buyer', cols: ['BUYER'], kind: 'bool', preferences: 'BUYER' },
+            { key: 'seller', label: 'Seller', cols: ['SELLER'], kind: 'bool', preferences: 'SELLER' },
             { key: 'landlord', label: 'Landlord', cols: ['LANDLORD'], kind: 'bool' },
-            { key: 'flipper', label: 'Flipper', cols: ['FLIPPER'], kind: 'bool' },
+            { key: 'flipper', label: 'Flipper', cols: ['FLIPPER'], kind: 'bool', preferences: 'FLIPPER' },
             { key: 'lender', label: 'Lender', cols: ['LENDER'], kind: 'bool' },
             { key: 'lender-bank', label: 'Lender Bank', cols: ['LENDER BANK'], kind: 'text', when: v => v['LENDER'] },
             { key: 'wholesaler', label: 'Wholesaler', cols: ['WHOLESALER'], kind: 'bool' },
@@ -2139,7 +2169,7 @@
         let clientUser = null;
 
         function lineValue(line, v) {
-            if (line.kind === 'bool') return v[line.cols[0]] ? 'Yes' : 'No';
+            if (line.kind === 'bool') return !v[line.cols[0]] ? 'No' : line.preferences && missingPreferences(line.preferences, client).length ? 'Yes, preferences needed' : 'Yes';
             if (line.kind === 'income') {
                 const inc = (client && client.income) || {};
                 const monthly = monthlyIncome(inc);
@@ -2204,12 +2234,18 @@
             invalid_credit_score: 'Credit scores go from 300 to 850.',
             invalid_value: 'That answer isn’t valid.',
         };
+        // A role's preferences that a client hasn't answered (or whose answer is gone, like a deleted loan product)
+        const preferencesOf = (role, c) => { try { return JSON.parse(c.values[PREFERENCE_COLUMN(role)] || 'null'); } catch (e) { return null; } };
+        const listsFor = c => ({ ...setupLists, self: c.id, entities: { LLC: holdingsOf(c.values['LLCS']).list.map(h => h.name), Trust: holdingsOf(c.values['TRUSTS']).list.map(h => h.name) } });
+        const missingPreferences = (role, c) => blankFields(PREFERENCES[role], checkFields(PREFERENCES[role], preferencesOf(role, c), listsFor(c)).values);
         function openClientLine(line) {
             const target = client;
             cfSaved.textContent = '';
-            editMenu({
-                title: line.label, errors: CLIENT_ERRORS,
-                body: '<div class="cf-editor' + (line.kind === 'name' ? ' is-names' : '') + '">' + editorHtml(line, target.values) + '</div>',
+            const errors = { ...CLIENT_ERRORS };
+            let setup = null;
+            const menu = editMenu({
+                title: line.label, errors,
+                body: '<div class="cf-editor' + (line.kind === 'name' ? ' is-names' : '') + '">' + editorHtml(line, target.values) + '</div>' + (line.preferences ? '<div class="ps-preferences"></div>' : ''),
                 read(menu, fail) {
                     const values = {};
                     if (DETAIL_KINDS.includes(line.kind)) {
@@ -2218,6 +2254,14 @@
                         values[line.cols[0]] = read.value;
                     } else if (line.kind === 'bool') {
                         values[line.cols[0]] = (menu.querySelector('input[name="cf-yn"]:checked') || {}).value === 'yes';
+                        if (setup && values[line.cols[0]]) {
+                            const answers = setup.check();
+                            setup.showErrors(answers.errors);
+                            const left = Object.keys(answers.errors).length;
+                            if (left) return fail(null, left === 1 ? 'One preference needs a look.' : left + ' preferences need a look.');
+                            values[PREFERENCE_COLUMN(line.preferences)] = answers.values;
+                            return values;
+                        }
                     } else {
                         for (const input of menu.querySelectorAll('.cf-input')) values[input.dataset.col] = input.value.trim();
                         if (line.kind === 'name') {
@@ -2231,6 +2275,7 @@
                 },
                 async save(values) {
                     const data = await callApi(clientUser, { action: 'adminUpdateClient', clientId: target.id, values });
+                    if (data.errors) { setup.showErrors(data.errors); errors[data.error] = Object.values(data.errors)[0]; }
                     if (!data.ok) throw new Error(data.error);
                     target.values = data.client.values;
                     if ('income' in data.client) target.income = data.client.income;
@@ -2240,6 +2285,13 @@
                     cfSaved.textContent = 'Saved ' + (line.saved || line.label) + '.';
                 },
             });
+            if (!line.preferences) return;
+            // Yes: their preferences too
+            const box = menu.querySelector('.ps-preferences');
+            setup = mountSetupFields(box, PREFERENCES[line.preferences], preferencesOf(line.preferences, target), listsFor(target), true);
+            const show = () => { box.hidden = !menu.querySelector('#cf-yn-yes').checked; };
+            menu.querySelector('.yn').addEventListener('change', show);
+            show();
         }
         // Edit Clients' Income & Debt: the income pop-up for the client shown (saved with adminUpdateIncome)
         let incomeFor = null;   // { client } while an admin is editing a client's income; null: your own
@@ -2325,6 +2377,52 @@
             if (lastAccountRow && String(findValue(lastAccountRow, 'account id')).replace(/\D/g, '').slice(-10) === target.id) { showIncome(target.income); showDetails(lastAccountRow, target.income); }
         }
 
+        // --- Default Values (admins; settings pageDefaults): what new properties start with, a row per section of each page, and the
+        // generic preferences for a client with none of their own. Each row opens its settings in a menu; any can be blank. ---
+        let setupLists = {}, pageDefaults = {};
+        const savedDefaults = group => { try { return JSON.parse(pageDefaults[group] || 'null'); } catch (e) { return null; } };
+        const ROLE_NAMES = { BUYER: 'Buyers', SELLER: 'Sellers', FLIPPER: 'Flippers' };
+        const DEFAULT_ROWS = [['BUYER', 'Buyer Breakdowns'], ['SELLER', 'Seller Net Sheets'], ['FLIP', 'Flips']]
+            .flatMap(([group, title]) => PAGE_DEFAULTS[group].map((s, i) => ({ group, heading: i ? '' : title, title: title + ': ' + s.name, label: s.name, fields: s.fields })))
+            .concat(Object.keys(PREFERENCES).map((role, i) => ({ group: PREFERENCE_COLUMN(role), heading: i ? '' : 'Generic Preferences', title: 'Generic Preferences: ' + ROLE_NAMES[role], label: ROLE_NAMES[role], fields: genericFields(role), generic: true })));
+        function drawDefaults() {
+            document.getElementById('defaults-card').hidden = false;
+            document.getElementById('defaults-list').innerHTML = DEFAULT_ROWS.map((row, i) => {
+                const saved = savedDefaults(row.group);
+                const blank = blankFields(row.fields, checkFields(row.fields, withStarts(row.fields, saved, setupLists), setupLists).values).length;
+                const unsaved = row.generic && !saved;
+                return (row.heading ? '<h3 class="cf-group-title">' + row.heading + '</h3>' + (row.generic ? '<p class="mp-intro">Used for a client with no preferences of their own yet. Until these are saved, that client can’t add a property.</p>' : '') : '')
+                    + '<div class="split-row"><span class="split-row-label split-row-text">' + row.label + '</span><span class="split-row-value' + (unsaved ? '' : ' is-empty') + '">' + (unsaved ? 'Not saved yet' : blank ? blank + ' left blank' : 'All filled in') + '</span>'
+                    + '<button type="button" class="edit-btn" data-defaults="' + i + '" aria-label="Edit ' + row.title + '" title="Edit">' + CF_PENCIL + '</button></div>';
+            }).join('');
+            const left = Object.keys(PREFERENCES).filter(role => !savedDefaults(PREFERENCE_COLUMN(role))).map(role => ROLE_NAMES[role].toLowerCase());
+            showSummary('defaults', left.length ? 'Generic preferences not saved yet: ' + left.join(', ') : 'Everything is saved.');
+        }
+        document.getElementById('defaults-list').addEventListener('click', e => {
+            const edit = e.target.closest('[data-defaults]');
+            if (!edit) return;
+            const row = DEFAULT_ROWS[edit.dataset.defaults];
+            document.getElementById('defaults-saved').textContent = '';
+            let setup = null;
+            const menu = editMenu({
+                title: row.title, body: '<div></div>',
+                read(m, fail) {
+                    const { values, errors } = setup.check();
+                    setup.showErrors(errors);
+                    if (Object.keys(errors).length) return fail(null, 'Something here needs a look.');
+                    return Object.fromEntries(row.fields.flatMap(columnsOf).map(c => [c, values[c] || '']));
+                },
+                async save(values) {
+                    const data = await callApi(clientUser, { action: 'savePageDefaults', group: row.group, values });
+                    if (!data.ok) throw new Error(data.error);
+                    pageDefaults = data.defaults;
+                    drawDefaults();
+                    document.getElementById('defaults-saved').textContent = 'Saved ' + row.title + '.';
+                },
+            });
+            setup = mountSetupFields(menu.querySelector('.dialog-scroll > div'), row.fields, withStarts(row.fields, savedDefaults(row.group), setupLists), setupLists);
+        });
+
         function mountClients(selectedId) {
             mountClientPicker(document.getElementById('client-picker'), clients, {
                 title: 'Edit Clients', placeholder: 'Choose a client...', selectedId, onPick: showClient,
@@ -2347,7 +2445,10 @@
                 const data = await callApi(user, { action: 'adminClients' });
                 if (!data.ok) throw new Error(data.error);
                 clients = data.clients || [];
+                setupLists = data.setupLists || {};
+                pageDefaults = data.pageDefaults || {};
                 mountClients(null);
+                drawDefaults();
             } catch (err) {
                 console.error(err);
                 mount.innerHTML = '<p class="client-empty">We couldn’t load the clients. Please refresh to try again.</p>';
