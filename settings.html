@@ -2423,6 +2423,8 @@
             { key: 'preferred', label: 'Preferred Name', cols: ['PREFERRED NAME'], kind: 'text' },
             { key: 'email', label: 'Email', cols: ['EMAIL'], kind: 'email' },
             { group: 'Roles' },
+            // (whether they're in the home page's My Clients; a new client starts as Yes)
+            { key: 'active', label: 'Active', cols: ['ACTIVE'], kind: 'bool', noNew: true },
             { key: 'buyer', label: 'Buyer', cols: ['BUYER'], kind: 'bool' },
             { key: 'seller', label: 'Seller', cols: ['SELLER'], kind: 'bool' },
             { key: 'landlord', label: 'Landlord', cols: ['LANDLORD'], kind: 'bool' },

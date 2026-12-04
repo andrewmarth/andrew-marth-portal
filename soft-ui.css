@@ -1,0 +1,233 @@
+/* The portal's look: neumorphism (soft UI), for the pages whose body has the soft-ui class. One warm stone surface (the site's
+   cream, a shade deeper) that everything is carved from: raised for cards and buttons, pressed in for fields, wells and totals,
+   lit from the top left. The site's navy, olive, rust and gold stay as ink and accents.
+   (#nm-boost: no such element; it's in the selectors for its weight, over the pages' own rules) */
+body.soft-ui {
+    --nm-bg: #e6dfd5;
+    --nm-hi: rgba(255, 251, 245, 0.92);
+    --nm-lo: rgba(146, 125, 101, 0.42);
+    --nm-lo-soft: rgba(146, 125, 101, 0.26);
+    --nm-raise: 10px 10px 24px var(--nm-lo), -10px -10px 24px var(--nm-hi);
+    --nm-raise-sm: 5px 5px 12px var(--nm-lo), -5px -5px 12px var(--nm-hi);
+    --nm-raise-xs: 3px 3px 7px var(--nm-lo), -3px -3px 7px var(--nm-hi);
+    --nm-inset: inset 6px 6px 14px var(--nm-lo), inset -6px -6px 14px var(--nm-hi);
+    --nm-inset-sm: inset 3px 3px 7px var(--nm-lo), inset -3px -3px 7px var(--nm-hi);
+    --nm-groove: 0 1px 0 var(--nm-hi);
+    --nm-line: rgba(146, 125, 101, 0.28);
+    --nm-accent: linear-gradient(145deg, #5d614b, #464939);
+    /* The room inside every pressed-in box (the Proforma, the escrow summaries and breakdowns, the totals) */
+    --nm-well-y: 14px;
+    --nm-well-x: 28px;
+    /* Motion: springs that overshoot a touch, and a long soft settle */
+    --nm-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --nm-settle: cubic-bezier(0.16, 1, 0.3, 1);
+    background: var(--nm-bg);
+}
+html:has(body.soft-ui) { background-color: #e6dfd5; }
+html:has(body.soft-ui)::before { display: none; }
+/* (no blur behind the hero's buttons: over its video it's redone every frame, which made scrolling past it stutter) */
+body.soft-ui .sign-out { backdrop-filter: none; -webkit-backdrop-filter: none; border: none; background: rgba(233, 226, 216, 0.16); box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.18), 0 6px 16px rgba(14, 42, 59, 0.25); }
+body.soft-ui main { gap: var(--nm-gap, 36px); padding-bottom: 70px; }
+body.soft-ui footer { margin: 0 14px 14px 14px; border-radius: 30px; box-shadow: var(--nm-raise); }
+
+/* Cards: raised from the surface */
+body.soft-ui .main-card {
+    width: 100%;
+    border: none;
+    border-radius: 32px;
+    background: var(--nm-bg);
+    box-shadow: var(--nm-raise);
+    padding: 32px 30px 28px 30px;
+}
+body.soft-ui .main-card h2 { color: var(--navy); letter-spacing: -0.3px; }
+body.soft-ui .card-eyebrow { color: var(--rust); }
+body.soft-ui .card-eyebrow::before { width: 8px; height: 8px; border-radius: 50%; background: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
+@media (max-width: 560px) { body.soft-ui .main-card { padding: 26px 20px 22px 20px; border-radius: 28px; } body.soft-ui { --nm-well-y: 12px; --nm-well-x: 18px; } }
+
+/* Buttons: raised pills that press in. The main one is olive; the others the surface */
+body.soft-ui .btn {
+    border: none;
+    background: var(--nm-accent);
+    color: var(--cream);
+    box-shadow: var(--nm-raise-sm);
+    transition: transform 0.22s var(--nm-spring);
+}
+body.soft-ui .btn-secondary, body.soft-ui .btn-danger { background: var(--nm-bg); color: var(--olive); }
+body.soft-ui .btn-danger { color: #a8382e; }
+@media (hover: hover) {
+    body.soft-ui .btn:hover { background: var(--nm-accent); transform: translateY(-2px); box-shadow: 7px 7px 16px var(--nm-lo), -7px -7px 16px var(--nm-hi); }
+    body.soft-ui .btn-secondary:hover, body.soft-ui .btn-danger:hover { background: var(--nm-bg); color: var(--rust); }
+}
+body.soft-ui .btn:active:not(:disabled) { transform: scale(0.96); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
+body.soft-ui .btn:disabled { opacity: 0.55; box-shadow: var(--nm-raise-xs); }
+
+/* Add buttons: the site's dashed + Add, as stitching on a raised pill (solid when it's pointed at) */
+body.soft-ui .slot-add { position: relative; min-height: 54px; padding: 12px 28px; border-width: 0; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); font-size: 1rem; transition: transform 0.22s var(--nm-spring); }
+body.soft-ui .field .slot-add { margin: 6px 0 12px 0; }
+body.soft-ui .slot-add::after { content: ''; position: absolute; inset: 6px; border: 2px dashed currentColor; border-radius: 999px; opacity: 0.45; pointer-events: none; }
+body.soft-ui .slot-add:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+body.soft-ui .slot-add:focus-visible::after { border-style: solid; opacity: 0.8; }
+@media (hover: hover) { body.soft-ui .slot-add:hover:not(:disabled) { transform: translateY(-2px); } body.soft-ui .slot-add:hover:not(:disabled)::after { border-style: solid; opacity: 0.8; } }
+body.soft-ui .slot-add:active:not(:disabled) { transform: scale(0.98); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
+body.soft-ui .slot-add:disabled { opacity: 0.55; cursor: default; }
+
+/* Admin cards: the same light style, on a light terracotta (warm clay red) surface of their own (with the shadows and highlights to match),
+   and an Admin badge in the corner, so they read as apart from what clients see. The shared variables are redefined
+   here, so their fields, choices, wells and buttons follow the red. */
+body.soft-ui :is(.admin-card, #nm-boost) {
+    --nm-bg: #e7cdbd;
+    --nm-hi: rgba(255, 246, 238, 0.88);
+    --nm-lo: rgba(150, 92, 66, 0.42);
+    --nm-lo-soft: rgba(150, 92, 66, 0.26);
+    --nm-line: rgba(128, 70, 46, 0.24);
+    --nm-groove: 0 1px 0 rgba(255, 246, 238, 0.8);
+}
+/* Lenders' cards: light green */
+body.soft-ui .lender-card {
+    --nm-bg: #d2dcc5;
+    --nm-hi: rgba(249, 254, 242, 0.88);
+    --nm-lo: rgba(92, 114, 74, 0.42);
+    --nm-lo-soft: rgba(92, 114, 74, 0.26);
+    --nm-line: rgba(70, 92, 52, 0.24);
+    --nm-groove: 0 1px 0 rgba(249, 254, 242, 0.8);
+}
+body.soft-ui :is(.admin-card, .lender-card, #nm-boost) {
+    /* (the combined shadows are worked out where they're declared, so they're declared again here with the card's own tones) */
+    --nm-raise-sm: 5px 5px 12px var(--nm-lo), -5px -5px 12px var(--nm-hi);
+    --nm-raise-xs: 3px 3px 7px var(--nm-lo), -3px -3px 7px var(--nm-hi);
+    --nm-inset: inset 6px 6px 14px var(--nm-lo), inset -6px -6px 14px var(--nm-hi);
+    --nm-inset-sm: inset 3px 3px 7px var(--nm-lo), inset -3px -3px 7px var(--nm-hi);
+    position: relative;
+    background: var(--nm-bg);
+    color: var(--brown);
+    box-shadow: 10px 10px 24px rgba(146, 125, 101, 0.5), -10px -10px 24px rgba(255, 251, 245, 0.92);
+}
+/* (no glows: the bridges between them, and the corner badge on the eyebrow) */
+body.soft-ui :is(.admin-card, #nm-boost):not(.flip-chain, .card-group > *)::before, body.soft-ui :is(.admin-card, #nm-boost):not(.flip-chain, .card-group > *)::after { display: none; }
+body.soft-ui :is(.admin-card, #nm-boost) .card-eyebrow::after {
+    content: 'Admin'; position: absolute; top: 24px; right: 24px; left: auto; bottom: auto; width: auto; height: auto; z-index: 2;
+    display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 30px; border-radius: 999px;
+    background: var(--nm-bg) no-repeat 11px center / 13px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a5d40' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/%3E%3C/svg%3E");
+    box-shadow: var(--nm-raise-xs);
+    font-size: 0.72rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--rust);
+}
+body.soft-ui :is(.admin-card, #nm-boost) .card-eyebrow { color: var(--rust); position: static; }
+body.soft-ui :is(.admin-card, #nm-boost) h2 { color: var(--navy); padding-right: 96px; }
+
+/* The chain from the purchase to the sale: each card after the purchase escrow is joined to the one above it by a
+   bridge, the same surface as the cards, filling the gap between them edge to edge so the three read as one piece.
+   It sits on top of both cards' shadows (none of them fall across it), meets each card with a curved fillet on
+   either side, and casts its own shadow only to its sides: light on the left, dark on the right, clipped at the
+   cards' edges so nothing spills onto them.
+   (--nm-gap: the gap between cards; the fillets are the corner squares, each a quarter circle cut out) */
+body.soft-ui main { --nm-gap: 36px; }
+body.soft-ui :is(.flip-chain, .sub-chain, .card-group > :not([hidden]) ~ .main-card, #nm-boost) { position: relative; overflow: visible; }
+body.soft-ui :is(.flip-chain, .sub-chain, .card-group > :not([hidden]) ~ .main-card, #nm-boost)::before {
+    --w: 44px; --r: 14px; right: auto; bottom: auto; border-radius: 0; pointer-events: none;
+    /* (a hair over the gap, so no line shows where it meets the cards) */
+    content: ''; position: absolute; z-index: 1; left: 50%; top: calc(-1 * var(--nm-gap) - 0.7px); height: calc(var(--nm-gap) + 1.4px);
+    width: calc(var(--w) + 2 * var(--r)); margin-left: calc(-0.5 * (var(--w) + 2 * var(--r)));
+    background:
+        radial-gradient(circle at 0 100%, transparent var(--r), var(--nm-bg) calc(var(--r) + 0.5px)) left top / var(--r) var(--r) no-repeat,
+        radial-gradient(circle at 100% 100%, transparent var(--r), var(--nm-bg) calc(var(--r) + 0.5px)) right top / var(--r) var(--r) no-repeat,
+        radial-gradient(circle at 0 0, transparent var(--r), var(--nm-bg) calc(var(--r) + 0.5px)) left bottom / var(--r) var(--r) no-repeat,
+        radial-gradient(circle at 100% 0, transparent var(--r), var(--nm-bg) calc(var(--r) + 0.5px)) right bottom / var(--r) var(--r) no-repeat,
+        linear-gradient(var(--nm-bg), var(--nm-bg)) center / var(--w) 100% no-repeat;
+    filter: drop-shadow(5px 0 5px var(--nm-lo-soft)) drop-shadow(-4px 0 5px var(--nm-hi));
+    clip-path: inset(0 -24px);
+}
+body.soft-ui :is(.flip-chain, .sub-chain, .card-group > :not([hidden]) ~ .main-card, #nm-boost)::after { content: none; }
+
+/* A small pop-up over another: floating on phones too, in the middle of what the keyboard leaves */
+body.soft-ui dialog.float-dialog { width: calc(100% - 40px); max-width: 440px; margin: auto; }
+@media (max-width: 600px) { body.soft-ui dialog.float-dialog { bottom: var(--kb-lift, 0px); transition: bottom 0.3s cubic-bezier(0.2, 0, 0, 1); } }
+
+/* The button that unfolds them */
+body.soft-ui .fold-toggle {
+    display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; margin-top: 18px;
+    border: none; border-radius: 999px; background: var(--nm-bg); box-shadow: var(--nm-raise-sm);
+    font-family: inherit; font-size: 0.95rem; font-weight: bold; color: var(--olive); cursor: pointer;
+    transition: transform 0.22s var(--nm-spring);
+}
+body.soft-ui .fold-toggle[hidden] { display: none; }
+body.soft-ui .fold-toggle svg { width: 18px; height: 18px; transition: transform 0.35s var(--nm-settle); }
+body.soft-ui .fold-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+@media (hover: hover) { body.soft-ui .fold-toggle:hover { transform: translateY(-2px); color: var(--rust); } }
+body.soft-ui .fold-toggle:active { transform: scale(0.97); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
+body.soft-ui .fold-toggle:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+/* Pop-ups (Which Purchase?, Re-sync): the same surface, lifted */
+body.soft-ui dialog.income-dialog { border: none; background: var(--nm-bg); box-shadow: 18px 18px 40px rgba(60, 45, 30, 0.35), -10px -10px 30px rgba(255, 251, 245, 0.35); border-radius: 30px; }
+body.soft-ui .income-dialog .close-btn { background: var(--nm-bg); box-shadow: var(--nm-raise-xs); }
+body.soft-ui .income-dialog .dialog-foot { background: var(--nm-bg); border-top-color: var(--nm-line); }
+/* (the pop-ups' shared styles load after these, so their fields are pressed in here too) */
+body.soft-ui .income-dialog :is(.field, .tf-step) :is(input:not([type="checkbox"]), textarea, select) { border: none; background-color: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
+body.soft-ui .income-dialog :is(.field, .tf-step) :is(input:not([type="checkbox"]), textarea, select):focus { background-color: var(--nm-bg); box-shadow: var(--nm-inset-sm), 0 0 0 3px rgba(192, 144, 80, 0.55); }
+body.soft-ui .income-dialog .field label.check-line { display: flex; margin: 12px 0 0 0; font-size: 1rem; }
+body.soft-ui .income-dialog .field label.check-line input { min-height: 0; padding: 0; }
+
+/* The seller's questions: raised choices (the picked one olive), a pressed-in calendar */
+body.soft-ui .task-dialog .tf-bar { background: none; box-shadow: var(--nm-inset-sm); }
+body.soft-ui .task-dialog .tf-choice { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); }
+body.soft-ui .task-dialog .tf-choice-icon { background: none; box-shadow: var(--nm-inset-sm); }
+body.soft-ui .task-dialog .tf-choice[aria-pressed="true"] { background: var(--nm-accent); color: var(--cream); }
+body.soft-ui .task-dialog .tf-choice[aria-pressed="true"] .tf-choice-icon { background: var(--nm-bg); }
+body.soft-ui .task-dialog .tf-cal { border: none; border-radius: 26px; background: none; box-shadow: var(--nm-inset-sm); }
+body.soft-ui .task-dialog .tf-cal-nav { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-xs); }
+/* (they still scroll; just no scroll bar) */
+body.soft-ui :is(dialog, dialog *, .client-picker-list) { scrollbar-width: none; }
+body.soft-ui :is(dialog, dialog *, .client-picker-list)::-webkit-scrollbar { display: none; }
+/* What scrolls past is cut to the round bottom corners; on phones the ones that slide up from the bottom are square there */
+body.soft-ui dialog.income-dialog .income-form > :last-child { border-radius: 0 0 30px 30px; }
+@media (max-width: 600px) {
+    body.soft-ui dialog.income-dialog:not(.float-dialog) { border-radius: 30px 30px 0 0; }
+    body.soft-ui dialog.income-dialog:not(.float-dialog) .income-form > :last-child { border-radius: 0; }
+}
+
+/* --- Motion. Only transform and opacity move (the browser runs those off the main thread, at the screen's full
+   refresh rate: 120 frames a second on a 120Hz screen); shadows and colors switch without animating. --- */
+@keyframes nm-pop { 0% { transform: scale(0.9); } 60% { transform: scale(1.04); } 100% { transform: none; } }
+@keyframes nm-open { from { opacity: 0; transform: translateY(-10px) scale(0.985); } to { opacity: 1; transform: none; } }
+
+/* Cards don't move as they scroll into view: they're always in place */
+body.soft-ui .reveal { opacity: 1; transform: none; transition: none; }
+
+/* A pop-up lifts off the surface */
+body.soft-ui dialog.income-dialog[open] { animation: nm-open 0.45s var(--nm-settle); }
+@media (prefers-reduced-motion: reduce) {
+    body.soft-ui .reveal { transform: none; transition: opacity 0.3s ease; }
+    body.soft-ui *, body.soft-ui *::before, body.soft-ui *::after { animation: none !important; transition-duration: 0s !important; }
+}
+
+/* Joined cards (card-group): each card shown is joined to the one before it; the groups stand apart */
+body.soft-ui .card-group { display: flex; flex-direction: column; gap: var(--nm-gap); }
+body.soft-ui .card-group:not(:has(> :not([hidden]))) { display: none; }
+body.soft-ui .card-group ~ .card-group { margin-top: 28px; }
+
+/* --- What the portal's pop-up forms have of their own (New Property, New Seller Net Sheet, New Flip, New Task, loan products,
+   income), on the same surface --- */
+/* Dropdowns: the button pressed in, its list raised */
+body.soft-ui .income-dialog :is(.mp-btn, .lp-picker-btn) { border: none; background-color: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
+body.soft-ui .income-dialog :is(.mp.is-open .mp-btn, .mp-btn:focus-visible, .lp-picker.is-open .lp-picker-btn, .lp-picker-btn:focus-visible) { box-shadow: var(--nm-inset-sm), 0 0 0 3px rgba(192, 144, 80, 0.55); }
+body.soft-ui .income-dialog :is(.mp-btn.is-invalid, .lp-multi.is-invalid .lp-picker-btn, .lp-native.is-invalid + .lp-picker .lp-picker-btn) { background-color: #fdf2f2; box-shadow: var(--nm-inset-sm), 0 0 0 2px var(--rust); }
+body.soft-ui .income-dialog :is(.mp-list, .addr-suggestions, .lp-picker-list) { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); }
+body.soft-ui .income-dialog :is(.mp-option:active, .addr-option.is-active, .addr-option:active, .lp-multi-option:has(input:checked)) { background: rgba(146, 125, 101, 0.14); }
+@media (hover: hover) { body.soft-ui .income-dialog :is(.mp-option:not(.is-disabled), .addr-option, .lp-option:not(.is-picked), .tf-cal-day:not(.is-picked, :disabled)):hover { background: rgba(146, 125, 101, 0.14); } }
+body.soft-ui .income-dialog .mp-option:not(.is-on) .mp-box { background: none; border-color: rgba(78, 81, 62, 0.5); }
+/* Choices: a pressed-in track with the picked one raised out of it */
+body.soft-ui .income-dialog .type-picker { background: none; box-shadow: var(--nm-inset-sm); }
+body.soft-ui .income-dialog .type-picker input:checked + label { background: var(--nm-bg); color: var(--rust); box-shadow: var(--nm-raise-xs); }
+/* Rows, tiles and boxes: raised; a picked one olive or pressed in */
+body.soft-ui .income-dialog :is(.tf-person, .tf-time, .lp-tile label, .lp-check-row, .lp-qual-row, .lp-credit-row, .lp-quote-block, .lp-fixed, .lp-sheet-status, .lp-markup-table, .snw-line, .ie-card, .ie-debt-group, .ie-debt-entry) { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-xs); }
+body.soft-ui .income-dialog :is(.tf-time[aria-pressed="true"], .lp-tile input:checked + label) { background: var(--nm-accent); color: var(--cream); }
+body.soft-ui .income-dialog :is(.tf-person[aria-pressed="true"], .lp-check-row:has(input:checked)) { box-shadow: var(--nm-inset-sm); }
+body.soft-ui .income-dialog :is(.tf-person-icon, .lp-tile-icon, .lp-pick-icon, .lp-fixed-icon) { background: none; }
+body.soft-ui .income-dialog :is(.lp-tile input:checked + label .lp-tile-icon, .lp-option.is-picked .lp-pick-icon) { background: none; color: inherit; }
+body.soft-ui .income-dialog :is(.tf-times, .tf-list) { gap: 12px; }
+/* Notes and tracks: pressed in */
+body.soft-ui .income-dialog :is(.snw-bar, .snw-found, .snw-defaults, .lp-min-row, .lp-markup-sum, .ie-edited) { border: none; background: none; box-shadow: var(--nm-inset-sm); }
+/* Round buttons */
+body.soft-ui .income-dialog :is(.lp-step, .lp-fee-remove, .ie-edit) { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-xs); }
+body.soft-ui .income-dialog .ie-add { background: none; }
+body.soft-ui .income-dialog .lp-markup-table th { background: var(--nm-bg); }
+body.soft-ui .income-dialog :is(.lp-tip, .ie-confirm-card) { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); }

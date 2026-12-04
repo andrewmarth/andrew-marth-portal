@@ -1,4 +1,4 @@
-// "New Property" pop-up for the home page's My Buyers card (admins).
+// "New Property" pop-up for the home page's My Clients card (admins).
 // Asks for the other people on the page and the property details, then hands them to submit(answers).
 // Uses the same pop-up styles as the income editor: a card on wide screens, a swipe-up sheet on phones.
 import { ensureDialogStyles, lockPageScroll } from '/income-editor.js';

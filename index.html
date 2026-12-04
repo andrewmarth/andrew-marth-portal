@@ -21,6 +21,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Familjen+Grotesk:wght@400..700&display=swap" rel="stylesheet">
 
+    <link rel="stylesheet" href="/soft-ui.css">
     <style>
         /* --- Brand Palette (same as andrewmarth.com) --- */
         :root {
@@ -248,45 +249,6 @@
         .card-eyebrow::before { content: ''; width: 18px; height: 2px; background: currentColor; }
         .main-card h2 { font-size: 1.7rem; line-height: 1.15; margin-bottom: 14px; }
 
-        .id-row {
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            padding: 14px 16px;
-            border-radius: 16px;
-            background: #f7f4f0;
-            border: 1px solid rgba(78, 81, 62, 0.15);
-        }
-        .id-icon {
-            flex: 0 0 auto;
-            width: 44px;
-            height: 44px;
-            border-radius: 50%;
-            background: var(--olive);
-            color: var(--cream);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .id-icon svg { width: 22px; height: 22px; }
-        .id-label { font-size: 0.8rem; font-weight: bold; text-transform: uppercase; letter-spacing: 1.5px; opacity: 0.7; }
-        .id-value { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.3rem; font-weight: 700; }
-
-        /* Details from the portal's data */
-        .details { list-style: none; }
-        .details li {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-            gap: 20px;
-            padding: 13px 2px;
-            border-bottom: 1px solid rgba(78, 81, 62, 0.15);
-        }
-        .details li:last-child { border-bottom: none; }
-        .details .k { font-weight: bold; opacity: 0.75; flex: 0 0 auto; }
-        .details .v { text-align: right; overflow-wrap: anywhere; }
-        .details .v a { color: var(--tan); font-weight: bold; }
-
         .status-text { text-align: center; font-style: italic; opacity: 0.75; padding: 14px 0; }
         .status-text.is-error { color: var(--rust); font-style: normal; font-weight: bold; opacity: 1; }
         .spinner {
@@ -307,9 +269,9 @@
             align-items: center;
             gap: 14px;
             padding: 16px 18px;
-            border-radius: 16px;
-            background: #f7f4f0;
-            border: 1px solid rgba(78, 81, 62, 0.15);
+            border-radius: 22px;
+            background: var(--nm-bg);
+            box-shadow: var(--nm-raise-sm);
         }
         .tasks-empty-icon {
             flex: 0 0 auto;
@@ -347,9 +309,9 @@
         .tasks { list-style: none; display: flex; flex-direction: column; gap: 12px; }
         .task {
             padding: 14px 16px;
-            border-radius: 16px;
-            background: #f7f4f0;
-            border: 1px solid rgba(78, 81, 62, 0.15);
+            border-radius: 22px;
+            background: var(--nm-bg);
+            box-shadow: var(--nm-raise-sm);
             transition: opacity 0.3s ease, transform 0.3s ease;
         }
         .task.is-leaving { opacity: 0; transform: translateX(16px); }
@@ -362,22 +324,24 @@
             gap: 7px;
             min-height: 42px;
             padding: 8px 18px;
-            border: 2px solid var(--navy);
+            border: none;
             border-radius: 999px;
-            background-color: var(--tan);
+            background: var(--nm-accent);
+            box-shadow: var(--nm-raise-xs);
             color: var(--cream);
             font: inherit;
             font-weight: bold;
             font-size: 0.95rem;
             text-decoration: none;
             cursor: pointer;
-            transition: background-color 0.25s ease, transform 0.25s ease;
+            transition: transform 0.22s var(--nm-spring);
         }
+        .task-btn:active:not(:disabled) { transform: scale(0.96); box-shadow: var(--nm-inset-sm); }
         .task-btn svg { width: 17px; height: 17px; flex-shrink: 0; }
-        .task-btn.is-clear { background-color: transparent; color: var(--brown); }
+        .task-btn.is-clear { background: var(--nm-bg); color: var(--olive); }
         .task-btn:disabled { opacity: 0.6; cursor: default; }
         @media (hover: hover) {
-            .task-btn:hover:not(:disabled) { background-color: var(--rust); color: var(--cream); transform: translateY(-2px); }
+            .task-btn:hover:not(:disabled) { transform: translateY(-2px); } .task-btn.is-clear:hover:not(:disabled) { color: var(--rust); }
         }
         .task-error { margin-top: 8px; padding-left: 58px; font-size: 0.88rem; font-weight: bold; color: var(--rust); }
         .page-link-icon.is-call { background: var(--olive); }
@@ -399,10 +363,10 @@
             width: calc(100% - 40px);
             max-width: 440px;
             padding: 28px 28px 24px 28px;
-            border: 2px solid var(--navy);
-            border-radius: 24px;
-            box-shadow: 6px 6px 0px var(--navy);
-            background: var(--white);
+            border: none;
+            border-radius: 30px;
+            box-shadow: 18px 18px 40px rgba(60, 45, 30, 0.35);
+            background: var(--nm-bg);
             color: var(--brown);
         }
         .confirm-dialog::backdrop { background: rgba(14, 42, 59, 0.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
@@ -414,16 +378,13 @@
         .confirm-dialog p { opacity: 0.75; font-size: 0.95rem; margin-bottom: 22px; }
         .confirm-actions { display: flex; justify-content: flex-end; gap: 10px; }
         .confirm-actions .btn { font-family: inherit; font-size: 1rem; cursor: pointer; }
-        .confirm-actions .btn-secondary { background: var(--white); color: var(--brown); }
-        @media (hover: hover) { .confirm-actions .btn-secondary:hover { background: #f2ede6; } }
         @media (max-width: 600px) {
             .confirm-dialog {
                 width: 100%;
                 max-width: none;
                 margin: auto 0 0 0;
                 padding: 24px 20px calc(env(safe-area-inset-bottom, 0px) + 20px) 20px;
-                border-radius: 24px 24px 0 0;
-                border-bottom: none;
+                border-radius: 30px 30px 0 0;
                 box-shadow: none;
             }
             .confirm-dialog[open] { animation: sheetIn 0.42s var(--ease); }
@@ -442,13 +403,15 @@
             align-items: center;
             gap: 14px;
             padding: 14px 16px;
-            border-radius: 16px;
-            background: #f7f4f0;
-            border: 1px solid rgba(78, 81, 62, 0.15);
+            border-radius: 22px;
+            background: var(--nm-bg);
+            box-shadow: var(--nm-raise-sm);
             color: inherit;
             text-decoration: none;
-            transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+            transition: transform 0.22s var(--nm-spring);
         }
+        .page-link:active { transform: scale(0.98); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
+        .page-link:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
         .page-link-icon {
             flex: 0 0 auto;
             width: 44px;
@@ -467,23 +430,23 @@
         .page-link-arrow { flex: 0 0 auto; color: var(--rust); display: flex; }
         .page-link-arrow svg { width: 20px; height: 20px; transition: transform 0.25s ease; }
         @media (hover: hover) {
-            .page-link:hover { border-color: var(--navy); transform: translateY(-2px); box-shadow: 3px 3px 0 var(--navy); }
+            .page-link:hover { transform: translateY(-2px); }
             .page-link:hover .page-link-arrow svg { transform: translateX(3px); }
         }
         /* Trash: a group per property (its address, then each trashed version with a Restore button) */
         .trash-intro { margin: 4px 0 16px 0; opacity: 0.8; line-height: 1.5; }
         .trash-groups { list-style: none; display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; }
-        .trash-group { padding: 14px 16px; border-radius: 16px; background: #f7f4f0; border: 1px solid rgba(78, 81, 62, 0.15); color: var(--brown); }
+        .trash-group { padding: 14px 16px; border-radius: 22px; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); }
         .trash-head { display: flex; align-items: center; gap: 14px; }
         .trash-head .page-link-icon { background: #8a8a80; }
         .trash-versions { list-style: none; margin: 12px 0 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-        .trash-version { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--white); border: 1px solid rgba(78, 81, 62, 0.12); }
+        .trash-version { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; box-shadow: var(--nm-inset-sm); }
         .trash-version-text { flex: 1; min-width: 0; font-size: 0.92rem; line-height: 1.35; }
         .trash-version-text b { display: block; font-size: 0.98rem; overflow-wrap: anywhere; }
-        .trash-btn { flex: 0 0 auto; min-height: 40px; padding: 6px 16px; border: 2px solid var(--navy); border-radius: 999px; background: var(--white); color: var(--brown); font-family: inherit; font-size: 0.9rem; font-weight: bold; cursor: pointer; }
-        .trash-btn.is-all { margin-top: 10px; background: var(--olive); border-color: var(--olive); color: var(--cream); }
+        .trash-btn { flex: 0 0 auto; min-height: 40px; padding: 6px 16px; border: none; border-radius: 999px; background: var(--nm-bg); box-shadow: var(--nm-raise-xs); color: var(--olive); font-family: inherit; font-size: 0.9rem; font-weight: bold; cursor: pointer; }
+        .trash-btn.is-all { margin-top: 12px; background: var(--nm-accent); color: var(--cream); }
         .trash-btn:disabled { opacity: 0.6; cursor: wait; }
-        @media (hover: hover) { .trash-btn:not(:disabled):hover { background: #f2ede6; } .trash-btn.is-all:not(:disabled):hover { background: #3f4232; } }
+        .trash-btn:active:not(:disabled) { box-shadow: var(--nm-inset-sm); }
         .trash-message { margin: 10px 4px 0 4px; font-size: 0.9rem; font-weight: bold; color: var(--rust); }
         .trash-message:empty { display: none; }
         @media (max-width: 600px) { .trash-version { flex-wrap: wrap; } .trash-version .trash-btn { width: 100%; } .trash-btn.is-all { width: 100%; } }
@@ -498,8 +461,8 @@
             display: block;
             height: 190px;
             margin-bottom: 22px;
-            border: 2px solid var(--navy);
-            border-radius: 18px;
+            border-radius: 22px;
+            box-shadow: var(--nm-raise-sm);
             overflow: hidden;
             color: var(--white);
             text-decoration: none;
@@ -518,183 +481,86 @@
             .flip-portal-link:hover .flip-portal-go svg { transform: translateX(3px); }
         }
         .flip-portal-link:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
-        .glow-card .flip-portal-link { border-color: rgba(233, 226, 216, 0.55); }
+        #wholesale-card .flip-portal-link { margin-bottom: 4px; }
         .flips-list-title { margin-bottom: 12px; font-size: 0.82rem; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; color: var(--olive); }
         @media (max-width: 600px) { .flip-portal-link { height: 160px; } }
-        .view-older {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            width: 100%;
-            min-height: 44px;
-            margin-top: 12px;
-            padding: 8px 12px;
-            border: none;
-            border-radius: 999px;
-            background: transparent;
-            color: var(--rust);
-            font-family: inherit;
-            font-size: 0.92rem;
-            font-weight: 700;
-            cursor: pointer;
-        }
-        .view-older svg { width: 18px; height: 18px; transition: transform 0.3s ease; }
-        .view-older[aria-expanded="true"] svg { transform: rotate(180deg); }
-        @media (hover: hover) { .view-older:hover { background: rgba(192, 144, 80, 0.12); } }
-        .glow-card .view-older { color: var(--gold); }
-        .pages-empty { padding: 16px 18px; border-radius: 16px; background: #f7f4f0; border: 1px dashed rgba(78, 81, 62, 0.3); text-align: center; opacity: 0.85; }
+        .pages-empty { padding: 16px 18px; border-radius: 22px; box-shadow: var(--nm-inset-sm); text-align: center; }
 
-        /* My Buyers: client dropdown (same look as the dropdowns on the breakdown page's Settings) */
         .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
-        .client-picker { position: relative; }
+        /* The client chosen in a card: a pressed-in field that opens the client menu */
         .client-picker-btn {
-            width: 100%;
-            min-height: 54px;
-            display: flex;
-            align-items: center;
-            padding: 9px 46px 9px 22px;
-            border: 2px solid var(--navy);
-            border-radius: 999px;
-            background: #f7f4f0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234e513e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 18px center / 16px;
-            box-shadow: inset 0 2px 4px rgba(0,0,0,0.03);
-            font-family: inherit;
-            font-size: 1rem;
-            font-weight: bold;
-            color: var(--brown);
-            text-align: left;
-            cursor: pointer;
-            transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+            width: 100%; min-height: 56px; padding: 9px 46px 9px 22px; border: none; border-radius: 999px;
+            background: var(--nm-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234e513e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 18px center / 18px;
+            box-shadow: var(--nm-inset-sm);
+            font-family: inherit; font-size: 1.05rem; font-weight: bold; color: var(--brown); text-align: left; cursor: pointer;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
-        .client-picker-btn .is-placeholder { font-weight: normal; opacity: 0.55; }
-        .client-picker-btn > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .client-picker-btn:focus-visible, .client-picker.is-open .client-picker-btn { outline: none; background-color: var(--white); border-color: var(--tan); box-shadow: 0 0 0 4px rgba(192, 144, 80, 0.22); }
-        .client-picker-list {
-            display: none;
-            margin-top: 8px;
-            max-height: 320px;
-            overflow-y: auto;
-            background: var(--white);
-            border: 2px solid var(--navy);
-            border-radius: 20px;
-            box-shadow: 6px 6px 0px var(--navy);
-            padding: 6px;
+        .client-picker-btn.is-placeholder { font-weight: normal; color: rgba(79, 45, 44, 0.7); }
+        .client-saved { margin: 12px 4px 0 4px; font-weight: bold; color: var(--olive); }
+        .client-saved:empty { display: none; }
+        /* The client menu: a search box over the list */
+        .client-dialog.income-dialog .dialog-scroll { padding-top: 18px; padding-bottom: 22px; }
+        .client-dialog .client-search { padding: 8px 28px 10px 28px; }
+        @media (max-width: 600px) { .client-dialog .client-search { padding: 8px 20px 10px 20px; } }
+        .client-list { display: flex; flex-direction: column; gap: 14px; }
+        .client-option {
+            display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 18px; border: none; border-radius: 20px;
+            background: var(--nm-bg); box-shadow: var(--nm-raise-xs); color: var(--brown); font: inherit; text-align: left; cursor: pointer;
         }
-        /* Still scrolls, just without a visible scroll bar */
-        .client-picker-list { scrollbar-width: none; -ms-overflow-style: none; }
-        .client-picker-list::-webkit-scrollbar { display: none; }
-        .client-picker.is-open .client-picker-list { display: block; animation: clientPickerIn 0.18s ease both; }
-        @keyframes clientPickerIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-        .client-picker-option {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            min-height: 50px;
-            padding: 9px 14px;
-            border-radius: 14px;
-            cursor: pointer;
-            -webkit-tap-highlight-color: transparent;
-        }
-        .client-picker-option > svg { width: 20px; height: 20px; flex-shrink: 0; color: var(--gold); }
-        .client-picker-option .cp-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
-        .client-picker-option .cp-main { font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .client-picker-option .cp-sub { font-size: 0.85rem; opacity: 0.7; }
-        .client-picker-option .cp-check { width: 18px; height: 18px; flex-shrink: 0; color: var(--olive); visibility: hidden; }
-        .client-picker-option[aria-selected="true"] .cp-check { visibility: visible; }
-        .client-picker-option.is-active, .client-picker-option:active { background-color: #f4efe8; }
-        @media (hover: hover) { .client-picker-option:hover { background-color: #f4efe8; } }
-        /* Brown card with soft gold and rust glows (same as the form card on the main site's Buying page): My Buyers and Links */
-        .glow-card { position: relative; overflow: hidden; overflow: clip; background: var(--brown); color: var(--cream); }
-        .glow-card::before,
-        .glow-card::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
-        .glow-card::before { width: 420px; height: 420px; top: -220px; right: -120px; background: radial-gradient(circle, rgba(192, 144, 80, 0.35), transparent 70%); }
-        .glow-card::after { width: 360px; height: 360px; bottom: -200px; left: -100px; background: radial-gradient(circle, rgba(154, 93, 64, 0.4), transparent 70%); }
-        .glow-card > *:not(.sr-only) { position: relative; z-index: 1; }
-        .glow-card .card-eyebrow { color: var(--gold); }
-        .glow-card h2 { color: var(--cream); }
-        .glow-card .client-picker-list, .glow-card .page-link, .glow-card .pages-empty { color: var(--brown); }
-        .glow-card .pages-empty { opacity: 1; border-color: rgba(78, 81, 62, 0.3); }
-        .glow-card .client-picker-list { box-shadow: 6px 6px 0px rgba(0, 0, 0, 0.35); }
-        @media (hover: hover) { .glow-card .page-link:hover { box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.35); } }
-        .glow-card .links-section-title { color: var(--gold); border-bottom-color: rgba(233, 226, 216, 0.35); }
-        .glow-card .status-text.is-error { color: #f2b8a8; }
-        /* Green version (the lender's My Buyers card) */
-        .glow-card.is-green { background: #2c4a35; }
-        .glow-card.is-green::before { background: radial-gradient(circle, rgba(140, 190, 120, 0.32), transparent 70%); }
-        .glow-card.is-green::after { background: radial-gradient(circle, rgba(64, 120, 84, 0.45), transparent 70%); }
-        .glow-card.is-green .card-eyebrow, .glow-card.is-green .view-older { color: #a9cf96; }
+        .client-option[hidden] { display: none; }
+        .client-option svg { width: 20px; height: 20px; flex-shrink: 0; color: var(--rust); }
+        .client-option > span { flex: 1; min-width: 0; line-height: 1.3; }
+        .client-option b, .client-option small { display: block; overflow-wrap: anywhere; }
+        .client-option small { font-size: 0.85rem; opacity: 0.75; }
+        .client-option[aria-current="true"], .client-option:active { box-shadow: var(--nm-inset-sm); }
+        .client-option:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+        /* A client's pages, a section per role */
+        #client-pages .links-section { margin-top: 26px; }
         /* "New Property" row at the bottom of a buyer's list (admins) */
         .page-link-add {
             width: 100%;
             margin-top: 12px;
-            border-style: dashed;
-            border-color: rgba(78, 81, 62, 0.45);
-            background: rgba(247, 244, 240, 0.85);
+            position: relative;
+            padding: 18px 22px;
+            border: none;
             font-family: inherit;
             font-size: inherit;
             text-align: left;
             cursor: pointer;
         }
+        /* (the Add buttons' stitching) */
+        .page-link-add::after { content: ''; position: absolute; inset: 6px; border: 2px dashed var(--rust); border-radius: 17px; opacity: 0.4; pointer-events: none; }
         .page-link-add .page-link-icon { background: var(--olive); }
         .page-link-add .page-link-street { color: var(--rust); }
         /* Loan product rows are buttons that open the edit form */
-        .loan-product-link { width: 100%; font-family: inherit; font-size: inherit; text-align: left; cursor: pointer; }
-        .glow-card.is-green .page-link-add .page-link-icon { background: #2c4a35; }
-        .glow-card.is-green .page-link-add .page-link-street { color: #2c4a35; }
-        .older-pages + .page-link-add, .page-links + .page-link-add { margin-top: 12px; }
+        .loan-product-link { width: 100%; border: none; font-family: inherit; font-size: inherit; text-align: left; cursor: pointer; }
+        .page-link-add { margin-top: 14px; }
         .buyer-page-list { margin-top: 16px; }
         .buyer-page-list:empty { display: none; }
-        @media (max-width: 600px) {
-            .client-picker-list { padding: 4px; box-shadow: 4px 4px 0px var(--navy); }
-            .client-picker-option { min-height: 46px; padding: 7px 12px; gap: 10px; }
-        }
 
-        /* New Client (admins): the same form as Add New Client in Settings, without preferred name and email */
-        .cf-group-title { margin: 20px 0 4px 2px; font-size: 0.78rem; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; color: var(--gold); }
-        .cf-group-title:first-child { margin-top: 0; }
-        .cf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; min-height: 62px; padding: 10px 0; border-bottom: 1px solid rgba(233, 226, 216, 0.18); }
-        .cf-row[hidden] { display: none !important; }
-        .cf-label { flex: 0 0 auto; min-width: 140px; font-weight: bold; color: var(--gold); }
-        .cf-editor { flex: 1 1 260px; display: flex; justify-content: flex-end; gap: 8px; min-width: 0; }
-        .cf-input { width: 100%; max-width: 360px; min-height: 44px; padding: 8px 16px; border: 2px solid var(--navy); border-radius: 999px; background: #f7f4f0; font-family: inherit; font-size: 1rem; color: var(--brown); }
-        .cf-input:focus { outline: none; background: var(--white); border-color: var(--tan); box-shadow: 0 0 0 4px rgba(192, 144, 80, 0.3); }
-        .cf-input.is-invalid { border-color: #f2b8a8; background: #fdf2f2; }
-        .cf-editor.is-names .cf-input { max-width: 175px; }
-        .cf-saved { margin-top: 12px; font-weight: bold; color: #cfe3b5; }
-        .cf-saved:empty { display: none; }
-        .cf-row.nc-tile-row { display: block; min-height: 0; padding: 5px 0; border-bottom: none; }
+        /* New Client: the roles as tiles that press in when picked */
+        .nc-dialog .field { margin-top: 18px; }
+        .nc-dialog .field[hidden] { display: none; }
+        .nc-dialog .field-label { display: block; margin: 0 0 8px 6px; font-size: 0.9rem; font-weight: bold; }
+        .nc-names { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .nc-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
         .nc-tile { position: relative; }
         .nc-tile input { position: absolute; opacity: 0; pointer-events: none; }
-        .nc-tile label { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px 18px 8px 10px; border: 2px solid rgba(233, 226, 216, 0.55); border-radius: 18px; background: rgba(233, 226, 216, 0.08); color: var(--cream); font-weight: bold; cursor: pointer; transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease; -webkit-tap-highlight-color: transparent; }
-        .nc-tile-icon { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; background: rgba(233, 226, 216, 0.14); color: var(--gold); transition: background-color 0.2s ease, color 0.2s ease; }
+        .nc-dialog .nc-tile label { margin: 0; font-size: 1rem; display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 14px 8px 10px; border-radius: 20px; box-shadow: var(--nm-raise-xs); font-weight: bold; cursor: pointer; }
+        .nc-tile-icon { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; color: var(--tan); }
         .nc-tile-icon svg { width: 21px; height: 21px; }
-        .nc-tile input:checked + label { background: var(--cream); border-color: var(--cream); color: var(--brown); }
-        .nc-tile input:checked + label .nc-tile-icon { background: var(--white); color: var(--rust); }
+        .nc-tile input:checked + label { background: var(--nm-accent); color: var(--cream); }
+        .nc-tile input:checked + label .nc-tile-icon { color: inherit; }
         .nc-tile input:focus-visible + label { outline: 3px solid var(--gold); outline-offset: 3px; }
-        @media (hover: hover) { .nc-tile label:hover { transform: translateX(3px); } }
-        .nc-tiles-help { margin: -2px 0 6px 2px; font-size: 0.86rem; opacity: 0.75; }
-        .nc-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
-        .nc-foot .cf-error { flex: 1 1 100%; text-align: right; font-weight: bold; color: #f2b8a8; }
-        .nc-foot .cf-error:empty { display: none; }
-        .nc-foot .btn { white-space: nowrap; padding-left: 18px; padding-right: 18px; font-family: inherit; font-size: 1rem; cursor: pointer; gap: 8px; }
-        .nc-foot .btn:disabled { opacity: 0.65; cursor: wait; transform: none; }
-        .nc-foot .btn-secondary { background: transparent; color: var(--cream); border-color: rgba(233, 226, 216, 0.75); }
-        .nc-foot .btn-spinner { display: none; width: 16px; height: 16px; border-radius: 50%; border: 3px solid rgba(233, 226, 216, 0.35); border-top-color: var(--cream); animation: spin 0.8s linear infinite; }
-        .nc-foot .btn.is-loading .btn-spinner { display: inline-block; }
-        @media (max-width: 600px) {
-            .nc-form .cf-row:not(.nc-tile-row) { flex-direction: column; align-items: stretch; gap: 8px; }
-            .nc-form .cf-editor { flex: 0 0 auto; justify-content: stretch; align-items: center; }
-            .cf-input, .cf-editor.is-names .cf-input { max-width: none; }
-            .nc-foot .btn { flex: 1; }
-            .nc-foot .cf-error { text-align: left; }
-        }
+        @media (max-width: 400px) { .nc-dialog .nc-tile label { font-size: 0.92rem; gap: 4px; padding-left: 6px; } }
 
         /* Links card: one group per SECTION */
-        .links-section + .links-section { margin-top: 24px; }
+        .links-section + .links-section, #links-list { margin-top: 24px; }
         .links-section-title {
             padding: 0 2px 6px 2px;
             margin-bottom: 12px;
-            border-bottom: 2px solid var(--navy);
+            border-bottom: 2px solid var(--nm-line);
+            box-shadow: var(--nm-groove);
             font-family: inherit;
             font-size: 0.82rem;
             font-weight: 700;
@@ -702,21 +568,13 @@
             text-transform: uppercase;
             color: var(--olive);
         }
+        .admin-card .links-section-title { color: var(--rust); }
         .page-link-icon.is-link { background: var(--olive); }
 
-        .placeholder-note {
-            padding: 16px 18px;
-            border-radius: 16px;
-            background: #fdf6e9;
-            border: 1px dashed rgba(192, 144, 80, 0.7);
-        }
-
-        /* Brown "Ready When You Are" style contact card */
-        .contact-card { background: var(--brown); color: var(--cream); text-align: center; }
-        .contact-card .card-eyebrow { color: var(--gold); }
-        .contact-card .card-eyebrow::after { content: ''; width: 18px; height: 2px; background: currentColor; }
-        .contact-card h2 { color: var(--cream); margin-bottom: 6px; }
-        .contact-card p { opacity: 0.88; margin-bottom: 18px; }
+        /* C.U.M.: the admin cards' color, but not only for admins */
+        body.soft-ui #cash-flow-card .card-eyebrow::after { content: none; }
+        .contact-card { text-align: center; }
+        .contact-card p { margin-bottom: 18px; }
         .contact-card .btn { gap: 8px; }
         .contact-card .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
         /* Calling and texting are for phones: the home page's contact card is hidden on larger screens */
@@ -738,10 +596,6 @@
         }
         @media (hover: hover) { .btn:hover { background-color: var(--rust); transform: translateY(-3px); } }
 
-        /* --- Scroll Reveal --- */
-        .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.8s var(--ease), transform 0.8s var(--ease); }
-        .reveal.is-visible { opacity: 1; transform: none; }
-
         footer {
             position: relative;
             z-index: 2;
@@ -762,16 +616,13 @@
             .sign-out { padding: 8px 13px; gap: 6px; font-size: 0.85rem; }
             .main-card { padding: 24px 20px 20px 20px; }
             .main-card h2 { font-size: 1.45rem; }
-            .details li { flex-direction: column; gap: 2px; }
-            .details .v { text-align: left; }
         }
         @media (prefers-reduced-motion: reduce) {
-            .reveal { opacity: 1; transform: none; transition: none; }
             .spinner { animation-duration: 2.4s; }
         }
     </style>
 </head>
-<body class="is-checking">
+<body class="is-checking soft-ui">
     <div class="page-loader" role="status">
         <span class="loader-badge" aria-hidden="true"><svg class="loader-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg></span>
         <span class="sr-only">Loading</span>
@@ -807,6 +658,8 @@
     </header>
 
     <main>
+        <!-- What clients see: one run of joined cards (soft-ui.css) -->
+        <div class="card-group">
         <!-- 1. Current tasks: this account's open tasks, grouped by SECTION -->
         <section class="main-card reveal" id="tasks-card">
             <span class="card-eyebrow">To Do</span>
@@ -827,7 +680,7 @@
                 <span class="page-link-text"><span class="page-link-street">New Task</span><br><span class="page-link-sub">Add a task for yourself or anyone else</span></span>
             </button>
             <!-- Everyone: tasks that aren't due yet, then recently completed ones -->
-            <button type="button" class="view-older" id="task-history-toggle" aria-expanded="false" aria-controls="task-history"><span>Upcoming &amp; Completed</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+            <button type="button" class="view-older fold-toggle" id="task-history-toggle" aria-expanded="false" aria-controls="task-history"><span>Upcoming &amp; Completed</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
             <div class="task-history" id="task-history" hidden></div>
         </section>
 
@@ -872,91 +725,7 @@
             </div>
         </section>
 
-        <!-- 2d. Lenders only: the buyers on the Buyer Breakdowns this lender is on -->
-        <section class="main-card glow-card is-green reveal" id="lender-buyers-card" hidden>
-            <span class="card-eyebrow">Lender</span>
-            <h2>My Buyers</h2>
-            <span class="sr-only" id="lender-buyer-picker-label">Buyer</span>
-            <div id="lender-buyer-picker"></div>
-            <div id="lender-buyer-page-list" class="buyer-page-list"></div>
-        </section>
-
-        <!-- 2e. Lenders only: their own loan products, to edit or add to -->
-        <section class="main-card glow-card is-green reveal" id="loan-products-card" hidden>
-            <span class="card-eyebrow">Lender</span>
-            <h2>My Loan Products</h2>
-            <div id="loan-product-list" class="buyer-page-list"></div>
-        </section>
-
-        <!-- 3. Admins only: add a client from the home page -->
-        <section class="main-card glow-card reveal" id="new-client-card" hidden>
-            <span class="card-eyebrow">Admin</span>
-            <h2>New Client</h2>
-            <div id="new-client-form"></div>
-            <p class="cf-saved" id="new-client-saved" role="status"></p>
-        </section>
-
-        <!-- 3a. Admins only: any buyer's Buyer Breakdowns -->
-        <section class="main-card glow-card reveal" id="buyers-card" hidden>
-            <span class="card-eyebrow">Admin</span>
-            <h2>My Buyers</h2>
-            <span class="sr-only" id="buyer-picker-label">Buyer</span>
-            <div id="buyer-picker"></div>
-            <div id="buyer-page-list" class="buyer-page-list"></div>
-        </section>
-
-        <!-- 3b. Admins only: any seller's Seller Net sheets -->
-        <section class="main-card glow-card reveal" id="sellers-card" hidden>
-            <span class="card-eyebrow">Admin</span>
-            <h2>My Sellers</h2>
-            <span class="sr-only" id="seller-picker-label">Seller</span>
-            <div id="seller-picker"></div>
-            <div id="seller-page-list" class="buyer-page-list"></div>
-        </section>
-
-        <!-- 3c. Admins only: any flipper's Flip proformas -->
-        <section class="main-card glow-card reveal" id="flippers-card" hidden>
-            <span class="card-eyebrow">Admin</span>
-            <h2>My Flippers</h2>
-            <a class="flip-portal-link" href="/flip-portal">
-                <img src="https://andrewmarth.com/images/map_background.jpg" alt="" loading="lazy">
-                <span class="flip-portal-label">
-                    <span>
-                        <span class="flip-portal-title">Wholesale Properties</span>
-                        <span class="flip-portal-sub">Browse every available flip on the map</span>
-                    </span>
-                    <span class="flip-portal-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span>
-                </span>
-            </a>
-            <span class="sr-only" id="flipper-picker-label">Flipper</span>
-            <div id="flipper-picker"></div>
-            <div id="flipper-page-list" class="buyer-page-list"></div>
-        </section>
-
-        <!-- 3c. Admins only: pages moved to the trash (from a page's Move To Trash card), by client, to restore -->
-        <section class="main-card glow-card reveal" id="trash-card" hidden>
-            <span class="card-eyebrow">Admin</span>
-            <h2>Trash</h2>
-            <p class="trash-intro">Pages moved to the trash are hidden from everyone on them. Pick a client to see theirs, and restore any to bring it back.</p>
-            <span class="sr-only" id="trash-picker-label">Client</span>
-            <div id="trash-picker"></div>
-            <div id="trash-list" class="buyer-page-list"></div>
-        </section>
-
-        <!-- 3c. Admins only: send a document for e-signature -->
-        <section class="main-card glow-card reveal" id="signatures-card" hidden>
-            <span class="card-eyebrow">Admin</span>
-            <h2>Signatures</h2>
-            <ul class="page-links">
-                <li><a class="page-link" href="/send">
-                    <span class="page-link-icon is-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
-                    <span class="page-link-text"><span class="page-link-street">Send for Signature</span><br><span class="page-link-sub">Upload a document and choose who signs</span></span>
-                    <span class="page-link-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span>
-                </a></li>
-            </ul>
-        </section>
-
-        <!-- 4. Contact -->
+        <!-- 2c. Contact -->
         <section class="main-card contact-card reveal" id="contact-card">
             <span class="card-eyebrow">Questions?</span>
             <h2>Ready When You Are</h2>
@@ -973,15 +742,82 @@
             </div>
         </section>
 
-        <!-- 5. Admins only: links to other services -->
-        <section class="main-card glow-card reveal" id="links-card" hidden>
-            <span class="card-eyebrow">Admin</span>
+        </div>
+
+        <!-- Lenders' cards -->
+        <div class="card-group">
+        <!-- 2d. Lenders only: the buyers on the Buyer Breakdowns this lender is on -->
+        <section class="main-card lender-card reveal" id="lender-buyers-card" hidden>
+            <span class="card-eyebrow">Lender</span>
+            <h2>My Buyers</h2>
+            <div id="lender-buyer-picker"></div>
+            <div id="lender-buyer-page-list" class="buyer-page-list"></div>
+        </section>
+
+        <!-- 2e. Lenders only: their own loan products, to edit or add to -->
+        <section class="main-card lender-card reveal" id="loan-products-card" hidden>
+            <span class="card-eyebrow">Lender</span>
+            <h2>My Loan Products</h2>
+            <div id="loan-product-list" class="buyer-page-list"></div>
+        </section>
+
+        </div>
+
+        <!-- Admins' cards (and C.U.M., last) -->
+        <div class="card-group">
+        <!-- 3. Admins only: any client's pages, by role, and adding clients -->
+        <section class="main-card admin-card reveal" id="clients-card" hidden>
+            <span class="card-eyebrow">People &amp; Pages</span>
+            <h2>My Clients</h2>
+            <div id="client-picker"></div>
+            <p class="client-saved" id="client-saved" role="status"></p>
+            <div id="client-pages"></div>
+        </section>
+
+        <!-- 3a. Admins only: the flip map -->
+        <section class="main-card admin-card reveal" id="wholesale-card" hidden>
+            <span class="card-eyebrow">Flips</span>
+            <h2>Wholesale Properties</h2>
+            <a class="flip-portal-link" href="/flip-portal">
+                <img src="https://andrewmarth.com/images/map_background.jpg" alt="" loading="lazy">
+                <span class="flip-portal-label">
+                    <span>
+                        <span class="flip-portal-title">Open The Map</span>
+                        <span class="flip-portal-sub">Browse every available flip</span>
+                    </span>
+                    <span class="flip-portal-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span>
+                </span>
+            </a>
+        </section>
+
+        <!-- 3b. Admins only: sending a document for e-signature, and links to other services -->
+        <section class="main-card admin-card reveal" id="links-card" hidden>
+            <span class="card-eyebrow">Shortcuts</span>
             <h2>Links</h2>
+            <div class="links-section">
+                <h3 class="links-section-title">Signatures</h3>
+                <ul class="page-links">
+                    <li><a class="page-link" href="/send">
+                        <span class="page-link-icon is-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
+                        <span class="page-link-text"><span class="page-link-street">Send for Signature</span><br><span class="page-link-sub">Upload a document and choose who signs</span></span>
+                        <span class="page-link-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span>
+                    </a></li>
+                </ul>
+            </div>
             <div id="links-list"></div>
         </section>
 
+        <!-- 3c. Admins only: pages moved to the trash (from a page's Move To Trash card), by client, to restore -->
+        <section class="main-card admin-card reveal" id="trash-card" hidden>
+            <span class="card-eyebrow">Moved Out</span>
+            <h2>Trash</h2>
+            <p class="trash-intro">Pages moved to the trash are hidden from everyone on them. Pick a client to see theirs, and restore any to bring it back.</p>
+            <div id="trash-picker"></div>
+            <div id="trash-list" class="buyer-page-list"></div>
+        </section>
+
         <!-- 6. Accounts with CUM = TRUE: their cash flow page -->
-        <section class="main-card glow-card reveal" id="cash-flow-card" hidden>
+        <section class="main-card admin-card reveal" id="cash-flow-card" hidden>
             <span class="card-eyebrow">Your Money</span>
             <h2>C.U.M.</h2>
             <ul class="page-links">
@@ -997,6 +833,7 @@
                 </a></li>
             </ul>
         </section>
+        </div>
     </main>
 
     <!-- "Clear this task?" pop-up -->
@@ -1022,6 +859,7 @@
         import { openNewSellerNetForm, openNewFlipForm } from '/new-seller-net.js';
         import { openLoanProductForm } from '/loan-products.js';
         import { openTaskForm } from '/task-form.js';
+        import { ensureDialogStyles, lockPageScroll } from '/income-editor.js';
 
         const greetingEl = document.getElementById('greeting');
         const signOutBtn = document.getElementById('sign-out');
@@ -1056,15 +894,17 @@
         }
         // "New Flip", the last row of a Flip list (above View Older). who() → the form's client and people; prefill: from
         // the flip map. Not shown until there's a Hard Money Loan to pick.
-        function addNewFlipRow(listEl, who, sub) {
-            if (!flipLoanProducts.length) return;
+        function addNewFlipRow(listEl, who) {
+            if (flipLoanProducts.length) addRow(listEl, 'New Flip', 'Start a flip proforma', () => openNewFlip(who()));
+        }
+        // An add button, the last row of a page list (above View Older)
+        function addRow(listEl, title, sub, onClick) {
             const add = document.createElement('button');
             add.type = 'button';
             add.className = 'page-link page-link-add';
             add.innerHTML = '<span class="page-link-icon">' + PLUS_ICON + '</span>'
-                + '<span class="page-link-text"><span class="page-link-street">New Flip</span><br><span class="page-link-sub"></span></span>';
-            add.querySelector('.page-link-sub').textContent = sub || 'Start a flip proforma';
-            add.addEventListener('click', () => openNewFlip(who()));
+                + '<span class="page-link-text"><span class="page-link-street">' + escapeHtml(title) + '</span><br><span class="page-link-sub">' + escapeHtml(sub) + '</span></span>';
+            add.addEventListener('click', onClick);
             const toggle = listEl.querySelector('.view-older');
             if (toggle) listEl.insertBefore(add, toggle); else listEl.append(add);
         }
@@ -1133,7 +973,7 @@
             target.innerHTML = pageRows(recent)
                 + (older.length
                     ? '<div class="older-pages" hidden>' + pageRows(older) + '</div>'
-                    + '<button type="button" class="view-older" aria-expanded="false"><span>View Older</span>' + CHEVRON_ICON + '</button>'
+                    + '<button type="button" class="view-older fold-toggle" aria-expanded="false"><span>View Older</span>' + CHEVRON_ICON + '</button>'
                     : '');
             const toggle = target.querySelector('.view-older');
             if (!toggle) return;
@@ -1146,16 +986,14 @@
             });
         }
 
-        // --- My Buyers (admins) ---
+        // --- Clients ---
         const PERSON_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
-        const CHECK_ICON = '<svg class="cp-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+        const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
         const formatPhone = id => id.length === 10 ? '(' + id.slice(0, 3) + ') ' + id.slice(3, 6) + '-' + id.slice(6) : id;
 
-        // Dropdown of every BUYER account; picking one lists the Buyer Breakdowns they're on
         let currentUser = null;
         // Admins: everything the New Property form needs, from the last page-list load
         let adminData = null;
-        let selectedBuyerId = null;
         const PLUS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
 
         async function api(payload) {
@@ -1175,103 +1013,124 @@
             await loadPages(currentUser);
         }
 
-        // A dropdown of clients (name and phone number). onPick(client or null) runs on every change, and once at the start.
-        function mountClientPicker(mount, clients, { idPrefix, labelId, placeholder, selectedId, onPick }) {
-            let chosen = clients.findIndex(c => c.id === selectedId);
-            if (chosen < 0) chosen = null;
-            let highlighted = -1;
-            mount.innerHTML = '<div class="client-picker">'
-                + '<button type="button" class="client-picker-btn" id="' + idPrefix + '-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="' + idPrefix + '-list" aria-labelledby="' + labelId + ' ' + idPrefix + '-btn"><span></span></button>'
-                + '<div class="client-picker-list" id="' + idPrefix + '-list" role="listbox" aria-labelledby="' + labelId + '">'
-                + clients.map((c, i) => '<div class="client-picker-option" role="option" id="' + idPrefix + '-opt-' + i + '" aria-selected="false">' + PERSON_ICON
-                    + '<span class="cp-text"><span class="cp-main">' + escapeHtml(c.name || formatPhone(c.id)) + '</span>'
-                    + (c.name ? '<span class="cp-sub">' + escapeHtml(formatPhone(c.id)) + '</span>' : '') + '</span>' + CHECK_ICON + '</div>').join('')
-                + '</div></div>';
-            const picker = mount.firstElementChild;
-            const button = picker.querySelector('.client-picker-btn');
-            const label = button.firstElementChild;
-            const options = [...picker.querySelectorAll('.client-picker-option')];
-
-            function render() {
-                options.forEach((o, i) => o.setAttribute('aria-selected', String(chosen === i)));
-                label.textContent = chosen === null ? placeholder : (clients[chosen].name || formatPhone(clients[chosen].id));
-                label.classList.toggle('is-placeholder', chosen === null);
-                onPick(chosen === null ? null : clients[chosen]);
-            }
-            function highlight(i) {
-                highlighted = i;
-                options.forEach((o, j) => o.classList.toggle('is-active', j === i));
-                if (i >= 0) { button.setAttribute('aria-activedescendant', options[i].id); options[i].scrollIntoView({ block: 'nearest' }); }
-                else button.removeAttribute('aria-activedescendant');
-            }
-            const isOpen = () => picker.classList.contains('is-open');
-            function open() { picker.classList.add('is-open'); button.setAttribute('aria-expanded', 'true'); highlight(chosen === null ? 0 : chosen); }
-            function close() { picker.classList.remove('is-open'); button.setAttribute('aria-expanded', 'false'); highlight(-1); }
-            function pick(i) { close(); chosen = i; render(); }
-
-            button.addEventListener('click', () => isOpen() ? close() : open());
-            options.forEach((o, i) => {
-                o.addEventListener('pointerdown', e => e.preventDefault());
-                o.addEventListener('click', () => { pick(i); button.focus(); });
+        // A field that opens a menu of clients. onPick(client or null) runs on every change, and once at the start.
+        // onAdd(): the menu's Add New Client button (admins).
+        function mountClientPicker(mount, clients, { title, placeholder, selectedId, onPick, onAdd }) {
+            let chosen = clients.find(c => c.id === selectedId) || null;
+            mount.innerHTML = '<button type="button" class="client-picker-btn" aria-haspopup="dialog"></button>';
+            const button = mount.firstElementChild;
+            const show = () => {
+                button.textContent = chosen ? chosen.name || formatPhone(chosen.id) : placeholder;
+                button.classList.toggle('is-placeholder', !chosen);
+                onPick(chosen);
+            };
+            button.addEventListener('click', () => openClientMenu({ title, clients, chosen, onAdd, pick: c => { chosen = c; show(); } }));
+            show();
+        }
+        function openMenu(className, title, html) {
+            ensureDialogStyles();
+            const dialog = document.createElement('dialog');
+            dialog.className = 'income-dialog ' + className;
+            dialog.setAttribute('aria-labelledby', className + '-title');
+            dialog.innerHTML = '<form class="income-form" novalidate><div class="dialog-head"><h2 id="' + className + '-title">' + escapeHtml(title) + '</h2>'
+                + '<button type="button" class="close-btn" data-close aria-label="Close">' + CLOSE_ICON + '</button></div>' + html + '</form>';
+            document.body.append(dialog);
+            dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
+            dialog.addEventListener('click', e => { if (e.target === dialog && !dialog.dataset.busy) dialog.close(); });
+            dialog.addEventListener('cancel', e => { if (dialog.dataset.busy) e.preventDefault(); });
+            dialog.addEventListener('close', () => dialog.remove());
+            dialog.showModal();
+            lockPageScroll(dialog);
+            return dialog;
+        }
+        function openClientMenu({ title, clients, chosen, pick, onAdd }) {
+            const dialog = openMenu('client-dialog', title, '<div class="client-search field"><input type="search" placeholder="Search name or phone" aria-label="Search name or phone" autocomplete="off"></div>'
+                + '<div class="dialog-scroll"><div class="client-list">' + clients.map((c, i) => '<button type="button" class="client-option" data-i="' + i + '" aria-current="' + (chosen === c) + '">' + PERSON_ICON
+                    + '<span><b>' + escapeHtml(c.name || formatPhone(c.id)) + '</b>' + (c.name ? '<small>' + escapeHtml(formatPhone(c.id)) + '</small>' : '') + '</span>' + (chosen === c ? CHECK_ICON : '') + '</button>').join('')
+                + '<p class="pages-empty" hidden>No one matches.</p></div></div>'
+                + (onAdd ? '<div class="dialog-foot"><div class="form-actions"><button type="button" class="btn" data-add>Add New Client</button></div></div>' : ''));
+            const search = dialog.querySelector('input');
+            const options = [...dialog.querySelectorAll('.client-option')];
+            const filter = () => {
+                const q = search.value.trim().toLowerCase();
+                const typed = digitsOnly(q);
+                options.forEach((o, i) => { o.hidden = !((clients[i].name || '').toLowerCase().includes(q) || (typed && clients[i].id.includes(typed))); });
+                dialog.querySelector('.pages-empty').hidden = options.some(o => !o.hidden);
+            };
+            // (the menu keeps its height while the list narrows)
+            const list = dialog.querySelector('.client-list');
+            list.style.minHeight = Math.min(list.offsetHeight, list.parentElement.clientHeight - 40) + 'px';
+            search.addEventListener('input', filter);
+            // (Enter picks the first match)
+            dialog.querySelector('form').addEventListener('submit', e => {
+                e.preventDefault();
+                const first = options.find(o => !o.hidden);
+                if (search.value.trim() && first) first.click();
             });
-            button.addEventListener('keydown', e => {
-                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                    e.preventDefault();
-                    if (!isOpen()) { open(); return; }
-                    highlight((highlighted + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length);
-                } else if ((e.key === 'Enter' || e.key === ' ') && isOpen()) {
-                    e.preventDefault();
-                    if (highlighted >= 0) pick(highlighted); else close();
-                } else if (e.key === 'Escape' && isOpen()) {
-                    e.preventDefault();
-                    close();
-                }
-            });
-            document.addEventListener('pointerdown', e => { if (!picker.contains(e.target)) close(); });
-            button.addEventListener('blur', () => setTimeout(() => { if (!picker.contains(document.activeElement)) close(); }, 120));
-            render();
+            options.forEach((o, i) => o.addEventListener('click', () => { dialog.close(); pick(clients[i]); }));
+            if (onAdd) dialog.querySelector('[data-add]').addEventListener('click', () => onAdd(dialog));
+            // (a phone's keyboard stays down until it's asked for)
+            if (matchMedia('(hover: hover)').matches) search.focus(); else dialog.querySelector('.close-btn').focus();
         }
 
-        function renderBuyers(buyers, buyerPages) {
-            const card = document.getElementById('buyers-card');
-            const mount = document.getElementById('buyer-picker');
-            const listEl = document.getElementById('buyer-page-list');
-            card.hidden = false;
-            if (!buyers.length) {
-                mount.innerHTML = '<p class="pages-empty">No accounts are marked as buyers yet.</p>';
-                return;
-            }
-            mountClientPicker(mount, buyers, {
-                idPrefix: 'buyer-picker', labelId: 'buyer-picker-label', placeholder: 'Choose a buyer...', selectedId: selectedBuyerId,
-                onPick(buyer) {
-                    if (!buyer) { listEl.innerHTML = ''; return; }
-                    selectedBuyerId = buyer.id;
-                    renderPageList(listEl, buyerPages.filter(p => (p.people || []).includes(buyer.id)),
-                        'No buyer breakdowns for ' + (buyer.name || formatPhone(buyer.id)) + ' yet.');
-                    // "New Property" is always the last property row (above the View Older toggle)
-                    const add = document.createElement('button');
-                    add.type = 'button';
-                    add.className = 'page-link page-link-add';
-                    add.innerHTML = '<span class="page-link-icon">' + PLUS_ICON + '</span>'
-                        + '<span class="page-link-text"><span class="page-link-street">New Property</span><br><span class="page-link-sub"></span></span>';
-                    add.querySelector('.page-link-sub').textContent = 'For ' + (buyer.name || formatPhone(buyer.id));
-                    add.addEventListener('click', () => {
-                        if (!adminData) return;
-                        openNewPropertyForm({
-                            client: buyer,
-                            buyers: adminData.buyers,
-                            accounts: adminData.accounts,
-                            loanProducts: adminData.loanProducts,
-                            submit: createProperty,
-                        });
+        // --- My Clients (admins): the active buyers, sellers, flippers and landlords (Active is in Settings' Edit Clients). Picking one shows their pages, a section for each
+        // of their roles (and any other kind of page they're on). ---
+        let selectedClientId = null;
+        function renderClients(data) {
+            document.getElementById('clients-card').hidden = false;
+            const lookup = async address => {
+                const json = await api({ action: 'propertyFacts', address });
+                if (!json.ok) throw new Error(json.error || 'Lookup failed');
+                return json;
+            };
+            // (each flipper with their LLCs: New Flip's LLC must be on every flipper's list)
+            const withLlcs = f => ({ ...f, llcs: ((adminData.accounts || []).find(a => a.id === f.id) || {}).llcs || [] });
+            const SECTIONS = [
+                { title: 'Buyer', people: data.buyers, pages: data.buyerPages, none: 'No buyer breakdowns yet.',
+                    add: (listEl, client) => addRow(listEl, 'New Property', 'Start a buyer breakdown', () => openNewPropertyForm({
+                        client, buyers: adminData.buyers, accounts: adminData.accounts, loanProducts: adminData.loanProducts, submit: createProperty })) },
+                // (one question at a time, with beds / baths / sqft / taxes looked up from the property APIs)
+                { title: 'Seller', people: data.sellers, pages: data.sellerPages, none: 'No seller net sheets yet.',
+                    add: (listEl, client) => addRow(listEl, 'New Property', 'Start a seller net sheet', () => openNewSellerNetForm({
+                        client, sellers: adminData.sellers, accounts: adminData.accounts, titleCompanies: adminData.titleCompanies, lookup, submit: createProperty })) },
+                { title: 'Flipper', people: data.flippers, pages: data.flipperPages, none: 'No proformas yet.',
+                    add: (listEl, client) => addNewFlipRow(listEl, () => ({ client: withLlcs(client), sellers: data.flippers.map(withLlcs), accounts: adminData.accounts })) },
+                { title: 'Landlord', people: data.landlords, none: 'There are no landlord pages yet.' },
+            ].map(x => ({ ...x, people: x.people || [], pages: x.pages || [] }));
+            const clients = [...new Map(SECTIONS.flatMap(x => x.people).map(c => [c.id, c])).values()].filter(c => !(data.inactive || []).includes(c.id)).sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id));
+            const saved = document.getElementById('client-saved');
+            const listEl = document.getElementById('client-pages');
+            mountClientPicker(document.getElementById('client-picker'), clients, {
+                title: 'My Clients', placeholder: 'Choose a client...', selectedId: selectedClientId,
+                onPick(client) {
+                    listEl.innerHTML = '';
+                    if (!client) return;
+                    if (client.id !== selectedClientId) saved.textContent = '';
+                    selectedClientId = client.id;
+                    SECTIONS.forEach(x => {
+                        const hasRole = x.people.some(c => c.id === client.id);
+                        const pages = x.pages.filter(p => (p.people || []).includes(client.id));
+                        if (!hasRole && !pages.length) return;
+                        const section = document.createElement('div');
+                        section.className = 'links-section';
+                        section.innerHTML = '<h3 class="links-section-title">' + x.title + '</h3><div></div>';
+                        listEl.append(section);
+                        renderPageList(section.lastElementChild, pages, x.none);
+                        if (hasRole && x.add) x.add(section.lastElementChild, client);
                     });
-                    const toggle = listEl.querySelector('.view-older');
-                    if (toggle) listEl.insertBefore(add, toggle); else listEl.append(add);
                 },
+                // Saved: both menus close, and they're the client shown
+                onAdd: menu => openNewClient(async client => {
+                    menu.close();
+                    selectedClientId = client.id;
+                    await loadPages(currentUser);
+                    const name = client.name || formatPhone(client.id);
+                    saved.textContent = 'Added ' + name + '.' + (document.querySelector('#client-pages .links-section') ? '' : ' This list is buyers, sellers, flippers and landlords, so they aren’t in it.');
+                }),
             });
         }
 
-        // Lenders: the same dropdown, limited to buyers on this lender's Buyer Breakdowns, with no New Property row
+        // Lenders: the buyers on this lender's Buyer Breakdowns
         let selectedLenderBuyerId = null;
         function renderLenderBuyers(buyers, buyerPages) {
             const mount = document.getElementById('lender-buyer-picker');
@@ -1282,7 +1141,7 @@
                 return;
             }
             mountClientPicker(mount, buyers, {
-                idPrefix: 'lender-buyer-picker', labelId: 'lender-buyer-picker-label', placeholder: 'Choose a buyer...', selectedId: selectedLenderBuyerId,
+                title: 'My Buyers', placeholder: 'Choose a buyer...', selectedId: selectedLenderBuyerId,
                 onPick(buyer) {
                     if (!buyer) { listEl.innerHTML = ''; return; }
                     selectedLenderBuyerId = buyer.id;
@@ -1328,19 +1187,14 @@
         }
 
         // --- New Client (admins): Settings' Add New Client, minus preferred name and email; last name is optional ---
-        const NC_LINES = [
-            { group: 'Details' },
-            { key: 'legal', label: 'Legal Name', kind: 'name' },
-            { key: 'phone', label: 'Phone', kind: 'phone' },
-            { group: 'Roles' },
-            { key: 'buyer', label: 'Buyer', col: 'BUYER', kind: 'bool' },
-            { key: 'seller', label: 'Seller', col: 'SELLER', kind: 'bool' },
-            { key: 'landlord', label: 'Landlord', col: 'LANDLORD', kind: 'bool' },
-            { key: 'flipper', label: 'Flipper', col: 'FLIPPER', kind: 'bool' },
-            { key: 'lender', label: 'Lender', col: 'LENDER', kind: 'bool' },
-            { key: 'lender-bank', label: 'Lender Bank', col: 'LENDER BANK', kind: 'text', when: v => v['LENDER'] },
-            { key: 'wholesaler', label: 'Wholesaler', col: 'WHOLESALER', kind: 'bool' },
-            { key: 'preflipper', label: 'Preflipper', col: 'PREFLIPPER', kind: 'bool' },
+        const NC_ROLES = [
+            { key: 'buyer', label: 'Buyer', col: 'BUYER' },
+            { key: 'seller', label: 'Seller', col: 'SELLER' },
+            { key: 'landlord', label: 'Landlord', col: 'LANDLORD' },
+            { key: 'flipper', label: 'Flipper', col: 'FLIPPER' },
+            { key: 'lender', label: 'Lender', col: 'LENDER' },
+            { key: 'wholesaler', label: 'Wholesaler', col: 'WHOLESALER' },
+            { key: 'preflipper', label: 'Preflipper', col: 'PREFLIPPER' },
         ];
         const TILE_ICON = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
         const ROLE_ICONS = {
@@ -1354,160 +1208,56 @@
         };
         const digitsOnly = v => String(v || '').replace(/\D/g, '');
         const formatTyped = d => !d ? '' : d.length < 4 ? '(' + d : d.length < 7 ? '(' + d.slice(0, 3) + ') ' + d.slice(3) : '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6, 10);
-        let ncBusy = false;
+        const CLOSE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
 
-        function renderNewClient() {
-            const card = document.getElementById('new-client-card');
-            const mount = document.getElementById('new-client-form');
-            card.hidden = false;
-            if (mount.firstElementChild) return; // already built (the page lists reload after each add)
-            mount.innerHTML = '<form class="nc-form" id="nc-form" novalidate>' + NC_LINES.map(line => {
-                if (line.group) return '<h3 class="cf-group-title">' + line.group + '</h3>'
-                    + (line.group === 'Roles' ? '<p class="nc-tiles-help">Select all that apply.</p>' : '');
-                // Yes/no questions are tiles: selected is Yes, left alone is No
-                if (line.kind === 'bool') {
-                    const n = 'nc-' + line.key;
-                    return '<div class="cf-row nc-tile-row" data-line="' + line.key + '"><div class="nc-tile">'
-                        + '<input type="checkbox" id="' + n + '" data-col="' + line.col + '">'
-                        + '<label for="' + n + '"><span class="nc-tile-icon">' + (ROLE_ICONS[line.key] || '') + '</span>' + escapeHtml(line.label) + '</label></div></div>';
-                }
-                let editor;
-                if (line.kind === 'name') {
-                    editor = '<input class="cf-input" data-new-col="FIRST NAME" type="text" maxlength="50" placeholder="First" aria-label="Legal first name" autocomplete="off">'
-                        + '<input class="cf-input" data-new-col="LAST NAME" data-optional type="text" maxlength="50" placeholder="Last (optional)" aria-label="Legal last name (optional)" autocomplete="off">';
-                } else if (line.kind === 'phone') {
-                    editor = '<input class="cf-input" id="nc-phone" type="tel" inputmode="tel" autocomplete="off" placeholder="(480) 555-0123" aria-label="Phone">';
-                } else {
-                    editor = '<input class="cf-input" data-new-col="' + line.col + '" type="text" maxlength="100" aria-label="' + escapeHtml(line.label) + '" autocomplete="off">';
-                }
-                return '<div class="cf-row" data-line="' + line.key + '"' + (line.when ? ' hidden' : '') + '><span class="cf-label">' + escapeHtml(line.label) + '</span>'
-                    + '<div class="cf-editor' + (line.kind === 'name' ? ' is-names' : '') + '">' + editor + '</div></div>';
-            }).join('')
-                + '<div class="nc-foot"><span class="cf-error" role="alert"></span>'
-                + '<button type="button" class="btn btn-secondary" data-nc-clear>Clear</button>'
-                + '<button type="submit" class="btn" data-nc-save><span class="btn-spinner" aria-hidden="true"></span>Create Client</button></div></form>';
-
-            const form = document.getElementById('nc-form');
-            const phone = document.getElementById('nc-phone');
-            const errorEl = form.querySelector('.nc-foot .cf-error');
-            const savedEl = document.getElementById('new-client-saved');
+        // onAdded(client) runs once they're saved, with the pop-up closed
+        function openNewClient(onAdded) {
+            const box = (col, label, more = '') => '<input type="text" data-new-col="' + col + '" aria-label="' + escapeHtml(label) + '" autocomplete="off" ' + more + '>';
+            const dialog = openMenu('nc-dialog', 'New Client', '<div class="dialog-scroll">'
+                + '<div class="field"><span class="field-label">Legal Name</span><div class="nc-names">' + box('FIRST NAME', 'Legal first name', 'maxlength="50" placeholder="First"') + box('LAST NAME', 'Legal last name (optional)', 'maxlength="50" placeholder="Last (optional)"') + '</div></div>'
+                + '<div class="field"><label class="field-label" for="nc-phone">Phone</label><input id="nc-phone" type="tel" inputmode="tel" autocomplete="off" placeholder="(480) 555-0123"></div>'
+                + '<fieldset class="field" style="border: none"><legend class="field-label">Roles (select all that apply)</legend><div class="nc-tiles">' + NC_ROLES.map(x => '<div class="nc-tile"><input type="checkbox" id="nc-' + x.key + '" data-col="' + x.col + '">'
+                    + '<label for="nc-' + x.key + '"><span class="nc-tile-icon">' + (ROLE_ICONS[x.key] || '') + '</span>' + escapeHtml(x.label) + '</label></div>').join('') + '</div></fieldset>'
+                + '<div class="field" data-bank hidden><span class="field-label">Lender Bank</span>' + box('LENDER BANK', 'Lender Bank', 'maxlength="100"') + '</div></div>'
+                + '<div class="dialog-foot"><p class="form-message" role="alert"></p><div class="form-actions"><button type="button" class="btn btn-secondary" data-close>Cancel</button>'
+                + '<button type="submit" class="btn" data-save><span class="btn-spinner" aria-hidden="true"></span>Create Client</button></div></div>');
+            const $ = sel => dialog.querySelector(sel);
+            const phone = $('#nc-phone'), msg = $('.form-message'), bank = $('[data-bank]');
             phone.addEventListener('input', () => {
                 let d = digitsOnly(phone.value);
                 if (d.length === 11 && d.startsWith('1')) d = d.slice(1);
                 phone.value = formatTyped(d.slice(0, 10));
             });
-            const answers = () => {
-                const v = {};
-                form.querySelectorAll('[data-new-col]').forEach(input => { v[input.dataset.newCol] = input.value.trim(); });
-                form.querySelectorAll('.nc-tile input').forEach(box => { v[box.dataset.col] = box.checked; });
-                return v;
-            };
-            // Lender Bank follows the Lender answer (LLCs are added afterwards, in Settings' Edit Clients)
-            const refresh = () => {
-                const v = answers();
-                NC_LINES.forEach(line => {
-                    if (line.when) form.querySelector('[data-line="' + line.key + '"]').hidden = !line.when(v);
-                });
-            };
-            form.addEventListener('change', refresh);
-            form.addEventListener('input', e => {
-                e.target.classList.remove('is-invalid');
-                errorEl.textContent = '';
-                savedEl.textContent = '';
-            });
-            const clear = () => {
-                form.reset();
-                form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
-                errorEl.textContent = '';
-                refresh();
-            };
-            form.querySelector('[data-nc-clear]').addEventListener('click', () => { if (!ncBusy) { clear(); savedEl.textContent = ''; } });
-            form.addEventListener('submit', async e => {
+            // (LLCs are added afterwards, in Settings' Edit Clients)
+            $('#nc-lender').addEventListener('change', e => { bank.hidden = !e.target.checked; });
+            dialog.addEventListener('input', e => { e.target.classList.remove('is-invalid'); msg.textContent = ''; });
+            $('form').addEventListener('submit', async e => {
                 e.preventDefault();
-                if (ncBusy) return;
-                savedEl.textContent = '';
-                const v = answers();
-                const fail = (el, text) => { el.classList.add('is-invalid'); el.focus(); errorEl.textContent = text; };
-                // Every shown line is required, except the last name
-                for (const line of NC_LINES) {
-                    if (line.group || line.kind === 'bool') continue;
-                    const row = form.querySelector('[data-line="' + line.key + '"]');
-                    if (row.hidden) continue;
-                    if (line.kind === 'phone') {
-                        if (digitsOnly(phone.value).length !== 10) return fail(phone, 'Please enter their 10-digit phone number.');
-                    } else {
-                        const empty = [...row.querySelectorAll('.cf-input:not([data-optional])')].find(i => !i.value.trim());
-                        if (empty) return fail(empty, 'Please fill in ' + (line.kind === 'name' ? 'their first name' : line.label) + '.');
-                    }
-                }
-                const save = form.querySelector('[data-nc-save]');
+                if (dialog.dataset.busy) return;
+                const fail = (el, text) => { el.classList.add('is-invalid'); el.focus(); msg.textContent = text; };
+                if (!$('[data-new-col="FIRST NAME"]').value.trim()) return fail($('[data-new-col="FIRST NAME"]'), 'Please fill in their first name.');
+                if (digitsOnly(phone.value).length !== 10) return fail(phone, 'Please enter their 10-digit phone number.');
+                if (!bank.hidden && !bank.querySelector('input').value.trim()) return fail(bank.querySelector('input'), 'Please fill in Lender Bank.');
+                const values = {};
+                dialog.querySelectorAll('[data-new-col]').forEach(input => { values[input.dataset.newCol] = input.value.trim(); });
+                dialog.querySelectorAll('.nc-tile input').forEach(x => { values[x.dataset.col] = x.checked; });
                 const setBusy = on => {
-                    ncBusy = on;
-                    form.querySelectorAll('input, button').forEach(el => { el.disabled = on; });
-                    save.classList.toggle('is-loading', on);
+                    if (on) dialog.dataset.busy = '1'; else delete dialog.dataset.busy;
+                    dialog.querySelectorAll('input, button').forEach(el => { el.disabled = on; });
+                    $('[data-save]').classList.toggle('is-loading', on);
                 };
                 setBusy(true);
                 try {
-                    const data = await api({ action: 'adminCreateClient', phone: digitsOnly(phone.value), values: v });
+                    const data = await api({ action: 'adminCreateClient', phone: digitsOnly(phone.value), values });
                     if (!data.ok) throw new Error(data.error);
-                    setBusy(false);
-                    clear();
-                    savedEl.textContent = 'Added ' + (data.client.name || formatPhone(data.client.id)) + '.';
-                    // A new buyer or flipper shows up in the dropdowns below
-                    loadPages(currentUser);
+                    dialog.close();
+                    onAdded(data.client);
                 } catch (err) {
                     console.error(err);
                     setBusy(false);
                     const known = { exists: 'That phone number already has an account.', invalid_phone: 'Please enter their 10-digit phone number.' };
-                    errorEl.textContent = known[err.message] || (String(err.message).startsWith('missing_') ? 'Please answer every question.' : 'We couldn’t add the client. Please try again.');
+                    msg.textContent = known[err.message] || (String(err.message).startsWith('missing_') ? 'Please answer every question.' : 'We couldn’t add the client. Please try again.');
                 }
-            });
-        }
-
-        // --- My Sellers (admins): a SELLER account's Seller Net sheets ---
-        let selectedSellerId = null;
-        function renderSellers(sellers, sellerPages) {
-            const card = document.getElementById('sellers-card');
-            const mount = document.getElementById('seller-picker');
-            const listEl = document.getElementById('seller-page-list');
-            card.hidden = false;
-            if (!sellers.length) {
-                mount.innerHTML = '<p class="pages-empty">No accounts are marked as sellers yet.</p>';
-                return;
-            }
-            mountClientPicker(mount, sellers, {
-                idPrefix: 'seller-picker', labelId: 'seller-picker-label', placeholder: 'Choose a seller...', selectedId: selectedSellerId,
-                onPick(seller) {
-                    if (!seller) { listEl.innerHTML = ''; return; }
-                    selectedSellerId = seller.id;
-                    renderPageList(listEl, sellerPages.filter(p => (p.people || []).includes(seller.id)),
-                        'No seller net sheets for ' + (seller.name || formatPhone(seller.id)) + ' yet.');
-                    // "New Property" is always the last property row (above the View Older toggle), as in My Buyers
-                    const add = document.createElement('button');
-                    add.type = 'button';
-                    add.className = 'page-link page-link-add';
-                    add.innerHTML = '<span class="page-link-icon">' + PLUS_ICON + '</span>'
-                        + '<span class="page-link-text"><span class="page-link-street">New Property</span><br><span class="page-link-sub"></span></span>';
-                    add.querySelector('.page-link-sub').textContent = 'For ' + (seller.name || formatPhone(seller.id));
-                    // One question at a time, with beds / baths / sqft / taxes looked up from the property APIs
-                    add.addEventListener('click', () => {
-                        if (!adminData) return;
-                        openNewSellerNetForm({
-                            client: seller,
-                            sellers: adminData.sellers,
-                            accounts: adminData.accounts,
-                            titleCompanies: adminData.titleCompanies,
-                            lookup: async address => {
-                                const json = await api({ action: 'propertyFacts', address });
-                                if (!json.ok) throw new Error(json.error || 'Lookup failed');
-                                return json;
-                            },
-                            submit: createProperty,
-                        });
-                    });
-                    const toggle = listEl.querySelector('.view-older');
-                    if (toggle) listEl.insertBefore(add, toggle); else listEl.append(add);
-                },
             });
         }
 
@@ -1560,37 +1310,11 @@
                 }));
             }
             mountClientPicker(mount, people, {
-                idPrefix: 'trash-picker', labelId: 'trash-picker-label', placeholder: 'Choose a client...', selectedId: selectedTrashId,
+                title: 'Trash', placeholder: 'Choose a client...', selectedId: selectedTrashId,
                 onPick(person) {
                     if (!person) { listEl.innerHTML = ''; return; }
                     selectedTrashId = person.id;
                     draw(person);
-                },
-            });
-        }
-
-        // --- My Flippers (admins): a FLIPPER account's Flip proformas ---
-        let selectedFlipperId = null;
-        function renderFlippers(flippers, flipperPages) {
-            const card = document.getElementById('flippers-card');
-            const mount = document.getElementById('flipper-picker');
-            const listEl = document.getElementById('flipper-page-list');
-            card.hidden = false;
-            if (!flippers.length) {
-                mount.innerHTML = '<p class="pages-empty">No accounts are marked as flippers yet.</p>';
-                return;
-            }
-            // (each flipper with their LLCs: New Flip's LLC must be on every flipper's list)
-            const withLlcs = f => ({ ...f, llcs: ((adminData.accounts || []).find(a => a.id === f.id) || {}).llcs || [] });
-            mountClientPicker(mount, flippers, {
-                idPrefix: 'flipper-picker', labelId: 'flipper-picker-label', placeholder: 'Choose a flipper...', selectedId: selectedFlipperId,
-                onPick(flipper) {
-                    if (!flipper) { listEl.innerHTML = ''; return; }
-                    selectedFlipperId = flipper.id;
-                    renderPageList(listEl, flipperPages.filter(p => (p.people || []).includes(flipper.id)),
-                        'No proformas for ' + (flipper.name || formatPhone(flipper.id)) + ' yet.');
-                    addNewFlipRow(listEl, () => ({ client: withLlcs(flipper), sellers: flippers.map(withLlcs), accounts: adminData.accounts }),
-                        'For ' + (flipper.name || formatPhone(flipper.id)));
                 },
             });
         }
@@ -1861,12 +1585,9 @@
                     // Only admins get the buyer list
                     if (data.buyers) {
                         adminData = { buyers: data.buyers, sellers: data.sellers || [], accounts: data.accounts || [], loanProducts: data.loanProducts || [], titleCompanies: data.titleCompanies || [] };
-                        document.getElementById('signatures-card').hidden = false;
                         document.getElementById('new-task-btn').hidden = false;
-                        renderNewClient();
-                        renderBuyers(data.buyers, data.buyerPages || []);
-                        renderSellers(data.sellers || [], data.sellerPages || []);
-                        renderFlippers(data.flippers || [], data.flipperPages || []);
+                        document.getElementById('wholesale-card').hidden = false;
+                        renderClients(data);
                         renderTrash(data.trashPeople || [], data.trashedPages || []);
                         renderLinks(data.links);
                     }
@@ -2019,8 +1740,7 @@
             ]);
             document.getElementById('breakdowns-card').hidden = false;
             document.getElementById('cash-flow-card').hidden = false;
-            document.getElementById('signatures-card').hidden = false;
-            renderNewClient();
+            document.getElementById('wholesale-card').hidden = false;
             const demoPage = { id: 'DEMO1', street: '1234 E Sample St', city: 'Tempe', state: 'AZ', zip: '85281', people: ['4805550123'] };
             renderPages([demoPage]);
             document.getElementById('seller-nets-card').hidden = false;
@@ -2028,9 +1748,12 @@
             document.getElementById('flips-card').hidden = false;
             renderFlips([{ id: 'DEMO2', street: '4321 W Example Ave', city: 'Phoenix', state: 'AZ', zip: '85031' }]);
             renderLenderBuyers([{ id: '4805550123', name: 'Jordan Sample' }], [demoPage]);
-            renderBuyers([{ id: '4805550123', name: 'Jordan Sample' }, { id: '4805550456', name: 'Casey Example' }], [demoPage]);
-            renderSellers([{ id: '4805550321', name: 'Morgan Seller' }], [{ id: 'DEMO4', street: '123 E Seller St', city: 'Tempe', state: 'AZ', zip: '85281', people: ['4805550321'] }]);
-            renderFlippers([{ id: '4805550789', name: 'Riley Flipper' }], [{ id: 'DEMO3', street: '987 E Proforma Rd', city: 'Mesa', state: 'AZ', zip: '85201', people: ['4805550789'] }]);
+            renderClients({
+                buyers: [{ id: '4805550123', name: 'Jordan Sample' }, { id: '4805550456', name: 'Casey Example' }], buyerPages: [demoPage],
+                sellers: [{ id: '4805550123', name: 'Jordan Sample' }, { id: '4805550321', name: 'Morgan Seller' }], sellerPages: [{ id: 'DEMO4', street: '123 E Seller St', city: 'Tempe', state: 'AZ', zip: '85281', people: ['4805550321'] }],
+                flippers: [{ id: '4805550789', name: 'Riley Flipper' }], flipperPages: [{ id: 'DEMO3', street: '987 E Proforma Rd', city: 'Mesa', state: 'AZ', zip: '85201', people: ['4805550789'] }],
+                landlords: [{ id: '4805550123', name: 'Jordan Sample' }],
+            });
             renderLinks([{ title: 'Sample Link', description: 'A service you use', section: 'Tools', link: 'https://example.com' }]);
             signOutBtn.addEventListener('click', () => location.replace('/login'));
         } else if (!isConfigured) {

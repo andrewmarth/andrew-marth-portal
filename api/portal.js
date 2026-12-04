@@ -3349,6 +3349,9 @@ async function signup_(id, found, body) {
 const CLIENT_FIELDS = [
   { col: 'FIRST NAME', type: 'text', required: true }, { col: 'LAST NAME', type: 'text', required: true },
   { col: 'PREFERRED NAME', type: 'text' }, { col: 'EMAIL', type: 'email' },
+  // Whether they show in the home page's My Clients (their own portal is the same either way). Blank is Yes; new clients
+  // start as Yes.
+  { col: 'ACTIVE', type: 'bool', optional: true, blankYes: true },
   { col: 'BUYER', type: 'bool' }, { col: 'SELLER', type: 'bool' }, { col: 'LANDLORD', type: 'bool' },
   { col: 'FLIPPER', type: 'bool' },
   { col: 'LENDER', type: 'bool' }, { col: 'LENDER BANK', type: 'text' }, { col: 'WHOLESALER', type: 'bool' },
@@ -3546,7 +3549,7 @@ function clientValues_(r) {
     return key === undefined ? '' : String(r[key]).trim();
   };
   const values = {};
-  CLIENT_FIELDS.forEach(f => { values[f.col] = f.type === 'bool' ? get(f.col).toUpperCase() === 'TRUE' : get(f.col); });
+  CLIENT_FIELDS.forEach(f => { values[f.col] = f.blankYes ? get(f.col).toUpperCase() !== 'FALSE' : f.type === 'bool' ? get(f.col).toUpperCase() === 'TRUE' : get(f.col); });
   // Before the LLCs list was first saved: the old Flipper LLC / Flipper Title, as one LLC
   if (!values['LLCS'] && get('FLIPPER LLC')) values['LLCS'] = JSON.stringify([{ NAME: get('FLIPPER LLC'), TITLE: get('FLIPPER TITLE') }]);
   // Before the groups were saved again: the old Veteran answer, as Veteran (With benefits)
@@ -3654,7 +3657,7 @@ async function adminCreateClient_(account, body) {
     const f = CLIENT_FIELDS[i];
     const raw = given[f.col];
     if (f.type === 'bool') {
-      if (raw !== true && raw !== false && f.optional) { values[f.col] = false; continue; }
+      if (raw !== true && raw !== false && f.optional) { values[f.col] = Boolean(f.blankYes); continue; }
       if (raw !== true && raw !== false) return { ok: false, error: 'missing_' + f.col.toLowerCase().replace(/ /g, '_') };
       values[f.col] = raw;
     } else if (f.type === 'email') {
@@ -4540,7 +4543,7 @@ async function pageData_(id, account, pageId) {
 }
 
 // Home page lists. Everyone: the Buyer Breakdown pages with this account in one of its ACCOUNT ID columns.
-// Admins also get every BUYER account and every Buyer Breakdown page (with who is on it) for the "My Buyers" card.
+// Admins also get every BUYER account and every Buyer Breakdown page (with who is on it) for the "My Clients" card.
 // Newest pages come first.
 async function myPagesData_(id, account) {
   const allPages = await rows('pages');
@@ -4609,12 +4612,15 @@ async function myPagesData_(id, account) {
     };
     result.buyers = withRole('BUYER');
     result.buyerPages = pages.map(withPeople);
-    // "My Sellers": every SELLER account and every Seller Net page
+    // My Clients: every SELLER account and every Seller Net page
     result.sellers = withRole('SELLER');
     result.sellerPages = pagesOfType('seller net').map(withPeople);
-    // "My Flippers": every FLIPPER account and every Flip page
+    // My Clients: every FLIPPER account and every Flip page
     result.flippers = withRole('FLIPPER');
     result.flipperPages = pagesOfType('flip').map(withPeople);
+    result.landlords = withRole('LANDLORD');
+    // (left out of the My Clients menu, not of the forms)
+    result.inactive = accounts.filter(r => !clientValues_(r)['ACTIVE']).map(r => phoneToId_(r['ACCOUNT ID']));
     // The Trash card: every trashed page (newest trash first), with who is on it, its type and version, when it was
     // trashed, and its versions' group (pages trashed together restore together)
     const dayText = v => (v instanceof Date ? (v.getMonth() + 1) + '/' + v.getDate() + '/' + v.getFullYear() : String(v || '').trim());

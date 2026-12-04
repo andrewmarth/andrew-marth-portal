@@ -1,4 +1,4 @@
-// "New Property" for the home page's My Sellers card (admins): a new Seller Net sheet, one question at a time.
+// "New Property" for the home page's My Clients card (admins): a new Seller Net sheet, one question at a time.
 // Asks who's selling, the address, the property's details (one question: looked up from the property APIs once the
 // address is chosen, to check or change), the sale price, the seller's loan (Agent Loan Input's questions, so they're all
 // filled in) and the title company. Everything else starts at the API's defaults (createProperty_), changed on the page;
