@@ -9,6 +9,7 @@
 //   entity: Individual(s), or 'LLC: name' / 'Trust: name' from the client's own   people: account IDs joined by ' | ', or None
 //   lines: fees, JSON [{ NAME, AMOUNT, PAYER? }] (payers: who pays each)
 //   when(get, lists): whether it's asked at all   optional: the page works with it blank   personal: only a client has it
+//   limit: the loan product's (maxLtv, maxCredit, minScore) or down payment assistance program's (dpa) limit on it
 //   start: what it is until it's saved in the Default Values card (nothing: blank; a function of the lists for one that depends)
 const YES_NO = [['TRUE', 'Yes'], ['FALSE', 'No']];
 const ANSWER = [['Yes', 'Yes'], ['No', 'No']];
@@ -130,18 +131,19 @@ const SALE_COSTS = [
 const saleHm = isHardMoney(SALE_PRODUCT), saleMortgage = isMortgage(SALE_PRODUCT);
 const EXPECTED_BUYER = [
   field(SALE_PRODUCT, 'Loan Product', 'choice', { from: 'products', cash: true, start: lists => lists.conventional }),
-  field('RETAIL LTV', 'Loan Amount (LTV)', 'rate', { when: saleMortgage, start: '0.8' }),
+  field('RETAIL LTV', 'Loan Amount (LTV)', 'rate', { when: saleMortgage, start: '0.8', limit: 'maxLtv', loan: SALE_PRODUCT }),
   field('LENDER POINTS PURCHASED', 'Points Purchased', 'rate', { when: saleMortgage, start: '0' }),
   field('HM REHAB BUDGET', 'Rehab Budget', 'money', { when: saleHm }),
   field('HM AFTER REPAIR VALUE', 'After Repair Value', 'money', { when: saleHm }),
   field('HM EXPECTED DRAWS', 'Draws Expected', 'int', { when: saleHm }),
   ...MORTGAGE_INSURANCE.map(f => ({ ...f, when: saleMortgage, optional: true, start: undefined })),
-  field('BUYER CREDIT SCORE', 'Credit Score', 'int', { start: '700' }),
+  field('BUYER CREDIT SCORE', 'Credit Score', 'int', { start: '700', limit: 'minScore', loan: SALE_PRODUCT }),
   INSURANCE, EARNEST, GIFT,
   field('BUYERS AGENT COMMISSION', 'Buyer Paid Commission', 'both', { start: ['0', '0'] }),
 ];
+const SALE_CREDIT = field('SELLER CREDIT', 'Seller Credit To Buyer', 'rate', { start: '0', limit: 'maxCredit', loan: SALE_PRODUCT });
 // A Flip's sale: the same settings on its SALE ... columns
-const sale = list => list.map(f => ({ ...f, key: 'SALE ' + f.key, when: f.when && ((get, lists) => f.when(c => get('SALE ' + c), lists)) }));
+const sale = list => list.map(f => ({ ...f, key: 'SALE ' + f.key, loan: f.loan && 'SALE ' + f.loan, when: f.when && ((get, lists) => f.when(c => get('SALE ' + c), lists)) }));
 
 export const PAGE_DEFAULTS = {
   BUYER: [
@@ -151,16 +153,16 @@ export const PAGE_DEFAULTS = {
   ],
   SELLER: [
     { name: 'Property', fields: [SEWER] },
-    { name: 'Sale', fields: [field('SELLER CREDIT', 'Seller Credit To Buyer', 'rate', { start: '0' }), offer(60), ESCROW, SALE_TYPE, ...SALE_COSTS, pick('1031 EXCHANGE', '1031 Exchange', YES_NO, { start: 'FALSE' })] },
+    { name: 'Sale', fields: [SALE_CREDIT, offer(60), ESCROW, SALE_TYPE, ...SALE_COSTS, pick('1031 EXCHANGE', '1031 Exchange', YES_NO, { start: 'FALSE' })] },
     { name: 'HOA', fields: hoa('Seller', true) },
     { name: 'Expected Buyer', fields: EXPECTED_BUYER.concat(CENSUS) },
   ],
   FLIP: [
     { name: 'Property', fields: [POOL, CENSUS, SEWER] },
     // (the loan amount and points: for a loan that isn't hard money)
-    { name: 'Purchase', fields: [offer(1), ESCROW, EARNEST, GIFT, SALE_TYPE, INSURANCE, { ...LOAN_AMOUNT, limit: '' }, POINTS, ...MORTGAGE_INSURANCE, OWNERS_POLICY, ...INSPECTORS, LENDER] },
+    { name: 'Purchase', fields: [offer(1), ESCROW, EARNEST, GIFT, SALE_TYPE, INSURANCE, LOAN_AMOUNT, POINTS, ...MORTGAGE_INSURANCE, OWNERS_POLICY, ...INSPECTORS, LENDER] },
     { name: 'HOA', fields: hoa('Buyer') },
-    { name: 'Sale', fields: sale([field('SELLER CREDIT', 'Seller Credit To Buyer', 'rate', { start: '0' }), offer(60), ESCROW, SALE_TYPE, ...SALE_COSTS, ...payers('Seller')]) },
+    { name: 'Sale', fields: sale([SALE_CREDIT, offer(60), ESCROW, SALE_TYPE, ...SALE_COSTS, ...payers('Seller')]) },
     { name: 'Expected Buyer', fields: sale(EXPECTED_BUYER) },
   ],
 };
@@ -208,21 +210,24 @@ function clean(f, column, value, lists) {
   return whole(raw);
 }
 const percent = n => Math.round(n * 1e4) / 100 + '%';
-// A loan's limit this answer is over, as a message ('' when it's fine)
-function overLimit(f, value, get, lists) {
-  if (!f.limit || value === '') return '';
-  const n = Number(value);
-  if (f.limit === 'dpa') {
-    const max = dpaOf(get, lists).max;
-    return max !== undefined && n > max + 1e-9 ? 'Can’t be more than this program’s ' + (f.kind === 'rate' ? percent(max) : '$' + max.toLocaleString('en-US')) + ' maximum.' : '';
-  }
-  const max = (productOf(get, lists, PRODUCT) || {})[f.limit];
-  return max !== undefined && n > max + 1e-9 ? 'Can’t be more than this loan’s ' + percent(max) + ' maximum.' : '';
+// What the loan (f.loan: its column) or down payment assistance picked allows for this answer: { text, broken(value) }, or null
+export function limitOf(f, get, lists) {
+  const from = f.limit === 'dpa' ? dpaOf(get, lists) : productOf(get, lists, f.loan || PRODUCT) || {};
+  const at = f.limit && from[f.limit === 'dpa' ? 'max' : f.limit];
+  if (at === undefined || at === '') return null;
+  const least = f.limit === 'minScore';
+  return {
+    text: from.value + (least ? ' needs a score of at least ' + at : ' allows up to ' + (f.kind === 'rate' ? percent(at) : '$' + at.toLocaleString('en-US'))) + '.',
+    broken: v => v !== '' && (least ? Number(v) < at : Number(v) > at + 1e-9),
+  };
 }
 // given: { column: value }. → { values: the ones asked (and allowed), errors: { key: message } }. required: none can be blank.
+// For one section of the Default Values: lists.group (all of that page's fields) and lists.saved (their values), as a limit can
+// come from another section.
 export function checkFields(fields, given, lists, required) {
   const values = {}, errors = {};
-  const get = c => values[c] || '';
+  const mine = new Set(fields.flatMap(columnsOf));
+  const get = c => (mine.has(c) ? values[c] : (lists.saved || {})[c]) || '';
   // (an answer can depend on one that's asked after it: read them all first)
   fields.forEach(f => columnsOf(f).forEach(c => { values[c] = String((given || {})[c] ?? '').trim(); }));
   fields.forEach(f => {
@@ -231,8 +236,13 @@ export function checkFields(fields, given, lists, required) {
     const read = columns.map(c => clean(f, c, values[c], lists));
     if (read.includes(null)) errors[f.key] = f.kind === 'lines' ? 'Please name each fee and enter its amount.' : 'Please check this one.';
     else if (required && read.every(v => v === '')) errors[f.key] = 'Please answer this one.';
-    else { const over = overLimit(f, read[0], get, lists); if (over) errors[f.key] = over; }
+    else { const limit = limitOf(f, get, lists); if (limit && limit.broken(read[0])) errors[f.key] = limit.text; }
     columns.forEach((c, i) => { values[c] = read[i] === null ? '' : read[i]; });
+  });
+  // (a new loan product that another section's answer is over)
+  (lists.group || []).filter(f => f.limit && f.loan && mine.has(f.loan) && !mine.has(f.key)).forEach(f => {
+    const limit = limitOf(f, get, lists);
+    if (limit && limit.broken(get(f.key))) errors[f.loan] = limit.text + ' ' + f.label + ' is set to ' + percent(Number(get(f.key))) + '.';
   });
   return { values, errors };
 }

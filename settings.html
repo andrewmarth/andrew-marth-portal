@@ -271,7 +271,9 @@
         .ps-line select.cf-input { width: auto; }
         .ps-remove { padding: 8px 2px; border: none; background: none; cursor: pointer; font: inherit; font-weight: bold; color: var(--rust); text-decoration: underline; text-underline-offset: 3px; }
         .ps-error { margin: 8px 0 0 0; font-size: 0.92rem; font-weight: bold; color: var(--rust); }
-        .ps-error:empty { display: none; }
+        .ps-limit { margin: 8px 0 0 0; font-size: 0.88rem; opacity: 0.75; }
+        .ps-limit.is-over { font-weight: bold; color: var(--rust); opacity: 1; }
+        .ps-error:empty, .ps-limit:empty { display: none; }
         /* Yes / No */
         .yn { position: relative; display: inline-flex; gap: 6px; padding: 6px; border-radius: 999px; box-shadow: var(--nm-inset-sm); }
         .yn input { position: absolute; opacity: 0; pointer-events: none; }
@@ -2169,7 +2171,7 @@
         let clientUser = null;
 
         function lineValue(line, v) {
-            if (line.kind === 'bool') return !v[line.cols[0]] ? 'No' : line.preferences && missingPreferences(line.preferences, client).length ? 'Yes, preferences needed' : 'Yes';
+            if (line.kind === 'bool') return !v[line.cols[0]] ? 'No' : 'Yes' + (line.preferences ? preferencesNote(line.preferences, client) : '');
             if (line.kind === 'income') {
                 const inc = (client && client.income) || {};
                 const monthly = monthlyIncome(inc);
@@ -2234,10 +2236,13 @@
             invalid_credit_score: 'Credit scores go from 300 to 850.',
             invalid_value: 'That answer isn’t valid.',
         };
-        // A role's preferences that a client hasn't answered (or whose answer is gone, like a deleted loan product)
         const preferencesOf = (role, c) => { try { return JSON.parse(c.values[PREFERENCE_COLUMN(role)] || 'null'); } catch (e) { return null; } };
         const listsFor = c => ({ ...setupLists, self: c.id, entities: { LLC: holdingsOf(c.values['LLCS']).list.map(h => h.name), Trust: holdingsOf(c.values['TRUSTS']).list.map(h => h.name) } });
-        const missingPreferences = (role, c) => blankFields(PREFERENCES[role], checkFields(PREFERENCES[role], preferencesOf(role, c), listsFor(c)).values);
+        // (some not answered, or gone, like a deleted loan product; or the loan's limits have changed since)
+        const preferencesNote = (role, c) => {
+            const { values, errors } = checkFields(PREFERENCES[role], preferencesOf(role, c), listsFor(c));
+            return blankFields(PREFERENCES[role], values).length ? ', preferences needed' : Object.keys(errors).length ? ', preferences need a look' : '';
+        };
         function openClientLine(line) {
             const target = client;
             cfSaved.textContent = '';
@@ -2385,14 +2390,18 @@
         const DEFAULT_ROWS = [['BUYER', 'Buyer Breakdowns'], ['SELLER', 'Seller Net Sheets'], ['FLIP', 'Flips']]
             .flatMap(([group, title]) => PAGE_DEFAULTS[group].map((s, i) => ({ group, heading: i ? '' : title, title: title + ': ' + s.name, label: s.name, fields: s.fields })))
             .concat(Object.keys(PREFERENCES).map((role, i) => ({ group: PREFERENCE_COLUMN(role), heading: i ? '' : 'Generic Preferences', title: 'Generic Preferences: ' + ROLE_NAMES[role], label: ROLE_NAMES[role], fields: genericFields(role), generic: true })));
+        // (a limit can come from another section's loan product, so each section knows the whole page's values)
+        const defaultLists = row => { const group = row.generic ? [] : PAGE_DEFAULTS[row.group].flatMap(s => s.fields); return { ...setupLists, group, saved: withStarts(group, savedDefaults(row.group), setupLists) }; };
         function drawDefaults() {
             document.getElementById('defaults-card').hidden = false;
             document.getElementById('defaults-list').innerHTML = DEFAULT_ROWS.map((row, i) => {
                 const saved = savedDefaults(row.group);
-                const blank = blankFields(row.fields, checkFields(row.fields, withStarts(row.fields, saved, setupLists), setupLists).values).length;
+                const { values, errors } = checkFields(row.fields, withStarts(row.fields, saved, setupLists), defaultLists(row));
+                const blank = blankFields(row.fields, values).length;
+                const look = Object.keys(errors).length > 0;
                 const unsaved = row.generic && !saved;
                 return (row.heading ? '<h3 class="cf-group-title">' + row.heading + '</h3>' + (row.generic ? '<p class="mp-intro">Used for a client with no preferences of their own yet. Until these are saved, that client can’t add a property.</p>' : '') : '')
-                    + '<div class="split-row"><span class="split-row-label split-row-text">' + row.label + '</span><span class="split-row-value' + (unsaved ? '' : ' is-empty') + '">' + (unsaved ? 'Not saved yet' : blank ? blank + ' left blank' : 'All filled in') + '</span>'
+                    + '<div class="split-row"><span class="split-row-label split-row-text">' + row.label + '</span><span class="split-row-value' + (unsaved || look ? '' : ' is-empty') + '">' + (unsaved ? 'Not saved yet' : look ? 'Needs a look' : blank ? blank + ' left blank' : 'All filled in') + '</span>'
                     + '<button type="button" class="edit-btn" data-defaults="' + i + '" aria-label="Edit ' + row.title + '" title="Edit">' + CF_PENCIL + '</button></div>';
             }).join('');
             const left = Object.keys(PREFERENCES).filter(role => !savedDefaults(PREFERENCE_COLUMN(role))).map(role => ROLE_NAMES[role].toLowerCase());
@@ -2420,7 +2429,7 @@
                     document.getElementById('defaults-saved').textContent = 'Saved ' + row.title + '.';
                 },
             });
-            setup = mountSetupFields(menu.querySelector('.dialog-scroll > div'), row.fields, withStarts(row.fields, savedDefaults(row.group), setupLists), setupLists);
+            setup = mountSetupFields(menu.querySelector('.dialog-scroll > div'), row.fields, withStarts(row.fields, savedDefaults(row.group), setupLists), defaultLists(row));
         });
 
         function mountClients(selectedId) {

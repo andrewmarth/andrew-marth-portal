@@ -6,7 +6,7 @@ import { verifyPhone, folderFiles, driveImage, createDriveFile, updateDriveFile,
 import { db } from './lib/store.js';
 import { putGithubFile } from './lib/github.js';
 import { lookupPropertyFacts, phoenixStamp } from './lib/property-facts.js';
-import { PREFERENCES, PREFERENCE_COLUMN, PAGE_DEFAULTS, SELLER_QUESTIONS, genericFields, defaultFields, withStarts, columnsOf, checkFields, blankFields } from './lib/page-setup.js';
+import { PREFERENCES, PREFERENCE_COLUMN, PAGE_DEFAULTS, SELLER_QUESTIONS, genericFields, defaultFields, withStarts, columnsOf, checkFields, blankFields, limitOf } from './lib/page-setup.js';
 import { firebaseUsage, neonUsage } from './lib/usage.js';
 import { roadhouseShows, saveRoadhouseShows, completeRoadhouseStep, undoRoadhouseStep } from './lib/roadhouse-shows.js';
 import { roadhouseSchedule, saveRoadhouseShowtime, saveRoadhouseSchedule, roadhouseAssignments, completeRoadhouseAssignment, undoRoadhouseAssignment } from './lib/roadhouse-schedule.js';
@@ -4169,7 +4169,9 @@ async function setupLists_() {
   const products = (await rows('loanProducts')).filter(p => text(p['LOAN PRODUCT NAME']));
   const isDpa = p => text(p['PRODUCT TYPE']).toLowerCase() === 'down payment assistance';
   const choice = p => ({ value: text(p['LOAN PRODUCT NAME']), label: [text(p['LOAN PRODUCT NAME']), text(p['LENDER NAME'])].filter(Boolean).join(' · '), type: text(p['PRODUCT TYPE']) });
-  const firsts = products.filter(p => !isDpa(p)).map(p => ({ ...choice(p), maxLtv: most(p['MAX LTV']), maxCredit: most(p['MAX SELLER CREDIT %']) }));
+  const firsts = products.filter(p => !isDpa(p)).map(p => ({ ...choice(p), maxLtv: most(p['MAX LTV']), maxCredit: most(p['MAX SELLER CREDIT %']),
+    // (300, the lowest score there is: no minimum)
+    minScore: Number(p['MIN CREDIT SCORE']) > 300 ? Number(p['MIN CREDIT SCORE']) : undefined }));
   const names = async (collection, column) => (await rows(collection)).map(r => text(r[column])).filter(Boolean).map(v => ({ value: v, label: v }));
   const accounts = (await rows('accounts')).filter(r => phoneToId_(r['ACCOUNT ID']));
   return {
@@ -4238,9 +4240,10 @@ async function savePageDefaults_(account, body) {
   if (!role && !Object.hasOwn(PAGE_DEFAULTS, String(body.group))) return { ok: false, error: 'bad_group' };
   const given = body.values || {};
   const fields = (role ? genericFields(role) : defaultFields(body.group)).filter(f => columnsOf(f).some(c => c in given));
-  const { values, errors } = checkFields(fields, given, await setupLists_());
+  const saved = await pageDefaultsRow_(), lists = await setupLists_();
+  const all = role ? [] : defaultFields(body.group);
+  const { values, errors } = checkFields(fields, given, { ...lists, group: all, saved: withStarts(all, savedJson_(saved[body.group]), lists) });
   if (Object.keys(errors).length) return { ok: false, error: 'invalid_value', errors };
-  const saved = await pageDefaultsRow_();
   const next = { [body.group]: JSON.stringify({ ...savedJson_(saved[body.group]), ...Object.fromEntries(fields.flatMap(columnsOf).map(c => [c, values[c] || ''])) }) };
   if (saved._id) await update('settings', 'pageDefaults', next); else await add('settings', next, 'pageDefaults');
   return { ok: true, defaults: await pageDefaultsRow_() };
@@ -4375,7 +4378,9 @@ async function createProperty_(account, body) {
       ['HOA PRIMARY MONTHLY DUES', 'HOA Primary Dues'], ['HOA MASTER MONTHLY DUES', 'HOA Master Dues']].filter(([c]) => home[c] === '').map(([, label]) => label)
       .concat(role === 'SELLER' && answered['LOAN TYPE'] !== 'No Loan' ? ['Original Loan Amount', 'Original Loan Date'] : [], role === 'FLIPPER' ? ['Sale Price'] : [],
         blankFields(fields.filter(f => !f.optional && !f.personal), checkFields(fields, answers, lists).values).map(f => (f.key.startsWith('SALE ') && f.key !== 'SALE TYPE' ? 'Sale: ' : '') + f.label));
-    await tellAdmins(pageId, 'added a ' + type + ' page. ' + (blank.length ? 'Still blank: ' + [...new Set(blank)].join(', ') + '.' : 'Nothing is blank.'));
+    // (a default or generic preference the client's own loan doesn't allow)
+    const limits = fields.map(f => [f, limitOf(f, c => answers[c] || '', lists)]).filter(([f, limit]) => limit && limit.broken(answers[f.key] || '')).map(([f, limit]) => f.label + ': ' + limit.text);
+    await tellAdmins(pageId, 'added a ' + type + ' page. ' + limits.map(x => x + ' ').join('') + (blank.length ? 'Still blank: ' + [...new Set(blank)].join(', ') + '.' : 'Nothing is blank.'));
   }
   return { ok: true, pageId };
 }

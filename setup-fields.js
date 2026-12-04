@@ -2,7 +2,7 @@
 // Default Values card. mountSetupFields draws them in root and shows each one only while the answers so far call for it.
 //   required: every answer is needed (a client's preferences); otherwise any can be left blank
 // → { check() → { values, errors }, showErrors(errors) }
-import { columnsOf, optionsOf, checkFields } from '/api/lib/page-setup.js';
+import { limitOf, optionsOf, checkFields } from '/api/lib/page-setup.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const percentOf = v => (v === '' ? '' : String(Math.round(Number(v) * 1e6) / 1e4));
@@ -37,7 +37,7 @@ export function mountSetupFields(root, fields, saved, lists, required) {
         return box('n', f.kind === 'rate' ? percentOf(value) : value, { before: f.kind === 'money' ? '$' : '', after: f.kind === 'rate' ? '%' : f.kind === 'days' ? 'days from today' : f.suffix || '', label: f.label });
     };
     root.innerHTML = (required ? '' : '<p class="split-row-note">An empty box is left blank on new pages.</p>')
-        + fields.map((f, i) => '<div class="ps-field" data-i="' + i + '"><span class="ps-label">' + esc(f.label) + '</span>' + control(f, i) + '<p class="ps-error" role="alert"></p></div>').join('');
+        + fields.map((f, i) => '<div class="ps-field" data-i="' + i + '"><span class="ps-label">' + esc(f.label) + '</span>' + control(f, i) + '<p class="ps-limit"></p><p class="ps-error" role="alert"></p></div>').join('');
     const blocks = [...root.querySelectorAll('.ps-field')];
     const typed = el => (el ? el.value.replace(/[,\s]/g, '') : '');
     const answerOf = (f, el) => {
@@ -50,7 +50,16 @@ export function mountSetupFields(root, fields, saved, lists, required) {
         return { [f.key]: f.kind === 'rate' ? decimalOf(typed(part('n'))) : typed(part('n')) };
     };
     const answers = () => Object.assign({}, ...fields.map((f, i) => answerOf(f, blocks[i])));
-    const sync = () => { const all = answers(); fields.forEach((f, i) => { blocks[i].hidden = Boolean(f.when) && !f.when(c => all[c] || '', lists); }); };
+    // Which are asked, and what the loan picked allows (marked as soon as an answer is past it)
+    const sync = () => {
+        const all = { ...lists.saved, ...answers() }, get = c => all[c] || '';
+        fields.forEach((f, i) => {
+            blocks[i].hidden = Boolean(f.when) && !f.when(get, lists);
+            const limit = limitOf(f, get, lists), p = blocks[i].querySelector('.ps-limit');
+            p.textContent = limit ? limit.text : '';
+            p.classList.toggle('is-over', Boolean(limit) && limit.broken(get(f.key)));
+        });
+    };
     root.addEventListener('input', e => { const block = e.target.closest('.ps-field'); if (block) block.querySelector('.ps-error').textContent = ''; sync(); });
     root.addEventListener('change', e => {
         // None and the people don't go together
@@ -70,7 +79,7 @@ export function mountSetupFields(root, fields, saved, lists, required) {
     return {
         check: () => checkFields(fields, answers(), lists, required),
         showErrors(errors) {
-            fields.forEach((f, i) => { blocks[i].querySelector('.ps-error').textContent = errors[f.key] || ''; });
+            fields.forEach((f, i) => { const limit = blocks[i].querySelector('.ps-limit').textContent; blocks[i].querySelector('.ps-error').textContent = errors[f.key] === limit ? '' : errors[f.key] || ''; });
             const first = blocks.find((b, i) => errors[fields[i].key]);
             if (first) { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); const input = first.querySelector('input, select'); if (input) input.focus({ preventScroll: true }); }
         },
