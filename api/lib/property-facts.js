@@ -1,78 +1,74 @@
-// Beds, baths, sqft, yearly taxes (and property type / year built when known) for an address, and its HOA and pool, from the same
-// RapidAPI property APIs the wholesale deal extractor uses (wholesale-extractor/index.js), tried in the same order. For the
-// home page's New Property form.
+// Beds, baths, sqft, yearly taxes, property type, year built, the HOA, pool and sewer for an address, from Redfin.com Data
+// (RapidAPI, ntd119/redfin-com-data), the property API the wholesale deal extractor uses too (wholesale-extractor/index.js).
+// For the home page's New Property form.
 //
-// Every request is counted on that API's wholesaleStatus document (the admin Usage card), the same way the extractor
-// counts its own: REQUESTS THIS MONTH goes up, and when RapidAPI reports the requests left, USAGE / CAP / USAGE AS OF /
-// RESETS AT are set from it. An API that's paused (PAUSED UNTIL) or at its cap is skipped, so no request is wasted.
+// Every request is counted on its wholesaleStatus document (the admin Usage card), the same way the extractor counts its
+// own: REQUESTS THIS MONTH goes up, and when RapidAPI reports the requests left, USAGE / CAP / USAGE AS OF / RESETS AT are
+// set from it. While it's paused (PAUSED UNTIL) or at its cap, no request is sent.
+//
+// Its plan allows 3 requests a second, shared by the portal and the extractor: every request takes a turn (takeTurn_).
 //
 // Environment: RAPIDAPI_KEY (from Secret Manager). Without it, lookups find nothing.
+import { randomUUID } from 'node:crypto';
 import { db } from './store.js';
 import { FieldValue } from 'firebase-admin/firestore';
 
-// Same order and wholesaleStatus names as the extractor's PROPERTY_PROVIDERS
-const PROVIDERS = [
-  { name: 'Redfin (RapidAPI)', status: 'REDFIN.COM DATA', lookup: a => redfinLookup(a) },
-  { name: 'Realtor (RapidAPI)', status: 'REALTOR SEARCH', lookup: a => realtorStyleLookup(a, 'realtor-search.p.rapidapi.com', 'REALTOR SEARCH',
-    { path: '/properties/auto-complete', param: 'input' }, { path: '/properties/detail', param: 'propertyId', home: d => d }) },
-  { name: 'Redfin Base (RapidAPI)', status: 'REDFIN BASE', lookup: a => redfinBaseLookup(a) },
-  { name: 'Realtor API Data (RapidAPI)', status: 'REALTOR API DATA', lookup: a => realtorStyleLookup(a, 'realtor-api-data.p.rapidapi.com', 'REALTOR API DATA',
-    { path: '/search/autocomplete', param: 'query' }, { path: '/detail/properties', param: 'id', home: d => d.home }) },
-  { name: 'US Realtor (RapidAPI)', status: 'US REALTOR', lookup: a => realtorStyleLookup(a, 'us-realtor.p.rapidapi.com', 'US REALTOR',
-    { path: '/api/v1/auto-complete', param: 'query' }, { path: '/api/v1/property/details', param: 'property_id', home: d => d.home }) },
-];
-const FACTS = ['beds', 'baths', 'sqft', 'taxes'];
+const REDFIN_HOST = 'redfin-com-data.p.rapidapi.com';
 
 export class OutOfRequestsError extends Error {}
 
 /**
- * { beds, baths, sqft, taxes, propertyType, yearBuilt, hasHoa (Yes / No), hoaDues, hoaInterval, masterDues, masterInterval, pool (true / false) }:
- * '' for anything not found. withHoa: keep asking until the HOA is known too (Redfin Base doesn't have it).
+ * { beds, baths, sqft, taxes, propertyType, yearBuilt, hasHoa (Yes / No), hoaDues, hoaInterval, hasMaster (Yes / No), masterDues,
+ * masterInterval, pool (true / false), sewer (Sewer / Septic / Alternate System) }: '' for anything not found.
  * address: { street, city, state, zip } (a unit may be in street as "#12"). Never throws for a lookup problem.
  */
-export async function lookupPropertyFacts(address, withHoa) {
+export async function lookupPropertyFacts(address) {
   const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
   const m = clean(address.street).match(/^(.*?)[\s,]*(?:#|\b(?:unit|apt|apartment|ste|suite)\b\.?)\s*#?\s*([\w-]*\d[\w-]*|[a-z])$/i);
   const a = { street: m ? clean(m[1]) : clean(address.street), unit: m ? m[2] : '', city: clean(address.city), state: clean(address.state), zip: clean(address.zip).slice(0, 5) };
-  const empty = { beds: '', baths: '', sqft: '', taxes: '', propertyType: '', yearBuilt: '', hasHoa: '', hoaDues: '', hoaInterval: '', masterDues: '', masterInterval: '', pool: '' };
+  const empty = { beds: '', baths: '', sqft: '', taxes: '', propertyType: '', yearBuilt: '', hasHoa: '', hoaDues: '', hoaInterval: '', hasMaster: '', masterDues: '', masterInterval: '', pool: '', sewer: '' };
   if (!process.env.RAPIDAPI_KEY || !a.street || !a.zip) return empty;
 
-  const status = {};
-  try { (await db.collection('wholesaleStatus').get()).docs.forEach(d => { status[d.id] = d.data(); }); } catch (e) { /* lookups still run */ }
   let found = null;
-  for (const p of PROVIDERS) {
-    if (skip_(status[p.status])) continue;
-    try {
-      const facts = await p.lookup(a);
-      if (!facts) continue;
-      found = found ? fillBlanks_(found, facts) : facts;
-      if (FACTS.every(k => found[k] !== '') && (!withHoa || found.hasHoa === 'No' || (found.hoaDues || '') !== '')) break;
-    } catch (e) {
-      console.log(`Property facts: ${p.name} failed for ${a.street}: ${e.message}`);
-    }
+  try {
+    let status = null;
+    try { status = (await db.collection('wholesaleStatus').doc('REDFIN.COM DATA').get()).data(); } catch (e) { /* the lookup still runs */ }
+    if (!skip_(status)) found = await redfinLookup(a);
+  } catch (e) {
+    console.log(`Property facts: Redfin.com Data failed for ${a.street}: ${e.message}`);
   }
   const facts = { ...empty, ...(found || {}) };
   facts.propertyType = portalPropertyType_(facts.propertyType);
   return facts;
 }
 
-// The HOA and pool from an API's listing details ([name, value], such as ['Association Fee 2 Frequency', 'Semi-Annually'])
-function listingFacts_(details) {
+// The HOA, pool and sewer from the home's listing details on Redfin (its amenity entries: a referenceName and its values,
+// such as ASSOCIATION_FEE2_FREQUENCY: ['Semi-Annually']). A home that isn't for sale has its last listing's, if any.
+function listingFacts_(entries) {
   const said = {};
-  details.forEach(([name, value]) => { said[String(name).toUpperCase().replace(/[^A-Z0-9]/g, '')] = String(value).trim(); });
-  const fee = v => Math.round(toNumber_(String(v || '').replace(/[$,]/g, ''))) || '';
+  entries.forEach(e => { said[String(e.referenceName || '').toUpperCase().replace(/[^A-Z0-9]/g, '')] = (e.amenityValues || []).map(v => String(v).trim()).join(', '); });
+  const fee = v => { const n = toNumber_(String(v || '').replace(/[$,]/g, '')); return n === '' ? '' : Math.round(n * 100) / 100; };
   const often = v => (/month/i.test(v) ? 'Monthly' : /quarter/i.test(v) ? 'Quarterly' : /semi|bi-?ann|twice/i.test(v) ? 'Bi-Annually' : /ann|year/i.test(v) ? 'Annually' : '');
   const dues = fee(said.ASSOCIATIONFEE), master = fee(said.ASSOCIATIONFEE2);
-  const yn = said.ASSOCIATIONYN || said.ASSOCIATION || '';
-  const pool = said.POOLPRIVATEYN || said.POOLPRIVATE || '';
+  const yn = said.ASSOCIATIONYN || '';
+  const pool = said.POOLPRIVATEYN || '';
+  // (a listing with no HOA says its fee includes "No Fees"; it's never alongside a fee)
+  const noHoa = /^no/i.test(yn) || (dues === '' && master === '' && /\bno fees\b/i.test(said.ASSOCIATIONFEEINCLUDES || ''));
   return {
     pool: /^(yes|private|has)/i.test(pool) ? true : /^no/i.test(pool) ? false : '',
-    hasHoa: dues || /^(yes|has)/i.test(yn) ? 'Yes' : /^no/i.test(yn) ? 'No' : '',
+    hasHoa: dues !== '' || master !== '' || /^(yes|has)/i.test(yn) ? 'Yes' : noHoa ? 'No' : '',
     // (a fee with no frequency could be for any stretch, so it's left out)
     hoaDues: often(said.ASSOCIATIONFEEFREQUENCY) ? dues : '', hoaInterval: often(said.ASSOCIATIONFEEFREQUENCY),
+    // The second association's fee is the master association's; an HOA fee with no second one: no master association
+    hasMaster: master !== '' ? 'Yes' : dues !== '' ? 'No' : '',
     masterDues: often(said.ASSOCIATIONFEE2FREQUENCY) ? master : '', masterInterval: often(said.ASSOCIATIONFEE2FREQUENCY),
+    sewer: sewerSystem_(said.SEWER || ''),
   };
 }
+
+// The listing's sewer ("Septic in & Cnctd, Septic Tank", "Public Sewer", ...) as the page's choice: any septic is Septic; a
+// public or private sewer is Sewer; only "Other" or "See Remarks" is an Alternate System. '' when the listing doesn't say.
+const sewerSystem_ = v => (/septic/i.test(v) ? 'Septic' : /sewer/i.test(v) ? 'Sewer' : /other|remarks/i.test(v) ? 'Alternate System' : '');
 
 // Paused for being out of requests, or used up (by RapidAPI's count, or by our own count for an API with a known
 // billing period) and not yet reset
@@ -84,12 +80,6 @@ function skip_(s) {
   const tracked = s['USAGE SOURCE'] === 'RapidAPI' || (s['USAGE SOURCE'] === 'Counted' && s['RESETS AT']);
   return tracked && Number(s.CAP) > 0 && Number(s.USAGE) >= Number(s.CAP) && !resetPassed;
 }
-
-const fillBlanks_ = (facts, more) => {
-  const out = { ...facts };
-  for (const [k, v] of Object.entries(more)) if ((out[k] ?? '') === '' && v !== '') out[k] = v;
-  return out;
-};
 
 // The page's options: Single Family, Townhome, Condo, Manufactured ('' when it's something else, or unknown)
 function portalPropertyType_(v) {
@@ -103,46 +93,21 @@ function portalPropertyType_(v) {
 }
 
 const toNumber_ = v => { const n = Number(v); return v === null || v === undefined || v === '' || !Number.isFinite(n) || n <= 0 ? '' : n; };
-// Realtor.com's address search ranks a unit written "Unit 18" first; with "#18" a big complex's unit 18 can miss
-// the top 10 (behind 180-189)
-const oneLine_ = (a, unitWord = '#') => `${a.street}${a.unit ? (unitWord === '#' ? ' #' : ' ' + unitWord + ' ') + a.unit : ''}, ${a.city}, ${a.state} ${a.zip}`;
 
-// --- Redfin (ntd119/redfin-com-data): auto-complete (address -> home URL), then details ---
+// --- Redfin.com Data: auto-complete (address -> home URL), then details ---
 async function redfinLookup(a) {
-  const host = 'redfin-com-data.p.rapidapi.com';
-  const ac = await rapidApiGet_(host, 'REDFIN.COM DATA', '/properties/auto-complete', { query: oneLine_(a), limit: 10 });
+  const ac = await rapidApiGet_('/properties/auto-complete', { query: `${a.street}${a.unit ? ' #' + a.unit : ''}, ${a.city}, ${a.state} ${a.zip}`, limit: 10 });
   const houseNumber = (a.street.match(/^\d+/) || [''])[0];
   const homes = (Array.isArray(ac.data) ? ac.data : []).flatMap(g => g.rows || [])
     .filter(r => r.propertyId && r.url && r.url.includes(`/${houseNumber}-`) && r.url.includes(`-${a.zip}/`));
   const unitSlug = a.unit && `/unit-${String(a.unit).toLowerCase()}/`;
   const home = a.unit ? homes.find(r => r.url.toLowerCase().includes(unitSlug)) : homes.find(r => !/\/unit-/i.test(r.url)) || homes[0];
   if (!home) return null;
-  const d = (await rapidApiGet_(host, 'REDFIN.COM DATA', '/properties/details', { url: home.url })).data || {};
+  const d = (await rapidApiGet_('/properties/details', { url: home.url })).data || {};
   const facts = redfinFacts_((d.aboveTheFold && d.aboveTheFold.addressSectionInfo) || {}, (d.belowTheFold && d.belowTheFold.publicRecordsInfo) || {}, d.statsInfo || {});
   const amenities = (((d.belowTheFold && d.belowTheFold.amenitiesInfo) || {}).superGroups || []).flatMap(s => s.amenityGroups || []).flatMap(g => g.amenityEntries || []);
-  const listing = listingFacts_(amenities.map(e => [e.referenceName, (e.amenityValues || [])[0]]));
-  return facts && { ...facts, ...listing, pool: listing.pool === '' ? facts.pool : listing.pool };
-}
-
-// --- Redfin Base (tvhaudev/redfin-base): detail (address -> home), then public records ---
-async function redfinBaseLookup(a) {
-  const host = 'redfin-base.p.rapidapi.com';
-  const d = (await rapidApiGet_(host, 'REDFIN BASE', '/1.0/redfin/detail', { location: oneLine_(a) })).data || {};
-  const info = (d.aboveTheFold && d.aboveTheFold.addressSectionInfo) || {};
-  const addr = info.streetAddress || {};
-  const houseNumber = (a.street.match(/^\d+/) || [''])[0];
-  const sameUnit = String(addr.unitValue || '').toLowerCase() === String(a.unit || '').toLowerCase();
-  if (String(addr.streetNumber) !== houseNumber || String(info.zip) !== a.zip || !sameUnit) return null;
-  const ids = d.initialInfo || {};
-  let records = {};
-  if (ids.propertyId) {
-    try {
-      records = (await rapidApiGet_(host, 'REDFIN BASE', '/redfin/details/public-records-info', { propertyId: ids.propertyId, listingId: ids.listingId || '' })).data || {};
-    } catch (e) {
-      if (e instanceof OutOfRequestsError) throw e;
-    }
-  }
-  return redfinFacts_(info, records, d.statsInfo || {});
+  const listing = listingFacts_(amenities);
+  return { ...facts, ...listing, pool: listing.pool === '' ? facts.pool : listing.pool };
 }
 
 const REDFIN_TYPE_CODES = { 3: 'Condo', 4: 'Multi-Family', 6: 'Single Family Residential', 13: 'Townhouse' };
@@ -151,10 +116,12 @@ function redfinFacts_(info, records, stats) {
   const listing = records.latestListingInfo || {};
   const latestTax = (records.allTaxInfo || []).filter(t => Number(t.taxesDue) > 0).sort((x, y) => (y.rollYear || 0) - (x.rollYear || 0))[0];
   const sqft = info.sqFt && typeof info.sqFt === 'object' ? info.sqFt.value : info.sqFt;
-  const propertyType = [basic.propertyTypeName, listing.propertyTypeName, stats.propertyTypeDisplay]
-    .find(v => typeof v === 'string' && /[a-z]/i.test(v)) || REDFIN_TYPE_CODES[info.propertyType] || '';
+  // (county records can still say "Vacant Land" for a new build that its listing calls a single family home: a home type wins)
+  const types = [basic.propertyTypeName, listing.propertyTypeName, stats.propertyTypeDisplay].filter(v => typeof v === 'string' && /[a-z]/i.test(v))
+    .concat(REDFIN_TYPE_CODES[info.propertyType] || []);
+  const propertyType = types.find(v => portalPropertyType_(v)) || types[0] || '';
   const year = info.yearBuilt && typeof info.yearBuilt === 'object' ? info.yearBuilt.value : info.yearBuilt;
-  const facts = {
+  return {
     beds: toNumber_(info.beds ?? basic.beds),
     baths: toNumber_(info.baths ?? basic.baths),
     sqft: toNumber_(sqft ?? basic.totalSqFt ?? basic.sqFtFinished),
@@ -164,57 +131,83 @@ function redfinFacts_(info, records, stats) {
     // (given for a home that's for sale; costOfHomeOwnershipDetails has one for every home, but it says no for any off the market)
     pool: ((records.mortgageCalculatorInfo || {}).homeInsuranceData || {}).hasPrivatePool ?? '',
   };
-  return Object.values(facts).some(v => v !== '') ? facts : null;
-}
-
-// --- The Realtor.com wrappers: auto-complete (address -> property ID), then details ---
-async function realtorStyleLookup(a, host, status, search, detail) {
-  const ac = await rapidApiGet_(host, status, search.path, { [search.param]: oneLine_(a, 'Unit'), limit: 10 });
-  const houseNumber = (a.street.match(/^\d+/) || [''])[0];
-  const line = r => String(r.line || '').replace(/\s+/g, ' ').trim();
-  const homes = ((ac.data && ac.data.autocomplete) || []).filter(r => r.area_type === 'address' && r.mpr_id && r.postal_code === a.zip && line(r).startsWith(`${houseNumber} `));
-  // A manufactured-home park's listing may say "Lot 18" or "Space 18"
-  const hasUnit = r => /\b(unit|apt|apartment|ste|suite|lot|spc|space)\b|#/i.test(r.line);
-  const unitRe = a.unit && new RegExp(`(\\b(unit|apt|apartment|ste|suite|lot|spc|space)\\b|#)\\s*${String(a.unit).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
-  const home = a.unit ? homes.find(r => unitRe.test(r.line)) : homes.find(r => !hasUnit(r));
-  if (!home) return null;
-  const d = detail.home((await rapidApiGet_(host, status, detail.path, { [detail.param]: home.mpr_id })).data || {}) || {};
-  const desc = d.description || {};
-  const latestTax = (d.tax_history || []).filter(t => Number(t.tax) > 0).sort((x, y) => (y.year || 0) - (x.year || 0))[0];
-  const facts = {
-    beds: toNumber_(desc.beds),
-    baths: toNumber_(parseFloat(desc.baths_consolidated ?? desc.baths)),
-    sqft: toNumber_(desc.sqft),
-    taxes: latestTax ? Math.round(Number(latestTax.tax)) : '',
-    propertyType: typeof desc.type === 'string' ? desc.type : '',
-    yearBuilt: toNumber_(desc.year_built),
-    // ("Association Fee: 191")
-    ...listingFacts_((d.details || []).flatMap(x => x.text || []).map(line => String(line).split(/:s*/))),
-  };
-  return Object.values(facts).some(v => v !== '') ? facts : null;
 }
 
 // --- RapidAPI requests, counted on the API's wholesaleStatus document ---
-async function rapidApiGet_(host, status, path, params) {
-  return rapidApiRequest(db.collection('wholesaleStatus').doc(status), host, path, params);
+function rapidApiGet_(path, params) {
+  return rapidApiRequest(db.collection('wholesaleStatus').doc('REDFIN.COM DATA'), REDFIN_HOST, path, params);
 }
 
-// A GET to a RapidAPI API, counted on its status document (ref): wholesaleStatus/<name> for a property API, or
-// apiStatus/ZILLOW for Zillow (lib/zillow.js). Throws OutOfRequestsError when RapidAPI turns it away for its quota.
+// A GET to a RapidAPI API, counted on its status document (ref): wholesaleStatus/REDFIN.COM DATA for Redfin.com Data, or
+// apiStatus/ZILLOW for Zillow (lib/zillow.js). A request that times out, or that RapidAPI or the API turns away for a
+// moment (a per-second limit, an outage), is tried twice more, a few seconds apart. Throws OutOfRequestsError when
+// RapidAPI turns it away for its quota.
+const REQUEST_TIMEOUT_MS = 20000;
 export async function rapidApiRequest(ref, host, path, params) {
   const status = ref.id;
   const url = `https://${host}${path}?${new URLSearchParams(params)}`;
-  const res = await fetch(url, { headers: { 'x-rapidapi-key': process.env.RAPIDAPI_KEY, 'x-rapidapi-host': host }, signal: AbortSignal.timeout(20000) });
-  const body = await res.text();
-  // 429 / 403 are turned away before the API: no request spent
-  const spent = res.status !== 429 && res.status !== 403;
-  const remaining = res.headers.get('x-ratelimit-requests-remaining');
-  const quota = res.status === 429 && /quota|exceeded|month/i.test(body);
-  await recordRequest_(ref, spent, quota ? '0' : remaining, res.headers.get('x-ratelimit-requests-limit'), res.headers.get('x-ratelimit-requests-reset'))
-    .catch(e => console.log(`Could not count a ${status} request: ${e.message}`));
-  if (res.ok) return JSON.parse(body);
-  if (res.status === 403 || quota) throw new OutOfRequestsError(`HTTP ${res.status}`);
-  throw new Error(`HTTP ${res.status}: ${body.slice(0, 200)}`);
+  for (let attempt = 0; ; attempt++) {
+    if (attempt) await sleep_(2000 * attempt);
+    const turn = host === REDFIN_HOST && await takeTurn_();
+    let res, body;
+    try {
+      res = await fetch(url, { headers: { 'x-rapidapi-key': process.env.RAPIDAPI_KEY, 'x-rapidapi-host': host }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      body = await res.text();
+    } catch (e) {
+      if (attempt < 2) { console.log(`${status} request failed (${e.message}); trying again.`); continue; }
+      throw e;
+    } finally {
+      if (turn) await giveBackTurn_(turn);
+    }
+    // 429 / 403 are turned away before the API: no request spent. A 429 is the plan's quota (it says so: "...exceeded the
+    // MONTHLY quota...") or a per-second limit (tried again)
+    const spent = res.status !== 429 && res.status !== 403;
+    const quota = res.status === 429 && /quota/i.test(body);
+    await recordRequest_(ref, spent, quota ? '0' : res.headers.get('x-ratelimit-requests-remaining'), res.headers.get('x-ratelimit-requests-limit'), res.headers.get('x-ratelimit-requests-reset'))
+      .catch(e => console.log(`Could not count a ${status} request: ${e.message}`));
+    if (res.ok) return JSON.parse(body);
+    if (res.status === 403 || quota) throw new OutOfRequestsError(`HTTP ${res.status}`);
+    if ((res.status === 429 || res.status >= 500) && attempt < 2) { console.log(`${status} answered HTTP ${res.status}; trying again.`); continue; }
+    throw new Error(`HTTP ${res.status}: ${body.slice(0, 200)}`);
+  }
+}
+
+// --- Taking turns: Redfin.com Data allows 3 requests a second, across the portal API's instances and the extractor ---
+// One request at a time, through the document apiStatus/REDFIN TURN (HOLDER: who has the turn, '' when it's free). A turn
+// is given back only once the answer is in, and the next one starts TURN_GAP_MS after that, timed by Firestore's own clock
+// (a read's time minus the document's update time), so no two machines' clocks are compared. RapidAPI receives a request
+// before it answers it, so any two requests reach it more than TURN_GAP_MS apart: never more than 3 in a second. A turn
+// that isn't given back (a crash) lapses after TURN_LEASE_MS, longer than any request can take. The extractor
+// (wholesale-extractor/index.js) takes turns on the same document the same way.
+const TURN_GAP_MS = 400, TURN_LEASE_MS = 45000, TURN_WAIT_MS = 60000;
+const sleep_ = ms => new Promise(r => setTimeout(r, ms));
+const turnRef_ = () => db.collection('apiStatus').doc('REDFIN TURN');
+
+async function takeTurn_() {
+  const ref = turnRef_(), me = randomUUID(), giveUp = Date.now() + TURN_WAIT_MS;
+  for (;;) {
+    const wait = await db.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) { tx.create(ref, { HOLDER: me }); return 0; }
+      const since = snap.readTime.toMillis() - snap.updateTime.toMillis();
+      const wait = Math.max(0, (snap.get('HOLDER') ? TURN_LEASE_MS : TURN_GAP_MS) - since);
+      if (!wait) tx.set(ref, { HOLDER: me });
+      return wait;
+    });
+    if (!wait) return me;
+    // (a turn being used is looked at again every quarter second: it's usually given back within a few)
+    const nap = Math.min(wait, 250);
+    if (Date.now() + nap > giveUp) throw new Error('Redfin.com Data stayed busy for a minute');
+    await sleep_(nap);
+  }
+}
+
+async function giveBackTurn_(me) {
+  const ref = turnRef_();
+  await db.runTransaction(async tx => {
+    // (one that lapsed may be someone else's by now)
+    if ((await tx.get(ref)).get('HOLDER') === me) tx.set(ref, { HOLDER: '' });
+  }).catch(e => console.log(`Could not give back the Redfin.com Data turn (it lapses on its own): ${e.message}`));
 }
 
 async function recordRequest_(ref, spent, remaining, limit, reset) {

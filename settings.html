@@ -2651,7 +2651,7 @@
                 const data = await callApi(user, { action: 'adminUsage' });
                 if (!data.ok) throw new Error(data.error);
                 const zillow = 'Zillow page views and favorites (RapidAPI).';
-                const items = (data.propertyApis || []).map(a => rapidUsage(a, 'the extractor', usageName(a.name), 'Beds, baths, sqft and taxes for the wholesale deals. The property APIs are tried in this order.'))
+                const items = (data.propertyApis || []).map(a => rapidUsage(a, 'the extractor', usageName(a.name), 'The property facts for the wholesale deals and for new properties. Its plan allows 3 requests a second (the portal and the extractor take turns, so it’s never more) and 10,240 MB of data a month (about half a megabyte a home, so the requests run out long before the data does).'))
                     .concat(data.zillow ? rapidUsage(data.zillow, 'the portal', 'Zillow', zillow) : { name: 'Zillow', text: 'No requests yet', body: usageNotes([zillow]) },
                         geminiUsage(data.gemini), firebaseRow(data.firebase), neonRow(data.neon));
                 document.getElementById('usage-list').innerHTML = items.map(usageItem).join('');

@@ -2329,15 +2329,13 @@ async function wholesaleProperties_(account) {
   return result;
 }
 
-// The admin Usage card. propertyApis: each wholesaleStatus document (one per property API the wholesale deal
-// extractor uses, written by it at the end of every run), in the order the extractor tries them. zillow: the Zillow
+// The admin Usage card. propertyApis: the wholesaleStatus document of the property API the wholesale deal extractor and
+// the New Property form use (Redfin.com Data; documents left from the APIs used before are left out). zillow: the Zillow
 // API's apiStatus/ZILLOW (counted with every request, lib/zillow.js), or null before its first request. Values are as
 // stored; times are text "YYYY-MM-DD HH:MM:SS", Phoenix time. firebase, neon: lib/usage.js, or { error: true }.
-const PROPERTY_API_ORDER = ['REDFIN.COM DATA', 'REALTOR SEARCH', 'REDFIN BASE', 'REALTOR API DATA', 'US REALTOR'];
 async function adminUsage_(account) {
   if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
-  const snap = await db.collection('wholesaleStatus').get();
-  const place = id => { const i = PROPERTY_API_ORDER.indexOf(id); return i < 0 ? PROPERTY_API_ORDER.length : i; };
+  const redfin = await db.collection('wholesaleStatus').doc('REDFIN.COM DATA').get();
   const num = v => (v === undefined || v === null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
   const str = v => (v === undefined || v === null ? '' : String(v));
   const usageOf = (name, f) => ({
@@ -2346,7 +2344,7 @@ async function adminUsage_(account) {
     lastRequest: str(f['LAST REQUEST']), pausedUntil: str(f['PAUSED UNTIL']), checkedAt: str(f['CHECKED AT']),
     resetsAt: str(f['RESETS AT']),
   });
-  const propertyApis = snap.docs.map(d => usageOf(d.id, d.data())).sort((a, b) => place(a.name) - place(b.name) || a.name.localeCompare(b.name));
+  const propertyApis = redfin.exists ? [usageOf(redfin.id, redfin.data())] : [];
   // Zillow's numbers are RapidAPI's as of its last request. Once the period they're for has reset, none of the new one
   // is used yet (startedOver: when it reset), and its own reset comes with the next request.
   const z = (await db.collection('apiStatus').doc('ZILLOW').get()).data();
@@ -4324,15 +4322,15 @@ async function createProperty_(account, body) {
   }
 
   // (the census designation, looked up at the same time)
-  const [facts, census] = await Promise.all([lookupPropertyFacts(address, role !== 'SELLER'), censusDesignation(address)]);
+  const [facts, census] = await Promise.all([lookupPropertyFacts(address), censusDesignation(address)]);
   const known = body.facts || {};
   ['beds', 'sqft'].forEach(k => { if (facts[k] === '') facts[k] = cleanSetting_('int', known[k]) || ''; });
   if (facts.baths === '') facts.baths = cleanSetting_('cents', known.baths) || '';
   const home = {
     'CENSUS DESIGNATION': census, 'PROPERTY TYPE': facts.propertyType, 'SQFT': facts.sqft, 'YEAR BUILT': facts.yearBuilt, 'YEARLY TAXES': facts.taxes,
-    ...(role === 'BUYER' ? {} : { 'BEDS': facts.beds, 'BATHS': facts.baths }),
+    ...(role === 'BUYER' ? {} : { 'BEDS': facts.beds, 'BATHS': facts.baths, 'SEWER SYSTEM': facts.sewer }),
     ...(role === 'SELLER' ? answered : { 'HAS POOL': facts.pool ?? '', 'HAS HOA': facts.hasHoa, ...(facts.hasHoa === 'Yes' ? { 'HOA PRIMARY MONTHLY DUES': facts.hoaDues, 'HOA PRIMARY DUES INTERVAL': facts.hoaInterval,
-      'HAS MASTER ASSOCIATION': facts.masterDues ? 'Yes' : '', 'HOA MASTER MONTHLY DUES': facts.masterDues, 'HOA MASTER DUES INTERVAL': facts.masterInterval } : {}) }),
+      'HAS MASTER ASSOCIATION': facts.hasMaster, 'HOA MASTER MONTHLY DUES': facts.masterDues, 'HOA MASTER DUES INTERVAL': facts.masterInterval } : {}) }),
   };
   // (no HOA, or no master association: its dues are $0)
   if (home['HAS HOA'] === 'No') Object.assign(home, { 'HAS MASTER ASSOCIATION': 'No', 'HOA PRIMARY MONTHLY DUES': 0 });
@@ -4391,7 +4389,7 @@ async function createProperty_(account, body) {
   });
   if (!isAdmin) {
     const blank = [['PROPERTY TYPE', 'Property Type'], ['BEDS', 'Beds'], ['BATHS', 'Baths'], ['SQFT', 'Sqft'], ['YEAR BUILT', 'Year Built'], ['YEARLY TAXES', 'Yearly Taxes'], ['HAS HOA', 'HOA'],
-      ['HOA PRIMARY MONTHLY DUES', 'HOA Primary Dues'], ['HOA MASTER MONTHLY DUES', 'HOA Master Dues'], ['HAS POOL', 'Pool'], ['CENSUS DESIGNATION', 'Census Designation']].filter(([c]) => home[c] === '').map(([, label]) => label)
+      ['HOA PRIMARY MONTHLY DUES', 'HOA Primary Dues'], ['HOA MASTER MONTHLY DUES', 'HOA Master Dues'], ['HAS POOL', 'Pool'], ['SEWER SYSTEM', 'Sewer'], ['CENSUS DESIGNATION', 'Census Designation']].filter(([c]) => home[c] === '').map(([, label]) => label)
       .concat(role === 'SELLER' && answered['LOAN TYPE'] !== 'No Loan' ? ['Original Loan Amount', 'Original Loan Date'] : [], role === 'FLIPPER' ? ['Sale Price'] : [],
         blankFields(fields.filter(f => !f.optional && !f.personal), checkFields(fields, answers, lists).values).map(f => (f.key.startsWith('SALE ') && f.key !== 'SALE TYPE' ? 'Sale: ' : '') + f.label));
     // (a default or generic preference the client's own loan doesn't allow)

@@ -104,7 +104,6 @@ const MORTGAGE_INSURANCE = [
   pick('PREPAID MI APPLIED', 'Upfront Mortgage Insurance', [['TRUE', 'Financed'], ['FALSE', 'Paid At Closing']], { start: 'TRUE' }),
 ];
 const OWNERS_POLICY = pick('WHO PAYS OWNERS POLICY', 'Owner’s Policy Paid By', PAYER, { optional: true });
-const SEWER = pick('SEWER SYSTEM', 'Sewer', same(['Sewer', 'Septic', 'Alternate System']), { start: 'Sewer' });
 // A fee, with whether it's Estimated or Final once there's an amount
 const fee = (key, label, start) => [field(key, label, 'money', { start }),
   pick(key + ' STATUS', label + ' Is', STATUS, { when: get => get(key) !== '', start: 'Estimated' })];
@@ -161,13 +160,11 @@ export const PAGE_DEFAULTS = {
     { name: 'HOA', fields: hoa('Buyer', false, false) },
   ],
   SELLER: [
-    { name: 'Property', fields: [SEWER] },
     { name: 'Sale', fields: [SALE_CREDIT, offer(60), ESCROW, SALE_TYPE, ...SALE_COSTS, pick('1031 EXCHANGE', '1031 Exchange', YES_NO, { start: 'FALSE' })] },
     { name: 'HOA', fields: hoa('Seller', true) },
     { name: 'Expected Buyer', fields: EXPECTED_BUYER },
   ],
   FLIP: [
-    { name: 'Property', fields: [SEWER] },
     // (the loan amount and points: for a loan that isn't hard money)
     { name: 'Purchase', fields: [offer(1), EARNEST, SALE_TYPE, INSURANCE, LOAN_AMOUNT, ...MORTGAGE_INSURANCE, OWNERS_POLICY, ...INSPECTORS, LENDER] },
     { name: 'HOA', fields: hoa('Buyer') },

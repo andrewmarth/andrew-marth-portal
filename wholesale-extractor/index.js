@@ -734,20 +734,11 @@ function isSignInPage(url) {
 /* Property facts: beds, baths, sqft, yearly taxes                     */
 /* ------------------------------------------------------------------ */
 
-// Tried in order. If one fails in any way (out of requests, an error, or it doesn't find the home)
-// the next one is tried; one that is out of requests is also paused. More can be added later.
-// `status` is the provider's wholesaleStatus document (its USAGE and CAP).
+// Redfin.com Data only (the Realtor.com APIs and Redfin Base were dropped once its plan was upgraded). One that is out of
+// requests is paused. `status` is the provider's wholesaleStatus document (its USAGE and CAP).
 const PROPERTY_PROVIDERS = [
   { name: 'Redfin (RapidAPI)', status: 'REDFIN.COM DATA',
     enabled: () => !!process.env.RAPIDAPI_KEY, lookup: lookupRedfinRapidApi },
-  { name: 'Realtor (RapidAPI)', status: 'REALTOR SEARCH',
-    enabled: () => !!process.env.RAPIDAPI_KEY, lookup: lookupRealtorRapidApi },
-  { name: 'Redfin Base (RapidAPI)', status: 'REDFIN BASE',
-    enabled: () => !!process.env.RAPIDAPI_KEY, lookup: lookupRedfinBaseRapidApi },
-  { name: 'Realtor API Data (RapidAPI)', status: 'REALTOR API DATA',
-    enabled: () => !!process.env.RAPIDAPI_KEY, lookup: lookupRealtorApiDataRapidApi },
-  { name: 'US Realtor (RapidAPI)', status: 'US REALTOR',
-    enabled: () => !!process.env.RAPIDAPI_KEY, lookup: lookupUsRealtorRapidApi },
 ];
 const PROPERTY_CACHE_DAYS = 90;   // the same houses show up in many emails; don't pay for them twice
 const NOT_FOUND_CACHE_DAYS = 14;
@@ -786,7 +777,7 @@ async function getPropertyFacts(street, city, state, zip, unit) {
         found = found ? fillBlanks(found, facts) : facts;
         const missing = missingFacts(found);
         if (!missing.length) break;
-        console.log(`No ${missing.join('/')} from ${p.name} for ${address}; asking the next API for them.`);
+        console.log(`No ${missing.join('/')} from ${p.name} for ${address}.`);
         continue;
       }
       console.log(`Property facts: ${address} not found on ${p.name}.`);
@@ -1025,34 +1016,6 @@ async function lookupRedfinRapidApi({ street, city, state, zip, unit }) {
     (d.belowTheFold && d.belowTheFold.publicRecordsInfo) || {}, d.statsInfo || {});
 }
 
-/**
- * Redfin data via a second RapidAPI wrapper (tvhaudev/redfin-base). Two requests per home:
- * /1.0/redfin/detail (address -> home page data), then public-records-info (-> taxes, type name).
- */
-async function lookupRedfinBaseRapidApi({ street, city, state, zip, unit }) {
-  const d = (await redfinBaseRapidApi('/1.0/redfin/detail',
-    { location: `${street}${unit ? ' #' + unit : ''}, ${city}, ${state} ${zip}` })).data || {};
-  const info = (d.aboveTheFold && d.aboveTheFold.addressSectionInfo) || {};
-  // It returns its best match for the address, so check it's the same house number, zip and unit.
-  const addr = info.streetAddress || {};
-  const houseNumber = (street.match(/^\d+/) || [''])[0];
-  const sameUnit = String(addr.unitValue || '').toLowerCase() === String(unit || '').toLowerCase();
-  if (String(addr.streetNumber) !== houseNumber || String(info.zip) !== zip || !sameUnit) return null;
-
-  const ids = d.initialInfo || {};
-  let records = {};
-  if (ids.propertyId) {
-    try {
-      records = (await redfinBaseRapidApi('/redfin/details/public-records-info',
-        { propertyId: ids.propertyId, listingId: ids.listingId || '' })).data || {};
-    } catch (e) {
-      if (e instanceof OutOfRequestsError) throw e;
-      console.log(`Redfin Base public records failed for ${street}: ${e.message}`); // keep the rest
-    }
-  }
-  return redfinFacts(info, records, d.statsInfo || {});
-}
-
 // Redfin's numeric property types that are certain; others are left to the type name, or blank.
 const REDFIN_TYPE_CODES = { 3: 'Condo', 4: 'Multi-Family', 6: 'Single Family Residential', 13: 'Townhouse' };
 
@@ -1064,9 +1027,11 @@ function redfinFacts(info, records, stats) {
     .filter(t => Number(t.taxesDue) > 0)
     .sort((a, b) => (b.rollYear || 0) - (a.rollYear || 0))[0];
   const sqft = info.sqFt && typeof info.sqFt === 'object' ? info.sqFt.value : info.sqFt;
-  // Only this home's own sections (the response also holds comparable homes with their own types).
-  const propertyType = [basic.propertyTypeName, listing.propertyTypeName, stats.propertyTypeDisplay]
-    .find(v => typeof v === 'string' && /[a-z]/i.test(v)) || REDFIN_TYPE_CODES[info.propertyType] || '';
+  // Only this home's own sections (the response also holds comparable homes with their own types). County records can
+  // still say "Vacant Land" for a new build that its listing calls a single family home: a home type wins over land.
+  const types = [basic.propertyTypeName, listing.propertyTypeName, stats.propertyTypeDisplay]
+    .filter(v => typeof v === 'string' && /[a-z]/i.test(v)).concat(REDFIN_TYPE_CODES[info.propertyType] || []);
+  const propertyType = types.find(v => !['', 'Land'].includes(normalizePropertyType(v))) || types[0] || '';
 
   const facts = {
     beds: toNumber(info.beds ?? basic.beds),
@@ -1078,81 +1043,31 @@ function redfinFacts(info, records, stats) {
   return Object.values(facts).some(v => v !== '') ? facts : null;
 }
 
-/**
- * Realtor.com data via RapidAPI (ntd119/realtor-search). Two requests per home:
- * properties/auto-complete (address -> property ID), then properties/detail (ID -> facts).
- */
-function lookupRealtorRapidApi(address) {
-  return realtorStyleLookup(address, realtorRapidApi,
-    { path: '/properties/auto-complete', param: 'input' },
-    { path: '/properties/detail', param: 'propertyId', home: data => data });
-}
-
-/** Realtor.com data via a second RapidAPI wrapper (nusantaracodedotcom/realtor-api-data). */
-function lookupRealtorApiDataRapidApi(address) {
-  return realtorStyleLookup(address, realtorApiDataRapidApi,
-    { path: '/search/autocomplete', param: 'query' },
-    { path: '/detail/properties', param: 'id', home: data => data.home });
-}
-
-/** Realtor.com data via a third RapidAPI wrapper (apiheya/us-realtor). */
-function lookupUsRealtorRapidApi(address) {
-  return realtorStyleLookup(address, usRealtorRapidApi,
-    { path: '/api/v1/auto-complete', param: 'query' },
-    { path: '/api/v1/property/details', param: 'property_id', home: data => data.home });
-}
-
-/** Shared by the Realtor.com wrappers: same responses, different paths and parameter names. */
-async function realtorStyleLookup({ street, city, state, zip, unit }, api, search, detail) {
-  const ac = await api(search.path,
-    // Realtor.com's search ranks "Unit 18" first; with "#18" a big complex's unit 18 can miss the top 10
-    { [search.param]: `${street}${unit ? ' Unit ' + unit : ''}, ${city}, ${state} ${zip}`, limit: 10 });
-  // Same safety check as Redfin: same house number, zip, and unit (if any), or nothing.
-  const houseNumber = (street.match(/^\d+/) || [''])[0];
-  const homes = ((ac.data && ac.data.autocomplete) || []).filter(r => r.area_type === 'address' &&
-    r.mpr_id && r.postal_code === zip && clean(r.line).startsWith(`${houseNumber} `));
-  // A manufactured-home park's listing may say "Lot 18" or "Space 18"
-  const hasUnit = r => /\b(unit|apt|apartment|ste|suite|lot|spc|space)\b|#/i.test(r.line);
-  const unitRe = unit &&
-    new RegExp(`(\\b(unit|apt|apartment|ste|suite|lot|spc|space)\\b|#)\\s*${String(unit).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
-  const home = unit ? homes.find(r => unitRe.test(r.line)) : homes.find(r => !hasUnit(r));
-  if (!home) return null;
-
-  const d = detail.home((await api(detail.path, { [detail.param]: home.mpr_id })).data || {}) || {};
-  const desc = d.description || {};
-  const latestTax = (d.tax_history || [])
-    .filter(t => Number(t.tax) > 0)
-    .sort((a, b) => (b.year || 0) - (a.year || 0))[0];
-
-  const facts = {
-    beds: toNumber(desc.beds),
-    // baths_consolidated is "2.5" for 2 full + 1 half; plain `baths` would say 3.
-    baths: toNumber(parseFloat(desc.baths_consolidated ?? desc.baths)),
-    sqft: toNumber(desc.sqft),
-    taxes: latestTax ? Math.round(Number(latestTax.tax) * 100) / 100 : '',
-    propertyType: typeof desc.type === 'string' ? desc.type : '', // e.g. "single_family"
-  };
-  return Object.values(facts).some(v => v !== '') ? facts : null;
-}
-
 const redfinRapidApi = (path, params) =>
   rapidApiGet('redfin-com-data.p.rapidapi.com', 'Redfin (RapidAPI)', path, params);
-const realtorRapidApi = (path, params) =>
-  rapidApiGet('realtor-search.p.rapidapi.com', 'Realtor (RapidAPI)', path, params);
-const redfinBaseRapidApi = (path, params) =>
-  rapidApiGet('redfin-base.p.rapidapi.com', 'Redfin Base (RapidAPI)', path, params);
-const realtorApiDataRapidApi = (path, params) =>
-  rapidApiGet('realtor-api-data.p.rapidapi.com', 'Realtor API Data (RapidAPI)', path, params);
-const usRealtorRapidApi = (path, params) =>
-  rapidApiGet('us-realtor.p.rapidapi.com', 'US Realtor (RapidAPI)', path, params);
-
+/**
+ * A GET to Redfin.com Data, the only RapidAPI API left here. Each request takes a turn (takeRedfinTurn). One that times out,
+ * or that RapidAPI or the API turns away for a moment (a per-second limit, an outage), is tried twice more, a few seconds
+ * apart. Throws OutOfRequestsError when RapidAPI turns it away for its quota.
+ */
 async function rapidApiGet(host, name, path, params) {
   const url = `https://${host}${path}?${new URLSearchParams(params)}`;
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(url, {
-      headers: { 'x-rapidapi-key': process.env.RAPIDAPI_KEY, 'x-rapidapi-host': host },
-      signal: AbortSignal.timeout(30000),
-    });
+    if (attempt) await new Promise(r => setTimeout(r, 2000 * attempt));
+    const turn = await takeRedfinTurn();
+    let res, body;
+    try {
+      res = await fetch(url, {
+        headers: { 'x-rapidapi-key': process.env.RAPIDAPI_KEY, 'x-rapidapi-host': host },
+        signal: AbortSignal.timeout(REDFIN_REQUEST_TIMEOUT_MS),
+      });
+      body = await res.text();
+    } catch (e) {
+      if (attempt < 2) { console.log(`${name} request failed (${e.message}); trying again.`); continue; }
+      throw e;
+    } finally {
+      await giveBackRedfinTurn(turn);
+    }
     // RapidAPI turns away 429 (over a limit) and 403 (not subscribed) before the API: no credit spent.
     if (res.status !== 429 && res.status !== 403) {
       creditsUsed++;
@@ -1172,19 +1087,80 @@ async function rapidApiGet(host, name, path, params) {
       console.log(`${name} requests left this period: ${remaining}` + (reset !== null ? ` (resets in ${Math.round(Number(reset) / 3600)} hours)` : ''));
       recordUsage(name, Number(remaining), limit, reset);
     }
-    const body = await res.text();
     if (res.ok) return JSON.parse(body);
-    // 429 is either the monthly quota (stop using this provider) or a per-second limit (wait, retry).
-    // 403 means not subscribed / plan disabled: treat like no requests left.
-    if (res.status === 403 || (res.status === 429 && /quota|exceeded|month/i.test(body))) {
-      if (/quota|exceeded|month/i.test(body)) recordUsage(name, 0, limit, reset);
+    // 429 is either the plan's quota ("You have exceeded the MONTHLY quota...": stop using it) or a per-second limit
+    // (wait, retry). 403 means not subscribed / plan disabled: treat like no requests left.
+    const quota = /quota/i.test(body);
+    if (res.status === 403 || (res.status === 429 && quota)) {
+      if (quota) recordUsage(name, 0, limit, reset);
       throw new OutOfRequestsError(`HTTP ${res.status}: ${body.slice(0, 200)}`);
     }
     if ((res.status === 429 || res.status >= 500) && attempt < 2) {
-      await new Promise(r => setTimeout(r, 2000 * (attempt + 1)));
+      console.log(`${name} answered HTTP ${res.status}; trying again.`);
       continue;
     }
     throw new Error(`HTTP ${res.status}: ${body.slice(0, 200)}`);
+  }
+}
+
+/*
+ * Taking turns: Redfin.com Data allows 3 requests a second, across this function and the portal API's instances. One
+ * request at a time, through the portal's document apiStatus/REDFIN TURN (HOLDER: who has the turn, '' when it's free). A
+ * turn is given back only once the answer is in, and the next one starts REDFIN_TURN_GAP_MS after that, timed by
+ * Firestore's own clock (a read's time minus the document's update time), so no two machines' clocks are compared.
+ * RapidAPI receives a request before it answers it, so any two requests reach it more than REDFIN_TURN_GAP_MS apart: never
+ * more than 3 in a second. A turn that isn't given back (a crash) lapses after REDFIN_TURN_LEASE_MS, longer than any
+ * request can take. The portal (api/lib/property-facts.js) takes turns on the same document the same way.
+ */
+const REDFIN_TURN_GAP_MS = 400, REDFIN_TURN_LEASE_MS = 45000, REDFIN_TURN_WAIT_MS = 60000, REDFIN_REQUEST_TIMEOUT_MS = 30000;
+
+async function readRedfinTurn() {
+  const [r] = await adcRequest(`${FIRESTORE_DOCS}:batchGet`, { method: 'POST', data: { documents: [docName('apiStatus', 'REDFIN TURN')] } });
+  return r;
+}
+
+async function takeRedfinTurn() {
+  const me = crypto.randomUUID(), giveUp = Date.now() + REDFIN_TURN_WAIT_MS;
+  for (;;) {
+    const r = await readRedfinTurn();
+    const doc = r.found;
+    const since = doc ? Date.parse(r.readTime) - Date.parse(doc.updateTime) : 0;
+    const wait = !doc ? 0 : Math.max(0, (fsPlain((doc.fields || {}).HOLDER) ? REDFIN_TURN_LEASE_MS : REDFIN_TURN_GAP_MS) - since);
+    if (!wait) {
+      try {
+        // (only if no one else has written it since it was read)
+        await commitWrites([{ update: { name: docName('apiStatus', 'REDFIN TURN'), fields: { HOLDER: { stringValue: me } } },
+          currentDocument: doc ? { updateTime: doc.updateTime } : { exists: false } }]);
+        return me;
+      } catch (e) {
+        const status = e.response && e.response.status;
+        if (status !== 400 && status !== 409) throw e; // (someone else took it first: look again)
+      }
+    }
+    // (a turn being used is looked at again every quarter second: it's usually given back within a few)
+    const nap = Math.min(wait || 50, 250);
+    if (Date.now() + nap > giveUp) throw new Error('Redfin.com Data stayed busy for a minute');
+    await new Promise(res => setTimeout(res, nap));
+  }
+}
+
+async function giveBackRedfinTurn(me) {
+  try {
+    for (let i = 0; i < 5; i++) {
+      const r = await readRedfinTurn();
+      // (one that lapsed may be someone else's by now)
+      if (!r.found || fsPlain((r.found.fields || {}).HOLDER) !== me) return;
+      try {
+        await commitWrites([{ update: { name: docName('apiStatus', 'REDFIN TURN'), fields: { HOLDER: { stringValue: '' } } },
+          currentDocument: { updateTime: r.found.updateTime } }]);
+        return;
+      } catch (e) {
+        const status = e.response && e.response.status;
+        if (status !== 400 && status !== 409) throw e;
+      }
+    }
+  } catch (e) {
+    console.log(`Could not give back the Redfin.com Data turn (it lapses on its own): ${e.message}`);
   }
 }
 

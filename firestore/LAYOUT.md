@@ -29,11 +29,13 @@ You can edit it by hand in the Firebase console.
 | `signatures` | One per signer of each document sent for signature | automatic |
 | `documents` | One per signed PDF filed to Drive (CATEGORY says which log) | automatic |
 | `wholesaleZips` | Target zips for wholesale deals: add a document to add a zip, delete one to drop it | the zip |
-| `wholesaleStatus` | Each property API's `USAGE` (written by the function) and `CAP` (its limit) | the API's name (e.g. `REDFIN.COM DATA`) |
+| `wholesaleStatus` | Each property API's `USAGE` (written by the function and the portal) and `CAP` (its limit). Only `REDFIN.COM DATA` is used now; the documents of the APIs dropped in December 2026 stay but aren't read | the API's name (e.g. `REDFIN.COM DATA`) |
 | `wholesaleHistory` | One per email the wholesale function handled | automatic |
 
 The API also keeps a few collections of its own: `geocodes` (wholesale map positions), `locks` (short-lived, so two
-requests don't hand out the same ID) and `filingClaims` (signed documents already filed).
+requests don't hand out the same ID) and `filingClaims` (signed documents already filed). `apiStatus/REDFIN TURN`
+(HOLDER) is the turn the portal and the wholesale function take for each Redfin.com Data request, so it never gets
+more than 3 a second (api/lib/property-facts.js explains it).
 
 ## Rules for every document
 
