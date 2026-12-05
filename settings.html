@@ -1230,7 +1230,7 @@
         import { MI_SETTINGS, miSettings } from '/mortgage-insurance.js';
         import { loadPlaces, ensurePickerStyles } from '/new-property.js';
         import { mountSetupFields } from '/setup-fields.js';
-        import { PREFERENCES, PREFERENCE_COLUMN, PAGE_DEFAULTS, genericFields, withStarts, columnsOf, blankFields, checkFields } from '/api/lib/page-setup.js';
+        import { PREFERENCES, PREFERENCE_COLUMN, MOVED_FROM, PAGE_DEFAULTS, genericFields, withStarts, columnsOf, blankFields, checkFields } from '/api/lib/page-setup.js';
         import { mountClientPicker, openNewClient, openMenu, formatPhone } from '/client-menu.js';
         import { tableFee, titleQuote, refiQuote, saleFees, ENDORSEMENT_WHEN, TITLE_REQUIRED, missingRates, STANDARD_ENDORSEMENTS, splitEndorsements, unpricedEndorsements, DISCOUNT_SPECIAL, PICKED_QUALIFIERS, DISCOUNT_APPLIES, qualifiersOf, PRIOR_POLICY_COMPANY, FEE_WHEN, INVESTOR_RULES, investorRuleOf, ESCROW_DAY_TYPES } from '/title-fees.js';
 
@@ -2390,14 +2390,16 @@
         const ROLE_NAMES = { BUYER: 'Buyers', SELLER: 'Sellers', FLIPPER: 'Flippers' };
         const DEFAULT_ROWS = [['BUYER', 'Buyer Breakdowns'], ['SELLER', 'Seller Net Sheets'], ['FLIP', 'Flips']]
             .flatMap(([group, title]) => PAGE_DEFAULTS[group].map((s, i) => ({ group, heading: i ? '' : title, title: title + ': ' + s.name, label: s.name, fields: s.fields })))
-            .concat(Object.keys(PREFERENCES).map((role, i) => ({ group: PREFERENCE_COLUMN(role), heading: i ? '' : 'Generic Preferences', title: 'Generic Preferences: ' + ROLE_NAMES[role], label: ROLE_NAMES[role], fields: genericFields(role), generic: true })));
+            .concat(Object.keys(PREFERENCES).map((role, i) => ({ group: PREFERENCE_COLUMN(role), heading: i ? '' : 'Generic Preferences', title: 'Generic Preferences: ' + ROLE_NAMES[role], label: ROLE_NAMES[role], fields: genericFields(role), generic: true, from: MOVED_FROM[role] })));
         // (a limit can come from another section's loan product, so each section knows the whole page's values)
+        // (generic preferences: what's saved, or else the default values some of them used to be)
+        const savedOf = row => ({ ...savedDefaults(row.from), ...savedDefaults(row.group) });
         const defaultLists = row => { const group = row.generic ? [] : PAGE_DEFAULTS[row.group].flatMap(s => s.fields); return { ...setupLists, group, saved: withStarts(group, savedDefaults(row.group), setupLists) }; };
         function drawDefaults() {
             document.getElementById('defaults-card').hidden = false;
             document.getElementById('defaults-list').innerHTML = DEFAULT_ROWS.map((row, i) => {
                 const saved = savedDefaults(row.group);
-                const { values, errors } = checkFields(row.fields, withStarts(row.fields, saved, setupLists), defaultLists(row));
+                const { values, errors } = checkFields(row.fields, withStarts(row.fields, savedOf(row), setupLists), defaultLists(row));
                 const blank = blankFields(row.fields, values).length;
                 const look = Object.keys(errors).length > 0;
                 const unsaved = row.generic && !saved;
@@ -2430,7 +2432,7 @@
                     document.getElementById('defaults-saved').textContent = 'Saved ' + row.title + '.';
                 },
             });
-            setup = mountSetupFields(menu.querySelector('.dialog-scroll > div'), row.fields, withStarts(row.fields, savedDefaults(row.group), setupLists), defaultLists(row));
+            setup = mountSetupFields(menu.querySelector('.dialog-scroll > div'), row.fields, withStarts(row.fields, savedOf(row), setupLists), defaultLists(row));
         });
 
         function mountClients(selectedId) {

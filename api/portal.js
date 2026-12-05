@@ -6,7 +6,7 @@ import { verifyPhone, folderFiles, driveImage, createDriveFile, updateDriveFile,
 import { db } from './lib/store.js';
 import { putGithubFile } from './lib/github.js';
 import { lookupPropertyFacts, phoenixStamp } from './lib/property-facts.js';
-import { PREFERENCES, PREFERENCE_COLUMN, PAGE_DEFAULTS, SELLER_QUESTIONS, genericFields, defaultFields, withStarts, columnsOf, checkFields, blankFields, limitOf } from './lib/page-setup.js';
+import { PREFERENCES, PREFERENCE_COLUMN, MOVED_FROM, PAGE_DEFAULTS, SELLER_QUESTIONS, genericFields, defaultFields, withStarts, columnsOf, checkFields, blankFields, limitOf } from './lib/page-setup.js';
 import { firebaseUsage, neonUsage } from './lib/usage.js';
 import { roadhouseShows, saveRoadhouseShows, completeRoadhouseStep, undoRoadhouseStep } from './lib/roadhouse-shows.js';
 import { roadhouseSchedule, saveRoadhouseShowtime, saveRoadhouseSchedule, roadhouseAssignments, completeRoadhouseAssignment, undoRoadhouseAssignment } from './lib/roadhouse-schedule.js';
@@ -4169,7 +4169,10 @@ async function setupLists_() {
   const products = (await rows('loanProducts')).filter(p => text(p['LOAN PRODUCT NAME']));
   const isDpa = p => text(p['PRODUCT TYPE']).toLowerCase() === 'down payment assistance';
   const choice = p => ({ value: text(p['LOAN PRODUCT NAME']), label: [text(p['LOAN PRODUCT NAME']), text(p['LENDER NAME'])].filter(Boolean).join(' · '), type: text(p['PRODUCT TYPE']) });
-  const firsts = products.filter(p => !isDpa(p)).map(p => ({ ...choice(p), maxLtv: most(p['MAX LTV']), maxCredit: most(p['MAX SELLER CREDIT %']),
+  // (priced with mortgage insurance quotes, as /mortgage-insurance.js productMiKind's 'quotes': Conventional, or Jumbo / Non-Conforming with mortgage insurance)
+  const quotedMi = p => !['fha', 'va', 'down payment assistance', 'hard money loan'].includes(text(p['PRODUCT TYPE']).toLowerCase()) && text(p['MI QUOTES']) !== ''
+    && !(['jumbo', 'non-conforming'].includes(text(p['PRODUCT TYPE']).toLowerCase()) && text(p['NO MI GUIDELINES']).toUpperCase() === 'TRUE');
+  const firsts = products.filter(p => !isDpa(p)).map(p => ({ ...choice(p), maxLtv: most(p['MAX LTV']), maxCredit: most(p['MAX SELLER CREDIT %']), mi: quotedMi(p),
     // (300, the lowest score there is: no minimum)
     minScore: Number(p['MIN CREDIT SCORE']) > 300 ? Number(p['MIN CREDIT SCORE']) : undefined }));
   const names = async (collection, column) => (await rows(collection)).map(r => text(r[column])).filter(Boolean).map(v => ({ value: v, label: v }));
@@ -4219,7 +4222,7 @@ function preferencesOf_(role, client, defaults, lists) {
   const generic = savedJson_(defaults[PREFERENCE_COLUMN(role)]);
   if (!generic) return { missing: missing.map(f => f.label) };
   missing.forEach(f => columnsOf(f).forEach(c => { delete values[c]; }));
-  return { values: checkFields(fields, { ...generic, ...values }, own).values };
+  return { values: checkFields(fields, { ...savedJson_(defaults[MOVED_FROM[role]]), ...generic, ...values }, own).values };
 }
 // The roles these accounts have that can't add a property yet: { account ID: { role: [the preferences missing] } }
 async function notReady_(accounts) {
@@ -4336,7 +4339,7 @@ async function createProperty_(account, body) {
   fields.forEach(f => columnsOf(f).forEach(c => {
     const kind = PAGE_SETTING_FIELDS[c] || PAGE_SETTING_FIELDS[c.replace(/^SALE /, '')];
     if (!kind) return;
-    let v = answers[c] === 'None' ? '' : answers[c] ?? '';
+    let v = ['None', 'Usual'].includes(answers[c]) ? '' : answers[c] ?? '';
     // (one of a percent and a dollar amount: the other is 0)
     if (f.kind === 'both' && v === '' && columnsOf(f).some(x => answers[x])) v = '0';
     // (a Flip has no sale price yet)

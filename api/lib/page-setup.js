@@ -43,6 +43,10 @@ const INSPECTORS = [
   field('SEWER INSPECTOR', 'Sewer Inspector', 'choice', { from: 'sewerInspectors', none: true, start: 'AZ Rooter' }),
   field('TERMITE INSPECTOR', 'Termite Inspector', 'choice', { from: 'termiteInspectors', none: true, start: 'None' }),
 ];
+const ESCROW = field('ESCROW DURATION', 'Escrow Duration', 'int', { suffix: 'days', start: '30' });
+const GIFT = field('GIFT FUNDS', 'Gift Funds', 'money', { start: '0' });
+// (a loan priced with mortgage insurance quotes: Conventional, or a Jumbo or Non-Conforming loan with mortgage insurance)
+const quotedMi = (get, lists) => Boolean((productOf(get, lists, PRODUCT) || {}).mi);
 const COLLABORATORS = field('COLLABORATORS', 'Collaborators', 'people', { personal: true });
 const coBuyers = role => field('CO-BUYERS', 'Co-Buyers', 'people', { personal: true, role });
 
@@ -55,10 +59,17 @@ export const PREFERENCES = {
     field('SECOND LOAN DOLLAR AMOUNT', 'Down Payment Assistance Amount', 'money', { when: (g, l) => mortgage(g, l) && dpaOf(g, l).adjustable && dpaOf(g, l).flat, limit: 'dpa' }),
     LOAN_AMOUNT,
     field('SELLER CREDIT', 'Seller Credit', 'rate', { start: '0', limit: 'maxCredit' }),
-    POINTS, EARNEST, field('BUYER ENTITY', 'Buyer Type', 'entity', { personal: true, trusts: true }), coBuyers('BUYER'), COLLABORATORS,
+    POINTS,
+    pick('MI PAID UPFRONT', 'Conventional Mortgage Insurance', [['FALSE', 'Monthly'], ['TRUE', 'Upfront']], { when: quotedMi, start: 'FALSE' }),
+    EARNEST, GIFT, field('BUYER ENTITY', 'Buyer Type', 'entity', { personal: true, trusts: true }), coBuyers('BUYER'), COLLABORATORS,
     TITLE('Title Company'),
+    // (Usual: the title company's own split, the seller in Arizona)
+    pick('WHO PAYS OWNERS POLICY', 'Owner’s Policy Paid By', [['Buyer', 'Buyer'], ['Seller', 'Seller'], ['Usual', 'Title Company’s Usual']], { start: 'Usual' }),
     field('BUYERS AGENT COMMISSION', 'Buyer Paid Commission', 'both', { start: ['0', '0'] }),
     field('SELLER PAID BUYER COMMISSION', 'Seller Paid Commission', 'both', { start: ['0.03', ''] }),
+    pick('WHO PAYS TRANSFER FEE', 'HOA Transfer Fee Paid By', PAYER, { start: 'Buyer' }),
+    pick('WHO PAYS CAP FEE', 'HOA Cap Fee Paid By', PAYER, { start: 'Buyer' }),
+    pick('WHO PAYS PREPAID DUES', 'HOA Prepaid Dues Paid By', PAYER),
     ...INSPECTORS,
   ],
   SELLER: [
@@ -68,8 +79,9 @@ export const PREFERENCES = {
   FLIPPER: [
     field('BUYER ENTITY', 'LLC', 'entity', { personal: true }),
     coBuyers('FLIPPER'), COLLABORATORS,
-    LOAN, DRAWS, LIQUIDITY,
+    LOAN, DRAWS, LIQUIDITY, { ...POINTS, label: 'Points Purchased (Purchase)' },
     field('SELLER CREDIT', 'Seller Credit To Buyer (Purchase)', 'rate', { start: '0', limit: 'maxCredit' }),
+    { ...ESCROW, label: 'Escrow Duration (Purchase)' }, { ...GIFT, label: 'Gift Funds (Purchase)' },
     TITLE('Title Company (Purchase And Sale)'),
     pick('SALE 1031 EXCHANGE', '1031 Exchange', YES_NO, { start: 'FALSE' }),
     field('BUYERS AGENT COMMISSION', 'Buyer Paid Commission (Purchase)', 'both', { start: ['0', '0'] }),
@@ -80,11 +92,11 @@ export const PREFERENCES = {
 export const PREFERENCE_COLUMN = role => role + ' PREFERENCES';
 // The generic ones (Default Values): for a client with none of their own
 export const genericFields = role => PREFERENCES[role].filter(f => !f.personal);
+// (the page type whose default values some of them used to be: until they're saved, those values are theirs)
+export const MOVED_FROM = { BUYER: 'BUYER', FLIPPER: 'FLIP' };
 
 // --- The Default Values card: everything else, by page type and section ---
 const offer = days => field('OFFER ACCEPTANCE DATE', 'Offer Acceptance Date', 'days', { start: String(days) });
-const ESCROW = field('ESCROW DURATION', 'Escrow Duration', 'int', { suffix: 'days', start: '30' });
-const GIFT = field('GIFT FUNDS', 'Gift Funds', 'money', { start: '0' });
 const SALE_TYPE = pick('SALE TYPE', 'Sale Type', same(['Standard', 'Short Sale', 'REO']), { start: 'Standard' });
 const INSURANCE = field('HOMEOWNERS INSURANCE RATE', 'Homeowners Insurance', 'rate', { start: '0.0035' });
 const MORTGAGE_INSURANCE = [
@@ -106,11 +118,11 @@ const payers = who => [
   pick('WHO PAYS CAP FEE', 'Cap Fee Paid By', PAYER, { start: who }),
   pick('WHO PAYS PREPAID DUES', 'Prepaid Dues Paid By', PAYER, { when: get => get('HOA PREPAID DUES MONTHS') !== '0', optional: true }),
 ];
-const hoa = (who, statuses) => [
+const hoa = (who, statuses, payersToo = true) => [
   ...['TRANSFER', 'CAP', 'DISCLOSURE'].flatMap(x => fee('HOA ' + x + ' FEE', 'HOA ' + x[0] + x.slice(1).toLowerCase() + ' Fee').slice(0, statuses ? 2 : 1)),
   ...lines('HAS HOA OTHER FEES', 'HOA OTHER FEES', 'HOA Other Fees', { payers: true, optional: !statuses }),
   field('HOA PREPAID DUES MONTHS', 'HOA Prepaid Dues', 'int', { suffix: 'months', optional: true }),
-  ...payers(who),
+  ...(payersToo ? payers(who) : []),
 ];
 const LENDER = field('LENDER ACCOUNT ID', 'Lender', 'choice', { from: 'lenders', optional: true });
 // A sale's own costs (a Seller Net's, or a Flip's sale)
@@ -147,8 +159,8 @@ const sale = list => list.map(f => ({ ...f, key: 'SALE ' + f.key, loan: f.loan &
 export const PAGE_DEFAULTS = {
   BUYER: [
     { name: 'Property', fields: [CENSUS] },
-    { name: 'Purchase', fields: [offer(1), ESCROW, GIFT, SALE_TYPE, INSURANCE, ...MORTGAGE_INSURANCE, OWNERS_POLICY, LENDER] },
-    { name: 'HOA', fields: hoa('Buyer') },
+    { name: 'Purchase', fields: [offer(1), ESCROW, SALE_TYPE, INSURANCE, MORTGAGE_INSURANCE[1], LENDER] },
+    { name: 'HOA', fields: hoa('Buyer', false, false) },
   ],
   SELLER: [
     { name: 'Property', fields: [SEWER] },
@@ -159,7 +171,7 @@ export const PAGE_DEFAULTS = {
   FLIP: [
     { name: 'Property', fields: [CENSUS, SEWER] },
     // (the loan amount and points: for a loan that isn't hard money)
-    { name: 'Purchase', fields: [offer(1), ESCROW, EARNEST, GIFT, SALE_TYPE, INSURANCE, LOAN_AMOUNT, POINTS, ...MORTGAGE_INSURANCE, OWNERS_POLICY, ...INSPECTORS, LENDER] },
+    { name: 'Purchase', fields: [offer(1), EARNEST, SALE_TYPE, INSURANCE, LOAN_AMOUNT, ...MORTGAGE_INSURANCE, OWNERS_POLICY, ...INSPECTORS, LENDER] },
     { name: 'HOA', fields: hoa('Buyer') },
     { name: 'Sale', fields: sale([SALE_CREDIT, offer(60), ESCROW, SALE_TYPE, ...SALE_COSTS, ...payers('Seller')]) },
     { name: 'Expected Buyer', fields: sale(EXPECTED_BUYER) },
