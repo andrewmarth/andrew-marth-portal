@@ -49,6 +49,16 @@ const GIFT = field('GIFT FUNDS', 'Gift Funds', 'money', { start: '0' });
 const quotedMi = (get, lists) => Boolean((productOf(get, lists, PRODUCT) || {}).mi);
 const COLLABORATORS = field('COLLABORATORS', 'Collaborators', 'people', { personal: true });
 const coBuyers = role => field('CO-BUYERS', 'Co-Buyers', 'people', { personal: true, role });
+// The lender, who can view the page (None: no lender)
+const LENDER = field('LENDER ACCOUNT ID', 'Lender', 'choice', { from: 'lenders', none: true });
+// (None: no credit)
+const COMMISSION_CREDIT = [
+  pick('COMMISSION CREDIT TYPE', 'Commission Credit To Client', [['None', 'None'], ['%', '% Of Agent Split'], ['$', 'Dollar Amount']]),
+  field('COMMISSION CREDIT %', 'Commission Credit', 'rate', { when: get => get('COMMISSION CREDIT TYPE') === '%' }),
+  field('COMMISSION CREDIT $', 'Commission Credit', 'money', { when: get => get('COMMISSION CREDIT TYPE') === '$' }),
+];
+// A Flip’s sale: the same settings on its SALE ... columns
+const sale = list => list.map(f => ({ ...f, key: 'SALE ' + f.key, loan: f.loan && 'SALE ' + f.loan, when: f.when && ((get, lists) => f.when(c => get('SALE ' + c), lists)) }));
 
 // Each role's preferences, all required for a client with that role
 export const PREFERENCES = {
@@ -61,7 +71,7 @@ export const PREFERENCES = {
     field('SELLER CREDIT', 'Seller Credit', 'rate', { start: '0', limit: 'maxCredit' }),
     POINTS,
     pick('MI PAID UPFRONT', 'Conventional Mortgage Insurance', [['FALSE', 'Monthly'], ['TRUE', 'Upfront']], { when: quotedMi, start: 'FALSE' }),
-    EARNEST, GIFT, field('BUYER ENTITY', 'Buyer Type', 'entity', { personal: true, trusts: true }), coBuyers('BUYER'), COLLABORATORS,
+    EARNEST, GIFT, field('BUYER ENTITY', 'Buyer Type', 'entity', { personal: true, trusts: true }), coBuyers('BUYER'), COLLABORATORS, LENDER,
     TITLE('Title Company'),
     // (Usual: the title company's own split, the seller in Arizona)
     pick('WHO PAYS OWNERS POLICY', 'Owner’s Policy Paid By', [['Buyer', 'Buyer'], ['Seller', 'Seller'], ['Usual', 'Title Company’s Usual']], { start: 'Usual' }),
@@ -75,10 +85,11 @@ export const PREFERENCES = {
   SELLER: [
     TITLE('Title Company'),
     field('LISTING AGENT COMMISSION', 'Listing Agent Commission', 'both', { start: ['0.025', '0'] }),
+    ...COMMISSION_CREDIT,
   ],
   FLIPPER: [
     field('BUYER ENTITY', 'LLC', 'entity', { personal: true }),
-    coBuyers('FLIPPER'), COLLABORATORS,
+    coBuyers('FLIPPER'), COLLABORATORS, LENDER,
     LOAN, DRAWS, LIQUIDITY, { ...POINTS, label: 'Points Purchased (Purchase)' },
     field('SELLER CREDIT', 'Seller Credit To Buyer (Purchase)', 'rate', { start: '0', limit: 'maxCredit' }),
     { ...ESCROW, label: 'Escrow Duration (Purchase)' }, { ...GIFT, label: 'Gift Funds (Purchase)' },
@@ -87,13 +98,14 @@ export const PREFERENCES = {
     field('BUYERS AGENT COMMISSION', 'Buyer Paid Commission (Purchase)', 'both', { start: ['0', '0'] }),
     field('SELLER PAID BUYER COMMISSION', 'Seller Paid Commission (Purchase)', 'both', { start: ['0.03', ''] }),
     field('SALE LISTING AGENT COMMISSION', 'Listing Agent Commission (Sale)', 'both', { start: ['0.01', '0'] }),
+    ...sale(COMMISSION_CREDIT).map(f => ({ ...f, label: f.label + ' (Sale)' })),
   ],
 };
 export const PREFERENCE_COLUMN = role => role + ' PREFERENCES';
 // The generic ones (Default Values): for a client with none of their own
 export const genericFields = role => PREFERENCES[role].filter(f => !f.personal);
 // (the page type whose default values some of them used to be: until they're saved, those values are theirs)
-export const MOVED_FROM = { BUYER: 'BUYER', FLIPPER: 'FLIP' };
+export const MOVED_FROM = { BUYER: 'BUYER', SELLER: 'SELLER', FLIPPER: 'FLIP' };
 
 // --- The Default Values card: everything else, by page type and section ---
 const offer = days => field('OFFER ACCEPTANCE DATE', 'Offer Acceptance Date', 'days', { start: String(days) });
@@ -122,15 +134,11 @@ const hoa = (who, statuses, payersToo = true) => [
   field('HOA PREPAID DUES MONTHS', 'HOA Prepaid Dues', 'int', { suffix: 'months', optional: true }),
   ...(payersToo ? payers(who) : []),
 ];
-const LENDER = field('LENDER ACCOUNT ID', 'Lender', 'choice', { from: 'lenders', optional: true });
 // A sale's own costs (a Seller Net's, or a Flip's sale)
 const SALE_COSTS = [
   ...fee('RECORDING FEE', 'Recording Fee', '0'), ...fee('PAYOFF STATEMENT FEE', 'Payoff Statement Fee', '0'),
   ...lines('HAS OTHER LOAN PAYOFF FEES', 'OTHER LOAN PAYOFF FEES', 'Other Loan Payoff Fees', { start: 'No' }),
   field('SELLER PAID BUYER COMMISSION', 'Buyers Agent Commission', 'both', { start: ['0.025', '0'] }),
-  pick('COMMISSION CREDIT TYPE', 'Commission Credit To Client', [['%', '% Of Agent Split'], ['$', 'Dollar Amount']], { optional: true }),
-  field('COMMISSION CREDIT %', 'Commission Credit', 'rate', { when: get => get('COMMISSION CREDIT TYPE') === '%', optional: true }),
-  field('COMMISSION CREDIT $', 'Commission Credit', 'money', { when: get => get('COMMISSION CREDIT TYPE') === '$', optional: true }),
   OWNERS_POLICY,
   pick('CORPORATE RELOCATION', 'Corporate Relocation', YES_NO, { start: 'FALSE' }),
   field('HOLDBACK AMOUNT', 'Holdback', 'money', { start: '0' }),
@@ -151,12 +159,10 @@ const EXPECTED_BUYER = [
   field('BUYERS AGENT COMMISSION', 'Buyer Paid Commission', 'both', { start: ['0', '0'] }),
 ];
 const SALE_CREDIT = field('SELLER CREDIT', 'Seller Credit To Buyer', 'rate', { start: '0', limit: 'maxCredit', loan: SALE_PRODUCT });
-// A Flip's sale: the same settings on its SALE ... columns
-const sale = list => list.map(f => ({ ...f, key: 'SALE ' + f.key, loan: f.loan && 'SALE ' + f.loan, when: f.when && ((get, lists) => f.when(c => get('SALE ' + c), lists)) }));
 
 export const PAGE_DEFAULTS = {
   BUYER: [
-    { name: 'Purchase', fields: [offer(1), ESCROW, SALE_TYPE, INSURANCE, MORTGAGE_INSURANCE[1], LENDER] },
+    { name: 'Purchase', fields: [offer(1), ESCROW, SALE_TYPE, INSURANCE, MORTGAGE_INSURANCE[1]] },
     { name: 'HOA', fields: hoa('Buyer', false, false) },
   ],
   SELLER: [
@@ -166,7 +172,7 @@ export const PAGE_DEFAULTS = {
   ],
   FLIP: [
     // (the loan amount and points: for a loan that isn't hard money)
-    { name: 'Purchase', fields: [offer(1), EARNEST, SALE_TYPE, INSURANCE, LOAN_AMOUNT, ...MORTGAGE_INSURANCE, OWNERS_POLICY, ...INSPECTORS, LENDER] },
+    { name: 'Purchase', fields: [offer(1), EARNEST, SALE_TYPE, INSURANCE, LOAN_AMOUNT, ...MORTGAGE_INSURANCE, OWNERS_POLICY, ...INSPECTORS] },
     { name: 'HOA', fields: hoa('Buyer') },
     { name: 'Sale', fields: sale([SALE_CREDIT, offer(60), ESCROW, SALE_TYPE, ...SALE_COSTS, ...payers('Seller')]) },
     { name: 'Expected Buyer', fields: sale(EXPECTED_BUYER) },

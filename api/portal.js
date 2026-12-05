@@ -4365,7 +4365,7 @@ async function createProperty_(account, body) {
     const [entityType, entityName] = entityOf_(answers['BUYER ENTITY']);
     Object.assign(values, { 'CASH PURCHASE': values['RETAIL LOAN PRODUCT NAME'] === 'Cash', 'RETAIL LOAN PRODUCT NAME': product ? values['RETAIL LOAN PRODUCT NAME'] : '',
       'RETAIL LOAN PRODUCT ID': product ? String(product['ACCOUNT ID'] || '').trim() : '', 'BUYER ENTITY TYPE': entityType, 'BUYER ENTITY NAME': entityName,
-      [PAGE_LENDER_COLUMN]: answers[PAGE_LENDER_COLUMN] || '' });
+      [PAGE_LENDER_COLUMN]: answers[PAGE_LENDER_COLUMN] === 'None' ? '' : answers[PAGE_LENDER_COLUMN] || '' });
     if (home['HAS POOL'] === false) values['HOME INSPECTOR POOL'] = false;
   }
   // (no title company: the old rates)
