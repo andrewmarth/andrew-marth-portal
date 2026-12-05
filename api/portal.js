@@ -6,6 +6,7 @@ import { verifyPhone, folderFiles, driveImage, createDriveFile, updateDriveFile,
 import { db } from './lib/store.js';
 import { putGithubFile } from './lib/github.js';
 import { lookupPropertyFacts, phoenixStamp } from './lib/property-facts.js';
+import { censusDesignation, TRACT_LIST_YEAR } from './lib/census.js';
 import { PREFERENCES, PREFERENCE_COLUMN, MOVED_FROM, PAGE_DEFAULTS, SELLER_QUESTIONS, genericFields, defaultFields, withStarts, columnsOf, checkFields, blankFields, limitOf } from './lib/page-setup.js';
 import { firebaseUsage, neonUsage } from './lib/usage.js';
 import { roadhouseShows, saveRoadhouseShows, completeRoadhouseStep, undoRoadhouseStep } from './lib/roadhouse-shows.js';
@@ -640,7 +641,7 @@ export async function handle(body, query) {
     if (body.action === 'adminCreateClient') return await adminCreateClient_(account, body);
     // E-signatures: admins send documents; clients see and sign their own
     if (body.action === 'adminSendForSignature') return await adminSendForSignature_(account, body);
-    if (body.action === 'myTasks') return await myTasks_(id);
+    if (body.action === 'myTasks') { if (isAdmin_(account)) await censusReminder_(id); return await myTasks_(id); }
     if (body.action === 'completeTask') return await completeTask_(id, body);
     if (body.action === 'adminCreateTask') return await adminCreateTask_(account, body);
     if (body.action === 'adminOpenTasks') return await adminOpenTasks_(account);
@@ -3997,6 +3998,17 @@ function waitingOn_(r, byId) {
   return before && String(before['COMPLETED']).toUpperCase() !== 'TRUE' ? before : null;
 }
 
+// Every July 15 after the census tract list's year (lib/census.js), an admin gets a task to update it (once a year: it isn't
+// added again after it's cleared)
+async function censusReminder_(id) {
+  const year = TRACT_LIST_YEAR + 1;
+  if (phoenixToday_() < year + '-07-15') return;
+  const title = 'Update the census tract list (' + year + ')';
+  if ((await taskRows_()).some(r => phoneToId_(r['ASSIGNED']) === id && r['TITLE'] === title)) return;
+  await addTasks_([{ 'ASSIGNED': id, 'SECTION': 'General', 'TYPE': 'General', 'TITLE': title, 'LINK': 'https://www.ffiec.gov/data/census/tract-list',
+    'DESCRIPTION': 'New properties get their census designation from FFIEC’s ' + TRACT_LIST_YEAR + ' tract list. Ask Claude to load the ' + year + ' list once FFIEC posts it.' }]);
+}
+
 // The signed-in account's tasks:
 //   tasks      open ones that are due (their date and time have passed, and any task they wait on is completed),
 //              oldest first: the Current Tasks card
@@ -4311,12 +4323,13 @@ async function createProperty_(account, body) {
     }
   }
 
-  const facts = await lookupPropertyFacts(address, role !== 'SELLER');
+  // (the census designation, looked up at the same time)
+  const [facts, census] = await Promise.all([lookupPropertyFacts(address, role !== 'SELLER'), censusDesignation(address)]);
   const known = body.facts || {};
   ['beds', 'sqft'].forEach(k => { if (facts[k] === '') facts[k] = cleanSetting_('int', known[k]) || ''; });
   if (facts.baths === '') facts.baths = cleanSetting_('cents', known.baths) || '';
   const home = {
-    'PROPERTY TYPE': facts.propertyType, 'SQFT': facts.sqft, 'YEAR BUILT': facts.yearBuilt, 'YEARLY TAXES': facts.taxes,
+    'CENSUS DESIGNATION': census, 'PROPERTY TYPE': facts.propertyType, 'SQFT': facts.sqft, 'YEAR BUILT': facts.yearBuilt, 'YEARLY TAXES': facts.taxes,
     ...(role === 'BUYER' ? {} : { 'BEDS': facts.beds, 'BATHS': facts.baths }),
     ...(role === 'SELLER' ? answered : { 'HAS POOL': facts.pool ?? '', 'HAS HOA': facts.hasHoa, ...(facts.hasHoa === 'Yes' ? { 'HOA PRIMARY MONTHLY DUES': facts.hoaDues, 'HOA PRIMARY DUES INTERVAL': facts.hoaInterval,
       'HAS MASTER ASSOCIATION': facts.masterDues ? 'Yes' : '', 'HOA MASTER MONTHLY DUES': facts.masterDues, 'HOA MASTER DUES INTERVAL': facts.masterInterval } : {}) }),
@@ -4378,7 +4391,7 @@ async function createProperty_(account, body) {
   });
   if (!isAdmin) {
     const blank = [['PROPERTY TYPE', 'Property Type'], ['BEDS', 'Beds'], ['BATHS', 'Baths'], ['SQFT', 'Sqft'], ['YEAR BUILT', 'Year Built'], ['YEARLY TAXES', 'Yearly Taxes'], ['HAS HOA', 'HOA'],
-      ['HOA PRIMARY MONTHLY DUES', 'HOA Primary Dues'], ['HOA MASTER MONTHLY DUES', 'HOA Master Dues'], ['HAS POOL', 'Pool']].filter(([c]) => home[c] === '').map(([, label]) => label)
+      ['HOA PRIMARY MONTHLY DUES', 'HOA Primary Dues'], ['HOA MASTER MONTHLY DUES', 'HOA Master Dues'], ['HAS POOL', 'Pool'], ['CENSUS DESIGNATION', 'Census Designation']].filter(([c]) => home[c] === '').map(([, label]) => label)
       .concat(role === 'SELLER' && answered['LOAN TYPE'] !== 'No Loan' ? ['Original Loan Amount', 'Original Loan Date'] : [], role === 'FLIPPER' ? ['Sale Price'] : [],
         blankFields(fields.filter(f => !f.optional && !f.personal), checkFields(fields, answers, lists).values).map(f => (f.key.startsWith('SALE ') && f.key !== 'SALE TYPE' ? 'Sale: ' : '') + f.label));
     // (a default or generic preference the client's own loan doesn't allow)
