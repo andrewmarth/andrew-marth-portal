@@ -1473,6 +1473,7 @@
         body.soft-ui .escrow-well .money-section:first-child .money-section-title { padding-top: 4px; }
         body.soft-ui #escrow-card.is-folded #escrow-fold ~ *,
         body.soft-ui #sale-card:has(#sale-escrow-list[hidden]) #sale-note { display: none; }
+        #escrow-card.is-waiting > :not(.card-eyebrow, h2, #escrow-waiting) { display: none !important; }
         body.soft-ui .escrow-well.is-opening, body.soft-ui #escrow-card:not(.is-folded) #escrow-fold ~ #cash-total { animation: nm-open 0.42s var(--nm-settle) both; }
 
         /* The summary: a short list in a well, Cash To Close at the bottom */
@@ -1602,6 +1603,8 @@
         <section class="main-card reveal flip-chain" id="escrow-card" hidden>
             <span class="card-eyebrow">Cash To Close</span>
             <h2>Escrow Breakdown</h2>
+            <!-- While a setting the purchase needs is missing: what it waits on, in place of the numbers -->
+            <div class="net-waiting" id="escrow-waiting" hidden></div>
             <!-- The purchase in a few lines, then the button that unfolds what's under it (a Buyer Breakdown's Cash Breakdown is
                  moved above it: always in view) -->
             <div id="escrow-summary"></div>
@@ -2100,13 +2103,16 @@
         const sellerOtherFeeRows = get => feeLinesOf(get('SELLER OTHER FEES'));
         const sellerOtherAnswer = get => text(get('HAS SELLER OTHER FEES')) || (sellerOtherFeeRows(get).length ? 'Yes' : '');
         const sellerOtherFees = get => (sellerOtherAnswer(get) === 'Yes' ? sellerOtherFeeRows(get) : []);
-        // Seller Net: the Commission Credit To Client, a credit back to the seller out of what the listing agent keeps (max:
-        // the listing commission × agentSplit, less the brokerage's flatFee, which comes out of the agent's split; both from
-        // the Commission Split card; no agentSplit: the whole commission): COMMISSION CREDIT TYPE % (COMMISSION CREDIT %, a
-        // share of that: 100% credits all of it; blank is %) or $ (COMMISSION CREDIT $). → { asked, max, amount (credited) }
-        function commissionCredit(get, price, agentSplit, flatFee) {
-            const listing = price * num(get('LISTING AGENT COMMISSION %')) + num(get('LISTING AGENT COMMISSION $'));
-            const max = Math.max(0, (agentSplit === null || agentSplit === undefined ? listing : listing * agentSplit) - (num(flatFee) || 0));
+        // The Commission Credit To Client, a credit to the client out of what the agent keeps of the commission: on a sale the
+        // listing commission, on a purchase (Buyer Breakdown, a Flip's purchase) the buyer's agent commission, seller-paid and
+        // buyer-paid. Max: that commission × agentSplit, less the brokerage's flatFee, which comes out of the agent's split;
+        // both from the Commission Split card; no agentSplit: the whole commission. COMMISSION CREDIT TYPE % (COMMISSION
+        // CREDIT %, a share of that: 100% credits all of it; blank is %: a client preference of None is saved blank) or $ (COMMISSION CREDIT $).
+        // → { asked, max, amount (credited) }
+        function commissionCredit(get, price, agentSplit, flatFee, purchase = false) {
+            const commission = c => price * num(get(c + ' %')) + num(get(c + ' $'));
+            const gross = purchase ? commission('SELLER PAID BUYER COMMISSION') + commission('BUYERS AGENT COMMISSION') : commission('LISTING AGENT COMMISSION');
+            const max = Math.max(0, (agentSplit === null || agentSplit === undefined ? gross : gross * agentSplit) - (num(flatFee) || 0));
             const asked = text(get('COMMISSION CREDIT TYPE')) === '$' ? num(get('COMMISSION CREDIT $')) : max * num(get('COMMISSION CREDIT %'));
             return { asked, max, amount: Math.max(0, Math.min(asked, max)) };
         }
@@ -2238,20 +2244,30 @@
                 priorPolicy: (issued => (issued ? { issued, sameCompany: text(col(page, 'PRIOR POLICY INSURER')) === company.id } : null))(parseDate(col(page, 'PRIOR POLICY DATE'))),
             });
         }
-        // What the title company's other fees follow (see feeApplies in /title-fees.js): either page's Escrow Duration (for
-        // Accelerated Escrow; blank: not known yet), and a Seller Net's settings for the rest (a Buyer Breakdown doesn't
-        // have them: those fees are picked in Other Fees That Apply there)
+        // What the title company's other fees follow (see feeApplies in /title-fees.js): every page's Escrow Duration (for
+        // Accelerated Escrow; blank: not known yet) and Sewer, and a sale's settings for the rest (a Seller Net, or a Flip's
+        // sale as saleView gives it; a Flip's sale has no Foreign Seller). Fees with no setting here are picked in Other
+        // Fees That Apply.
         // SEWER SYSTEM: Sewer, Septic or Alternate System (anything but Sewer gets the title company's septic fee); a page
         // saved before it has HAS SEPTIC (TRUE: Septic)
         const sewerSystem = get => text(get('SEWER SYSTEM')) || (isTrue(get('HAS SEPTIC')) ? 'Septic' : 'Sewer');
+        // Estimated / Final: the HOA's fees and dues (each with column + ' STATUS'), and on a sale its payoff fees. Every line an
+        // estimated one adds to says so under it (blank counts as Estimated).
+        const HOA_STATUS_FIELDS = [['HOA Transfer Fee', 'HOA TRANSFER FEE'], ['HOA Cap Fee', 'HOA CAP FEE'], ['HOA Disclosure Fee', 'HOA DISCLOSURE FEE'],
+            ['HOA Primary Dues', 'HOA PRIMARY MONTHLY DUES'], ['HOA Master Dues', 'HOA MASTER MONTHLY DUES']];
+        const isEstimated = status => !/^final$/i.test(text(status));
+        const ESTIMATED_NOTE = 'Estimated. The final amount may differ.';
+        // (a line's note, with the estimate's after it)
+        const withEstimate = (note, estimated) => [note, estimated ? ESTIMATED_NOTE : ''].filter(Boolean).join('. ');
+        const SALE_SIDE = Symbol('a Flip’s sale');
         function feeConditions(page) {
             const days = text(col(page, 'ESCROW DURATION'));
             // (and in business days: the weekdays after the offer acceptance, or today without one, through the close of
             // escrow, less federal holidays)
             const start = parseDate(col(page, 'OFFER ACCEPTANCE DATE')) || new Date();
-            const out = days === '' ? {} : { escrowDays: num(days), escrowBusinessDays: businessDaysAfter(start, num(days)) };
-            if (!isSellerNet()) return out;
-            return { ...out, 'Foreign Seller': isTrue(col(page, 'FOREIGN SELLER')), 'Septic': sewerSystem(c => col(page, c)) !== 'Sewer',
+            const out = { ...(days === '' ? {} : { escrowDays: num(days), escrowBusinessDays: businessDaysAfter(start, num(days)) }), 'Septic': sewerSystem(c => col(page, c)) !== 'Sewer' };
+            if (!isSellerNet() && !page[SALE_SIDE]) return out;
+            return { ...out, ...(isSellerNet() ? { 'Foreign Seller': isTrue(col(page, 'FOREIGN SELLER')) } : {}),
                 '1031 Exchange': isTrue(col(page, '1031 EXCHANGE')), 'Holdback': num(col(page, 'HOLDBACK AMOUNT')) > 0, holdbackAmount: num(col(page, 'HOLDBACK AMOUNT')),
                 'Electronic Service': isTrue(col(page, 'ELECTRONIC SERVICE')) };
         }
@@ -2495,6 +2511,8 @@
             const enteredSellerPct = num(col(page, 'SELLER CREDIT'));
             const maxSellerPct = maxOf('MAX SELLER CREDIT %');
             const sellerPct = isCash ? 0 : Math.min(enteredSellerPct, maxSellerPct);
+            // The Commission Credit To Client (the client's purchase only: not a Seller Net's or a Flip sale's expected buyer)
+            const commission = isSellerNet() || page[SALE_SIDE] ? null : commissionCredit(c => col(page, c), price, data.agentSplit, data.brokerageFlatFee, true);
             const sellerWarnings = isCash
                 ? (enteredSellerPct > 0 ? ['Seller credits only apply to loans, so the ' + percent(enteredSellerPct) + ' seller credit isn\'t used on a cash purchase'] : [])
                 : enteredSellerPct > maxSellerPct
@@ -2513,14 +2531,16 @@
             const dpaNotes = dpaI ? dpaDisclaimers(dpaI, { price, census: text(col(page, 'CENSUS DESIGNATION')), purchasers: opts.dpaBuyers || null }) : [];
             // HOA fees only count when the buyer pays them (and not at all when there's no HOA; they're hidden in the settings)
             const noHoaHere = text(col(page, 'HAS HOA')) === 'No';
-            const hoaLine = (section, name, amount, payer) => {
+            const hoaLine = (section, name, amount, payer, status) => {
                 const buyerPays = payer.toLowerCase() === 'buyer';
-                return { section, cost: true, label: name, amount: buyerPays ? -amount : 0, note: !buyerPays && amount > 0 ? 'Paid by ' + (payer || 'seller').toLowerCase() : '',
+                return { section, cost: true, label: name, amount: buyerPays ? -amount : 0, note: !buyerPays && amount > 0 ? 'Paid by ' + (payer || 'seller').toLowerCase() : withEstimate('', amount > 0 && isEstimated(status)),
                     how: !amount ? 'None entered' : buyerPays ? moneyText(amount) + ', entered in Settings; the buyer pays it' : moneyText(amount) + ', paid by the ' + (payer || 'seller').toLowerCase() + ', so $0 here' };
             };
-            const hoaFee = (section, name, key) => hoaLine(section, name, noHoaHere ? 0 : num(col(page, 'HOA ' + key + ' FEE')), text(col(page, 'WHO PAYS ' + key + ' FEE')));
+            const hoaFee = (section, name, key) => hoaLine(section, name, noHoaHere ? 0 : num(col(page, 'HOA ' + key + ' FEE')), text(col(page, 'WHO PAYS ' + key + ' FEE')), col(page, 'HOA ' + key + ' FEE STATUS'));
             // (HOA Other Fees: one line each)
-            const hoaOtherLines = section => (noHoaHere ? [] : hoaOtherFees(c => col(page, c))).map(f => hoaLine(section, f.name, f.amount, f.payer));
+            const hoaOtherLines = section => (noHoaHere ? [] : hoaOtherFees(c => col(page, c))).map(f => hoaLine(section, f.name, f.amount, f.payer, f.status));
+            // (the dues: estimated when either one that's charged is)
+            const duesEstimated = which => (which ? [which] : ['PRIMARY', 'MASTER']).some(w => !noHoaHere && hoaDues(c => col(page, c), w).amount > 0 && isEstimated(col(page, 'HOA ' + w + ' MONTHLY DUES STATUS')));
             // How each line is worked out (in plain words, with the numbers), for the admin How The Numbers Work card
             const $ = moneyText;
             const shortDay = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -2538,7 +2558,7 @@
                     + ' days (' + shortDay(closing) + ' through ' + shortDay(period.end) + ', closing day included): the seller has paid this period’s dues, so the buyer pays back their part';
             };
             const prepaid = noHoaHere ? { months: 0, monthly: 0, amount: 0, payer: '' } : hoaPrepaid(get);
-            const prepaidLine = hoaLine('Miscellaneous', 'HOA Prepaid Dues', prepaid.amount, prepaid.payer);
+            const prepaidLine = hoaLine('Miscellaneous', 'HOA Prepaid Dues', prepaid.amount, prepaid.payer, duesEstimated() ? 'Estimated' : 'Final');
             if (prepaid.amount) prepaidLine.how = prepaid.months + ' months × ' + $(prepaid.monthly) + ' a month in dues (primary + master), collected ahead by the HOA; '
                 + (prepaid.payer.toLowerCase() === 'buyer' ? 'the buyer pays it' : 'paid by the ' + (prepaid.payer || 'seller').toLowerCase() + ', so $0 here');
             else prepaidLine.how = 'None entered';
@@ -2584,10 +2604,17 @@
                 { section: 'Financial', capped: 1, label: 'Seller Credit To Buyer', amount: price * sellerPct, warnings: sellerWarnings,
                     how: isCash ? 'None: seller credits only apply to loans' : $(price) + ' × ' + percent(sellerPct) + ' seller credit'
                         + (enteredSellerPct > maxSellerPct ? ' (' + percent(enteredSellerPct) + ' entered, but this loan allows ' + percent(maxSellerPct) + ')' : '') + '. It can only pay closing costs' },
+                // (capped like the other credits, and cut first)
+                { section: 'Financial', capped: 0.5, label: 'Commission Credit To Client', amount: commission ? commission.amount : 0, hidden: !commission,
+                    warnings: commission && commission.asked > commission.max + 0.005 ? ['Limited to the ' + $(commission.max) + ' the agent keeps (' + $(commission.asked) + ' was entered)'] : [],
+                    how: !commission ? '' : (text(col(page, 'COMMISSION CREDIT TYPE')) === '$' ? $(commission.asked) + ' entered' : percent(num(col(page, 'COMMISSION CREDIT %'))) + ' of ' + $(commission.max))
+                        + ': ' + $(commission.max) + ' is what the agent keeps of the buyer’s agent commission (seller-paid and buyer-paid'
+                        + (data.agentSplit === null || data.agentSplit === undefined ? '' : ', × the ' + percent(data.agentSplit) + ' agent split')
+                        + (num(data.brokerageFlatFee) > 0 ? ', less the ' + $(num(data.brokerageFlatFee)) + ' flat fee' : '') + '). It can only pay closing costs' },
 
-                { section: 'Prorations', cost: true, label: 'Primary HOA Dues Proration', amount: -duesProration(duesOf('PRIMARY'), closing).amount,
+                { section: 'Prorations', cost: true, label: 'Primary HOA Dues Proration', amount: -duesProration(duesOf('PRIMARY'), closing).amount, note: withEstimate('', duesEstimated('PRIMARY')),
                     how: duesOf('PRIMARY').amount ? prorationHow(duesOf('PRIMARY')) : 'No primary HOA dues' },
-                { section: 'Prorations', cost: true, label: 'Master HOA Dues Proration', amount: -duesProration(duesOf('MASTER'), closing).amount,
+                { section: 'Prorations', cost: true, label: 'Master HOA Dues Proration', amount: -duesProration(duesOf('MASTER'), closing).amount, note: withEstimate('', duesEstimated('MASTER')),
                     how: duesOf('MASTER').amount ? prorationHow(duesOf('MASTER')) : 'No master HOA dues' },
                 { section: 'Prorations', cost: true, label: 'Property Taxes Credit', amount: taxCredit, how: yearlyTaxes ? taxHow : 'No yearly taxes entered' },
 
@@ -2882,13 +2909,14 @@
             // HOA fees only count when the seller pays them (a blank WHO PAYS means the seller)
             // No HOA: its fees don't count (they're hidden in the settings)
             const noHoaHere = text(col(page, 'HAS HOA')) === 'No';
-            const hoaLine = (name, amount, payer) => {
+            const hoaLine = (name, amount, payer, status) => {
                 const buyerPays = payer.toLowerCase() === 'buyer';
-                return { section: 'Miscellaneous', label: name, amount: buyerPays ? 0 : -amount, note: buyerPays && amount > 0 ? 'Paid by buyer' : '' };
+                return { section: 'Miscellaneous', label: name, amount: buyerPays ? 0 : -amount, note: buyerPays && amount > 0 ? 'Paid by buyer' : withEstimate('', amount > 0 && isEstimated(status)) };
             };
-            const hoaFee = (name, key) => hoaLine(name, noHoaHere ? 0 : num(col(page, 'HOA ' + key + ' FEE')), text(col(page, 'WHO PAYS ' + key + ' FEE')));
+            const hoaFee = (name, key) => hoaLine(name, noHoaHere ? 0 : num(col(page, 'HOA ' + key + ' FEE')), text(col(page, 'WHO PAYS ' + key + ' FEE')), col(page, 'HOA ' + key + ' FEE STATUS'));
             // (HOA Other Fees: one line each)
-            const hoaOtherLines = () => (noHoaHere ? [] : hoaOtherFees(c => col(page, c))).map(f => hoaLine(f.name, f.amount, f.payer));
+            const hoaOtherLines = () => (noHoaHere ? [] : hoaOtherFees(c => col(page, c))).map(f => hoaLine(f.name, f.amount, f.payer, f.status));
+            const duesEstimated = which => (which ? [which] : ['PRIMARY', 'MASTER']).some(w => !noHoaHere && hoaDues(c => col(page, c), w).amount > 0 && isEstimated(col(page, 'HOA ' + w + ' MONTHLY DUES STATUS')));
             const percentPlus = (pctColumn, dollarColumn, base) => base * num(col(page, pctColumn)) + num(col(page, dollarColumn));
             // Prepayment penalty: none when it's No or Unknown; with Yes, the % and / or $ its type says (any that are filled
             // in when the type is Unknown). Pages from before PREPAYMENT PENALTY count whatever is filled in.
@@ -2906,20 +2934,20 @@
                 { section: 'Payoffs', payoff: true, key: 'principal', label: 'Principal Balance', amount: -principal,
                     note: closing && principal && !loan.warning ? (estimatedBalance ? 'Estimated balance on ' : 'Projected balance on ') + fmtDate(closing) : '', warnings: loan.warning ? [loan.warning] : [] },
                 { section: 'Payoffs', payoff: true, label: 'Remaining Interest', amount: -remainingInterest.amount, note: interestNote },
-                { section: 'Payoffs', payoff: true, label: 'Recording Fee', amount: -payoffFee('RECORDING FEE') },
-                { section: 'Payoffs', payoff: true, label: 'Payoff Statement Fee', amount: -payoffFee('PAYOFF STATEMENT FEE') },
+                { section: 'Payoffs', payoff: true, label: 'Recording Fee', amount: -payoffFee('RECORDING FEE'), note: withEstimate('', payoffFee('RECORDING FEE') > 0 && isEstimated(col(page, 'RECORDING FEE STATUS'))) },
+                { section: 'Payoffs', payoff: true, label: 'Payoff Statement Fee', amount: -payoffFee('PAYOFF STATEMENT FEE'), note: withEstimate('', payoffFee('PAYOFF STATEMENT FEE') > 0 && isEstimated(col(page, 'PAYOFF STATEMENT FEE STATUS'))) },
                 { section: 'Payoffs', payoff: true, label: 'Prepayment Penalty', amount: noLoan ? 0 : -(penaltyPct + penaltyDollars) },
                 // Other Loan Payoff Fees: a line each (a page from before: its percent of the balance + flat amount, one line)
                 ...(noLoan || payoffFeeAnswer(c => col(page, c)) !== 'Yes' ? []
-                    : payoffFeeList(c => col(page, c)) ? payoffFeeRows(c => col(page, c)).map(f => ({ section: 'Payoffs', payoff: true, label: f.name, amount: -f.amount }))
-                    : [{ section: 'Payoffs', payoff: true, label: 'Other Loan Payoff Fee', amount: -percentPlus('OTHER LOAN PAYOFF FEES %', 'OTHER LOAN PAYOFF FEES $', principal) }]),
+                    : payoffFeeList(c => col(page, c)) ? payoffFeeRows(c => col(page, c)).map(f => ({ section: 'Payoffs', payoff: true, label: f.name, amount: -f.amount, note: withEstimate('', f.amount > 0 && isEstimated(f.status)) }))
+                    : [{ section: 'Payoffs', payoff: true, label: 'Other Loan Payoff Fee', amount: -percentPlus('OTHER LOAN PAYOFF FEES %', 'OTHER LOAN PAYOFF FEES $', principal), note: withEstimate('', isEstimated(col(page, 'OTHER LOAN PAYOFF FEES STATUS'))) }]),
                 ...holdbackLines,
 
                 // The buyer breakdown's prorations, the other way around
                 // (by how often the dues are paid: the rest of the billing period closing falls in)
                 ...['PRIMARY', 'MASTER'].map(which => {
                     const p = duesProration(hoaDues(c => col(page, c), which), closing);
-                    return { section: 'Prorations', label: (which === 'PRIMARY' ? 'Primary' : 'Master') + ' HOA Dues Proration', amount: p.amount, note: closing ? p.period.daysLeft + ' days' : '' };
+                    return { section: 'Prorations', label: (which === 'PRIMARY' ? 'Primary' : 'Master') + ' HOA Dues Proration', amount: p.amount, note: withEstimate(closing ? p.period.daysLeft + ' days' : '', duesEstimated(which)) };
                 }),
                 { section: 'Prorations', label: 'Property Taxes Credit', amount: -taxCharge },
 
@@ -2937,7 +2965,7 @@
                 hoaFee('HOA Disclosure Fee', 'DISCLOSURE'),
                 ...hoaOtherLines(),
                 // HOA Prepaid Dues: months of dues collected ahead, when the seller pays them
-                (pre => hoaLine('HOA Prepaid Dues', noHoaHere ? 0 : pre.amount, pre.payer))(hoaPrepaid(c => col(page, c))),
+                (pre => hoaLine('HOA Prepaid Dues', noHoaHere ? 0 : pre.amount, pre.payer, duesEstimated() ? 'Estimated' : 'Final'))(hoaPrepaid(c => col(page, c))),
                 { section: 'Miscellaneous', label: 'Buyers Agent Commission', amount: -percentPlus('SELLER PAID BUYER COMMISSION %', 'SELLER PAID BUYER COMMISSION $', price) },
                 { section: 'Miscellaneous', label: 'Listing Agent Commission', amount: -percentPlus('LISTING AGENT COMMISSION %', 'LISTING AGENT COMMISSION $', price) },
                 // Credited back to the seller out of the listing agent's split
@@ -2999,6 +3027,11 @@
                 '<section class="money-section"><h3 class="money-section-title">' + escapeHtml(name) + '</h3>'
                 + '<ul class="money-list">' + lines.filter(l => l.section === name).map(lineHtml).join('') + '</ul></section>').join('');
             if (!result.sellerNet) {
+                // (while a setting the purchase needs is missing, the numbers wait; admins see what's missing)
+                const waiting = (result.missing || []).length ? '<h3>The Purchase Isn’t Ready Yet</h3>' + (data.isAdmin
+                    ? '<p>Still needed in Global Settings: ' + escapeHtml(listText(result.missing)) + '.</p>' : '<p class="net-waiting-agent">Waiting on Andrew Marth</p>') : '';
+                escrowCard.classList.toggle('is-waiting', waiting !== '');
+                Object.assign(document.getElementById('escrow-waiting'), { hidden: waiting === '', innerHTML: waiting });
                 document.getElementById(list).innerHTML = sectionsOf(shownLines);
                 renderPurchaseSummary(result);
                 renderCashBreakdown(result);
@@ -3083,7 +3116,8 @@
 
             // The closing date (the prorations count from it)
             const dates = [
-                step('Offer Acceptance Date', fmtDate(result.acceptance)),
+                // (a Seller Net's, when the saved one can't be used: why it moved)
+                step('Offer Acceptance Date', fmtDate(result.acceptance), result.dateNote || ''),
                 step('Escrow Duration', m.escrowDays + ' days'),
                 step('Projected Closing Date', fmtDate(closing), 'Offer acceptance date + escrow duration'),
             ];
@@ -3313,7 +3347,7 @@
                 const name = l.label.replace(/ \([^)]*%\)$/, '');
                 // (a lender credit that would apply once something's filled in shows what it's waiting for)
                 return lineRow(name, l.amount, !toDollars(before) ? (l.capped === 2 && l.note ? l.note : 'None')
-                    : cut > 0.004 ? cents(before) + ' offered, ' + cents(cut) + ' of it unused: credits can only pay closing costs (the seller credit is cut first, then the lender credits in order)'
+                    : cut > 0.004 ? cents(before) + ' offered, ' + cents(cut) + ' of it unused: credits can only pay closing costs (the commission credit to client is cut first, then the seller credit, then the lender credits in order)'
                     : 'All ' + cents(before) + ' applies');
             });
             // The loan product's credits this purchase doesn't qualify for
@@ -3481,7 +3515,7 @@
             need('Baths', 'BATHS');
             need('Sqft', 'SQFT');
             need('Yearly Taxes', 'YEARLY TAXES');
-            need('Offer Acceptance Date', 'OFFER ACCEPTANCE DATE');
+            need('Days On Market', 'OFFER ACCEPTANCE DATE');
             need('Escrow Duration', 'ESCROW DURATION');
             need('Loan Type', 'LOAN TYPE');
             // No loan: nothing to pay off
@@ -3540,13 +3574,23 @@
             closedNote.innerHTML = LOCK_ICON + '<span>The sale has closed. These numbers are final.</span>';
             renderEscrow(result, 'sale-escrow-list');
         }
+        // Buyer Breakdown and a Flip's purchase: while there's an HOA, each of its fees and dues is marked Estimated or Final
+        // (Global Settings). Until they are, the purchase's numbers wait. → { agent: what's missing, rows: their settings }
+        function purchaseMissing(page, get = c => text(col(page, c))) {
+            const agent = [], rows = new Set();
+            if (get('HAS HOA') === 'Yes') HOA_STATUS_FIELDS.forEach(([label, column]) => { if (get(column + ' STATUS') === '') { agent.push(label + ' (Estimated / Final)'); rows.add(label); } });
+            return { agent, rows };
+        }
         // A Seller Net's sale, worked out from its settings (at Closed: its saved lines). → the result, with missing (what the agent
         // still has to add), asks (the seller's own questions left) and worked (the sale as its settings work it out, even at Closed)
         function sellerSaleOf(page) {
+            // (the offer acceptance date as the List Date and Days On Market have it: moved when the saved one can't be)
+            const t = flipTimeline(page);
+            if (t.saleAccept) page = { ...page, 'OFFER ACCEPTANCE DATE': sheetDate(t.saleAccept) };
             const buyer = buyerSide(page);
             const result = calculateSellerNet(page, buyer);
             const { agent, client } = sellerNetMissing(page);
-            Object.assign(result, { buyer, missing: agent, asks: client });
+            Object.assign(result, { buyer, missing: agent, asks: client, dateNote: [t.listNote, t.saleNote].filter(Boolean).join(' ') });
             result.worked = { ...result };
             useSavedSale(result, page);
             if (result.savedLines) result.asks = [];
@@ -3934,10 +3978,10 @@
             'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'LENDER ACCOUNT ID', 'MORE COLLABORATORS',
             'HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA OTHER FEE', 'HAS HOA OTHER FEES', 'HOA OTHER FEES',
             'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES', 'HOA PRIMARY DUES INTERVAL', 'HOA MASTER DUES INTERVAL', 'HOA PREPAID DUES MONTHS',
-            'SEWER SYSTEM', 'HAS SEPTIC', 'CENSUS DESIGNATION'].concat(SALE_SHARED);
+            ...HOA_STATUS_FIELDS.map(([, c]) => c + ' STATUS'), 'SEWER SYSTEM', 'HAS SEPTIC', 'CENSUS DESIGNATION'].concat(SALE_SHARED);
         function saleView(page) {
             const keep = new Set(SALE_KEEP.concat(PEOPLE_COLUMNS, TYPE_COLUMNS, SIGNER_COLUMNS));
-            const out = {};
+            const out = { [SALE_SIDE]: true };
             Object.keys(page).forEach(k => { if (keep.has(k)) out[k] = page[k]; });
             Object.keys(page).forEach(k => { if (k.startsWith('SALE ')) out[k.slice(5)] = page[k]; });
             // (an Addition left Unchanged: the property's own)
@@ -3946,16 +3990,15 @@
             const salePayers = {};
             feeLinesOf(text(col(page, 'SALE HOA OTHER FEES')) || '[]').forEach(f => { salePayers[f.name.toLowerCase()] = f.payer; });
             out['HOA OTHER FEES'] = text(col(page, 'HOA OTHER FEES')) === '' ? '' : JSON.stringify(feeLinesOf(text(col(page, 'HOA OTHER FEES'))).map(f =>
-                ({ NAME: f.name, AMOUNT: f.amount, PAYER: salePayers[f.name.toLowerCase()] || 'Seller' })));
+                ({ NAME: f.name, AMOUNT: f.amount, PAYER: salePayers[f.name.toLowerCase()] || 'Seller', ...(f.status ? { STATUS: f.status } : {}) })));
             // The seller is the purchase's buyer: its LLC, or the flippers themselves
             const entity = text(col(page, 'BUYER ENTITY TYPE'));
             out['SELLER TYPE'] = entity === 'LLC' ? 'LLC' : 'Individual(s)';
             out['LLC NAME'] = entity === 'LLC' ? text(col(page, 'BUYER ENTITY NAME')) : '';
-            // The HOA: there is one when it has dues or fees; the purchase doesn't keep Estimated / Final, so they're estimates
+            // The HOA: there is one when it has dues or fees (each one's Estimated / Final is the property's, in Global Settings)
             const hoaAmounts = ['HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES'].map(c => num(col(page, c)));
             out['HAS HOA'] = hoaAmounts.some(n => n > 0) || hoaOtherFees(c => out[c]).length ? 'Yes' : 'No';
             out['HAS MASTER ASSOCIATION'] = num(col(page, 'HOA MASTER MONTHLY DUES')) > 0 ? 'Yes' : 'No';
-            ['HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES'].forEach(c => { out[c + ' STATUS'] = 'Estimated'; });
             // The seller's loan: the purchase's (none for a cash purchase). Its payoff is worked out (TBD for now), so the
             // Seller Net loan questions get stand-ins that come to $0.
             const cash = isTrue(col(page, 'CASH PURCHASE'));
@@ -4089,18 +4132,22 @@
             renderTimeline();
             renderRehab();
             const hm = Boolean(flipPurchase && flipPurchase.result.hm);
+            // (the Financing card: a hard money loan's interest payments, or a mortgage's monthly payments)
+            const loan = Boolean(flipPurchase) && !flipPurchase.result.isCash;
             document.getElementById('sheet-card').hidden = !hm || !flipBefore();
-            document.getElementById('fin-card').hidden = !hm;
+            document.getElementById('fin-card').hidden = !loan;
             if (hm && flipBefore()) renderDrawSheet();
-            if (hm) renderFinancing();
+            if (loan) renderFinancing();
         }
 
         // The Timeline's dates, from the page (with any unsaved edits). Before it's Listed, the List Date can't be in the past or
         // before the Rehab Finished Date; the sale's Offer Acceptance Date can't be before the List Date, nor (through Listed) in
         // the past. Either one that can't be what's saved is moved (with a note saying why), and the moved dates are the ones
-        // the numbers use. → { purchaseAccept, purchaseClose, rehab, list, listNote, saleAccept, saleNote, dom, finalClose }
+        // the numbers use. A Seller Net has the same List Date and sale dates (its sale's are its own columns, with no purchase
+        // or rehab). → { purchaseAccept, purchaseClose, rehab, list, listNote, saleAccept, saleNote, dom, finalClose }
         const sheetDate = d => (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear();
         function flipTimeline(page) {
+            const sale = isSellerNet() ? '' : 'SALE ';
             const all = listingStatuses().all;
             const at = all.indexOf(text(col(page, 'LISTING STATUS')));
             const listed = all.indexOf('Listed');
@@ -4118,7 +4165,7 @@
                     list = floor;
                 }
             }
-            let saleAccept = dateOf('SALE OFFER ACCEPTANCE DATE'), saleNote = '';
+            let saleAccept = dateOf(sale + 'OFFER ACCEPTANCE DATE'), saleNote = '';
             if (saleAccept) {
                 const past = at <= listed && today > saleAccept;
                 const beforeList = Boolean(list) && list > saleAccept;
@@ -4128,7 +4175,7 @@
                     saleAccept = useList ? list : today;
                 }
             }
-            const finalClose = saleAccept ? addDays(saleAccept, num(col(page, 'SALE ESCROW DURATION'))) : null;
+            const finalClose = saleAccept ? addDays(saleAccept, num(col(page, sale + 'ESCROW DURATION'))) : null;
             const dom = list && saleAccept ? Math.round((saleAccept - list) / 864e5) : null;
             return { purchaseAccept, purchaseClose, rehab, list, listNote, saleAccept, saleNote, dom, finalClose };
         }
@@ -4603,20 +4650,55 @@
             return financingSchedule(result.hm.terms, { amount: sized.loan, holdback: sized.holdback, reserve: sized.reserve, drawFeeHoldback: sized.drawFeeHoldback },
                 result.closing, saleClose, st.draws.map(d => ({ date: dateOfIso(shownDate(d)), amount: st.drawTotal(d), fee: st.fee })), set);
         }
+        // A Flip bought with a mortgage, from the purchase closing to the sale closing: the monthly payments and the payoff.
+        // Payments are on the 1st, as with hard money (the first on the 1st of the second month after the purchase closes, the
+        // last on the sale's closing day or the 1st before it). Each is the loan's principal and interest (the month before's
+        // interest on the balance, the rest principal) and mortgage insurance, plus, with MONTHLY PAYMENT TYPE Full Payment (or
+        // blank), the taxes, insurance and HOA dues. financing (interest and MI) and holding (taxes, insurance and HOA) are what
+        // the Proforma counts: the principal isn't a cost, it lowers the payoff. The payoff: the balance left, and its interest
+        // from the 1st of the sale's month through its closing day (÷ 360, as the prepaid interest). null for cash, hard money,
+        // no loan amount, or without both closings.
+        // shortcut: a down payment assistance second mortgage isn't in the payments, add it if a Flip ever uses one.
+        function mortgageScheduleOf(purchase, saleClose) {
+            if (!purchase || purchase.result.isCash || purchase.result.hm || !saleClose || !purchase.result.closing) return null;
+            const { result, page } = purchase;
+            const pay = result.payment || {};
+            const loan = num((result.lines.find(l => l.label === 'Loan Amount') || {}).amount);
+            if (!(loan > 0) || !(result.rate > 0)) return null;
+            const full = text(col(page, 'MONTHLY PAYMENT TYPE')) !== 'Principal, Interest & MI';
+            const start = new Date(result.closing.getFullYear(), result.closing.getMonth() + 1, 1);
+            const end = new Date(saleClose.getFullYear(), saleClose.getMonth(), saleClose.getDate());
+            const payments = [];
+            let balance = loan;
+            for (let d = new Date(start.getFullYear(), start.getMonth() + 1, 1); d <= end; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
+                const interest = round2(balance * result.rate / 12);
+                const principal = round2(Math.max(0, Math.min(balance, num(pay.principalInterest) - interest)));
+                balance = round2(balance - principal);
+                const parts = { principal, interest, mi: round2(num(pay.monthlyPMI)), taxes: full ? round2(num(pay.monthlyTaxes)) : 0,
+                    insurance: full ? round2(num(pay.monthlyInsurance)) : 0, hoa: full ? round2(num(pay.primaryDues) + num(pay.masterDues)) : 0 };
+                payments.push({ date: new Date(d), key: isoOf(d), ...parts, financing: round2(interest + parts.mi), holding: round2(parts.taxes + parts.insurance + parts.hoa),
+                    amount: round2(principal + interest + parts.mi + parts.taxes + parts.insurance + parts.hoa) });
+            }
+            const days = end < start ? 0 : end.getDate();
+            return { payments, payoff: { principal: balance, interest: round2(balance * result.rate / 360 * days), interestDays: days } };
+        }
         // The Financing card's payments with their status: saved as completed, or (with a reserve) due already and paid in full by it
+        // (a mortgage's: only completed ones are saved, and their amounts always follow the loan)
         function paymentsWithStatus(purchase, sched) {
             const saved = flipList(purchase.page, 'FLIP PAYMENTS');
             const today = todayIso();
-            const hasReserve = purchase.result.hm.sized.reserve > 0;
+            const hm = Boolean(purchase.result.hm);
+            const hasReserve = hm && purchase.result.hm.sized.reserve > 0;
             return sched.payments.map(p => {
                 const s = saved.find(x => x.DATE === p.key);
                 const status = (s && s.STATUS === 'Completed') || (hasReserve && p.key <= today && p.flippers < 0.005) ? 'Completed' : 'Projected';
-                return { ...p, ID: p.key, DATE: p.key, STATUS: status, overwritten: Boolean(s), auto: !s && status === 'Completed' };
+                return { ...p, ID: p.key, DATE: p.key, STATUS: status, overwritten: hm && Boolean(s), auto: !s && status === 'Completed' };
             });
         }
         // The Financing card (hard money): every interest payment, Completed or Projected (any can be marked Completed, any time,
         // and any amount overwritten; the edit says the expected amount and the loan it's on). Draw fees are in the Rehab card.
         function renderFinancing() {
+            if (!flipPurchase.result.hm) { renderMortgagePayments(); return; }
             const body = document.getElementById('fin-body');
             const sched = flipSchedule();
             if (!sched) {
@@ -4640,6 +4722,40 @@
             const p = payments.find(x => x.key === flipEdit.key);
             if (!p) { flipEdit = null; return; }
             slot.append(paymentForm(p, saved, (calc && calc.payments.find(x => x.key === p.key)) || p), 'Interest For ' + monthBefore(p.date));
+        }
+        // The Financing card (a mortgage): every monthly payment with its parts, Completed or Projected (each can be marked either
+        // way; its amount follows the loan, the taxes, the insurance and the HOA dues)
+        function renderMortgagePayments() {
+            const body = document.getElementById('fin-body');
+            const sched = flipSale && flipSale.mortgage;
+            if (!sched) {
+                body.innerHTML = '<p class="flip-empty">The monthly payments show once the loan is known and both closings have dates.</p>';
+                return;
+            }
+            const today = todayIso();
+            const payments = paymentsWithStatus(flipPurchase, sched);
+            const monthBefore = d => new Date(d.getFullYear(), d.getMonth() - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+            const parts = p => [['Principal', p.principal], ['Interest', p.interest], ['Mortgage insurance', p.mi], ['Taxes', p.taxes], ['Insurance', p.insurance], ['HOA dues', p.hoa]]
+                .filter(([, v]) => v > 0.004).map(([k, v]) => k + ' ' + wholeMoney.format(v)).join(' · ');
+            const row = p => '<li class="' + statusClass(p.STATUS === 'Completed') + '"><span class="k">' + escapeHtml('Payment for ' + monthBefore(p.date)) + '<small>' + escapeHtml(parts(p)) + '</small>'
+                + statusPill(p.STATUS === 'Completed', p.key)
+                + (p.STATUS === 'Projected' && p.key < today ? '<small class="is-past">Due ' + escapeHtml(shortDay(p.key)) + ': mark it completed once it’s paid</small>' : '') + '</span>'
+                + '<span class="v-wrap"><span class="v is-debit">' + signedMoney(-p.amount) + '</span>' + editButton('fin', p.key) + '</span></li>';
+            body.innerHTML = payments.length ? flipSections(payments, row, true) : '<p class="flip-empty">No monthly payments: the sale closes before the first one is due.</p>';
+            const slot = editSlot('fin');
+            if (!slot) return;
+            const p = payments.find(x => x.key === flipEdit.key);
+            if (!p) { flipEdit = null; return; }
+            const form = el('div', 'flip-form');
+            form.innerHTML = menuForm('<p class="field-help">' + escapeHtml(wholeMoney.format(p.amount) + ': ' + parts(p) + '.') + '</p>' + formField('Status', '<div data-seg="status"></div>'));
+            segInto(form, 'status', ['Completed', 'Projected'], p.STATUS);
+            const others = () => flipList(flipPurchase.page, 'FLIP PAYMENTS').filter(x => x.DATE !== p.key);
+            form.querySelector('[data-cancel]').addEventListener('click', () => { flipEdit = null; update(); });
+            form.querySelector('[data-save]').addEventListener('click', () => {
+                const done = form.querySelector('[data-seg="status"]').dataset.value === 'Completed';
+                saveFlip({ payments: others().concat(done ? [{ DATE: p.key, AMOUNT: p.amount, STATUS: 'Completed' }] : []) }, form);
+            });
+            slot.append(form, 'Payment For ' + monthBefore(p.date));
         }
         // calc: the payment as worked out (its amount, and the loan outstanding while it built up)
         function paymentForm(p, saved, calc) {
@@ -4688,7 +4804,7 @@
             // While anything the sale needs is missing, the numbers wait (admins see what's missing)
             const missing = result.savedLines ? [] : sellerNetMissing(page).agent;
             renderSaleCard(result, !missing.length ? '' : '<h3>The Sale Isn’t Ready Yet</h3>' + (data.isAdmin
-                ? '<p>Still needed in Sale Settings: ' + escapeHtml(listText(missing.map(m => (m === 'Offer Acceptance Date' ? 'Days On Market' : m)))) + '.</p>'
+                ? '<p>Still needed in Sale Settings: ' + escapeHtml(listText(missing)) + '.</p>'
                 : '<p class="net-waiting-agent">Waiting on Andrew Marth</p>'));
         }
         // The sale (a Seller Net's math on the sale's view of the page) for a purchase ({ result, page, product }), with the
@@ -4704,17 +4820,20 @@
             result.buyer = buyer;
             result.missing = sellerNetMissing(page).agent;
             const sched = page['LOAN TYPE'] === 'Hard Money' ? flipScheduleOf(purchase, result.closing) : null;
-            if (sched) {
-                const p = sched.payoff;
-                const set = { 'Principal Balance': [-p.principal, result.closing ? 'The loan amount, paid off ' + fmtDate(result.closing) : ''],
+            // (a mortgage: its monthly payments lower the balance paid off)
+            const mortgage = page['LOAN TYPE'] === 'Other' ? mortgageScheduleOf(purchase, result.closing) : null;
+            if (sched || mortgage) {
+                const p = (sched || mortgage).payoff;
+                const set = { 'Principal Balance': [-p.principal, result.closing ? (sched ? 'The loan amount' : 'The loan’s balance after the monthly payments') + ', paid off ' + fmtDate(result.closing) : ''],
                     'Remaining Interest': [-p.interest, p.interestDays ? p.interestDays + (p.interestDays === 1 ? ' day' : ' days') + ' of interest in the closing month' : ''],
-                    'Construction Holdback': [p.holdbackLeft, 'Not yet drawn, credited back'], 'Interest Reserve': [p.reserveLeft, 'Left in the reserve, credited back'],
-                    'Draw Fee Holdback': [p.drawFeeHoldbackLeft, 'Left in the draw fee holdback, credited back'] };
+                    ...(sched ? { 'Construction Holdback': [p.holdbackLeft, 'Not yet drawn, credited back'], 'Interest Reserve': [p.reserveLeft, 'Left in the reserve, credited back'],
+                        'Draw Fee Holdback': [p.drawFeeHoldbackLeft, 'Left in the draw fee holdback, credited back'] } : {}) };
                 result.lines.forEach(l => { if (l.section === 'Payoffs' && set[l.label]) { l.amount = round2(set[l.label][0]); l.note = set[l.label][1]; } });
                 result.payoffs = round2(result.lines.filter(l => l.payoff).reduce((t, l) => t + l.amount, 0));
                 result.net = round2(result.lines.reduce((t, l) => t + l.amount, 0));
             } else if (page['LOAN TYPE'] !== 'No Loan') result.tbd = { lines: new Set(FLIP_PAYOFF_TBD.map(l => 'Payoffs|' + l)), cash: false, payoffs: true, notes: { 'Principal Balance': FLIP_PAYOFF_NOTE } };
             result.sched = sched;
+            result.mortgage = mortgage;
             // (at Closed: its saved lines)
             useSavedSale(result, pageWithSale);
             return { result, page };
@@ -4749,8 +4868,10 @@
                 + row('Already Paid', groups.paid, 'Earnest money and deposits')
                 + '<li><span class="k">' + escapeHtml(result.cashLabel) + '</span><span class="v' + (cashTbd ? ' is-tbd' : '') + '">'
                 + (cashTbd ? 'TBD' : wholeMoney.format(Math.abs(toDollars(result.cashToClose)))) + lock + '</span></li></ul>'
-                // (the approval is for buying it: once it's Building, it's bought. A Buyer Breakdown's is in its payment card.)
-                + (isFlip() && result.hm && flipBefore() ? hardMoneyApproval(result) : '');
+                // (the approval is for buying it, with hard money or a mortgage: once it's Building, it's bought. A Buyer
+                // Breakdown's is in its payment card.)
+                + (isFlip() && !result.isCash && flipBefore() ? (result.hm ? hardMoneyApproval(result) : renderApproval(result, result.product || {})) : '');
+            box.querySelectorAll('[data-enter-income]').forEach(btn => btn.addEventListener('click', openOwnIncome));
             const fold = document.getElementById('escrow-fold');
             fold.setAttribute('aria-expanded', String(flipOpen.purchase));
             fold.querySelector('span').textContent = flipOpen.purchase ? 'Hide The Full Breakdown' : 'Show The Full Breakdown';
@@ -4848,14 +4969,18 @@
             const split = saleSplit(sale);
             const arv = num(col(purchase.page, 'SALE PURCHASE PRICE'));
             const hm = Boolean(purchase.result.hm);
-            const sched = sale.sched || null;
+            const sched = sale.sched || sale.mortgage || null;
+            const pays = sched ? paymentsWithStatus(purchase, sched) : [];
             const st = hm ? flipDrawsState(purchase) : null;
             const linesOf = list => list.map(x => ({ ID: x.ID, DESCRIPTION: x.DESCRIPTION, AMOUNT: num(x.AMOUNT) }));
+            // (a mortgage's payments: their taxes, insurance and HOA dues are one holding line)
+            const paidHolding = round2(pays.reduce((t, x) => t + (x.holding || 0), 0));
             return {
                 purchasePrice: num(col(purchase.page, 'PURCHASE PRICE')),
-                holding: linesOf(flipList(purchase.page, 'FLIP TRANSACTIONS').filter(x => x.CATEGORY === 'Holding Cost')),
+                holding: linesOf(flipList(purchase.page, 'FLIP TRANSACTIONS').filter(x => x.CATEGORY === 'Holding Cost'))
+                    .concat(paidHolding ? [{ ID: 'mortgage-holding', DESCRIPTION: 'Taxes, insurance and HOA dues in the mortgage payments', AMOUNT: paidHolding }] : []),
                 rehab: linesOf(flipList(purchase.page, 'FLIP REHAB')),
-                interest: !hm ? [] : !sched ? null : paymentsWithStatus(purchase, sched).map(p => ({ KEY: 'pay:' + p.key, LABEL: 'Interest, ' + shortDay(p.key), AMOUNT: p.amount })),
+                interest: purchase.result.isCash ? [] : !sched ? null : pays.map(p => ({ KEY: 'pay:' + p.key, LABEL: (hm ? 'Interest, ' : 'Interest and mortgage insurance, ') + shortDay(p.key), AMOUNT: p.financing ?? p.amount })),
                 drawFees: !st ? [] : flipPhases(purchase.page).map(d => ({ KEY: 'fee:' + d.ID, LABEL: 'Draw fee, ' + shortDay(shownDate(d)), AMOUNT: st.fee })),
                 saleFinancing: split.financing, selling: split.selling, arv: arv > 0 ? arv : null,
             };
@@ -4900,7 +5025,8 @@
         }
         // Saving them (admins), for any not saved yet whose numbers are all known. A Flip's purchase lines, once it's past Under
         // Contract For Purchase (every version has the same purchase). A Buyer Breakdown's interest rate, each version its own, from
-        // Under Contract on (back at Shopping they're dropped). At Closed, the lines of the version that closed.
+        // Under Contract on (back at Shopping they're dropped); a Flip's mortgage rate from Under Contract For Purchase on (back at
+        // Searching it's dropped). At Closed, the lines of the version that closed.
         // → whether anything was saved
         async function freezeNumbers() {
             let saved = false;
@@ -4913,11 +5039,13 @@
                 const lines = linesToSave(flipPurchase.result);
                 if (lines) await put(pageId, 'purchase', lines);
             }
-            if (isBuyer()) {
+            if (isBuyer() || isFlip()) {
                 const pages = sameVersions().map(v => (pageIdOf(v) === pageId ? data.page : v.page));
                 const locked = page => text(col(page, 'LOCKED INTEREST RATE')) !== '';
-                if (flipBefore()) { if (pages.some(locked)) await put(pageId, 'rate', '', { allVersions: true }); }
-                else for (const page of pages.filter(p => !locked(p) && !isTrue(col(p, 'CASH PURCHASE')))) {
+                // (a Flip: only a mortgage, from Under Contract For Purchase on)
+                const freezes = page => !isTrue(col(page, 'CASH PURCHASE')) && (isBuyer() || !isHardMoney(c => col(data.loanProducts[loanIndexOf(page)] || {}, c)));
+                if (isBuyer() ? flipBefore() : !flipFrom('Under Contract For Purchase')) { if (pages.some(locked)) await put(pageId, 'rate', '', { allVersions: true }); }
+                else for (const page of pages.filter(p => !locked(p) && freezes(p))) {
                     await put(text(col(page, 'PAGE ID')), 'rate', Math.round(workOut(page, data.loanProducts[loanIndexOf(page)] || {}).rate * 1e6) / 1e6);
                 }
                 if (saved) update();
@@ -4971,9 +5099,13 @@
             const st = hm ? flipDrawsState(purchase) : null;
             const draws = st ? st.draws : [];
             const feesOf = done => round2(draws.filter(d => !done || d.STATUS === 'Completed').length * (st ? st.fee : 0));
-            const sched = sale.sched || null;
+            const sched = sale.sched || sale.mortgage || null;
             const pays = sched ? paymentsWithStatus(purchase, sched) : [];
-            const interestOf = done => (hm && !sched && !done ? null : round2(pays.filter(x => !done || x.STATUS === 'Completed').reduce((t, x) => t + x.amount, 0)));
+            // (the loan's payments: hard money interest, or a mortgage's interest and MI, in Financing; a mortgage's taxes,
+            // insurance and HOA dues in Holding. TBD while a loan's schedule is.)
+            const paysOf = (done, part) => (!purchase.result.isCash && !sched && !done ? null
+                : round2(pays.filter(x => !done || x.STATUS === 'Completed').reduce((t, x) => t + (part === 'holding' ? x.holding || 0 : x.financing ?? x.amount), 0)));
+            const interestOf = done => paysOf(done, 'financing');
             const profitOf = row => (row.arv === undefined ? undefined : addUp(row.arv, ...[row.purchasePrice, row.buying, row.holding, row.rehab, row.financing, row.selling].map(v => (v === null ? null : -(v || 0)))));
             const rehabOf = done => round2(flipList(page, 'FLIP REHAB').filter(x => !done || x.STATUS === 'Completed').reduce((t, x) => t + num(x.AMOUNT), 0));
             // Original: the frozen (or following) projections; buying costs and the purchase's lender fees always follow the escrow
@@ -4986,7 +5118,7 @@
             const spent = {
                 purchasePrice: building ? price : 0,
                 buying: addUp(building ? p.buying : 0, txOf('Buying Cost', true)),
-                holding: txOf('Holding Cost', true),
+                holding: addUp(txOf('Holding Cost', true), paysOf(true, 'holding')),
                 // (draws aren't costs: they're the lender's money coming in; the rehab is what's spent, the Rehab card's lines)
                 rehab: rehabOf(true),
                 financing: addUp(building ? p.financing : 0, feesOf(true), interestOf(true), closed ? sumOf(s.financing) : 0),
@@ -4995,7 +5127,7 @@
             };
             const projected = {
                 purchasePrice: price, buying: addUp(p.buying, txOf('Buying Cost', false)),
-                holding: txOf('Holding Cost', false),
+                holding: addUp(txOf('Holding Cost', false), paysOf(false, 'holding')),
                 rehab: rehabOf(false),
                 financing: addUp(p.financing, feesOf(false), interestOf(false), sumOf(s.financing)),
                 selling: addUp(txOf('Selling Cost', false), sumOf(s.selling)),
@@ -5040,14 +5172,17 @@
             const st = purchase.result.hm ? flipDrawsState(purchase) : null;
             const draws = st ? st.draws : [];
             const drawDate = d => dateOfIso(shownDate(d));
-            const sched = sale.sched || null;
+            const sched = sale.sched || sale.mortgage || null;
             const monthBefore = d => new Date(d.getFullYear(), d.getMonth() - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-            const interest = !st ? [] : !sched ? [{ label: 'Interest payments', date: null, amount: null, done: false }]
-                : paymentsWithStatus(purchase, sched).map(x => ({ label: 'Interest for ' + monthBefore(x.date), date: x.date, amount: x.amount, done: x.STATUS === 'Completed' }));
+            const pays = sched ? paymentsWithStatus(purchase, sched) : [];
+            const interest = purchase.result.isCash ? [] : !sched ? [{ label: st ? 'Interest payments' : 'Mortgage payments', date: null, amount: null, done: false }]
+                : pays.map(x => ({ label: (st ? 'Interest for ' : 'Interest and mortgage insurance for ') + monthBefore(x.date), date: x.date, amount: x.financing ?? x.amount, done: x.STATUS === 'Completed' }));
+            // (a mortgage's taxes, insurance and HOA dues)
+            const paidHolding = pays.filter(x => x.holding).map(x => ({ label: 'Taxes, insurance and HOA dues for ' + monthBefore(x.date), date: x.date, amount: x.holding, done: x.STATUS === 'Completed' }));
             const cats = [
                 { name: 'Purchase', items: [{ label: 'Purchase Price', date: bought, amount: num(col(page, 'PURCHASE PRICE')), done: building }] },
                 { name: 'Buying Costs', items: fromEscrow(p.buying, bought, building, 'Purchase escrow costs').concat(tx('Buying Cost')) },
-                { name: 'Holding Costs', items: tx('Holding Cost') },
+                { name: 'Holding Costs', items: tx('Holding Cost').concat(paidHolding) },
                 { name: 'Rehab Costs', items: flipList(page, 'FLIP REHAB').map(x => {
                     const ph = flipPhases(page)[num(x.PHASE) - 1];
                     return { label: x.DESCRIPTION, date: ph ? dateOfIso(shownDate(ph)) : null, amount: num(x.AMOUNT), done: x.STATUS === 'Completed' };
@@ -5287,14 +5422,12 @@
         function flipGlobalFields() {
             const home = document.getElementById('g-property-fields');
             choiceField(home, 'Property Type', 'PROPERTY TYPE', PROPERTY_TYPES.map(v => ({ value: v, main: v, icon: 'home' })), isFlip() ? { help: 'At purchase.' } : {});
-            if (isFlip()) {
-                wholeField(home, 'Beds', 'BEDS');
-                decimalField(home, 'Baths', 'BATHS');
-            }
+            wholeField(home, 'Beds', 'BEDS');
+            decimalField(home, 'Baths', 'BATHS');
             wholeField(home, 'Sqft', 'SQFT', { commas: true, suffix: 'sq ft' });
             const sewer = fieldShell('Sewer', { help: 'Septic or an alternate system adds the title company’s septic fee.' });
             sewer.body.append(segToggle(SEWER_SYSTEMS.map(v => [v, v]), sewerSystem(current), v => setDraft('SEWER SYSTEM', v), 'Sewer'));
-            if (isFlip()) home.append(sewer.wrap);
+            home.append(sewer.wrap);
             moneyField(home, 'Yearly Taxes', 'YEARLY TAXES');
             wholeField(home, 'Year Built', 'YEAR BUILT', { key: 'YEAR BUILT' });
             toggleField(home, 'Pool', 'HAS POOL', [['TRUE', 'Yes'], ['FALSE', 'No']]);
@@ -5302,11 +5435,11 @@
 
             const hoa = document.getElementById('g-hoa-fields');
             const hoaStart = hoaQuestion(hoa);
-            moneyField(hoa, 'HOA Transfer Fee', 'HOA TRANSFER FEE');
-            moneyField(hoa, 'HOA Cap Fee', 'HOA CAP FEE');
-            moneyField(hoa, 'HOA Disclosure Fee', 'HOA DISCLOSURE FEE', { help: 'Always paid by the seller.' }).input.addEventListener('input', () => { draft['WHO PAYS DISCLOSURE FEE'] = 'Seller'; });
+            moneyField(hoa, 'HOA Transfer Fee', 'HOA TRANSFER FEE', { status: 'HOA TRANSFER FEE STATUS' });
+            moneyField(hoa, 'HOA Cap Fee', 'HOA CAP FEE', { status: 'HOA CAP FEE STATUS' });
+            moneyField(hoa, 'HOA Disclosure Fee', 'HOA DISCLOSURE FEE', { help: 'Always paid by the seller.', status: 'HOA DISCLOSURE FEE STATUS' }).input.addEventListener('input', () => { draft['WHO PAYS DISCLOSURE FEE'] = 'Seller'; });
             feeLinesField(hoa, { label: 'HOA Other Fees', question: 'Any other HOA fees?', listColumn: 'HOA OTHER FEES', answerColumn: 'HAS HOA OTHER FEES',
-                rowsOf: hoaOtherFeeRows, answerOf: hoaOtherAnswer, payers: false,
+                rowsOf: hoaOtherFeeRows, answerOf: hoaOtherAnswer, payers: false, statuses: true,
                 onWrite: () => { draft['HOA OTHER FEE'] = ''; draft['WHO PAYS OTHER FEE'] = ''; },
                 // (each fee keeps who pays it on this version's purchase)
                 put: (c, v) => {
@@ -5317,8 +5450,8 @@
                     }
                     draft[c] = v;
                 } });
-            duesField(hoa, 'HOA Primary Dues', 'PRIMARY', { help: 'The amount of each payment, and how often it’s paid.' });
-            duesField(hoa, 'HOA Master Dues', 'MASTER', { help: 'The amount of each payment, and how often it’s paid.' });
+            duesField(hoa, 'HOA Primary Dues', 'PRIMARY', { help: 'The amount of each payment, and how often it’s paid.', status: 'HOA PRIMARY MONTHLY DUES STATUS' });
+            duesField(hoa, 'HOA Master Dues', 'MASTER', { help: 'The amount of each payment, and how often it’s paid.', status: 'HOA MASTER MONTHLY DUES STATUS' });
             wholeField(hoa, 'HOA Prepaid Dues', 'HOA PREPAID DUES MONTHS', { suffix: 'months', help: 'The months of dues the HOA collects ahead at closing (at the primary and master dues). 0 for none.' });
             hoaFields.push(...[...hoa.children].slice(hoaStart).map(w => ({ w, sale: false })));
         }
@@ -5450,10 +5583,13 @@
             const flipProduct = isFlip() ? { ...product, 'DRAW FEE': String(flipDrawFee(page, product)) } : product;
             if (isFlip()) page['HM EXPECTED DRAWS'] = String(flipExpectedDraws(page));
             const result = workOut(page, flipProduct);
+            // (a Flip bought with a mortgage: its Estimated Approval checks the product's credit score and DTI limits)
+            result.product = flipProduct;
             if (sources && result.hm) result.tbd = flipTbd(page, flipProduct, credit, { vaUse: purchaserVaUse(), dpaBuyers: dpaBuyers() }, sources);
             if (sources) result.flipArv = sources.arv;
             // (its saved lines, once the purchase has gone through)
             useSavedPurchase(result, page);
+            result.missing = result.savedLines ? [] : purchaseMissing(page).agent;
             result.hasScore = !credit.missing;
             result.scoreCount = credit.count;
             // Admins have every inspector's prices, so a newly picked inspector previews right away
@@ -5466,9 +5602,10 @@
             flipPurchase = { result, page, product: flipProduct };
             if (isFlip()) { renderFlipHouse(page); renderFlipSale(); renderFlipCards(); }
             else {
-                const built = text(col(page, 'YEAR BUILT'));
-                renderHouse(page, ['<span><b>' + escapeHtml(text(col(page, 'PROPERTY TYPE')) || '–') + '</b></span>', houseSqft(page), built ? '<span>Built <b>' + escapeHtml(built) + '</b></span>' : ''].filter(Boolean),
-                    [result.cashLabel, Math.abs(result.cashToClose)], ['Monthly Payment', result.payment.totalMonthly], true);
+                renderHouse(page, [houseStat(text(col(page, 'BEDS')), 'Bed', 'Beds'), houseStat(text(col(page, 'BATHS')), 'Bath', 'Baths'), houseSqft(page)],
+                    [result.cashLabel, Math.abs(result.cashToClose)], ['Monthly Payment', result.payment.totalMonthly], !result.missing.length);
+                // (it waits with the escrow breakdown)
+                paymentCard.hidden = result.missing.length > 0;
                 renderPayment(result, product);
             }
             if (data.isAdmin) renderBuyerMath(result, product);
@@ -5771,8 +5908,9 @@
                         setDraft('RETAIL LOAN PRODUCT NAME', text(col(p, 'LOAN PRODUCT NAME')));
                         setDraft('RETAIL LOAN PRODUCT ID', text(col(p, 'ACCOUNT ID')));
                     }
-                    // (cash has no interest rate to keep: a loan later on freezes its own)
-                    if (isBuyer()) { if (pickedCash) setDraft('LOCKED INTEREST RATE', ''); else delete draft['LOCKED INTEREST RATE']; }
+                    // (cash has no interest rate to keep: a loan later on freezes its own; nor, on a Flip, does hard money)
+                    const noRate = pickedCash || (isFlip() && isHardMoney(c => col(products[pickedLoanIndex] || {}, c)));
+                    if (isBuyer() || isFlip()) { if (noRate) setDraft('LOCKED INTEREST RATE', ''); else delete draft['LOCKED INTEREST RATE']; }
                     onSettingsChanged();
                     // (a Hard Money product's settings replace the mortgage ones)
                     showHmFields();
@@ -6681,11 +6819,17 @@
             parent.append(f.wrap);
             return f;
         }
-        // Seller Net, inside Listing Agent Commission: Commission Credit To Client, a % (of the agent's split: 100% credits all of it) / $ toggle and its
-        // box. It can't be more than the agent's split of the commission (validateSettings checks it).
-        function commissionCreditField(f) {
+        // Commission Credit To Client, a % (of the agent's split: 100% credits all of it) / $ toggle and its box: on a sale inside
+        // Listing Agent Commission (f), on a purchase a setting of its own (in parent). It can't be more than the agent's split
+        // of the commission (validateSettings checks it).
+        function commissionCreditField(f, parent) {
+            const own = !f;
+            if (own) {
+                f = fieldShell('Commission Credit To Client', { span: true, help: 'Credited to the client out of what the agent keeps of the buyer’s agent commission (seller-paid and buyer-paid): as a percent of that (100% credits all of it), or a dollar amount. Like the other credits, it can only pay closing costs.' });
+                parent.append(f.wrap);
+            }
             const block = el('div', 'credit-block');
-            block.append(el('span', 'sub-label', 'Commission Credit To Client'));
+            if (!own) block.append(el('span', 'sub-label', 'Commission Credit To Client'));
             const typeOf = () => (current('COMMISSION CREDIT TYPE') === '$' ? '$' : '%');
             const mount = el('div');
             const error = el('p', 'field-error');
@@ -6709,11 +6853,11 @@
             f.wrap.dataset.display = 'group';
             f.wrap.groupDisplay = () => {
                 const parts = [];
-                if (current('LISTING AGENT COMMISSION %') !== '') parts.push(decimalToPercent(current('LISTING AGENT COMMISSION %')) + '%');
-                if (current('LISTING AGENT COMMISSION $') !== '') parts.push(wholeMoney.format(num(current('LISTING AGENT COMMISSION $'))));
+                if (!own && current('LISTING AGENT COMMISSION %') !== '') parts.push(decimalToPercent(current('LISTING AGENT COMMISSION %')) + '%');
+                if (!own && current('LISTING AGENT COMMISSION $') !== '') parts.push(wholeMoney.format(num(current('LISTING AGENT COMMISSION $'))));
                 const v = typeOf() === '%' ? current('COMMISSION CREDIT %') : current('COMMISSION CREDIT $');
                 if (num(v) > 0) parts.push(typeOf() === '%' ? decimalToPercent(v) + '% of agent split credited to client' : wholeMoney.format(num(v)) + ' credit to client');
-                return parts.join(' · ');
+                return parts.join(' · ') || (own ? 'None' : '');
             };
         }
 
@@ -6815,14 +6959,16 @@
                 fieldBad('DOWN PAYMENT ASSISTANCE', over ? 'Can\'t be more than this program\'s ' + (dpaI.flat ? wholeMoney.format(dpaI.flatAmount) : percent(dpaI.ltvMax)) + ' maximum.' : '');
             }
 
-            // Seller Net: the commission credit to client is at most the agent's split of the listing commission less the
-            // brokerage's flat fee (100% of that)
+            // The commission credit to client is at most the agent's split of the commission (a sale's listing commission, a
+            // purchase's buyer's agent commission) less the brokerage's flat fee (100% of that)
             if (settingsBlocks.some(b => b.key === keyOf('COMMISSION CREDIT')) && fieldErrors[keyOf('COMMISSION CREDIT')] !== 'Please enter a number.') {
-                const c = commissionCredit(x => col(page, x), num(col(page, 'PURCHASE PRICE')), data.agentSplit, data.brokerageFlatFee);
+                const purchase = !isSellerNet() && !saleMode;
+                const c = commissionCredit(x => col(page, x), num(col(page, 'PURCHASE PRICE')), data.agentSplit, data.brokerageFlatFee, purchase);
                 const fee = num(data.brokerageFlatFee) > 0 ? ' less the ' + wholeMoney.format(num(data.brokerageFlatFee)) + ' flat fee' : '';
+                const which = purchase ? 'the buyer’s agent commission' : 'the listing commission';
                 const whole = data.agentSplit === null || data.agentSplit === undefined
-                    ? 'the listing commission' + fee + ' (' + wholeMoney.format(Math.floor(c.max)) + ')'
-                    : 'the agent’s ' + Math.round(data.agentSplit * 1e4) / 100 + '% split of the listing commission' + fee + ' (' + wholeMoney.format(Math.floor(c.max)) + ')';
+                    ? which + fee + ' (' + wholeMoney.format(Math.floor(c.max)) + ')'
+                    : 'the agent’s ' + Math.round(data.agentSplit * 1e4) / 100 + '% split of ' + which + fee + ' (' + wholeMoney.format(Math.floor(c.max)) + ')';
                 fieldBad('COMMISSION CREDIT', c.asked > c.max + 0.005 ? (current('COMMISSION CREDIT TYPE') === '$' ? 'Can’t be more than ' + whole + '.' : 'Can’t be more than 100% of ' + whole + '.') : '');
             }
         }
@@ -6846,9 +6992,18 @@
             }
             hardMoneyFields(loan, pickedProduct, () => {
                 const start = loan.children.length;
+                // Flip bought with a mortgage, from Under Contract For Purchase on: the frozen interest rate (hidden for hard money)
+                if (isFlip() && flipFrom('Under Contract For Purchase') && !cashSelected) {
+                    percentField(loan, 'Interest Rate', 'LOCKED INTEREST RATE', { help: 'Frozen when the purchase went under contract. Leave it blank to freeze today’s rate instead.' });
+                    loan.lastElementChild.followsLoan = true;
+                }
                 loanAmountField(loan);
                 dpaField(loan);
                 percentField(loan, 'Points Purchased', 'LENDER POINTS PURCHASED');
+                // (Flip: what its monthly payments in the Financing card are)
+                if (isFlip()) toggleField(loan, 'Monthly Payments', 'MONTHLY PAYMENT TYPE', [['Full Payment', 'Full Payment'], ['Principal, Interest & MI', 'Principal, Interest & MI Only']],
+                    { help: 'Full Payment: principal, interest, mortgage insurance, taxes, insurance and HOA dues. Otherwise the taxes, insurance and HOA dues aren’t in the payments (add them in Transactions).',
+                        isOn: () => current('MONTHLY PAYMENT TYPE') !== 'Principal, Interest & MI' });
                 return [...loan.children].slice(start);
             });
             miFields(loan, () => (pickedCash ? null : data.loanProducts[pickedLoanIndex] || null),
@@ -6868,6 +7023,7 @@
             percentField(misc, 'Homeowners Insurance', 'HOMEOWNERS INSURANCE RATE');
             percentAndDollars(misc, 'Buyer Paid Commission', 'BUYERS AGENT COMMISSION %', 'BUYERS AGENT COMMISSION $', 'A percent of the price, a flat amount, or both. Both are optional.');
             percentAndDollars(misc, 'Seller Paid Commission', 'SELLER PAID BUYER COMMISSION %', 'SELLER PAID BUYER COMMISSION $', 'A percent of the price, a flat amount, or both. Both are optional.');
+            commissionCreditField(null, misc);
 
             const insp = document.getElementById('inspection-fields');
             const rows = data.inspectorRows || {};
@@ -7148,8 +7304,8 @@
                         secondary: Math.round((d.percent || 0) * 100) + '% off the owner’s policy' + ((d.applies || 'property') === 'property' ? '' : ', on what the seller pays') }))),
                     show: () => has() && pickableTitleDiscounts(company() || {}, side === 'buyer').length > 0 },
                 { label: 'Other Fees That Apply', column: 'EXTRA TITLE FEES', kind: 'multi', one: 'other fee', many: 'other fees',
-                    // Only fees with no setting of their own here ("Sometimes"; on a Buyer Breakdown, also the ones that follow
-                    // a Seller Net's settings), and only when the company has any
+                    // Only fees with no setting of their own here ("Sometimes", and ones that follow a sale setting this side
+                    // doesn't have), and only when the company has any
                     items: () => pickableFees(company(), feeConditions(draftPage())).map(f => ({ value: f.name, main: f.name, secondary: wholeMoney.format(f.amount || 0) })),
                     show: () => has() && pickableFees(company(), feeConditions(draftPage())).length > 0 },
             ];
@@ -7451,12 +7607,16 @@
             if (isFlip()) {
                 dateField(general, 'Rehab Finished Date', 'REHAB FINISHED DATE', { help: 'The same on every version. Flippers and collaborators can change it in the Timeline until it’s Listed.' });
                 Object.assign(general.lastElementChild, { id: 'rehab-field', lockKind: 'rehab' });
-                dateField(general, 'List Date', 'LIST DATE', { help: 'Until it’s Listed, a date in the past shows (and counts) as today, and one before the Rehab Finished Date as that date.' });
-                general.closest('.settings-section').classList.remove('ls-listed');
             }
+            dateField(general, 'List Date', 'LIST DATE', { help: isFlip() ? 'Until it’s Listed, a date in the past shows (and counts) as today, and one before the Rehab Finished Date as that date.'
+                : 'The same on every version. Until it’s Listed, a date in the past shows (and counts) as today. Days On Market (Sale Settings) counts from it.' });
+            general.closest('.settings-section').classList.remove('ls-listed');
+            const listingStart = general.children.length;
             moneyField(general, 'List Price', 'LIST PRICE', { help: 'Shown on the listing pages. Blank shows “Price coming soon.”' });
             paragraphsField(document.getElementById('ls-general-fields'), 'Listing Description', 'LISTING DESCRIPTION',
                 { help: 'Shown on the listing pages as About This Home. A blank line starts a new paragraph.' });
+            // (a Seller Net while Nurturing: only the List Date shows here)
+            if (isSellerNet()) [...general.children].slice(listingStart).forEach(w => w.classList.add('ls-listed'));
             if (isFlip()) {
                 document.querySelector('#photos-card .card-intro').textContent = 'The same on every version of this flip: the people, the property, its HOA and the listing. The listing pages show these, with the Sale Settings’ Additions.';
             }
@@ -7494,6 +7654,7 @@
             const sewer = fieldShell('Sewer', { help: 'Septic or an alternate system adds the title company’s septic fee.' });
             sewer.body.append(segToggle(['Sewer', 'Septic', 'Alternate System'].map(v => [v, v]), sewerSystem(current), v => setDraft('SEWER SYSTEM', v), 'Sewer'));
             home.append(sewer.wrap);
+            toggleField(home, 'Pool', 'HAS POOL', [['TRUE', 'Yes'], ['FALSE', 'No']]);
 
             sellerVersionFields(false);
             validateSettings();
@@ -7502,17 +7663,19 @@
         // A Seller Net's Version Settings: the sale, the payoff fees, the HOA, the seller's other costs and the expected buyer.
         // flip: a Flip page's sale (no seller's loan questions: its payoff is worked out; the HOA's fees are the purchase's,
         // only who pays them is the sale's; the sewer is here, with no home card)
-        // Flip, Sale Settings: Days On Market (from the List Date the Timeline shows), saved as the sale's Offer Acceptance Date
+        // Sale Settings (a Flip's and a Seller Net's): Days On Market (from the List Date, as moved), saved as the sale's Offer
+        // Acceptance Date
         function daysOnMarketField(parent) {
             const tl = () => flipTimeline({ ...data.page, ...rawDraft() });
             const domText = t => (t.dom === null ? '' : String(t.dom));
-            const f = fieldShell('Days On Market', { key: 'DAYS ON MARKET', help: 'From the List Date to the offer’s acceptance. Sets the sale’s Offer Acceptance Date (the Timeline’s Selling Offer Acceptance Date).' });
+            const f = fieldShell('Days On Market', { key: 'DAYS ON MARKET', help: 'From the List Date to the offer’s acceptance. Sets the sale’s Offer Acceptance Date'
+                + (isFlip() ? ' (the Timeline’s Selling Offer Acceptance Date).' : '. Through Listed, an offer date in the past counts as today.') });
             const box = textBox({ value: domText(tl()), suffix: 'days', placeholder: '0', onInput: i => {
                 i.value = digits(i.value).slice(0, 3);
                 const t = tl();
                 if (!t.list && i.value !== '') { fieldBad('DAYS ON MARKET', 'Set the List Date in Global Settings first.'); settingsEdited(); return; }
                 fieldBad('DAYS ON MARKET', '');
-                setDraft('SALE OFFER ACCEPTANCE DATE', i.value === '' ? '' : sheetDate(addDays(t.list, Number(i.value))));
+                setDraft((isFlip() ? 'SALE ' : '') + 'OFFER ACCEPTANCE DATE', i.value === '' ? '' : sheetDate(addDays(t.list, Number(i.value))));
             } });
             f.body.append(box.wrap);
             f.wrap.dataset.display = 'group';
@@ -7528,7 +7691,7 @@
             const sale = byId('purchase-fields');
             moneyField(sale, 'Sale Price', 'PURCHASE PRICE', flip ? { help: 'Also the After Repair Value for the purchase loan.' } : {});
             percentField(sale, 'Seller Credit To Buyer', 'SELLER CREDIT');
-            if (flip) daysOnMarketField(sale); else dateField(sale, 'Offer Acceptance Date', 'OFFER ACCEPTANCE DATE');
+            daysOnMarketField(sale);
             wholeField(sale, 'Escrow Duration', 'ESCROW DURATION', { suffix: 'days' });
 
             if (!flip) loanPayoffFields(document.getElementById('loan-payoff-fields'));
@@ -7834,10 +7997,11 @@
             });
             return parts.join(' \u00b7 ');
         }
-        // Seller Net: settings the net sheet still needs (by what's entered so far) are marked red, with a Missing tag
+        // Settings the net sheet (a Buyer Breakdown or Flip: the purchase) still needs, by what's entered so far, are marked red,
+        // with a Missing tag
         function markMissingRows() {
-            const seller = data && data.page && text(data.pageType).toLowerCase() === 'seller net';
-            const rows = seller ? sellerNetMissing(data.page, c => text(current(c))).rows : new Set();
+            if (!data || !data.page) return;
+            const rows = (isSellerNet() ? sellerNetMissing : purchaseMissing)(data.page, c => text(current(c))).rows;
             editableFields.forEach(({ field }) => {
                 const name = field.querySelector('.view-row .vk');
                 field.classList.toggle('is-missing', !!name && rows.has(name.textContent) && field.style.display !== 'none' && !field.hidden);
@@ -8255,8 +8419,8 @@
             document.querySelector('#house-card .card-eyebrow').textContent = 'The Home';
             // (its Cash Breakdown is always in view)
             document.getElementById('escrow-fold').before(document.getElementById('cash-total'));
+            // (the payment card shows once update() has the numbers)
             if (!openPurchase()) return;
-            paymentCard.hidden = false;
             // (Global Settings, with no listing)
             photosCard.hidden = !data.isAdmin;
             photosCard.classList.add('is-nurturing');

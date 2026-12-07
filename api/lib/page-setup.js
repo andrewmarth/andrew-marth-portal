@@ -51,9 +51,10 @@ const COLLABORATORS = field('COLLABORATORS', 'Collaborators', 'people', { person
 const coBuyers = role => field('CO-BUYERS', 'Co-Buyers', 'people', { personal: true, role });
 // The lender, who can view the page (None: no lender)
 const LENDER = field('LENDER ACCOUNT ID', 'Lender', 'choice', { from: 'lenders', none: true });
-// (None: no credit)
-const COMMISSION_CREDIT = [
-  pick('COMMISSION CREDIT TYPE', 'Commission Credit To Client', [['None', 'None'], ['%', '% Of Agent Split'], ['$', 'Dollar Amount']]),
+// The Commission Credit To Client (None: no credit): a Seller's out of the listing commission, a Buyer's or a Flip
+// purchase's out of the buyer's agent commission. (purchase: it starts at None in the Default Values, as there was none before)
+const commissionCredit = (start = {}) => [
+  pick('COMMISSION CREDIT TYPE', 'Commission Credit To Client', [['None', 'None'], ['%', '% Of Agent Split'], ['$', 'Dollar Amount']], start),
   field('COMMISSION CREDIT %', 'Commission Credit', 'rate', { when: get => get('COMMISSION CREDIT TYPE') === '%' }),
   field('COMMISSION CREDIT $', 'Commission Credit', 'money', { when: get => get('COMMISSION CREDIT TYPE') === '$' }),
 ];
@@ -77,6 +78,7 @@ export const PREFERENCES = {
     pick('WHO PAYS OWNERS POLICY', 'Owner’s Policy Paid By', [['Buyer', 'Buyer'], ['Seller', 'Seller'], ['Usual', 'Title Company’s Usual']], { start: 'Usual' }),
     field('BUYERS AGENT COMMISSION', 'Buyer Paid Commission', 'both', { start: ['0', '0'] }),
     field('SELLER PAID BUYER COMMISSION', 'Seller Paid Commission', 'both', { start: ['0.03', ''] }),
+    ...commissionCredit({ start: 'None' }),
     pick('WHO PAYS TRANSFER FEE', 'HOA Transfer Fee Paid By', PAYER, { start: 'Buyer' }),
     pick('WHO PAYS CAP FEE', 'HOA Cap Fee Paid By', PAYER, { start: 'Buyer' }),
     pick('WHO PAYS PREPAID DUES', 'HOA Prepaid Dues Paid By', PAYER),
@@ -85,7 +87,7 @@ export const PREFERENCES = {
   SELLER: [
     TITLE('Title Company'),
     field('LISTING AGENT COMMISSION', 'Listing Agent Commission', 'both', { start: ['0.025', '0'] }),
-    ...COMMISSION_CREDIT,
+    ...commissionCredit(),
   ],
   FLIPPER: [
     field('BUYER ENTITY', 'LLC', 'entity', { personal: true }),
@@ -97,8 +99,9 @@ export const PREFERENCES = {
     pick('SALE 1031 EXCHANGE', '1031 Exchange', YES_NO, { start: 'FALSE' }),
     field('BUYERS AGENT COMMISSION', 'Buyer Paid Commission (Purchase)', 'both', { start: ['0', '0'] }),
     field('SELLER PAID BUYER COMMISSION', 'Seller Paid Commission (Purchase)', 'both', { start: ['0.03', ''] }),
+    ...commissionCredit({ start: 'None' }).map(f => ({ ...f, label: f.label + ' (Purchase)' })),
     field('SALE LISTING AGENT COMMISSION', 'Listing Agent Commission (Sale)', 'both', { start: ['0.01', '0'] }),
-    ...sale(COMMISSION_CREDIT).map(f => ({ ...f, label: f.label + ' (Sale)' })),
+    ...sale(commissionCredit()).map(f => ({ ...f, label: f.label + ' (Sale)' })),
   ],
 };
 export const PREFERENCE_COLUMN = role => role + ' PREFERENCES';
@@ -109,6 +112,9 @@ export const MOVED_FROM = { BUYER: 'BUYER', SELLER: 'SELLER', FLIPPER: 'FLIP' };
 
 // --- The Default Values card: everything else, by page type and section ---
 const offer = days => field('OFFER ACCEPTANCE DATE', 'Offer Acceptance Date', 'days', { start: String(days) });
+// A Seller Net's sale date: the List Date (days from today), and its Offer Acceptance Date the Days On Market after that
+const LIST_DATE = field('LIST DATE', 'List Date', 'days', { start: '30' });
+const DAYS_ON_MARKET = field('DAYS ON MARKET', 'Days On Market', 'int', { suffix: 'days', start: '60' });
 const SALE_TYPE = pick('SALE TYPE', 'Sale Type', same(['Standard', 'Short Sale', 'REO']), { start: 'Standard' });
 const INSURANCE = field('HOMEOWNERS INSURANCE RATE', 'Homeowners Insurance', 'rate', { start: '0.0035' });
 const MORTGAGE_INSURANCE = [
@@ -166,13 +172,15 @@ export const PAGE_DEFAULTS = {
     { name: 'HOA', fields: hoa('Buyer', false, false) },
   ],
   SELLER: [
-    { name: 'Sale', fields: [SALE_CREDIT, offer(60), ESCROW, SALE_TYPE, ...SALE_COSTS, pick('1031 EXCHANGE', '1031 Exchange', YES_NO, { start: 'FALSE' })] },
+    { name: 'Sale', fields: [SALE_CREDIT, LIST_DATE, DAYS_ON_MARKET, ESCROW, SALE_TYPE, ...SALE_COSTS, pick('1031 EXCHANGE', '1031 Exchange', YES_NO, { start: 'FALSE' })] },
     { name: 'HOA', fields: hoa('Seller', true) },
     { name: 'Expected Buyer', fields: EXPECTED_BUYER },
   ],
   FLIP: [
     // (the loan amount and points: for a loan that isn't hard money)
-    { name: 'Purchase', fields: [offer(1), EARNEST, SALE_TYPE, INSURANCE, LOAN_AMOUNT, ...MORTGAGE_INSURANCE, OWNERS_POLICY, ...INSPECTORS] },
+    { name: 'Purchase', fields: [offer(1), EARNEST, SALE_TYPE, INSURANCE, LOAN_AMOUNT, ...MORTGAGE_INSURANCE,
+      pick('MONTHLY PAYMENT TYPE', 'Monthly Payments', [['Full Payment', 'Full Payment'], ['Principal, Interest & MI', 'Principal, Interest & MI Only']], { when: mortgage, start: 'Full Payment' }),
+      OWNERS_POLICY, ...INSPECTORS] },
     { name: 'HOA', fields: hoa('Buyer') },
     { name: 'Sale', fields: sale([SALE_CREDIT, offer(60), ESCROW, SALE_TYPE, ...SALE_COSTS, ...payers('Seller')]) },
     { name: 'Expected Buyer', fields: sale(EXPECTED_BUYER) },

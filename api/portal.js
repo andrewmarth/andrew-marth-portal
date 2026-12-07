@@ -176,9 +176,13 @@ const PAGE_SETTING_FIELDS = {
   // read on a page without a list)
   'HAS OTHER LOAN PAYOFF FEES': ['Yes', 'No'], 'OTHER LOAN PAYOFF FEES': 'feeLines',
   'LISTING AGENT COMMISSION %': 'rate', 'LISTING AGENT COMMISSION $': 'money',
-  // Seller Net: Commission Credit To Client, credited back to the seller out of the listing agent's split: a percent of
-  // that split (%: 1 credits all of it) or a dollar amount ($)
+  // Commission Credit To Client, credited to the client out of the agent's split (a Seller Net's listing commission, a
+  // Buyer Breakdown's or a Flip purchase's buyer's agent commission): a percent of that split (%: 1 credits all of it) or a
+  // dollar amount ($)
   'COMMISSION CREDIT TYPE': ['%', '$'], 'COMMISSION CREDIT %': 'rate', 'COMMISSION CREDIT $': 'money',
+  // Flip bought with a mortgage: its monthly payments (the Financing card) are the full payment (blank too), or just the
+  // principal, interest and mortgage insurance. Like the rest of the purchase: each version's own until it's bought.
+  'MONTHLY PAYMENT TYPE': ['Full Payment', 'Principal, Interest & MI'],
   'LISTING STATUS': [...new Set(['Nurturing', 'Searching', 'Under Contract For Purchase', 'Building', 'Prelisting', 'Listed', 'Under Contract', 'Closed'])],
   // Seller Net: who is selling (each seller's signer title comes from their own profile)
   'SELLER TYPE': ['Individual(s)', 'LLC', 'Trust'], 'LLC NAME': 'text', 'TRUST NAME': 'text',
@@ -1137,7 +1141,8 @@ async function copyFlipPurchase_(fromDocId, docIds) {
 const FLIP_GLOBAL_FIELDS = ['BUYER ENTITY TYPE', 'BUYER ENTITY NAME', 'LISTING STATUS', 'LIST PRICE', 'LIST DATE', 'REHAB FINISHED DATE', 'LISTING DESCRIPTION',
   'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'SEWER SYSTEM', 'CENSUS DESIGNATION',
   'HAS HOA', 'HAS MASTER ASSOCIATION', 'HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA OTHER FEE', 'HAS HOA OTHER FEES', 'HOA OTHER FEES',
-  'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES', 'HOA PRIMARY DUES INTERVAL', 'HOA MASTER DUES INTERVAL', 'HOA PREPAID DUES MONTHS'];
+  'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES', 'HOA PRIMARY DUES INTERVAL', 'HOA MASTER DUES INTERVAL', 'HOA PREPAID DUES MONTHS',
+  'HOA TRANSFER FEE STATUS', 'HOA CAP FEE STATUS', 'HOA DISCLOSURE FEE STATUS', 'HOA PRIMARY MONTHLY DUES STATUS', 'HOA MASTER MONTHLY DUES STATUS'];
 const FLIP_BEFORE_PURCHASE = ['Searching', 'Under Contract For Purchase'];
 // The sale's Additions: what the rehab changes (SALE + one of these; blank: Unchanged). The listing pages show them.
 const FLIP_ADDITIONS = ['PROPERTY TYPE', 'BEDS', 'BATHS', 'SQFT', 'SEWER SYSTEM', 'YEARLY TAXES', 'YEAR BUILT', 'HAS POOL', 'CENSUS DESIGNATION'];
@@ -1145,7 +1150,7 @@ const FLIP_ADDITIONS = ['PROPERTY TYPE', 'BEDS', 'BATHS', 'SQFT', 'SEWER SYSTEM'
 // the sale (SALE ..., step 4c: each version's own)
 const flipVersionOnly_ = c => ['VERSION TITLE', 'VERSION DATE', PAGE_MORE_COLLABORATORS, PAGE_LENDER_COLUMN, 'ORIGINAL PROJECTIONS', 'REHAB PROJECTIONS', 'FINANCING PROJECTIONS'].includes(c) || c.startsWith('SALE ')
   || PAGE_PEOPLE_COLUMNS.includes(c) || PAGE_ROLE_COLUMNS.includes(c) || PAGE_SIGNER_COLUMNS.includes(c);
-const SELLER_NET_GLOBAL_FIELDS = () => ['SELLER TYPE', 'LLC NAME', 'TRUST NAME', 'FOREIGN SELLER', 'SELLER NON PROFIT', 'HAS SEPTIC', 'SEWER SYSTEM', 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION', 'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES',
+const SELLER_NET_GLOBAL_FIELDS = () => ['SELLER TYPE', 'LLC NAME', 'TRUST NAME', 'FOREIGN SELLER', 'SELLER NON PROFIT', 'HAS SEPTIC', 'SEWER SYSTEM', 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION', 'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'LIST DATE',
   'ORIGINAL LOAN AMOUNT', 'ORIGINAL LOAN DATE', 'LOAN TERM MONTHS', 'LOAN TYPE', 'DAILY INTEREST BASIS', 'CLIENT ANSWERED'].concat(CLIENT_INPUT_FIELDS);
 
 // The page's sellers (everyone on it who isn't a collaborator), sorted, as one string
@@ -1437,14 +1442,14 @@ async function saveOriginals_(account, body) {
 
 // Admins: what's saved as the deal moves along (see pages.html). side: 'purchase' (Flip: ESCROW LINES, on every version: the
 // purchase is shared once it's saved), 'sale' (this version's closing: a Flip's SALE ESCROW LINES, the others' ESCROW LINES)
-// or 'rate' (Buyer Breakdown: this version's LOCKED INTEREST RATE). lines: a list (or the rate), or '' to drop it (with
+// or 'rate' (a Buyer Breakdown's, or a Flip mortgage's, LOCKED INTEREST RATE: this version's). lines: a list (or the rate), or '' to drop it (with
 // allVersions, on every version).
 async function saveFlipLines_(account, body) {
   if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
   const found = await findPage_(body.pageId);
   const type = found ? pageTypeOf_(found.row) : '';
   if (!(type in LISTING_STATUS_LISTS) || isTrashed_(found.row)) return { ok: false, error: 'page_not_found' };
-  const column = { flip: { purchase: 'ESCROW LINES', sale: 'SALE ESCROW LINES' }, 'seller net': { sale: 'ESCROW LINES' },
+  const column = { flip: { purchase: 'ESCROW LINES', sale: 'SALE ESCROW LINES', rate: 'LOCKED INTEREST RATE' }, 'seller net': { sale: 'ESCROW LINES' },
     'buyer breakdown': { sale: 'ESCROW LINES', rate: 'LOCKED INTEREST RATE' } }[type][body.side];
   if (!column) return { ok: false, error: 'invalid_side' };
   const value = body.lines === '' ? '' : body.side === 'rate' ? cleanSetting_('rate', body.lines) || null
@@ -4328,13 +4333,16 @@ async function createProperty_(account, body) {
   if (facts.baths === '') facts.baths = cleanSetting_('cents', known.baths) || '';
   const home = {
     'CENSUS DESIGNATION': census, 'PROPERTY TYPE': facts.propertyType, 'SQFT': facts.sqft, 'YEAR BUILT': facts.yearBuilt, 'YEARLY TAXES': facts.taxes,
-    ...(role === 'BUYER' ? {} : { 'BEDS': facts.beds, 'BATHS': facts.baths, 'SEWER SYSTEM': facts.sewer }),
-    ...(role === 'SELLER' ? answered : { 'HAS POOL': facts.pool ?? '', 'HAS HOA': facts.hasHoa, ...(facts.hasHoa === 'Yes' ? { 'HOA PRIMARY MONTHLY DUES': facts.hoaDues, 'HOA PRIMARY DUES INTERVAL': facts.hoaInterval,
+    'BEDS': facts.beds, 'BATHS': facts.baths, 'SEWER SYSTEM': facts.sewer,
+    'HAS POOL': facts.pool ?? '',
+    ...(role === 'SELLER' ? answered : { 'HAS HOA': facts.hasHoa, ...(facts.hasHoa === 'Yes' ? { 'HOA PRIMARY MONTHLY DUES': facts.hoaDues, 'HOA PRIMARY DUES INTERVAL': facts.hoaInterval,
       'HAS MASTER ASSOCIATION': facts.hasMaster, 'HOA MASTER MONTHLY DUES': facts.masterDues, 'HOA MASTER DUES INTERVAL': facts.masterInterval } : {}) }),
   };
   // (no HOA, or no master association: its dues are $0)
   if (home['HAS HOA'] === 'No') Object.assign(home, { 'HAS MASTER ASSOCIATION': 'No', 'HOA PRIMARY MONTHLY DUES': 0 });
   if (home['HAS MASTER ASSOCIATION'] === 'No') home['HOA MASTER MONTHLY DUES'] = 0;
+  // (Buyer Breakdown and Flip: the HOA's fees and dues start as estimates)
+  if (role !== 'SELLER') ['HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES'].forEach(c => { home[c + ' STATUS'] = 'Estimated'; });
   if (role === 'SELLER') {
     Object.assign(home, { 'HOA PRIMARY MONTHLY DUES STATUS': 'Final', 'HOA MASTER MONTHLY DUES STATUS': 'Final',
       'CLIENT ANSWERED': CLIENT_LOCK_FIELDS.filter(c => c in home).join(' | ') });
@@ -4357,6 +4365,11 @@ async function createProperty_(account, body) {
     if (f.kind === 'amount') v = dollars(v, c.startsWith('SALE ') ? 0 : price);
     values[c] = f.kind === 'days' && v !== '' ? on(Number(v)) : cleanSetting_(kind, v) ?? '';
   }));
+  // A Seller Net's sale: its Offer Acceptance Date is the Days On Market after the List Date (blank without both)
+  if (role === 'SELLER') {
+    const list = values['LIST DATE'], dom = String(answers['DAYS ON MARKET'] ?? '').trim();
+    values['OFFER ACCEPTANCE DATE'] = list instanceof Date && dom !== '' ? new Date(list.getFullYear(), list.getMonth(), list.getDate() + Number(dom)) : '';
+  }
   ['', 'SALE '].forEach(side => {
     if (values[side + 'BUYER LOAN PRODUCT'] === 'Cash') Object.assign(values, { [side + 'BUYER LOAN PRODUCT']: '', [side + 'BUYER FINANCING']: 'Cash' });
   });
@@ -4444,14 +4457,14 @@ async function pageData_(id, account, pageId) {
     result.interestRate = (await rows('settings')).find(r => r._id === 'interestRate') || null;
     result.miSettings = await miSettingsRow_();
     result.versions = (await sellerNetVersions_(page)).filter(p => !isTrashed_(p) && (isAdmin || isOnPage_(p, id))).map(p => ({ page: p }));
-    // The Commission Split card's agent split and brokerage flat fee (a Commission Credit To Client is at most the agent's
-    // split less the fee, and its % is a share of that), null when not set. Everyone on the page gets them: their credit is
-    // figured from them.
-    const split = (await commissionSplitRow_()) || {};
-    const known = v => (v === undefined || v === '' || v === null ? null : Number(v));
-    result.agentSplit = known(split['AGENT SPLIT']);
-    result.brokerageFlatFee = known(split['BROKERAGE FLAT FEE']);
   }
+  // The Commission Split card's agent split and brokerage flat fee (a Commission Credit To Client, on any page, is at most the
+  // agent's split less the fee, and its % is a share of that), null when not set. Everyone on the page gets them: their
+  // credit is figured from them.
+  const split = (await commissionSplitRow_()) || {};
+  const known = v => (v === undefined || v === '' || v === null ? null : Number(v));
+  result.agentSplit = known(split['AGENT SPLIT']);
+  result.brokerageFlatFee = known(split['BROKERAGE FLAT FEE']);
   return result;
 }
 
