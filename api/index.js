@@ -61,6 +61,10 @@ functions.http('portalApi', async (req, res) => {
     // The webhook's body isn't needed (it only says "something finished"); a bad body from anyone else is just empty
     body = {};
   }
-  const reply = await inRequest(() => handle(body || {}, req.query || {}));
+  // The device: its address as Cloud Run saw it (Cloud Run adds it last to X-Forwarded-For; anything before it came from the
+  // device and can be made up) and its browser
+  const forwarded = String(req.get('x-forwarded-for') || '').split(',');
+  const meta = { ip: forwarded[forwarded.length - 1].trim(), userAgent: String(req.get('user-agent') || '') };
+  const reply = await inRequest(() => handle(body || {}, req.query || {}, meta));
   res.status(200).json(reply);
 });

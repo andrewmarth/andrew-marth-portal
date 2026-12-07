@@ -1,0 +1,1388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>MarthSign Admin | Andrew Marth Client Portal</title>
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#4e513e">
+    <!-- Installable app: manifest, icons, iPhone home-screen settings and the service worker -->
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="My Homes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});</script>
+    <script src="/app-gate.js"></script>
+    <script type="module" src="/inputs.js"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Familjen+Grotesk:wght@400..700&family=Caveat:wght@400..700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/soft-ui.css">
+
+    <style>
+        /* --- Brand Palette (same as andrewmarth.com) --- */
+        :root {
+            --cream: #e9e2d8;
+            --brown: #4f2d2c;
+            --olive: #4e513e;
+            --tan: #99724b;
+            --rust: #9a5d40;
+            --gold: #c09050;
+            --navy: #0E2A3B;
+            --white: #ffffff;
+            --ease: cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html { position: relative; background-color: var(--cream); }
+        html::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background-image: url('https://andrewmarth.com/images/tiling_background_alt.png');
+            background-size: 420px;
+            mix-blend-mode: multiply;
+            opacity: 0.07;
+        }
+        body {
+            position: relative;
+            z-index: 1;
+            font-family: 'Familjen Grotesk', sans-serif;
+            line-height: 1.6;
+            color: var(--brown);
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Hidden until we know who is signed in and the data has loaded (only the loading screen shows) */
+        body.is-checking > *:not(.page-loader) { visibility: hidden; }
+        /* No scrolling (or pull-to-refresh bounce) while the loading screen is up */
+        html:has(body.is-checking), body.is-checking { overflow: hidden; overscroll-behavior: none; }
+        .page-loader { touch-action: none; }
+        .page-loader {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            background: var(--cream);
+            color: var(--brown);
+            transition: opacity 0.4s ease, visibility 0.4s ease;
+        }
+        body:not(.is-checking) .page-loader { opacity: 0; visibility: hidden; pointer-events: none; }
+        /* Morphing icon (loader.js): sits on the background and pops with a twist each time it changes */
+        .loader-badge {
+            width: 120px;
+            height: 120px;
+            margin-bottom: 14px;
+            color: var(--brown);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .loader-icon { width: 92px; height: 92px; overflow: visible; }
+        .loader-badge.is-morphing .loader-icon { animation: iconMorph 0.65s cubic-bezier(0.34, 1.4, 0.64, 1); }
+        @keyframes iconMorph {
+            0% { transform: rotate(0deg) scale(1); }
+            40% { transform: rotate(-12deg) scale(0.84); }
+            75% { transform: rotate(4deg) scale(1.08); }
+            100% { transform: rotate(0deg) scale(1); }
+        }
+        .page-loader-text {
+            font-family: 'Bricolage Grotesque', sans-serif;
+            font-size: 1.15rem;
+            font-weight: 700;
+            opacity: 0.85;
+            transition: opacity 0.22s ease, transform 0.22s ease;
+        }
+        .page-loader-text.is-leaving { opacity: 0; transform: translateY(-8px); }
+        .page-loader-text.is-entering { animation: phraseIn 0.35s cubic-bezier(0.2, 0.8, 0.3, 1); }
+        @keyframes phraseIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 0.85; transform: none; } }
+        /* Loading bar: a gold segment that sweeps across the track, over and over */
+        .loader-bar {
+            position: relative;
+            width: 180px;
+            height: 6px;
+            margin-top: 16px;
+            border-radius: 999px;
+            background: rgba(78, 81, 62, 0.15);
+            overflow: hidden;
+        }
+        .loader-bar::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            width: 40%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, var(--gold), var(--rust));
+            animation: loaderBar 1.3s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+        }
+        @keyframes loaderBar {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(250%); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .loader-bar::before { animation-duration: 3s; }
+            .loader-badge.is-morphing .loader-icon, .page-loader-text.is-entering { animation: none; }
+        }
+        .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
+        h1, h2, h3 { font-family: 'Bricolage Grotesque', sans-serif; }
+        a:focus-visible, button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+        /* --- Header --- */
+        header {
+            position: relative;
+            overflow: hidden;
+            background-color: var(--olive);
+            color: var(--cream);
+            text-align: center;
+            padding: calc(env(safe-area-inset-top, 0px) + 22px) 20px 110px 20px;
+        }
+        .hero-video-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+        .hero-color-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            background:
+                radial-gradient(ellipse at center, rgba(78, 81, 62, 0.55) 0%, rgba(78, 81, 62, 0.85) 75%),
+                linear-gradient(180deg, rgba(14, 42, 59, 0.3) 0%, rgba(78, 81, 62, 0.35) 55%, rgba(79, 45, 44, 0.75) 100%);
+        }
+        .top-bar {
+            position: relative;
+            z-index: 2;
+            max-width: 900px;
+            margin: 0 auto 44px auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .top-bar img { height: 34px; width: auto; display: block; filter: drop-shadow(0 2px 8px rgba(0,0,0,0.35)); }
+        .top-actions { display: flex; align-items: center; gap: 10px; }
+        .sign-out {
+            display: inline-flex;
+            justify-content: center;
+            text-decoration: none;
+            white-space: nowrap;
+            align-items: center;
+            gap: 8px;
+            min-height: 40px;
+            padding: 8px 18px;
+            border: 2px solid rgba(233, 226, 216, 0.7);
+            border-radius: 999px;
+            background: rgba(14, 42, 59, 0.25);
+            color: var(--cream);
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: bold;
+            cursor: pointer;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            transition: background-color 0.25s ease, border-color 0.25s ease;
+        }
+        .sign-out svg { width: 16px; height: 16px; }
+        /* Round gear-only button */
+        .sign-out.icon-only { width: 40px; padding: 0; }
+        .sign-out.icon-only svg { width: 19px; height: 19px; transition: transform 0.5s var(--ease); }
+        @media (hover: hover) { .sign-out.icon-only:hover svg { transform: rotate(60deg); } }
+        @media (hover: hover) { .sign-out:hover { background: var(--rust); border-color: var(--rust); } }
+
+        .hero-content { position: relative; z-index: 2; }
+        .hero-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--gold);
+            margin-bottom: 10px;
+        }
+        .hero-eyebrow::before, .hero-eyebrow::after { content: ''; width: 24px; height: 2px; background: currentColor; }
+        header h1 { font-size: clamp(2.2rem, 7vw, 3.4rem); line-height: 1.05; text-shadow: 0 2px 12px rgba(0,0,0,0.3); }
+        .hero-sub { margin-top: 10px; font-size: 1.05rem; opacity: 0.9; }
+
+        /* --- Main cards --- */
+        main {
+            position: relative;
+            z-index: 3;
+            flex: 1;
+            width: 100%;
+            max-width: 760px;
+            margin: -70px auto 0 auto;
+            padding: 0 20px 60px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+        }
+        .main-card {
+            background: var(--white);
+            border: 2px solid var(--navy);
+            border-radius: 24px;
+            box-shadow: 6px 6px 0px var(--navy);
+            padding: 30px 30px 26px 30px;
+            width: calc(100% - 6px);
+        }
+        .card-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--rust);
+            margin-bottom: 6px;
+        }
+        .card-eyebrow::before { content: ''; width: 18px; height: 2px; background: currentColor; }
+        .main-card h2 { font-size: 1.7rem; line-height: 1.15; margin-bottom: 14px; }
+
+        .id-row {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 14px 16px;
+            border-radius: 16px;
+            background: #f7f4f0;
+            border: 1px solid rgba(78, 81, 62, 0.15);
+        }
+        .id-icon {
+            flex: 0 0 auto;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: var(--olive);
+            color: var(--cream);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .id-icon svg { width: 22px; height: 22px; }
+        .id-label { font-size: 0.8rem; font-weight: bold; text-transform: uppercase; letter-spacing: 1.5px; opacity: 0.7; }
+        .id-value { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.3rem; font-weight: 700; }
+
+        /* Details from the portal's data */
+        .details { list-style: none; }
+        .details li {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 20px;
+            padding: 13px 2px;
+            border-bottom: 1px solid rgba(78, 81, 62, 0.15);
+        }
+        .details li:last-child { border-bottom: none; }
+        .details .k { font-weight: bold; opacity: 0.75; flex: 0 0 auto; }
+        .details .v { text-align: right; overflow-wrap: anywhere; }
+        .details .v a { color: var(--tan); font-weight: bold; }
+
+        .status-text { text-align: center; font-style: italic; opacity: 0.75; padding: 14px 0; }
+        .status-text.is-error { color: var(--rust); font-style: normal; font-weight: bold; opacity: 1; }
+        .spinner {
+            display: block;
+            width: 30px;
+            height: 30px;
+            margin: 6px auto 10px auto;
+            border-radius: 50%;
+            border: 3px solid rgba(78, 81, 62, 0.2);
+            border-top-color: var(--olive);
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .placeholder-note {
+            padding: 16px 18px;
+            border-radius: 16px;
+            background: #fdf6e9;
+            border: 1px dashed rgba(192, 144, 80, 0.7);
+        }
+
+        /* Brown "Ready When You Are" style contact card */
+        .contact-card { background: var(--brown); color: var(--cream); text-align: center; }
+        .contact-card .card-eyebrow { color: var(--gold); }
+        .contact-card .card-eyebrow::after { content: ''; width: 18px; height: 2px; background: currentColor; }
+        .contact-card h2 { color: var(--cream); margin-bottom: 6px; }
+        .contact-card p { opacity: 0.88; margin-bottom: 18px; }
+        .btn-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 48px;
+            padding: 12px 26px;
+            border: 2px solid var(--navy);
+            border-radius: 999px;
+            background-color: var(--tan);
+            color: var(--cream);
+            font-weight: bold;
+            text-decoration: none;
+            transition: background-color 0.25s ease, transform 0.25s ease;
+        }
+        @media (hover: hover) { .btn:hover { background-color: var(--rust); transform: translateY(-3px); } }
+
+        /* --- Scroll Reveal --- */
+        .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.8s var(--ease), transform 0.8s var(--ease); }
+        .reveal.is-visible { opacity: 1; transform: none; }
+
+        footer {
+            position: relative;
+            z-index: 2;
+            background-color: var(--olive);
+            color: var(--cream);
+            text-align: center;
+            padding: 28px 20px calc(env(safe-area-inset-bottom, 0px) + 28px) 20px;
+            font-size: 0.85rem;
+        }
+        footer a { color: var(--cream); }
+        .footer-disclosure { max-width: 760px; margin: 12px auto 0 auto; font-size: 0.72rem; opacity: 0.7; line-height: 1.5; }
+
+        @media (max-width: 600px) {
+            header { padding-bottom: 100px; }
+            .top-bar { margin-bottom: 34px; }
+            .top-bar img { height: 28px; }
+            .top-actions { gap: 8px; }
+            .sign-out { padding: 8px 13px; gap: 6px; font-size: 0.85rem; }
+            .main-card { padding: 24px 20px 20px 20px; }
+            .main-card h2 { font-size: 1.45rem; }
+            .details li { flex-direction: column; gap: 2px; }
+            .details .v { text-align: left; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .reveal { opacity: 1; transform: none; transition: none; }
+            .spinner { animation-duration: 2.4s; }
+        }
+
+        /* --- Settings rows --- */
+        .setting-list { list-style: none; margin-top: 6px; }
+        .setting-row {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 16px 4px;
+            border-top: 1px solid rgba(78, 81, 62, 0.15);
+        }
+        /* (the line under the last row is on the list, so it stays put when a row is hidden) */
+        .setting-list { border-bottom: 1px solid rgba(78, 81, 62, 0.15); }
+        .setting-value .sv-line { display: block; white-space: nowrap; }
+        .setting-value .sv-line + .sv-line { opacity: 0.75; font-size: 0.92em; }
+        .setting-row[hidden] { display: none; }
+        .setting-label { font-weight: bold; flex: 0 1 auto; }
+        .setting-value { flex: 1; min-width: 0; text-align: right; overflow-wrap: anywhere; }
+        .setting-value.is-empty { font-style: italic; opacity: 0.6; }
+        .edit-btn {
+            flex: 0 0 auto;
+            width: 40px;
+            height: 40px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid var(--navy);
+            border-radius: 50%;
+            background: var(--white);
+            color: var(--olive);
+            cursor: pointer;
+            transition: background-color 0.25s ease, color 0.25s ease, transform 0.25s ease;
+        }
+        .edit-btn svg { width: 17px; height: 17px; }
+        .edit-btn:disabled { opacity: 0.4; cursor: default; }
+        @media (hover: hover) { .edit-btn:not(:disabled):hover { background: var(--olive); color: var(--cream); transform: translateY(-2px); } }
+        /* Nothing on file yet: the pencil becomes a "Start" pill */
+        .edit-btn.is-start {
+            width: auto;
+            gap: 6px;
+            padding: 0 14px 0 16px;
+            border-radius: 999px;
+            background: var(--tan);
+            color: var(--cream);
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: bold;
+        }
+        .edit-btn.is-start svg { width: 15px; height: 15px; }
+        @media (hover: hover) { .edit-btn.is-start:not(:disabled):hover { background: var(--rust); color: var(--cream); } }
+        .page-message { min-height: 1.4em; margin: 14px 4px 0 4px; font-size: 0.95rem; font-weight: bold; }
+        .page-message:empty { min-height: 0; margin: 0; }
+        .page-message.is-error { color: var(--rust); }
+        .page-message.is-success { color: var(--olive); }
+
+        /* --- Edit pop-up (centered card on desktop, slides up from the bottom on phones) --- */
+        .edit-dialog {
+            margin: auto;
+            width: calc(100% - 40px);
+            max-width: 480px;
+            padding: 0;
+            border: 2px solid var(--navy);
+            border-radius: 24px;
+            box-shadow: 6px 6px 0px var(--navy);
+            background: var(--white);
+            color: var(--brown);
+            overflow: visible;
+        }
+        .edit-dialog::backdrop { background: rgba(14, 42, 59, 0.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+        .edit-dialog[open] { animation: dialogIn 0.4s var(--ease); }
+        .edit-dialog[open]::backdrop { animation: fadeIn 0.3s ease; }
+        @keyframes dialogIn { from { opacity: 0; transform: translateY(24px) scale(0.98); } to { opacity: 1; transform: none; } }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .dialog-inner { padding: 28px 28px 24px 28px; }
+        .dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+        .dialog-head h2 { font-size: 1.6rem; line-height: 1.15; }
+        .close-btn {
+            flex: 0 0 auto;
+            width: 40px;
+            height: 40px;
+            margin: -4px -6px 0 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: none;
+            border-radius: 50%;
+            background: #f2ede6;
+            color: var(--brown);
+            cursor: pointer;
+        }
+        .close-btn svg { width: 18px; height: 18px; }
+        .muted { opacity: 0.75; font-size: 0.95rem; margin-bottom: 18px; }
+
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .field label { display: block; font-size: 0.9rem; font-weight: bold; margin: 0 0 8px 6px; }
+        .field input {
+            width: 100%;
+            min-height: 54px;
+            padding: 12px 20px;
+            border: 2px solid var(--navy);
+            border-radius: 999px;
+            background: #f7f4f0;
+            font-family: inherit;
+            font-size: 1.05rem;
+            color: var(--brown);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+        }
+        .field input:focus { outline: none; background: var(--white); border-color: var(--tan); box-shadow: 0 0 0 4px rgba(192, 144, 80, 0.22); }
+        .form-message { min-height: 1.4em; margin: 12px 4px 0 4px; font-size: 0.92rem; font-weight: bold; color: var(--rust); }
+        .form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+        button.btn { font-family: inherit; font-size: 1rem; cursor: pointer; gap: 8px; }
+        button.btn:disabled { opacity: 0.65; cursor: wait; transform: none; }
+        .btn-secondary { background: var(--white); color: var(--brown); }
+        @media (hover: hover) { .btn-secondary:hover { background: #f2ede6; } }
+        .btn .btn-spinner {
+            display: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 3px solid rgba(233, 226, 216, 0.35);
+            border-top-color: var(--cream);
+            animation: spin 0.8s linear infinite;
+        }
+        .btn.is-loading .btn-spinner { display: inline-block; }
+
+        @media (max-width: 600px) {
+            /* Phones: label on top, value(s) underneath, pencil on the right */
+            .setting-row { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; row-gap: 3px; padding: 14px 0; }
+            .setting-label { grid-column: 1; }
+            .setting-value { grid-column: 1; text-align: left; opacity: 0.85; }
+            .setting-row .edit-btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+            .setting-label { font-size: 0.95rem; }
+            .edit-btn { width: 36px; height: 36px; }
+            /* The Start button already says nothing is on file, so skip the "Not added yet" text on phones */
+            .setting-value.is-empty { visibility: hidden; }
+            .edit-dialog {
+                width: 100%;
+                max-width: none;
+                margin: auto 0 0 0;
+                border-radius: 24px 24px 0 0;
+                border-bottom: none;
+                box-shadow: none;
+            }
+            .edit-dialog[open] { animation: sheetIn 0.42s var(--ease); }
+            @keyframes sheetIn { from { transform: translateY(100%); } to { transform: none; } }
+            .dialog-inner { padding: 24px 20px calc(env(safe-area-inset-bottom, 0px) + 20px) 20px; }
+            .form-grid { grid-template-columns: 1fr; }
+            .form-actions { flex-direction: column-reverse; }
+            .form-actions .btn { width: 100%; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .edit-dialog[open], .edit-dialog[open]::backdrop { animation: none; }
+        }
+
+        /* --- MarthSign Admin --- */
+        .no-access { text-align: center; padding: 40px 10px; font-weight: bold; }
+        .main-card h2 { margin-bottom: 6px; }
+        .card-lead { margin-bottom: 18px; opacity: 0.8; }
+        .pill-input { width: 100%; min-height: 50px; padding: 10px 20px; border: none; border-radius: 999px; background: var(--nm-bg); box-shadow: var(--nm-inset-sm); font-family: inherit; font-size: 1rem; color: var(--brown); }
+        .pill-input:focus { outline: none; box-shadow: var(--nm-inset-sm), 0 0 0 3px rgba(192, 144, 80, 0.55); }
+        .find-row { display: flex; gap: 10px; flex-wrap: wrap; }
+        .find-row > :is(.pill-input, select) { flex: 1 1 180px; width: auto; min-width: 0; }
+        .find-row select { min-height: 50px; padding: 10px 20px; border: none; border-radius: 999px; background-color: var(--nm-bg); box-shadow: var(--nm-inset-sm); font-family: inherit; font-size: 1rem; color: var(--brown); }
+        .find-row .btn { flex: 0 0 auto; }
+        .view:not(:empty) { margin-top: 18px; }
+        .note { padding: 14px 18px; border-radius: 20px; box-shadow: var(--nm-inset-sm); font-size: 0.95rem; }
+        .note.is-error { color: var(--rust); font-weight: bold; }
+        .details li { border-bottom-color: var(--nm-line); }
+        .sub-head { margin: 24px 0 10px 4px; font-size: 1.15rem; color: var(--navy); }
+        .detail-title { font-size: 1.35rem; line-height: 1.2; color: var(--navy); margin: 14px 0 8px 4px; overflow-wrap: anywhere; }
+        .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+        .btn-sm { min-height: 40px; padding: 6px 16px; font-size: 0.92rem; }
+        .back-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 16px 6px 10px; border: none; border-radius: 999px; background: var(--nm-bg); box-shadow: var(--nm-raise-xs); font: inherit; font-size: 0.92rem; font-weight: bold; color: var(--olive); cursor: pointer; }
+        .back-btn svg { width: 17px; height: 17px; }
+        .back-btn:active { box-shadow: var(--nm-inset-sm); }
+        /* Rows with buttons of their own (signers, members, claims) */
+        .lines { display: flex; flex-direction: column; gap: 12px; }
+        .line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px 12px 18px; border-radius: 20px; background: var(--nm-bg); box-shadow: var(--nm-raise-xs); }
+        .line > span:first-child { flex: 1 1 180px; min-width: 0; line-height: 1.3; }
+        .line b, .line small { display: block; overflow-wrap: anywhere; }
+        .line small { font-size: 0.85rem; opacity: 0.75; }
+        .line-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .item-tag { flex: 0 0 auto; padding: 3px 12px; border-radius: 999px; box-shadow: var(--nm-inset-sm); font-size: 0.8rem; font-weight: bold; color: var(--olive); }
+        .group-head { margin: 16px 0 10px 6px; font-size: 0.8rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--rust); }
+        .group-head:first-child { margin-top: 0; }
+        .pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; font-size: 0.9rem; }
+        .pager span { opacity: 0.75; }
+        /* Numbers: pressed-in wells */
+        .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+        .stat { padding: 14px 18px; border-radius: 22px; box-shadow: var(--nm-inset-sm); }
+        .stat b { display: block; font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.7rem; line-height: 1.1; color: var(--navy); }
+        .stat span { font-size: 0.86rem; opacity: 0.8; }
+        .table-wrap { overflow-x: auto; padding: 6px 14px; border-radius: 22px; box-shadow: var(--nm-inset-sm); }
+        .table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+        .table :is(th, td) { padding: 9px 8px; text-align: left; border-bottom: 1px solid var(--nm-line); white-space: nowrap; }
+        .table tr:last-child td { border-bottom: none; }
+        .table th { font-size: 0.75rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; opacity: 0.75; }
+        .table .num { text-align: right; }
+        /* The audit log */
+        .log { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+        .log li { padding: 12px 16px; border-radius: 18px; box-shadow: var(--nm-raise-xs); line-height: 1.35; }
+        .log b, .log small { display: block; overflow-wrap: anywhere; }
+        .log small { margin-top: 2px; font-size: 0.82rem; opacity: 0.75; }
+        /* Pop-ups: the soft look (as on Settings) */
+        .edit-dialog { margin: auto; width: calc(100% - 40px); max-width: 520px; max-height: calc(100dvh - 40px); padding: 0; border: none; border-radius: 30px; background: var(--nm-bg); color: var(--brown); overflow-y: auto; overscroll-behavior: contain; box-shadow: 18px 18px 40px rgba(60, 45, 30, 0.35); }
+        .close-btn { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-xs); }
+        .edit-dialog .field { margin-top: 16px; }
+        .edit-dialog .field:first-child { margin-top: 0; }
+        .field :is(input[type="text"], textarea, select) { width: 100%; min-height: 54px; padding: 12px 20px; border: none; border-radius: 999px; background-color: var(--nm-bg); box-shadow: var(--nm-inset-sm); font-family: inherit; font-size: 1.05rem; color: var(--brown); }
+        .field textarea { min-height: 110px; border-radius: 24px; resize: vertical; line-height: 1.45; }
+        .field :is(input[type="text"], textarea, select):focus { outline: none; box-shadow: var(--nm-inset-sm), 0 0 0 3px rgba(192, 144, 80, 0.55); }
+        .field .hint { margin: 6px 0 0 8px; font-size: 0.82rem; opacity: 0.75; }
+        .field label.check-line { display: flex; align-items: center; gap: 10px; margin: 0; padding: 6px 4px; font-size: 1rem; cursor: pointer; }
+        .check-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+        .form-grid .field:nth-child(2) { margin-top: 0; }
+        .edit-dialog .dialog-inner > .form-actions { position: sticky; bottom: 0; z-index: 5; margin: 12px -28px -24px; padding: 14px 28px 24px; background: var(--nm-bg); border-top: 1px solid var(--nm-line); }
+        .btn .btn-spinner { border-color: var(--nm-line); border-top-color: var(--cream); }
+        .btn-danger .btn-spinner, .btn-secondary .btn-spinner { border-top-color: var(--rust); }
+        @media (max-width: 600px) {
+            .edit-dialog { width: 100%; max-width: none; max-height: 92dvh; margin: auto 0 0 0; border-radius: 30px 30px 0 0; box-shadow: none; }
+            .edit-dialog .dialog-inner > .form-actions { margin: 12px -20px calc(-20px - env(safe-area-inset-bottom, 0px)); padding: 14px 20px calc(env(safe-area-inset-bottom, 0px) + 20px); }
+            .check-grid, .form-grid { grid-template-columns: 1fr; }
+            .form-grid .field:nth-child(2) { margin-top: 16px; }
+            .find-row .btn { width: 100%; }
+            .line-actions { width: 100%; }
+            .line-actions .btn { flex: 1 1 auto; }
+        }
+        .main-card[hidden] { display: none; }
+        .act-error { margin-top: 12px; }
+        .field .field-label { display: block; margin: 0 0 8px 6px; font-size: 0.9rem; font-weight: bold; }
+    </style>
+</head>
+<body class="is-checking soft-ui">
+    <div class="page-loader" role="status">
+        <span class="loader-badge" aria-hidden="true"><svg class="loader-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg></span>
+        <span class="sr-only">Loading</span>
+        <span class="page-loader-text" aria-hidden="true">Nailing the boards...</span>
+        <span class="loader-bar" aria-hidden="true"></span>
+    </div>
+    <script src="/loader.js"></script>
+
+    <header>
+        <video class="hero-video-bg" poster="https://andrewmarth.com/images/banner_poster.webp" autoplay loop muted playsinline aria-hidden="true">
+            <source src="https://andrewmarth.com/images/banner_web.mp4" type="video/mp4">
+        </video>
+        <div class="hero-color-overlay"></div>
+        <div class="top-bar">
+            <a href="https://andrewmarth.com" aria-label="Andrew Marth Real Estate">
+                <img src="https://andrewmarth.com/images/andrew_marth_logo_alt.webp" alt="Andrew Marth Real Estate Agent" width="1600" height="376">
+            </a>
+            <div class="top-actions">
+                <a href="/settings" class="sign-out">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+                    Back
+                </a>
+                <button type="button" class="sign-out" id="sign-out">
+                    Sign Out
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+                </button>
+            </div>
+        </div>
+        <div class="hero-content">
+            <span class="hero-eyebrow">Admin</span>
+            <h1>MarthSign Admin</h1>
+            <p class="hero-sub">Documents, signers, users, organisations and teams.</p>
+        </div>
+    </header>
+
+    <main>
+        <p class="main-card no-access" id="no-access" hidden>You do not have access to this page.</p>
+        <p class="main-card no-access" id="pass-failed" hidden></p>
+
+        <section class="main-card admin-card ms-card" id="search-card">
+            <span class="card-eyebrow">MarthSign</span>
+            <h2>Search</h2>
+            <p class="card-lead">Documents, signers, users, organisations and teams: by title, name, phone, number or document ID.</p>
+            <form class="find-row" data-find="search" novalidate>
+                <input class="pill-input" name="query" type="text" maxlength="100" placeholder="Search everything" aria-label="Search everything" autocomplete="off">
+                <button class="btn" type="submit"><span class="btn-spinner" aria-hidden="true"></span>Search</button>
+            </form>
+            <div class="view" id="search-view"></div>
+        </section>
+
+        <section class="main-card admin-card ms-card" id="stats-card">
+            <span class="card-eyebrow">MarthSign</span>
+            <h2>Stats</h2>
+            <p class="card-lead">Users, documents and signers, and each month’s activity.</p>
+            <div class="view" id="stats-view"></div>
+        </section>
+
+        <section class="main-card admin-card ms-card" id="docs-card">
+            <span class="card-eyebrow">MarthSign</span>
+            <h2>Documents</h2>
+            <p class="card-lead">Find a document to see its signers, audit log and background jobs, reseal it or delete it.</p>
+            <form class="find-row" data-find="docs" novalidate>
+                <input class="pill-input" name="query" type="text" maxlength="100" placeholder="Title (blank for the newest)" aria-label="Document title" autocomplete="off">
+                <button class="btn" type="submit"><span class="btn-spinner" aria-hidden="true"></span>Find</button>
+            </form>
+            <div class="view" id="docs-view"></div>
+        </section>
+
+        <section class="main-card admin-card ms-card" id="unsealed-card">
+            <span class="card-eyebrow">MarthSign</span>
+            <h2>Unsealed Documents</h2>
+            <p class="card-lead">Everyone signed, but the finished PDF was never made. Reseal makes it.</p>
+            <div class="view" id="unsealed-view"></div>
+        </section>
+
+        <section class="main-card admin-card ms-card" id="users-card">
+            <span class="card-eyebrow">MarthSign</span>
+            <h2>Users</h2>
+            <p class="card-lead">MarthSign’s own accounts (the portal sends documents as one of them).</p>
+            <form class="find-row" data-find="users" novalidate>
+                <input class="pill-input" name="search" type="text" maxlength="100" placeholder="Name (blank for all)" aria-label="User name" autocomplete="off">
+                <button class="btn" type="submit"><span class="btn-spinner" aria-hidden="true"></span>Find</button>
+            </form>
+            <div class="view" id="users-view"></div>
+        </section>
+
+        <section class="main-card admin-card ms-card" id="orgs-card">
+            <span class="card-eyebrow">MarthSign</span>
+            <h2>Organisations</h2>
+            <p class="card-lead">Each organisation’s name, address, limits, switches, members, teams and monthly counts.</p>
+            <form class="find-row" data-find="orgs" novalidate>
+                <input class="pill-input" name="query" type="text" maxlength="100" placeholder="Name (blank for all)" aria-label="Organisation name" autocomplete="off">
+                <button class="btn" type="submit"><span class="btn-spinner" aria-hidden="true"></span>Find</button>
+            </form>
+            <div class="view" id="orgs-view"></div>
+        </section>
+
+        <section class="main-card admin-card ms-card" id="teams-card">
+            <span class="card-eyebrow">MarthSign</span>
+            <h2>Teams</h2>
+            <p class="card-lead">A team’s members. Open one from a user or an organisation, or by its number.</p>
+            <form class="find-row" data-find="teams" novalidate>
+                <input class="pill-input" name="teamId" type="text" inputmode="numeric" maxlength="9" placeholder="Team number" aria-label="Team number" autocomplete="off">
+                <button class="btn" type="submit"><span class="btn-spinner" aria-hidden="true"></span>Open</button>
+            </form>
+            <div class="view" id="teams-view"></div>
+        </section>
+
+        <section class="main-card admin-card ms-card" id="claims-card">
+            <span class="card-eyebrow">MarthSign</span>
+            <h2>Claims</h2>
+            <p class="card-lead">The plans organisations start from: their limits and feature switches.</p>
+            <div class="actions" style="margin-top:0"><button type="button" class="btn btn-sm" data-act="newClaim">New Claim</button></div>
+            <div class="view" id="claims-view"></div>
+        </section>
+
+        <section class="main-card admin-card ms-card" id="orgstats-card">
+            <span class="card-eyebrow">MarthSign</span>
+            <h2>Organisation Stats</h2>
+            <p class="card-lead">Each organisation’s documents, API calls and teams, month by month. The counts are attempts, so they can go over a limit.</p>
+            <form class="find-row" data-find="orgStats" novalidate>
+                <input class="pill-input" name="query" type="text" maxlength="100" placeholder="Name (blank for all)" aria-label="Organisation name" autocomplete="off">
+                <select name="period" aria-label="Month" id="orgstats-period"></select>
+                <select name="claimId" aria-label="Claim" id="orgstats-claim"><option value="">Every claim</option></select>
+                <select name="display" aria-label="Show">
+                    <option value="usage">Counts</option>
+                    <option value="quotas">Counts with limits</option>
+                    <option value="averages">Daily averages</option>
+                </select>
+                <select name="orderByColumn" aria-label="Sort by">
+                    <option value="totalCount">Most in all</option>
+                    <option value="documentCount">Most documents</option>
+                    <option value="apiCount">Most API calls</option>
+                    <option value="teamCount">Most teams</option>
+                </select>
+                <button class="btn" type="submit"><span class="btn-spinner" aria-hidden="true"></span>Show</button>
+            </form>
+            <div class="view" id="orgstats-view"></div>
+        </section>
+
+        <section class="main-card admin-card ms-card" id="insights-card">
+            <span class="card-eyebrow">MarthSign</span>
+            <h2>Organisation Insights</h2>
+            <p class="card-lead">How much each organisation signs, and its teams, users and documents.</p>
+            <form class="find-row" data-find="insights" novalidate>
+                <input class="pill-input" name="search" type="text" maxlength="100" placeholder="Name (blank for all)" aria-label="Organisation name" autocomplete="off">
+                <select name="dateRange" aria-label="Time">
+                    <option value="last30days">Last 30 days</option>
+                    <option value="last90days">Last 90 days</option>
+                    <option value="lastYear">Last year</option>
+                    <option value="allTime">All time</option>
+                </select>
+                <select name="sortBy" aria-label="Sort by">
+                    <option value="signingVolume">Most signed</option>
+                    <option value="name">Name</option>
+                    <option value="createdAt">Newest</option>
+                </select>
+                <button class="btn" type="submit"><span class="btn-spinner" aria-hidden="true"></span>Show</button>
+            </form>
+            <div class="view" id="insights-view"></div>
+        </section>
+
+    </main>
+
+    <!-- Every edit and every "are you sure": one pop-up, filled for each -->
+    <dialog class="edit-dialog" id="form-dialog" aria-labelledby="form-title">
+        <form class="dialog-inner" id="form" novalidate>
+            <div class="dialog-head">
+                <h2 id="form-title"></h2>
+                <button type="button" class="close-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+            </div>
+            <p class="muted" id="form-lead"></p>
+            <div id="form-fields"></div>
+            <p class="form-message" id="form-message" role="alert"></p>
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" data-close>Cancel</button>
+                <button type="submit" class="btn" id="form-save"><span class="btn-spinner" aria-hidden="true"></span><span id="form-save-text">Save</span></button>
+            </div>
+        </form>
+    </dialog>
+
+    <footer>
+        <p><strong>Cell:</strong> <a href="tel:4806521330">480.652.1330</a> &nbsp;|&nbsp; <strong>AZ License:</strong> SA711359000</p>
+        <p class="footer-disclosure">
+            Andrew Marth is an agent affiliated with Compass, a licensed real estate broker and abides by Equal Housing Opportunity laws. All material presented herein is intended for informational purposes only.
+        </p>
+    </footer>
+
+    <script type="module">
+        import { firebaseConfig, isConfigured, PORTAL_API_URL, FIREBASE_SDK } from '/firebase-config.js';
+        import { checkPhone } from '/verify-phone.js';
+        import { fitSheetToKeyboard } from '/keyboard-fit.js';
+
+        const $ = sel => document.querySelector(sel);
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const BACK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>';
+        let currentUser = null;
+        // From this visit's phone check: every MarthSign call carries it, and it lives only in this open page
+        let adminPass = '';
+
+        async function api(payload) {
+            const idToken = await currentUser.getIdToken();
+            return fetch(PORTAL_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ idToken, ...payload }),
+            }).then(r => r.json());
+        }
+
+        // One of MarthSign's admin calls (the portal API passes it on, with no email addresses in what comes back).
+        // A refusal throws with the words to show.
+        async function ms(call, input) {
+            const out = await api({ action: 'marthsignAdmin', adminPass, call, input });
+            if (out.ok) return out.result;
+            if (out.error === 'admin_pass') throw new Error('This page has been open for 12 hours. Refresh it and verify it’s you again to keep going.');
+            throw new Error(out.message || 'MarthSign couldn’t do that. Please try again.');
+        }
+
+        // --- Showing things ---
+        const isPhone = v => /^\+1\d{10}$/.test(String(v || ''));
+        const phone = v => { const d = String(v || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : String(v || ''); };
+        const when = v => v ? new Date(v).toLocaleString('en-US', { timeZone: 'America/Phoenix', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
+        const monthName = ym => new Date(ym + '-15T12:00:00Z').toLocaleString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+        const words = code => { const s = String(code || '').toLowerCase().replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
+        const count = n => Number(n || 0).toLocaleString('en-US');
+        const plural = (n, one, many = one + 's') => count(n) + ' ' + (Number(n) === 1 ? one : many);
+        // The 16 letters printed on signatures and the certificate
+        const docId = envelopeId => String(envelopeId || '').replace(/^envelope_/, '').toUpperCase();
+        const DOC_STATUS = { DRAFT: 'Draft', PENDING: 'Waiting', COMPLETED: 'Completed', REJECTED: 'Declined', CANCELLED: 'Cancelled' };
+        const SIGN_STATUS = { NOT_SIGNED: 'Not signed', SIGNED: 'Signed', REJECTED: 'Declined' };
+        const ROLE = { SIGNER: 'Signer', VIEWER: 'Viewer', APPROVER: 'Approver', CC: 'Gets a copy', ASSISTANT: 'Assistant' };
+        const ORG_ROLE = { ADMIN: 'Admin', MANAGER: 'Manager', MEMBER: 'Member' };
+        const AUDIT = { MARTHSIGN_RECIPIENT_VERIFIED: 'Verified by text code', MARTHSIGN_RECIPIENT_CONSENTED: 'Agreed to sign electronically' };
+        // The feature switches. The email ones (Email domains, Disable emails, Signing reminders) aren't shown: they keep what they have.
+        const FLAGS = [['unlimitedDocuments', 'Unlimited documents'], ['allowCustomBranding', 'Branding'], ['hidePoweredBy', 'Hide “Powered by”'],
+            ['embedAuthoring', 'Embed authoring'], ['embedAuthoringWhiteLabel', 'White label for embed authoring'], ['embedSigning', 'Embed signing'],
+            ['embedSigningWhiteLabel', 'White label for embed signing'], ['cfr21', '21 CFR'], ['hipaa', 'HIPAA'], ['authenticationPortal', 'Authentication portal'],
+            ['allowLegacyEnvelopes', 'Allow legacy envelopes'], ['cscQesSigning', 'QES signing']];
+        // An organisation's or team's default settings (shown, not changed, as in MarthSign's own admin). The email ones aren't shown.
+        const SETTINGS = [['documentVisibility', 'Document visibility', 'vis'], ['documentLanguage', 'Document language'], ['documentTimezone', 'Document time zone'],
+            ['documentDateFormat', 'Date format'], ['includeSenderDetails', 'Include sender details', 'bool'], ['includeSigningCertificate', 'Include signing certificate', 'bool'],
+            ['includeAuditLog', 'Include audit log', 'bool'], ['delegateDocumentOwnership', 'Delegate document ownership', 'bool'], ['typedSignatureEnabled', 'Typed signature', 'bool'],
+            ['uploadSignatureEnabled', 'Upload signature', 'bool'], ['drawSignatureEnabled', 'Draw signature', 'bool'], ['brandingEnabled', 'Branding', 'bool'],
+            ['brandingLogo', 'Branding logo', 'set'], ['brandingUrl', 'Branding URL'], ['brandingCompanyDetails', 'Branding company details'], ['aiFeaturesEnabled', 'AI features', 'bool']];
+        const VISIBILITY = { EVERYONE: 'Everyone', MANAGER_AND_ABOVE: 'Managers and above', ADMIN: 'Admins only' };
+
+        const put = (id, html) => { document.getElementById(id).innerHTML = html; };
+        const note = (text, error) => `<p class="note${error ? ' is-error' : ''}">${esc(text)}</p>`;
+        const kv = pairs => '<ul class="details">' + pairs.filter(Boolean).map(([k, v]) => `<li><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></li>`).join('') + '</ul>';
+        const sub = text => `<h3 class="sub-head">${esc(text)}</h3>`;
+        const title = text => `<h3 class="detail-title">${esc(text)}</h3>`;
+        const attrs = data => Object.entries(data).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
+        const button = (text, data, cls = 'btn-secondary') => `<button type="button" class="btn btn-sm ${cls}"${attrs(data)}><span class="btn-spinner" aria-hidden="true"></span>${esc(text)}</button>`;
+        const back = (text, data) => `<button type="button" class="back-btn"${attrs(data)}>${BACK_ICON}${esc(text)}</button>`;
+        const actions = list => `<div class="actions">${list.filter(Boolean).join('')}</div>`;
+        const item = (main, subText, tag, data) => `<button type="button" class="cm-option"${attrs(data)}><span><b>${esc(main)}</b>${subText ? `<small>${esc(subText)}</small>` : ''}</span>${tag ? `<span class="item-tag">${esc(tag)}</span>` : ''}</button>`;
+        const items = (list, empty) => list.length ? `<div class="cm-list">${list.join('')}</div>` : note(empty);
+        const line = (main, subText, buttons = '') => `<div class="line"><span><b>${esc(main)}</b>${subText ? `<small>${esc(subText)}</small>` : ''}</span>${buttons ? `<span class="line-actions">${buttons}</span>` : ''}</div>`;
+        const lines = (list, empty) => list.length ? `<div class="lines">${list.join('')}</div>` : note(empty);
+        // A table; the columns from numFrom on are numbers (right-aligned)
+        const table = (heads, rows, numFrom = 99) => `<div class="table-wrap"><table class="table"><thead><tr>${heads.map((h, i) => `<th${i >= numFrom ? ' class="num"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>`
+            + rows.map(r => '<tr>' + r.map((c, i) => `<td${i >= numFrom ? ' class="num"' : ''}>${esc(c)}</td>`).join('') + '</tr>').join('') + '</tbody></table></div>';
+        // Default settings; a team's blank ones come from its organisation (from)
+        const settingText = (v, kind) => v === null || v === undefined || (typeof v === 'string' && !v.trim()) ? null
+            : kind === 'bool' ? (v ? 'On' : 'Off') : kind === 'vis' ? VISIBILITY[v] || words(v) : kind === 'set' ? 'Set' : String(v);
+        const settingsKv = (s, from) => s ? kv(SETTINGS.map(([k, label, kind]) => {
+            const own = settingText(s[k], kind);
+            const inherited = from ? settingText(from[k], kind) : null;
+            return [label, own ?? (inherited ? inherited + ' (from the organisation)' : 'Not set')];
+        })) : note('None set.');
+        const pager = (page, totalPages, data) => totalPages > 1 ? `<div class="pager">${page > 1 ? button('Previous', { ...data, page: page - 1 }) : '<span></span>'}<span>Page ${page} of ${totalPages}</span>${page < totalPages ? button('Next', { ...data, page: page + 1 }) : '<span></span>'}</div>` : '';
+        // A card's top, scrolled to when what it shows changes and it's out of sight
+        const bringIntoView = id => { const top = document.getElementById(id).getBoundingClientRect().top; if (top < 0 || top > innerHeight * 0.6) document.getElementById(id).scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+
+        // Every button with data-act runs ACTS[act] with its data, and a find form runs ACTS[its data-find] with its values.
+        // The button's spinner shows meanwhile, and a failure is shown right under it.
+        const ACTS = {};
+        const last = { docs: {}, users: {}, orgs: {}, insights: {} };
+        async function run(btn, fn) {
+            if (!btn || btn.disabled) return;
+            document.querySelectorAll('.act-error').forEach(el => el.remove());
+            btn.disabled = true;
+            btn.classList.add('is-loading');
+            try {
+                await fn();
+            } catch (err) {
+                console.error(err);
+                (btn.closest('.line, .actions, .pager, .find-row') || btn).insertAdjacentHTML('afterend', `<p class="note is-error act-error" role="alert">${esc(err.message || 'Something went wrong. Please try again.')}</p>`);
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('is-loading');
+            }
+        }
+        document.addEventListener('click', e => {
+            const btn = e.target.closest('[data-act]');
+            if (btn && ACTS[btn.dataset.act]) run(btn, () => ACTS[btn.dataset.act]({ ...btn.dataset }));
+        });
+        document.addEventListener('submit', e => {
+            const form = e.target.closest('form[data-find]');
+            if (!form) return;
+            e.preventDefault();
+            run(form.querySelector('[type="submit"]'), () => ACTS[form.dataset.find](Object.fromEntries(new FormData(form))));
+        });
+
+        // --- The pop-up: openForm({ title, lead, fields, saveText, danger, save(values) }). Fields: { key, label, type (text,
+        // number, area, select, check, checks), value, options: [[value, text]], hint, max }. save throws with the words to
+        // show; the pop-up closes once it's done.
+        const dialog = $('#form-dialog');
+        fitSheetToKeyboard(dialog);
+        dialog.addEventListener('click', e => { if (e.target.closest('[data-close]')) dialog.close(); });
+        let formFields = [];
+        let onSave = null;
+        let fieldSeq = 0;
+        function fieldHtml(f) {
+            f.id = 'ff' + (++fieldSeq);
+            const hint = f.hint ? `<p class="hint">${esc(f.hint)}</p>` : '';
+            const label = `<label for="${f.id}">${esc(f.label)}</label>`;
+            if (f.type === 'check') return `<div class="field"><label class="check-line"><input type="checkbox" id="${f.id}"${f.value ? ' checked' : ''}>${esc(f.label)}</label>${hint}</div>`;
+            if (f.type === 'checks') return `<div class="field"><span class="field-label">${esc(f.label)}</span><div class="check-grid" id="${f.id}">`
+                + f.options.map(([k, t]) => `<label class="check-line"><input type="checkbox" value="${esc(k)}"${f.value[k] ? ' checked' : ''}>${esc(t)}</label>`).join('') + `</div>${hint}</div>`;
+            if (f.type === 'select') return `<div class="field">${label}<select id="${f.id}">${f.options.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(f.value) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>${hint}</div>`;
+            if (f.type === 'area') return `<div class="field">${label}<textarea id="${f.id}" maxlength="${f.max || 2000}">${esc(f.value)}</textarea>${hint}</div>`;
+            return `<div class="field">${label}<input type="text" id="${f.id}" value="${esc(f.value)}" maxlength="${f.max || 200}"${f.type === 'number' ? ' inputmode="numeric"' : ''} autocomplete="off">${hint}</div>`;
+        }
+        function openForm({ title: heading, lead = '', fields = [], saveText = 'Save', danger = false, save }) {
+            $('#form-title').textContent = heading;
+            $('#form-lead').textContent = lead;
+            $('#form-lead').hidden = !lead;
+            formFields = fields;
+            $('#form-fields').innerHTML = fields.map(fieldHtml).join('');
+            $('#form-message').textContent = '';
+            $('#form-save-text').textContent = saveText;
+            $('#form-save').classList.toggle('btn-danger', danger);
+            onSave = save;
+            dialog.showModal();
+        }
+        // "Are you sure?", with a Reason box where MarthSign needs one
+        const confirmIt = ({ reason, ...rest }) => openForm({
+            danger: true, ...rest,
+            fields: reason ? [{ key: 'reason', label: 'Reason', type: 'area', max: 500 }] : [],
+            save: async v => { if (reason && !v.reason) throw new Error('Please give a reason.'); await rest.save(v); },
+        });
+        $('#form').addEventListener('submit', async e => {
+            e.preventDefault();
+            const btn = $('#form-save');
+            if (btn.disabled) return;
+            const values = {};
+            formFields.forEach(f => {
+                const el = document.getElementById(f.id);
+                values[f.key] = f.type === 'check' ? el.checked
+                    : f.type === 'checks' ? Object.fromEntries([...el.querySelectorAll('input')].map(input => [input.value, input.checked]))
+                    : el.value.trim();
+            });
+            btn.disabled = true;
+            btn.classList.add('is-loading');
+            $('#form-message').textContent = '';
+            try {
+                await onSave(values);
+                dialog.close();
+            } catch (err) {
+                console.error(err);
+                $('#form-message').textContent = err.message || 'That couldn’t be saved. Please try again.';
+                $('#form-message').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('is-loading');
+            }
+        });
+        const needed = (v, label) => { if (!v) throw new Error('Please fill in ' + label + '.'); return v; };
+        const whole = (v, label, min = 0) => { if (!/^\d+$/.test(v) || Number(v) < min) throw new Error(label + ': a whole number' + (min ? ' from ' + min : '') + '.'); return Number(v); };
+
+        // --- Search ---
+        const SEARCH_GROUPS = { document: 'Documents', recipient: 'Signers', user: 'Users', organisation: 'Organisations', team: 'Teams' };
+        // (where an email address was taken out of a result, its separator is left behind)
+        const tidy = s => String(s || '').split(' · ').filter(Boolean).join(' · ');
+        ACTS.search = async ({ query }) => {
+            const q = String(query || '').trim();
+            if (!q) { put('search-view', note('Type something to search for.')); return; }
+            const { groups } = await ms('search', { query: q });
+            const shown = groups.filter(g => SEARCH_GROUPS[g.type] && g.results.length);
+            put('search-view', shown.length ? shown.map(g => `<p class="group-head">${SEARCH_GROUPS[g.type]}</p>`
+                + items(g.results.map(r => item((g.type === 'recipient' ? phone(r.label) : r.label) || 'No name', tidy(r.sublabel), '', { act: 'open', path: r.path })), '')).join('')
+                : note('Nothing matches “' + q + '”.'));
+        };
+        // A search result's MarthSign address, opened in its own card
+        ACTS.open = ({ path }) => {
+            const [, kind, id] = String(path).match(/^\/admin\/(documents|users|organisations|teams)\/([^/?#]+)/) || [];
+            const open = { documents: ACTS.doc, users: ACTS.user, organisations: ACTS.org, teams: ACTS.team }[kind];
+            return open ? open({ id: decodeURIComponent(id) }) : undefined;
+        };
+
+        // --- Stats ---
+        ACTS.stats = async () => {
+            const s = await ms('stats');
+            const d = s.docStats || {};
+            const r = s.recipientStats || {};
+            const tiles = [[s.usersCount, 'Users'], [d.ALL, 'Documents'], [d.DRAFT, 'Drafts'], [d.PENDING, 'Waiting'], [d.COMPLETED, 'Completed'], [d.REJECTED, 'Declined'],
+                [d.CANCELLED, 'Cancelled'], [r.TOTAL_RECIPIENTS, 'Signers'], [r.OPENED, 'Signers who opened'], [r.SIGNED, 'Signatures']];
+            // Each month: users who signed in, who made a document, who had one completed, and signers who made an account
+            const months = {};
+            const add = (list, key, field = 'count') => (list || []).forEach(m => { (months[m.month] ||= {})[key] = m[field]; });
+            add(s.monthlyActiveUsers, 'active');
+            add(s.monthlyUsersWithDocuments, 'made');
+            add(s.monthlyUsersWithDocuments, 'completed', 'signed_count');
+            add(s.signerConversionMonthly, 'joined');
+            const rows = Object.keys(months).sort().reverse().slice(0, 12).map(m => [monthName(m), ...['active', 'made', 'completed', 'joined'].map(k => count(months[m][k]))]);
+            put('stats-view', `<div class="stat-grid">${tiles.map(([n, t]) => `<div class="stat"><b>${count(n)}</b><span>${esc(t)}</span></div>`).join('')}</div>`
+                + sub('Each Month')
+                + (rows.length ? table(['Month', 'Users who signed in', 'Made a document', 'Had one completed', 'Signers who made an account'], rows, 1) : note('No activity yet.')));
+        };
+
+        // --- Documents ---
+        ACTS.docs = async ({ query = '', page = 1 }) => {
+            page = Number(page) || 1;
+            const out = await ms('document.find', { query: query || undefined, page, perPage: 10 });
+            last.docs = { query, page };
+            put('docs-view', items(out.data.map(d => item(d.title, [docId(d.envelopeId), d.user?.name, when(d.createdAt)].filter(Boolean).join(' · '), DOC_STATUS[d.status] || words(d.status), { act: 'doc', id: d.envelopeId })),
+                query ? 'No document matches “' + query + '”.' : 'No documents yet.') + pager(page, out.totalPages, { act: 'docs', query }));
+        };
+        ACTS.doc = async ({ id }) => {
+            const d = await ms('document.get', { id });
+            const signers = d.recipients.slice().sort((a, b) => (a.signingOrder ?? 0) - (b.signingOrder ?? 0) || a.id - b.id);
+            put('docs-view', back('All Documents', { act: 'docs', ...last.docs }) + title(d.title)
+                + kv([['Document ID', docId(d.id)], ['Status', DOC_STATUS[d.status] || words(d.status)], ['Owner', d.user?.name || '—'], ['Created', when(d.createdAt)],
+                    ['Last changed', when(d.updatedAt)], d.completedAt && ['Completed', when(d.completedAt)], d.deletedAt && ['Deleted', when(d.deletedAt)]])
+                + sub('Signers')
+                + lines(signers.map(r => line(r.name || 'No name',
+                    [phone(r.email), ROLE[r.role] || words(r.role), SIGN_STATUS[r.signingStatus] || words(r.signingStatus), r.signedAt && 'signed ' + when(r.signedAt)].filter(Boolean).join(' · '),
+                    button('Edit', { act: 'editSigner', id: r.id, doc: d.id, name: r.name, phone: r.email })
+                    + button('Remove', { act: 'removeSigner', id: r.id, doc: d.id, name: r.name || phone(r.email) }, 'btn-danger'))), 'No signers.')
+                + actions([button('Audit Log', { act: 'auditLog', doc: d.id }), button('Download Audit Log', { act: 'downloadLog', doc: d.id, title: d.title }),
+                    button('Background Jobs', { act: 'jobs', doc: d.id }), d.user && button('Open Owner', { act: 'user', id: d.user.id }), button('Reseal', { act: 'reseal', doc: d.id, title: d.title }),
+                    button('Delete', { act: 'deleteDoc', doc: d.id, title: d.title }, 'btn-danger')])
+                + '<div id="doc-more"></div>');
+            bringIntoView('docs-card');
+        };
+        ACTS.editSigner = ({ id, doc, name, phone: number }) => openForm({
+            title: 'Edit Signer',
+            fields: [{ key: 'name', label: 'Name', value: name }, { key: 'phone', label: 'Phone', value: phone(number), max: 20, hint: '10 digits' }],
+            save: async v => {
+                const digits = v.phone.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+                needed(v.name, 'their name');
+                if (digits.length !== 10) throw new Error('A phone number is 10 digits.');
+                await ms('recipient.update', { id: Number(id), name: v.name, phone: '+1' + digits });
+                await ACTS.doc({ id: doc });
+            },
+        });
+        ACTS.removeSigner = ({ id, doc, name }) => confirmIt({
+            title: 'Remove ' + name + '?', lead: 'They’re taken off this document.', saveText: 'Remove', reason: true,
+            save: async v => { await ms('recipient.delete', { id: Number(id), reason: v.reason }); await ACTS.doc({ id: doc }); },
+        });
+        const logEntry = l => `<li><b>${esc(AUDIT[l.type] || words(l.type))}</b><small>${esc([when(l.createdAt), l.name, isPhone(l.email) && phone(l.email), l.ipAddress && 'IP ' + l.ipAddress].filter(Boolean).join(' · '))}</small>`
+            + (l.userAgent ? `<small>${esc(l.userAgent)}</small>` : '') + '</li>';
+        ACTS.auditLog = async ({ doc, page = 1 }) => {
+            page = Number(page) || 1;
+            const out = await ms('document.findAuditLogs', { envelopeId: doc, page, perPage: 20, orderByColumn: 'createdAt', orderByDirection: 'desc' });
+            put('doc-more', sub('Audit Log') + (out.data.length ? `<ul class="log">${out.data.map(logEntry).join('')}</ul>` : note('Nothing logged yet.')) + pager(page, out.totalPages, { act: 'auditLog', doc }));
+        };
+        // The whole log as a spreadsheet (CSV), oldest first, made here from what the page is shown
+        ACTS.downloadLog = async ({ doc, title: docTitle }) => {
+            const all = [];
+            for (let page = 1, total = 1; page <= total; page++) {
+                const out = await ms('document.findAuditLogs', { envelopeId: doc, page, perPage: 100, orderByColumn: 'createdAt', orderByDirection: 'asc' });
+                all.push(...out.data);
+                total = out.totalPages;
+            }
+            const cell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+            const csv = [['Time (Arizona)', 'Event', 'Name', 'Phone', 'IP Address', 'Device and Browser'],
+                ...all.map(l => [when(l.createdAt), AUDIT[l.type] || words(l.type), l.name, isPhone(l.email) ? phone(l.email) : '', l.ipAddress, l.userAgent])].map(r => r.map(cell).join(',')).join('\r\n');
+            const link = Object.assign(document.createElement('a'), {
+                href: URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })),
+                download: String(docTitle).replace(/[\\/:*?"<>|]+/g, '').trim() + ' - Audit Log.csv',
+            });
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+        };
+        ACTS.jobs = async ({ doc, page = 1 }) => {
+            page = Number(page) || 1;
+            const out = await ms('document.findJobs', { envelopeId: doc, page, perPage: 20 });
+            put('doc-more', sub('Background Jobs') + (out.data.length
+                ? table(['Job', 'Status', 'Started', 'Finished', 'Tries'], out.data.map(j => [j.name || j.jobId, words(j.status), when(j.submittedAt), when(j.completedAt), j.retried + ' of ' + j.maxRetries]))
+                : note('No background jobs.')) + pager(page, out.totalPages, { act: 'jobs', doc }));
+        };
+        ACTS.reseal = ({ doc, title: docTitle, from, page }) => confirmIt({
+            title: 'Reseal “' + docTitle + '”?', lead: 'MarthSign makes its finished PDF again from the signatures.', saveText: 'Reseal', danger: false,
+            save: async () => { await ms('document.reseal', { id: doc }); await (from === 'unsealed' ? ACTS.unsealed({ page }) : ACTS.doc({ id: doc })); },
+        });
+        ACTS.deleteDoc = ({ doc, title: docTitle }) => confirmIt({
+            title: 'Delete “' + docTitle + '”?', lead: 'It’s deleted from MarthSign. This can’t be undone.', saveText: 'Delete', reason: true,
+            save: async v => { await ms('document.delete', { id: doc, reason: v.reason }); put('docs-view', back('All Documents', { act: 'docs', ...last.docs }) + note('“' + docTitle + '” was deleted.')); },
+        });
+
+        // --- Unsealed documents ---
+        ACTS.unsealed = async ({ page = 1 }) => {
+            page = Number(page) || 1;
+            const out = await ms('document.findUnsealed', { page, perPage: 10 });
+            put('unsealed-view', lines(out.data.map(d => line(d.title, [docId(d.id), d.ownerName, d.lastSignedAt && 'last signed ' + when(d.lastSignedAt)].filter(Boolean).join(' · '),
+                button('Open', { act: 'doc', id: d.id }) + button('Reseal', { act: 'reseal', doc: d.id, title: d.title, from: 'unsealed', page }))),
+                'None: every finished document has its PDF.') + pager(page, out.totalPages, { act: 'unsealed' }));
+        };
+
+        // --- Users ---
+        ACTS.users = async ({ search = '', page = 1 }) => {
+            page = Number(page) || 1;
+            const out = await ms('user.find', { search, page, perPage: 10 });
+            last.users = { search, page };
+            put('users-view', items(out.users.map(u => item(u.name || 'No name', ['#' + u.id, plural(u.documentCount, 'document')].join(' · '), u.roles.includes('ADMIN') ? 'Admin' : '', { act: 'user', id: u.id })),
+                search ? 'No user matches “' + search + '”.' : 'No users.') + pager(page, out.totalPages, { act: 'users', search }));
+        };
+        ACTS.user = async ({ id }) => {
+            id = Number(id);
+            const [u, orgs, teams] = await Promise.all([ms('user.get', { id }), ms('organisation.find', { memberUserId: id, page: 1, perPage: 100 }), ms('user.findTeams', { userId: id, page: 1, perPage: 100 })]);
+            put('users-view', back('All Users', { act: 'users', ...last.users }) + title(u.name || 'No name')
+                + kv([['User number', '#' + u.id], ['Roles', u.roles.map(words).join(', ')]])
+                + actions([button('Edit', { act: 'editUser', id, name: u.name || '', admin: u.roles.includes('ADMIN') ? '1' : '' }), button('Create Organisation', { act: 'newOrg', owner: id }),
+                    button('Delete', { act: 'deleteUser', id, name: u.name || 'user #' + id }, 'btn-danger')])
+                + sub('Organisations') + items(orgs.data.map(o => item(o.name, '/' + o.url, o.owner?.id === id ? 'Owner' : '', { act: 'org', id: o.id })), 'Not in any organisation.')
+                + sub('Teams') + items(teams.data.map(t => item(t.name, t.organisation?.name, words(t.teamRole), { act: 'team', id: t.id })), 'Not on any team.'));
+            bringIntoView('users-card');
+        };
+        ACTS.editUser = ({ id, name, admin }) => openForm({
+            title: 'Edit User',
+            fields: [{ key: 'name', label: 'Name', value: name }, { key: 'admin', label: 'MarthSign admin', type: 'check', value: Boolean(admin), hint: 'This page acts as MarthSign’s first admin, so keep at least one.' }],
+            save: async v => { await ms('user.update', { id: Number(id), name: needed(v.name, 'a name'), roles: v.admin ? ['USER', 'ADMIN'] : ['USER'] }); await ACTS.user({ id }); },
+        });
+        ACTS.newOrg = ({ owner }) => openForm({
+            title: 'Create Organisation', lead: 'This user will own it.', fields: [{ key: 'name', label: 'Name' }], saveText: 'Create',
+            save: async v => { const { organisationId } = await ms('organisation.create', { ownerUserId: Number(owner), data: { name: needed(v.name, 'a name') } }); await ACTS.org({ id: organisationId }); },
+        });
+        ACTS.deleteUser = ({ id, name }) => confirmIt({
+            title: 'Delete ' + name + '?', lead: 'Their MarthSign account is deleted. This can’t be undone.', saveText: 'Delete',
+            save: async () => { await ms('user.delete', { id: Number(id) }); put('users-view', back('All Users', { act: 'users', ...last.users }) + note(name + ' was deleted.')); },
+        });
+
+        // --- Organisations ---
+        const orgCache = {};
+        const rateText = list => (list || []).map(r => r.max + ' per ' + r.window).join(', ');
+        const flagsOn = flags => FLAGS.filter(([k]) => flags?.[k]).map(([, t]) => t).join(', ') || 'None';
+        // (0 teams, members or signers means no limit)
+        const upTo = n => Number(n) === 0 ? 'No limit' : count(n);
+        const claimSummary = c => [['Teams', upTo(c.teamCount)], ['Members', upTo(c.memberCount)], ['Files per document', count(c.envelopeItemCount)], ['Signers per document', upTo(c.recipientCount)],
+            ['Documents a month', c.documentQuota == null ? 'No limit' : count(c.documentQuota)], ['Document rate limits', rateText(c.documentRateLimits) || 'None'],
+            ['API calls a month', c.apiQuota == null ? 'No limit' : count(c.apiQuota)], ['API rate limits', rateText(c.apiRateLimits) || 'None'], ['Switches on', flagsOn(c.flags)]];
+        // A claim's limits and switches as form fields (a new claim starts blank)
+        const claimFields = (c = {}) => [
+            { key: 'teamCount', label: 'Teams', type: 'number', value: c.teamCount, hint: '0 for no limit' },
+            { key: 'memberCount', label: 'Members', type: 'number', value: c.memberCount, hint: '0 for no limit' },
+            { key: 'envelopeItemCount', label: 'Files per document', type: 'number', value: c.envelopeItemCount, hint: 'At least 1' },
+            { key: 'recipientCount', label: 'Signers per document', type: 'number', value: c.recipientCount, hint: '0 for no limit' },
+            { key: 'documentQuota', label: 'Documents a month', type: 'number', value: c.documentQuota, hint: 'Blank for no limit' },
+            { key: 'documentRateLimits', label: 'Document rate limits', value: rateText(c.documentRateLimits), hint: 'How many in how long, e.g. 10 per 1h, 100 per 24h (s, m, h or d). Blank for none.' },
+            { key: 'apiQuota', label: 'API calls a month', type: 'number', value: c.apiQuota, hint: 'Blank for no limit' },
+            { key: 'apiRateLimits', label: 'API rate limits', value: rateText(c.apiRateLimits), hint: 'e.g. 60 per 1m. Blank for none.' },
+            { key: 'flags', label: 'Switches', type: 'checks', options: FLAGS, value: c.flags || {} },
+        ];
+        const parseRates = (text, label) => !text ? [] : text.split(',').map(part => {
+            const m = part.trim().match(/^(\d+)\s*(?:per|\/)\s*(\d+[smhd])$/i);
+            if (!m || Number(m[1]) < 1) throw new Error(label + ': write each as a number per a time, e.g. 10 per 1h.');
+            return { window: m[2].toLowerCase(), max: Number(m[1]) };
+        });
+        const quota = (v, label) => v === '' ? null : whole(v, label);
+        // The form's values as MarthSign's claim; what the form doesn't show (the email settings) stays as it was
+        const claimData = (v, c = {}) => ({
+            teamCount: whole(v.teamCount, 'Teams'),
+            memberCount: whole(v.memberCount, 'Members'),
+            envelopeItemCount: whole(v.envelopeItemCount, 'Files per document', 1),
+            recipientCount: whole(v.recipientCount, 'Signers per document'),
+            documentQuota: quota(v.documentQuota, 'Documents a month'),
+            documentRateLimits: parseRates(v.documentRateLimits, 'Document rate limits'),
+            apiQuota: quota(v.apiQuota, 'API calls a month'),
+            apiRateLimits: parseRates(v.apiRateLimits, 'API rate limits'),
+            flags: { ...(c.flags || {}), ...v.flags },
+            emailQuota: c.emailQuota ?? null,
+            emailRateLimits: c.emailRateLimits || [],
+            emailTransportId: c.emailTransportId ?? null,
+        });
+        ACTS.orgs = async ({ query = '', page = 1 }) => {
+            page = Number(page) || 1;
+            const out = await ms('organisation.find', { query: query || undefined, page, perPage: 10 });
+            last.orgs = { query, page };
+            put('orgs-view', items(out.data.map(o => item(o.name, ['/' + o.url, o.owner?.name && 'owned by ' + o.owner.name].filter(Boolean).join(' · '), '', { act: 'org', id: o.id })),
+                query ? 'No organisation matches “' + query + '”.' : 'No organisations.') + pager(page, out.totalPages, { act: 'orgs', query }));
+        };
+        // A member's role: the highest their groups give them
+        const memberRole = m => { const roles = (m.organisationGroupMembers || []).map(g => g.group.organisationRole); return ['ADMIN', 'MANAGER'].find(r => roles.includes(r)) || 'MEMBER'; };
+        ACTS.org = async ({ id }) => {
+            const o = await ms('organisation.get', { organisationId: id });
+            orgCache[id] = o;
+            const owner = o.members.find(m => m.userId === o.ownerUserId);
+            put('orgs-view', back('All Organisations', { act: 'orgs', ...last.orgs }) + title(o.name)
+                + kv([['Address', '/' + o.url], ['Owner', owner?.user.name || '—'], ['Created', when(o.createdAt)], ['Organisation ID', o.id],
+                    ['Inherited claim', (c => c ? claimCache[c]?.name || c : 'None')(o.organisationClaim?.originalSubscriptionClaimId)]])
+                + actions([button('Edit', { act: 'editOrg', id }), button('Limits & Switches', { act: 'orgLimits', id }), button('View Insights', { act: 'insight', id, name: o.name }),
+                    button('Delete', { act: 'deleteOrg', id }, 'btn-danger')])
+                + sub('Limits & Switches') + kv(claimSummary(o.organisationClaim || {}))
+                + sub('Default Settings') + settingsKv(o.organisationGlobalSettings)
+                + sub('Members') + lines(o.members.map(m => {
+                    const name = m.user.name || 'No name';
+                    if (m.userId === o.ownerUserId) return line(name, 'Owner');
+                    const role = memberRole(m);
+                    return line(name, ORG_ROLE[role], button('Role', { act: 'memberRole', id, user: m.userId, name, role })
+                        + button('Make Owner', { act: 'makeOwner', id, user: m.userId, name }) + button('Remove', { act: 'removeMember', id, member: m.id, name }, 'btn-danger'));
+                }), 'No members.')
+                + sub('Teams') + items(o.teams.map(t => item(t.name, '/' + t.url, '', { act: 'team', id: t.id })), 'No teams.')
+                + sub('Monthly Counts') + (o.monthlyStats.length
+                    ? table(['Month', 'Documents', 'API calls'], o.monthlyStats.slice().sort((a, b) => b.period.localeCompare(a.period)).map(s => [monthName(s.period), count(s.documentCount), count(s.apiCount)]), 1)
+                    : note('Nothing counted yet.'))
+                + actions([button('Reset This Month’s Documents', { act: 'resetCount', id, counter: 'document' }), button('Reset This Month’s API Calls', { act: 'resetCount', id, counter: 'api' })]));
+            bringIntoView('orgs-card');
+        };
+        ACTS.editOrg = ({ id }) => openForm({
+            title: 'Edit Organisation',
+            fields: [{ key: 'name', label: 'Name', value: orgCache[id].name }, { key: 'url', label: 'Address', value: orgCache[id].url, hint: 'Its short web address' }],
+            save: async v => { await ms('organisation.update', { organisationId: id, data: { name: needed(v.name, 'a name'), url: needed(v.url, 'an address') }, notifyOrganisation: false }); await ACTS.org({ id }); },
+        });
+        ACTS.orgLimits = ({ id }) => openForm({
+            title: 'Limits & Switches', lead: orgCache[id].name, fields: claimFields(orgCache[id].organisationClaim || {}),
+            save: async v => { await ms('organisation.update', { organisationId: id, data: { claims: claimData(v, orgCache[id].organisationClaim || {}) }, notifyOrganisation: false }); await ACTS.org({ id }); },
+        });
+        ACTS.memberRole = ({ id, user, name, role }) => openForm({
+            title: name + '’s Role', fields: [{ key: 'role', label: 'Role', type: 'select', value: role, options: Object.entries(ORG_ROLE) }],
+            save: async v => { await ms('organisationMember.updateRole', { organisationId: id, userId: Number(user), role: v.role }); await ACTS.org({ id }); },
+        });
+        ACTS.makeOwner = ({ id, user, name }) => confirmIt({
+            title: 'Make ' + name + ' the owner?', lead: 'They’ll own ' + orgCache[id].name + ' in place of its owner now.', saveText: 'Make Owner', danger: false,
+            save: async () => { await ms('organisationMember.promoteToOwner', { organisationId: id, userId: Number(user) }); await ACTS.org({ id }); },
+        });
+        ACTS.removeMember = ({ id, member, name }) => confirmIt({
+            title: 'Remove ' + name + '?', lead: 'They’re taken out of ' + orgCache[id].name + '.', saveText: 'Remove',
+            save: async () => { await ms('organisationMember.delete', { organisationId: id, organisationMemberId: member }); await ACTS.org({ id }); },
+        });
+        ACTS.resetCount = ({ id, counter }) => confirmIt({
+            title: 'Reset this month’s ' + (counter === 'api' ? 'API calls' : 'documents') + '?', lead: orgCache[id].name + '’s count for this month goes back to 0.', saveText: 'Reset',
+            save: async () => { await ms('organisation.stats.reset', { organisationId: id, counter }); await ACTS.org({ id }); },
+        });
+        ACTS.deleteOrg = ({ id }) => confirmIt({
+            title: 'Delete ' + orgCache[id].name + '?', lead: 'The organisation is deleted from MarthSign. This can’t be undone.', saveText: 'Delete',
+            save: async () => {
+                const name = orgCache[id].name;
+                await ms('organisation.delete', { organisationId: id, organisationName: name, sendEmailToOwner: false });
+                put('orgs-view', back('All Organisations', { act: 'orgs', ...last.orgs }) + note(name + ' was deleted.'));
+            },
+        });
+
+        // --- Teams ---
+        ACTS.teams = ({ teamId }) => ACTS.team({ id: teamId });
+        ACTS.team = async ({ id }) => {
+            const teamId = Number(String(id || '').replace(/^#/, ''));
+            if (!Number.isInteger(teamId) || teamId < 1) throw new Error('Type the team’s number.');
+            const t = await ms('team.get', { teamId });
+            put('teams-view', title(t.name)
+                + kv([['Team number', '#' + t.id], ['Address', '/' + t.url], ['Created', when(t.createdAt)], ['Organisation', t.organisation?.name || '—'],
+                    t.organisation && ['Organisation ID', t.organisation.id], ['Members', count(t.memberCount)]])
+                + (t.organisation ? actions([button('Open Organisation', { act: 'org', id: t.organisation.id })]) : '')
+                + sub('Default Settings') + settingsKv(t.teamGlobalSettings, t.organisation?.organisationGlobalSettings)
+                + sub('Members') + lines(t.teamMembers.map(m => line(m.user.name || 'No name', words(m.teamRole) + ' on the team · ' + words(m.organisationRole) + ' in the organisation',
+                    button('Remove', { act: 'removeTeamMember', team: t.id, member: m.id, name: m.user.name || 'this member' }, 'btn-danger'))), 'No members.'));
+            bringIntoView('teams-card');
+        };
+        ACTS.removeTeamMember = ({ team, member, name }) => confirmIt({
+            title: 'Remove ' + name + '?', lead: 'They’re taken off this team.', saveText: 'Remove',
+            save: async () => { await ms('teamMember.delete', { teamId: Number(team), memberId: member }); await ACTS.team({ id: team }); },
+        });
+
+        // --- Claims ---
+        let claimCache = {};
+        ACTS.claims = async ({ page = 1 }) => {
+            page = Number(page) || 1;
+            const out = await ms('claims.find', { page, perPage: 20 });
+            claimCache = Object.fromEntries(out.data.map(c => [c.id, c]));
+            // Organisation Stats' claim list, kept in step with the claims
+            const all = (await ms('claims.find', { page: 1, perPage: 100 })).data, pick = $('#orgstats-claim'), was = pick.value;
+            pick.innerHTML = '<option value="">Every claim</option>' + all.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+            pick.value = all.some(c => c.id === was) ? was : '';
+            put('claims-view', lines(out.data.map(c => line(c.name, [plural(c.teamCount, 'team'), plural(c.memberCount, 'member'), 'switches on: ' + flagsOn(c.flags), c.locked && 'locked'].filter(Boolean).join(' · '),
+                button('Edit', { act: 'editClaim', id: c.id }) + (c.locked ? '' : button('Delete', { act: 'deleteClaim', id: c.id }, 'btn-danger')))), 'No claims yet.') + pager(page, out.totalPages, { act: 'claims' }));
+        };
+        ACTS.newClaim = () => openForm({
+            title: 'New Claim', fields: [{ key: 'name', label: 'Name' }, ...claimFields()], saveText: 'Create',
+            save: async v => { await ms('claims.create', { name: needed(v.name, 'a name'), ...claimData(v) }); await ACTS.claims({}); },
+        });
+        ACTS.editClaim = ({ id }) => openForm({
+            title: 'Edit Claim', fields: [{ key: 'name', label: 'Name', value: claimCache[id].name }, ...claimFields(claimCache[id])],
+            save: async v => { await ms('claims.update', { id, data: { name: needed(v.name, 'a name'), ...claimData(v, claimCache[id]) }, backportEmailTransport: false }); await ACTS.claims({}); },
+        });
+        ACTS.deleteClaim = ({ id }) => confirmIt({
+            title: 'Delete ' + claimCache[id].name + '?', lead: 'This can’t be undone.', saveText: 'Delete',
+            save: async () => { await ms('claims.delete', { id }); await ACTS.claims({}); },
+        });
+
+        // --- Organisation stats: this month and the 11 before it (whole months in UTC, as MarthSign counts them) ---
+        const recentMonths = Array.from({ length: 12 }, (_, i) => { const now = new Date(); return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)).toISOString().slice(0, 7); });
+        $('#orgstats-period').innerHTML = '<option value="">Every month</option>' + recentMonths.map(m => `<option value="${m}">${monthName(m)}</option>`).join('');
+        $('#orgstats-period').value = recentMonths[0];
+        // Daily averages divide by the month's days so far (this month) or all its days, as MarthSign's own admin does
+        const daysIn = ym => {
+            const now = new Date();
+            if (ym === now.toISOString().slice(0, 7)) return now.getUTCDate();
+            const [y, m] = ym.split('-').map(Number);
+            return new Date(Date.UTC(y, m, 0)).getUTCDate();
+        };
+        ACTS.orgStats = async ({ query = '', period = '', claimId = '', display = 'usage', orderByColumn = 'totalCount', page = 1 }) => {
+            page = Number(page) || 1;
+            const out = await ms('organisation.stats.find', { query: query.trim() || undefined, period: period || undefined, claimId: claimId || undefined, orderByColumn, orderByDirection: 'desc', page, perPage: 20 });
+            const shown = (n, limit, ym) => display === 'quotas' ? count(n) + ' / ' + (limit == null ? '∞' : count(limit))
+                : display === 'averages' ? (Math.round(n / daysIn(ym) * 10) / 10).toLocaleString('en-US') : count(n);
+            put('orgstats-view', (out.data.length
+                ? table(['Organisation', 'Month', 'Documents', 'API calls', 'Teams', 'In all'], out.data.map(s => [s.organisationName, monthName(s.period),
+                    shown(s.documentCount, s.documentQuota, s.period), shown(s.apiCount, s.apiQuota, s.period), count(s.teamCount), display === 'averages' ? shown(s.totalCount, null, s.period) : count(s.totalCount)]), 2)
+                : note('Nothing counted' + (period ? ' in ' + monthName(period) : '') + '.')) + pager(page, out.totalPages, { act: 'orgStats', query, period, claimId, display, orderByColumn }));
+        };
+
+        // --- Organisation insights ---
+        ACTS.insights = async ({ search = '', dateRange = 'last30days', sortBy = 'signingVolume', page = 1 }) => {
+            page = Number(page) || 1;
+            last.insights = { search, dateRange, sortBy, page };
+            const out = await ms('organisationInsights.find', { search, dateRange, sortBy, sortOrder: sortBy === 'name' ? 'asc' : 'desc', page, perPage: 10 });
+            put('insights-view', items(out.organisations.map(o => item(o.name, [plural(o.signingVolume, 'signed document'), o.teamCount != null && plural(o.teamCount, 'team'), o.memberCount != null && plural(o.memberCount, 'member')].filter(Boolean).join(' · '), '',
+                { act: 'insight', id: o.id, name: o.name, dateRange })), 'No organisations match.') + pager(page, out.totalPages, { act: 'insights', search, dateRange, sortBy }));
+        };
+        ACTS.insight = async ({ id, name, dateRange = 'last30days', view = 'teams', page = 1 }) => {
+            page = Number(page) || 1;
+            const out = await ms('organisationInsights.get', { organisationId: id, dateRange, view, page, perPage: 10 });
+            const s = out.summary;
+            const list = { teams: out.teams, users: out.users, documents: out.documents }[view] || [];
+            const shown = view === 'teams' ? table(['Team', 'Made', 'Members', 'Documents'], list.map(t => [t.name, when(t.createdAt), count(t.memberCount), count(t.documentCount)]), 2)
+                : view === 'users' ? table(['User', 'Joined', 'Documents', 'Signed'], list.map(u => [u.name || 'No name', when(u.createdAt), count(u.documentCount), count(u.signedDocumentCount)]), 2)
+                : table(['Document', 'Team', 'Status', 'Made', 'Completed'], list.map(d => [d.title, d.teamName, DOC_STATUS[d.status] || words(d.status), when(d.createdAt), when(d.completedAt)]));
+            put('insights-view', back('All Organisations', { act: 'insights', ...last.insights }) + title(name || 'Organisation')
+                + (s ? kv([['Teams', count(s.totalTeams)], ['Members', count(s.totalMembers)], ['Documents', count(s.totalDocuments)], ['Waiting', count(s.activeDocuments)], ['Completed', count(s.completedDocuments)],
+                    ['Signed in this time', count(s.volumeThisPeriod)], ['Made in this time', count(s.documentsThisPeriod)], ['Signed in all', count(s.volumeAllTime)]]) : '')
+                + actions([['teams', 'Teams'], ['users', 'Users'], ['documents', 'Documents']].map(([v, t]) => button(t, { act: 'insight', id, name, dateRange, view: v }, v === view ? '' : 'btn-secondary')))
+                + `<div style="margin-top:16px">${list.length ? shown : note('None.')}</div>` + pager(page, out.totalPages, { act: 'insight', id, name, dateRange, view }));
+            bringIntoView('insights-card');
+        };
+
+        // --- Opening the page: admins only, then the phone check, then the admin pass, then each card's first look ---
+        const cards = () => document.querySelectorAll('.ms-card');
+        const PASS_ERRORS = { stale_sign_in: 'That took too long to check. Please refresh to try again.', not_admin: 'You do not have access to this page.' };
+        async function start(user, auth) {
+            currentUser = user;
+            const ready = () => document.body.classList.remove('is-checking');
+            const stop = text => { cards().forEach(c => { c.hidden = true; }); $('#pass-failed').textContent = text; $('#pass-failed').hidden = false; };
+            try {
+                const me = await api({});
+                if (!(me.ok && String((me.row || {}).ADMIN || '').trim().toUpperCase() === 'TRUE')) { cards().forEach(c => { c.hidden = true; }); $('#no-access').hidden = false; return; }
+                // (nothing shows behind the phone check)
+                cards().forEach(c => { c.hidden = true; });
+                ready();
+                await checkPhone(auth, { backHref: '/settings' });
+                document.body.classList.add('is-checking');
+                const out = await api({ action: 'marthsignAdminPass' });
+                if (!out.ok) { stop(PASS_ERRORS[out.error] || 'We couldn’t open MarthSign Admin. Please refresh to try again.'); return; }
+                adminPass = out.adminPass;
+                cards().forEach(c => { c.hidden = false; });
+                ready();
+                await Promise.all([['stats-view', ACTS.stats], ['docs-view', ACTS.docs], ['unsealed-view', ACTS.unsealed], ['users-view', ACTS.users], ['orgs-view', ACTS.orgs],
+                    ['claims-view', ACTS.claims]].map(async ([view, first]) => {
+                    put(view, note('Loading…'));
+                    try { await first({}); } catch (err) { console.error(err); put(view, note(err.message || 'This couldn’t be loaded. Please refresh to try again.', true)); }
+                }));
+            } catch (err) {
+                console.error(err);
+                stop('We couldn’t open MarthSign Admin. Please refresh to try again.');
+            } finally {
+                ready();
+            }
+        }
+
+        if (!isConfigured) {
+            location.replace('/login');
+        } else {
+            const { initializeApp } = await import(`${FIREBASE_SDK}/firebase-app.js`);
+            const { getAuth, onAuthStateChanged, signOut } = await import(`${FIREBASE_SDK}/firebase-auth.js`);
+            const auth = getAuth(initializeApp(firebaseConfig));
+            let started = false;
+            onAuthStateChanged(auth, user => {
+                if (!user) { location.replace('/login?next=' + encodeURIComponent(location.pathname + location.search)); return; }
+                if (started) return;
+                started = true;
+                start(user, auth);
+            });
+            const signOutBtn = document.getElementById('sign-out');
+            if (signOutBtn) signOutBtn.addEventListener('click', async () => { signOutBtn.disabled = true; await signOut(auth); });
+        }
+    </script>
+</body>
+</html>

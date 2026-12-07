@@ -12,6 +12,8 @@ import { firebaseUsage, neonUsage } from './lib/usage.js';
 import { roadhouseShows, saveRoadhouseShows, completeRoadhouseStep, undoRoadhouseStep } from './lib/roadhouse-shows.js';
 import { roadhouseSchedule, saveRoadhouseShowtime, saveRoadhouseSchedule, roadhouseAssignments, completeRoadhouseAssignment, undoRoadhouseAssignment } from './lib/roadhouse-schedule.js';
 import { FieldValue } from 'firebase-admin/firestore';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
 import { fetchMndIndex, easternDate, rateCheckStep, rateSchedule, easternTextToDate, MND_MAIN_PRODUCT, MND_INDEX_URL, RATE_BASES, rateBaseOfType, historyKey } from './lib/mnd-rate.js';
 
 // The only people who may view a page. The first six are clients (PRIMARY is the buyer); the last is the lender.
@@ -586,7 +588,8 @@ const LOAN_PRODUCT_FIELDS = (function () {
 const INTERVALS = ['Weekly', 'Monthly', 'Quarterly', 'Annually', 'Bi-Annually'];
 
 // One request (body: the parsed JSON; query: the URL's parameters). Returns the reply object.
-export async function handle(body, query) {
+// meta: the device the request came from ({ ip, userAgent }, from index.js)
+export async function handle(body, query, meta = {}) {
   try {
     // MarthSign's webhook (a document has been completed); its URL carries the secret
     if (query && query.marthsignWebhook) return await marthsignWebhook_(String(query.marthsignWebhook));
@@ -650,6 +653,12 @@ export async function handle(body, query) {
     if (body.action === 'adminCreateTask') return await adminCreateTask_(account, body);
     if (body.action === 'adminOpenTasks') return await adminOpenTasks_(account);
     if (body.action === 'signingTask') return await signingTask_(id, body);
+    // Signing page: the phone check before signing passed, and the electronic signature consent
+    if (body.action === 'signingVerified') return await signingVerified_(id, body, meta);
+    if (body.action === 'signingConsent') return await signingConsent_(id, body, meta);
+    // MarthSign Admin page (admins): its pass after the phone check, then each of its calls
+    if (body.action === 'marthsignAdminPass') return await marthsignAdminPass_(id, account, body);
+    if (body.action === 'marthsignAdmin') return await marthsignAdmin_(id, account, body);
     if (body.action === 'fileSigned') return await fileSigned_(id, body);
 
     // pages.html: one PAGES row (its PAGE TYPE decides what the page shows) plus what that type needs
@@ -3638,12 +3647,6 @@ async function adminCreateClient_(account, body) {
 const MARTHSIGN_URL = 'https://sign.andrewmarth.com';
 const SIGNED_FOLDER_ID = '1KdVqHpueNlMt2lOjl-tNLc2UvpwOsctw';
 const SIGNATURE_FIELD_TYPES = ['SIGNATURE', 'INITIALS', 'NAME', 'DATE', 'TEXT', 'CHECKBOX'];
-// Every MarthSign email switched off (distribution NONE covers the signers; these cover the owner)
-const MARTHSIGN_NO_EMAIL = {
-  recipientSigningRequest: false, recipientRemoved: false, recipientSigned: false, documentPending: false,
-  documentCompleted: false, documentDeleted: false, ownerDocumentCompleted: false, ownerRecipientExpired: false,
-  ownerDocumentCreated: false,
-};
 
 // One call to MarthSign's API. body: an object (sent as JSON) or, with isForm, a { name: string | Blob | [Blob, ...] }
 // form for uploads. asFile: return the response's bytes (downloads) instead of parsed JSON.
@@ -3745,9 +3748,8 @@ async function adminSendForSignature_(account, body) {
     if (!r || seen[accountId]) return { ok: false, error: 'bad_signers' };
     seen[accountId] = true;
     const name = fullName_(r) || accountId;
-    // Signing happens only in the portal, so MarthSign never gets a client's real email: every signer has an address
-    // on clients.andrewmarth.com, which doesn't exist and can't receive mail (MarthSign's emails are switched off too)
-    const email = accountId + '@clients.andrewmarth.com';
+    // MarthSign knows each signer by their phone (it has no email at all)
+    const phone = '+1' + accountId;
     const fields = (Array.isArray(signers[i].fields) ? signers[i].fields : []).map(f => {
       const type = String(f.type || '').toUpperCase();
       if (SIGNATURE_FIELD_TYPES.indexOf(type) < 0) return null;
@@ -3759,12 +3761,11 @@ async function adminSendForSignature_(account, body) {
     });
     if (!fields.length || fields.some(f => !f)) return { ok: false, error: 'bad_fields' };
     if (!fields.some(f => f.type === 'SIGNATURE' || f.type === 'INITIALS')) return { ok: false, error: 'needs_signature' };
-    recipients.push({ accountId, name, email, fields });
+    recipients.push({ accountId, name, phone, fields });
   }
 
   const meta = {
     distributionMethod: 'NONE',
-    emailSettings: MARTHSIGN_NO_EMAIL,
     timezone: 'America/Phoenix',
     dateFormat: 'MM/dd/yyyy', // Date fields show just the date signed (MarthSign's default adds the time)
     typedSignatureEnabled: true, drawSignatureEnabled: true, uploadSignatureEnabled: false,
@@ -3773,20 +3774,21 @@ async function adminSendForSignature_(account, body) {
     payload: JSON.stringify({
       type: 'DOCUMENT',
       title,
-      recipients: recipients.map(r => ({ name: r.name, email: r.email, role: 'SIGNER', fields: r.fields })),
+      recipients: recipients.map(r => ({ name: r.name, phone: r.phone, role: 'SIGNER', fields: r.fields })),
       meta,
     }),
     files,
   }, true);
-  const sent = await marthsign_('post', '/envelope/distribute', { envelopeId: created.id, meta: { distributionMethod: 'NONE', emailSettings: MARTHSIGN_NO_EMAIL } });
+  const sent = await marthsign_('post', '/envelope/distribute', { envelopeId: created.id, meta: { distributionMethod: 'NONE' } });
 
   const sentBy = fullName_(account);
   const now = new Date();
   for (const r of recipients) {
-    const rec = (sent.recipients || []).filter(x => String(x.email).toLowerCase() === r.email)[0] || {};
+    // (MarthSign keeps the phone in the column it calls "email")
+    const rec = (sent.recipients || []).filter(x => String(x.email) === r.phone)[0] || {};
     await add('signatures', {
       'ENVELOPE ID': created.id, 'TITLE': title, 'SENT DATE': now, 'SENT BY': sentBy, 'ACCOUNT ID': r.accountId,
-      'NAME': r.name, 'EMAIL': r.email, 'RECIPIENT ID': rec.id || '', 'RECIPIENT TOKEN': rec.token || '',
+      'NAME': r.name, 'RECIPIENT ID': rec.id || '', 'RECIPIENT TOKEN': rec.token || '',
       'SIGNING STATUS': 'NOT_SIGNED', 'DOCUMENT STATUS': 'PENDING', 'CATEGORY': category,
       'STREET ADDRESS': address.street, 'CITY': address.city, 'STATE': address.state, 'ZIP': address.zip,
     });
@@ -3868,11 +3870,11 @@ async function fileSignedEnvelope_(env, signers) {
     const cert = await marthsign_('get', '/envelope/' + encodeURIComponent(env.id) + '/certificate/download', undefined, false, true);
     certFile = await createDriveFile(SIGNED_FOLDER_ID, prefix + title + ' - Signing Certificate.pdf', 'application/pdf', cert);
   } catch (err) { console.error(err); }
-  // Where each signer signed from, in signer order
-  const ipByEmail = {};
+  // Where each signer signed from, in signer order (MarthSign's log has their phone in its "email")
+  const ipByPhone = {};
   try {
     ((await marthsign_('get', '/envelope/' + encodeURIComponent(env.id) + '/audit-log?perPage=100')).data || []).forEach(e => {
-      if (e.type === 'DOCUMENT_RECIPIENT_COMPLETED' && e.email && e.ipAddress) ipByEmail[String(e.email).toLowerCase()] = e.ipAddress;
+      if (e.type === 'DOCUMENT_RECIPIENT_COMPLETED' && e.email && e.ipAddress) ipByPhone[String(e.email)] = e.ipAddress;
     });
   } catch (err) { console.error(err); }
   const download = file => 'https://drive.google.com/uc?export=download&id=' + file.id;
@@ -3880,7 +3882,7 @@ async function fileSignedEnvelope_(env, signers) {
     'DATE SIGNED': dayOf_(env.completedAt ? new Date(env.completedAt) : new Date()), 'CATEGORY': first['CATEGORY'],
     'STREET ADDRESS': first['STREET ADDRESS'], 'CITY': first['CITY'], 'STATE': first['STATE'], 'ZIP': first['ZIP'],
     'EXECUTED': true,
-    'IP ADDRESS': signers.map(r => ipByEmail[String(r['EMAIL']).toLowerCase()] || '').filter(String).join(', '),
+    'IP ADDRESS': signers.map(r => ipByPhone['+1' + phoneToId_(r['ACCOUNT ID'])] || '').filter(String).join(', '),
     'MARTHSIGN FILE ID': env.id,
     'CERTIFICATE DRIVE FILE ID': certFile ? certFile.id : '', 'CERTIFICATE VIEW LINK': certFile ? certFile.url : '',
     'CERTIFICATE DOWNLOAD LINK': certFile ? download(certFile) : '',
@@ -3952,6 +3954,99 @@ async function fileSigned_(id, body) {
   }
   return { ok: true, filed: false };
 }
+
+// MarthSign's server-only calls (the patch's /api/marthsign): they carry MARTHSIGN_ADMIN_KEY, which only this API has.
+// → { status, body }
+async function marthsignServer_(path, body) {
+  const key = process.env.MARTHSIGN_ADMIN_KEY;
+  if (!key) throw new Error('MARTHSIGN_ADMIN_KEY is not set');
+  const res = await fetch(MARTHSIGN_URL + '/api/marthsign' + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-marthsign-key': key }, body: JSON.stringify(body),
+  });
+  const text = await res.text();
+  let out = null;
+  try { out = text ? JSON.parse(text) : {}; } catch (err) { out = null; }
+  if (!out || (!res.ok && !out.error)) throw new Error('MarthSign ' + path + ' failed (' + res.status + '): ' + text.slice(0, 300));
+  return { status: res.status, body: out };
+}
+
+// The device a request came from, as MarthSign records it: its IP address (when it is one) and its browser
+const deviceOf_ = meta => ({
+  ...(isIP(String(meta.ip || '')) ? { ipAddress: String(meta.ip) } : {}),
+  ...(meta.userAgent ? { userAgent: String(meta.userAgent).slice(0, 1000) } : {}),
+});
+
+// Whether a sign-in token comes from a code entered in the last 5 minutes (the phone check before signing, and the
+// MarthSign Admin page's): its auth_time. Only for the token handle() has already verified.
+const FRESH_SIGN_IN_SECONDS = 5 * 60;
+function freshSignIn_(idToken) {
+  try {
+    const claims = JSON.parse(Buffer.from(String(idToken).split('.')[1], 'base64url').toString('utf8'));
+    return Date.now() / 1000 - Number(claims.auth_time) <= FRESH_SIGN_IN_SECONDS;
+  } catch (err) {
+    return false;
+  }
+}
+
+// The signed-in client's own signer entry for a document
+async function mySigner_(id, envelopeId) {
+  return (await signatureRows_()).filter(x => x['ENVELOPE ID'] === String(envelopeId || '') && phoneToId_(x['ACCOUNT ID']) === id)[0] || null;
+}
+
+// Signing page: the signer just passed the phone check. MarthSign records it (time, their phone and name, this device's
+// IP and browser) and answers with the signing pass its signing screen opens with. Only while it's waiting for them.
+async function signingVerified_(id, body, meta) {
+  if (!freshSignIn_(body.idToken)) return { ok: false, error: 'stale_sign_in' };
+  const r = await mySigner_(id, body.envelopeId);
+  if (!r) return { ok: false, error: 'not_found' };
+  const { status, body: out } = await marthsignServer_('/verified', { recipientToken: r['RECIPIENT TOKEN'], ...deviceOf_(meta) });
+  if (status !== 200 || !out.pass) return { ok: false, error: 'not_waiting' };
+  return { ok: true, pass: out.pass };
+}
+
+// Signing page: the signer agreed to the electronic signature consent (under the pass from their phone check)
+async function signingConsent_(id, body, meta) {
+  const r = await mySigner_(id, body.envelopeId);
+  if (!r) return { ok: false, error: 'not_found' };
+  const { status, body: out } = await marthsignServer_('/consented', {
+    recipientToken: r['RECIPIENT TOKEN'], pass: String(body.pass || '').slice(0, 500), ...deviceOf_(meta),
+  });
+  if (status === 403) return { ok: false, error: 'pass_ended', message: out.error };
+  if (status !== 200) return { ok: false, error: 'not_waiting' };
+  return { ok: true };
+}
+
+// MarthSign Admin page: once its phone check passes, a pass kept only by that open page (12 hours), which every one of its
+// calls needs. Signed with the MarthSign key, so only this API can make one.
+const ADMIN_PASS_HOURS = 12;
+const adminPassSignature_ = (id, issuedAt) =>
+  createHmac('sha256', process.env.MARTHSIGN_ADMIN_KEY || '').update('marthsign-admin.' + id + '.' + issuedAt).digest('base64url');
+async function marthsignAdminPass_(id, account, body) {
+  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
+  if (!process.env.MARTHSIGN_ADMIN_KEY) throw new Error('MARTHSIGN_ADMIN_KEY is not set');
+  if (!freshSignIn_(body.idToken)) return { ok: false, error: 'stale_sign_in' };
+  const issuedAt = Date.now();
+  return { ok: true, adminPass: id + '.' + issuedAt + '.' + adminPassSignature_(id, issuedAt) };
+}
+function adminPassOk_(id, pass) {
+  const [passId, issuedAt, signature] = String(pass || '').split('.');
+  if (passId !== id || !signature || !process.env.MARTHSIGN_ADMIN_KEY || !(Date.now() - Number(issuedAt) <= ADMIN_PASS_HOURS * 3600e3)) return false;
+  const expected = Buffer.from(adminPassSignature_(id, issuedAt));
+  const given = Buffer.from(signature);
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+// MarthSign Admin page: one of MarthSign's admin calls (MarthSign keeps the list of what may be called)
+async function marthsignAdmin_(id, account, body) {
+  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
+  if (!adminPassOk_(id, body.adminPass)) return { ok: false, error: 'admin_pass' };
+  const { status, body: out } = await marthsignServer_('/admin', { call: String(body.call || '').slice(0, 100), input: body.input });
+  if (status !== 200) return { ok: false, error: 'marthsign', message: String(out.error || 'MarthSign answered ' + status) };
+  // No email address leaves for the browser (MarthSign's own users and owners still have them; signers' are phones)
+  return { ok: true, result: JSON.parse(JSON.stringify(out.result ?? null).replace(EMAIL_IN_JSON, '')) };
+}
+// An email address inside a JSON string (it can't run past a quote or a backslash, so the JSON stays whole)
+const EMAIL_IN_JSON = /[^\s"\\@,;:<>()[\]]+@[^\s"\\@,;:<>()[\]]+\.[a-z]{2,}/gi;
 
 // --- Tasks (the home page's Current Tasks card) ---
 // One document per task (its document ID is its TASK ID). ASSIGNED is the account the task belongs to;

@@ -21,6 +21,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Familjen+Grotesk:wght@400..700&family=Caveat:wght@400..700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/soft-ui.css">
 
     <style>
         /* --- Brand Palette (same as andrewmarth.com) --- */
@@ -713,9 +714,35 @@
             .placer-bar { margin: 0 -4px 12px -4px; }
 
         }
+
+        /* --- The soft look (soft-ui.css): the steps are admin cards, and what's drawn inside them follows the card's surface:
+           boxes pressed in, tiles, chips and menus raised, the chosen chip olive --- */
+        body.soft-ui .glow-card { color: var(--brown); }
+        body.soft-ui :is(.pill-input, .pill-select, .picker-btn) { border: none; background-color: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
+        body.soft-ui :is(.pill-input, .pill-select, .picker-btn):focus-visible { background-color: var(--nm-bg); box-shadow: var(--nm-inset-sm), 0 0 0 3px rgba(192, 144, 80, 0.55); }
+        body.soft-ui :is(.send-row, .step-nav) .btn { border: none; }
+        body.soft-ui .step-nav { border-top-color: var(--nm-line); }
+        body.soft-ui .step-nav .btn-back { background: var(--nm-bg); color: var(--olive); }
+        @media (hover: hover) { body.soft-ui .step-nav .btn-back:hover { background: var(--nm-bg); color: var(--rust); } }
+        body.soft-ui .step-message { color: var(--rust); }
+        body.soft-ui .review li { border-bottom-color: var(--nm-line); }
+        body.soft-ui .pdf-tile { position: relative; border: none; background: var(--nm-bg); color: var(--brown); box-shadow: var(--nm-raise-xs); }
+        body.soft-ui label.pdf-tile.is-drop::after { content: ''; position: absolute; inset: 6px; border: 2px dashed currentColor; border-radius: 14px; opacity: 0.35; pointer-events: none; }
+        body.soft-ui label.pdf-tile.is-over { box-shadow: var(--nm-inset-sm); }
+        body.soft-ui .pdf-icon, body.soft-ui .pdf-tile.is-file .pdf-icon { background: var(--nm-bg); color: var(--rust); box-shadow: var(--nm-inset-sm); }
+        body.soft-ui :is(.pdf-remove, .signer-remove):hover { background: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
+        body.soft-ui .signer { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-xs); }
+        body.soft-ui .glow-card .placer-bar { background: var(--nm-bg); border-bottom-color: var(--nm-line); }
+        body.soft-ui .glow-card .chip { border: none; background: var(--nm-bg); color: var(--brown); box-shadow: var(--nm-raise-xs); }
+        body.soft-ui .glow-card .chip.is-on { background: var(--nm-accent); color: var(--cream); }
+        body.soft-ui :is(.field-menu, .addr-suggestions) { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); }
+        body.soft-ui .field-menu .fm-btn { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-xs); }
+        body.soft-ui :is(.addr-option.is-active, .addr-option:active) { background: transparent; box-shadow: var(--nm-inset-sm); }
+        @media (hover: hover) { body.soft-ui .addr-option:hover { background: transparent; box-shadow: var(--nm-inset-sm); } }
+        body.soft-ui .glow-card.done-card svg { color: var(--olive); }
     </style>
 </head>
-<body class="is-checking">
+<body class="is-checking soft-ui">
     <div class="page-loader" role="status">
         <span class="loader-badge" aria-hidden="true"><svg class="loader-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg></span>
         <span class="sr-only">Loading</span>
@@ -755,7 +782,7 @@
     <main>
         <p class="main-card no-access" id="no-access" hidden>You do not have access to this page.</p>
 
-        <section class="main-card glow-card step-card reveal" id="doc-card">
+        <section class="main-card admin-card glow-card step-card reveal" id="doc-card">
             <span class="card-eyebrow">Step 1 of 4</span>
             <h2>Document</h2>
             <p class="step-lead">Name it, file it, and add the PDFs to be signed.</p>
@@ -794,7 +821,7 @@
             </div>
         </section>
 
-        <section class="main-card glow-card step-card reveal" id="signer-card" hidden>
+        <section class="main-card admin-card glow-card step-card reveal" id="signer-card" hidden>
             <span class="card-eyebrow">Step 2 of 4</span>
             <h2>Signers</h2>
             <p class="step-lead">Everyone who needs to sign. They'll find it in their Current Tasks and sign in the portal.</p>
@@ -808,7 +835,7 @@
             </div>
         </section>
 
-        <section class="main-card glow-card step-card reveal" id="place-card" hidden>
+        <section class="main-card admin-card glow-card step-card reveal" id="place-card" hidden>
             <span class="card-eyebrow">Step 3 of 4</span>
             <h2>Place Fields</h2>
             <p class="step-lead">Pick a signer and a field type, then click where it goes.</p>
@@ -825,7 +852,7 @@
             </div>
         </section>
 
-        <section class="main-card glow-card step-card reveal" id="send-card" hidden>
+        <section class="main-card admin-card glow-card step-card reveal" id="send-card" hidden>
             <span class="card-eyebrow">Step 4 of 4</span>
             <h2>Review &amp; Send</h2>
             <p class="step-lead">Nothing is emailed. Each signer gets a Signature task and signs in the portal.</p>
@@ -837,7 +864,7 @@
             </div>
         </section>
 
-        <section class="main-card glow-card done-card" id="done-card" hidden>
+        <section class="main-card admin-card glow-card done-card" id="done-card" hidden>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>
             <h2>Sent!</h2>
             <p class="step-lead" id="done-text"></p>

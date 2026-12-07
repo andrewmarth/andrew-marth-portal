@@ -21,6 +21,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Familjen+Grotesk:wght@400..700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/soft-ui.css">
 
     <style>
         /* --- Brand Palette (same as andrewmarth.com) --- */
@@ -424,10 +425,10 @@
             width: calc(100% - 40px);
             max-width: 480px;
             padding: 0;
-            border: 2px solid var(--navy);
-            border-radius: 24px;
-            box-shadow: 6px 6px 0px var(--navy);
-            background: var(--white);
+            border: none;
+            border-radius: 30px;
+            box-shadow: 18px 18px 40px rgba(60, 45, 30, 0.35);
+            background: var(--nm-bg);
             color: var(--brown);
             overflow: visible;
         }
@@ -502,8 +503,7 @@
                 width: 100%;
                 max-width: none;
                 margin: auto 0 0 0;
-                border-radius: 24px 24px 0 0;
-                border-bottom: none;
+                border-radius: 30px 30px 0 0;
                 box-shadow: none;
             }
             .edit-dialog[open] { animation: sheetIn 0.42s var(--ease); }
@@ -531,12 +531,11 @@
         .done-card { text-align: center; }
         .done-card svg { width: 58px; height: 58px; color: var(--olive); margin-bottom: 8px; }
         .done-card p { margin: 6px 0 18px; opacity: 0.8; }
-        .done-card .btn { border: 2px solid var(--navy); }
         .done-card .btn.is-waiting { opacity: 0.6; pointer-events: none; }
         [hidden] { display: none !important; }
     </style>
 </head>
-<body class="is-checking">
+<body class="is-checking soft-ui">
     <div class="page-loader" role="status">
         <span class="loader-badge" aria-hidden="true"><svg class="loader-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg></span>
         <span class="sr-only">Loading</span>
@@ -585,7 +584,8 @@
                 process, you affirm your understanding and acceptance of these conditions.
             </p>
             <p class="consent-text">Read the full <a id="disclosure-link" href="https://sign.andrewmarth.com/articles/signature-disclosure" target="_blank" rel="noopener">signature disclosure</a>.</p>
-            <div class="form-actions"><button type="button" class="btn" id="consent-agree">I Agree</button></div>
+            <p class="form-message" id="consent-message" role="alert"></p>
+            <div class="form-actions"><button type="button" class="btn" id="consent-agree"><span class="btn-spinner" aria-hidden="true"></span>I Agree</button></div>
         </div>
     </dialog>
 
@@ -607,12 +607,15 @@
 
     <script type="module">
         import { firebaseConfig, isConfigured, PORTAL_API_URL, FIREBASE_SDK } from '/firebase-config.js';
+        import { checkPhone } from '/verify-phone.js';
 
         const $ = sel => document.querySelector(sel);
         const SIGN_ORIGIN = 'https://sign.andrewmarth.com';
         const envelopeId = new URLSearchParams(location.search).get('id') || '';
         let currentUser = null;
         let finished = false;
+        // The signing pass from this visit's phone check (MarthSign's signing screen opens with it, and consent is saved under it)
+        let pass = '';
 
         async function api(payload) {
             const idToken = await currentUser.getIdToken();
@@ -640,21 +643,39 @@
             frame.className = 'sign-frame';
             frame.title = 'Sign ' + (task.title || 'document');
             frame.allow = 'clipboard-write';
-            frame.src = task.signUrl;
+            frame.src = task.signUrl + '?pass=' + encodeURIComponent(pass);
             $('#frame-wrap').append(frame);
             $('#frame-wrap').hidden = false;
             document.body.classList.add('is-signing');
             return new Promise(resolve => { frameReady = resolve; });
         }
 
-        // Consent comes first: the pop-up can't be closed (Escape included) until it's agreed to
+        // Consent comes first: the pop-up can't be closed (Escape included) until it's agreed to, and it closes only once
+        // MarthSign has saved the agreement (signing waits for it)
         const consent = $('#consent');
         let consented = false;
         consent.addEventListener('cancel', e => e.preventDefault());
         // Focus goes to the pop-up itself; left to the browser it lands on the disclosure link and draws a box around it
         const openConsent = () => { consent.showModal(); consent.focus(); };
         consent.addEventListener('close', () => { if (!consented) openConsent(); });
-        $('#consent-agree').addEventListener('click', () => { consented = true; consent.close(); });
+        $('#consent-agree').addEventListener('click', async () => {
+            const agree = $('#consent-agree');
+            if (agree.disabled) return;
+            agree.disabled = true;
+            agree.classList.add('is-loading');
+            $('#consent-message').textContent = '';
+            try {
+                const saved = await api({ action: 'signingConsent', envelopeId, pass });
+                if (saved.ok) { consented = true; consent.close(); return; }
+                $('#consent-message').textContent = saved.error === 'pass_ended' && saved.message ? saved.message : 'Your agreement couldn’t be saved. Please try again.';
+            } catch (err) {
+                console.error(err);
+                $('#consent-message').textContent = 'Your agreement couldn’t be saved. Please try again.';
+            } finally {
+                agree.disabled = false;
+                agree.classList.remove('is-loading');
+            }
+        });
 
         window.addEventListener('message', async e => {
             if (e.origin !== SIGN_ORIGIN || finished) return;
@@ -698,18 +719,36 @@
             }
         });
 
-        async function load(user) {
+        // The document, and when it's waiting for this signer: the phone check, then MarthSign's signing screen (opened with
+        // the pass the check gives), then consent
+        const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+        async function load(user, auth) {
             currentUser = user;
+            const ready = () => { document.body.classList.remove('is-checking'); initReveal(); };
             try {
-                const task = await api({ action: 'signingTask', envelopeId });
+                const task = await Promise.race([api({ action: 'signingTask', envelopeId }), wait(30000).then(() => { throw new Error('timed out'); })]);
                 if (!task.ok) { showDone('Not available', 'This document isn’t available. It may have been withdrawn.'); return; }
                 if (task.signingStatus === 'SIGNED') { showDone('Already signed', 'You’ve already signed this document. Thank you!'); return; }
                 if (task.signingStatus === 'REJECTED') { showDone('Declined', 'You declined to sign this document.'); return; }
                 if (task.documentStatus && task.documentStatus !== 'PENDING') { showDone('Not available', 'This document is no longer waiting for signatures.'); return; }
-                await showSigning(task);
+                ready();
+                await checkPhone(auth);
+                document.body.classList.add('is-checking');
+                const verified = await api({ action: 'signingVerified', envelopeId });
+                if (!verified.ok) {
+                    if (verified.error === 'not_waiting') showDone('Not available', 'This document is no longer waiting for your signature.');
+                    else showDone('Something went wrong', 'We couldn’t open this document. Please refresh to try again.');
+                    return;
+                }
+                pass = verified.pass;
+                await Promise.race([showSigning(task), wait(30000)]);
+                ready();
+                openConsent();
             } catch (err) {
                 console.error(err);
                 showDone('Something went wrong', 'We couldn’t open this document. Please refresh to try again.');
+            } finally {
+                ready();
             }
         }
 
@@ -730,14 +769,12 @@
             const { initializeApp } = await import(`${FIREBASE_SDK}/firebase-app.js`);
             const { getAuth, onAuthStateChanged, signOut } = await import(`${FIREBASE_SDK}/firebase-auth.js`);
             const auth = getAuth(initializeApp(firebaseConfig));
+            let started = false;
             onAuthStateChanged(auth, user => {
                 if (!user) { location.replace('/login?next=' + encodeURIComponent(location.pathname + location.search)); return; }
-                const timeLimit = new Promise(resolve => setTimeout(resolve, 30000));
-                Promise.race([load(user), timeLimit]).then(() => {
-                    document.body.classList.remove('is-checking');
-                    initReveal();
-                    if (document.body.classList.contains('is-signing')) openConsent();
-                });
+                if (started) return;
+                started = true;
+                load(user, auth);
             });
             const signOutBtn = document.getElementById('sign-out');
             if (signOutBtn) signOutBtn.addEventListener('click', async () => { signOutBtn.disabled = true; await signOut(auth); });

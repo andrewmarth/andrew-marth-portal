@@ -970,6 +970,17 @@
             </div>
         </section>
         </div>
+
+        <!-- Admins only: MarthSign's admin panel, on a page of its own (it asks for a text code each time it opens).
+             A group of its own, so it stands apart -->
+        <div class="card-group">
+        <section class="main-card admin-card" id="marthsign-card" hidden>
+            <span class="card-eyebrow">E-Signatures</span>
+            <h2>MarthSign Admin</h2>
+            <p class="card-summary">MarthSign’s documents, signers, users, organisations and teams.</p>
+            <a class="btn" href="/marthsign-admin" style="margin-top: 18px">Open MarthSign Admin</a>
+        </section>
+        </div>
     </main>
 
     <!-- Add / edit a title company pop-up (admins) -->
@@ -1326,7 +1337,7 @@
                     showProfile(data.row);
                     showIncome(data.income);
                     // Admins also get the Edit Clients card
-                    if (String(findValue(data.row, 'admin')).trim().toUpperCase() === 'TRUE') { loadRate(user); loadUsage(user); loadTitleCompanies(user); loadLenders(user); loadCommissionSplit(user); await loadClients(user); }
+                    if (String(findValue(data.row, 'admin')).trim().toUpperCase() === 'TRUE') { document.getElementById('marthsign-card').hidden = false; loadRate(user); loadUsage(user); loadTitleCompanies(user); loadLenders(user); loadCommissionSplit(user); await loadClients(user); }
                     // Income & Debt (and the details loan programs ask about) are only for buyers
                     const isBuyer = String(findValue(data.row, 'buyer')).trim().toUpperCase() === 'TRUE';
                     document.getElementById('income-row').hidden = !isBuyer;

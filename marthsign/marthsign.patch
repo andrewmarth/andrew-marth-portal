@@ -153,10 +153,16 @@ index ddae431..e21bdc8 100644
            </Link>
            .
 diff --git a/apps/remix/app/components/general/document-signing/document-signing-mobile-widget.tsx b/apps/remix/app/components/general/document-signing/document-signing-mobile-widget.tsx
-index 11b5e0c..95b93e1 100644
+index 11b5e0c..3f2540f 100644
 --- a/apps/remix/app/components/general/document-signing/document-signing-mobile-widget.tsx
 +++ b/apps/remix/app/components/general/document-signing/document-signing-mobile-widget.tsx
-@@ -38,20 +38,7 @@ export const DocumentSigningMobileWidget = () => {
+@@ -33,25 +33,12 @@ export const DocumentSigningMobileWidget = () => {
+   return (
+     <div className="pointer-events-none fixed right-0 bottom-0 left-0 z-50 flex justify-center px-2 pb-2 sm:px-4 sm:pb-6">
+       <div className="pointer-events-auto w-full max-w-[760px]">
+-        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
++        <div className="ms-widget overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
+           {/* Main Header Bar */}
            <div className="flex items-center justify-between gap-4 p-4">
              <div className="flex-1">
                <div className="flex items-center gap-3">
@@ -178,6 +184,20 @@ index 11b5e0c..95b93e1 100644
  
                  <div>
                    <h2 className="font-semibold text-foreground text-lg">
+@@ -91,11 +78,11 @@ export const DocumentSigningMobileWidget = () => {
+           {/* Progress Bar */}
+           {recipient.role !== RecipientRole.VIEWER && recipient.role !== RecipientRole.ASSISTANT && (
+             <div className="px-4 pb-3">
+-              <div className="relative h-[4px] rounded-md bg-muted">
++              <div className="ms-progress relative h-[4px] rounded-md bg-muted">
+                 <motion.div
+                   layout="size"
+                   layoutId="document-signing-mobile-widget-progress-bar"
+-                  className="absolute inset-y-0 left-0 bg-primary"
++                  className="ms-progress-fill absolute inset-y-0 left-0 bg-primary"
+                   style={{
+                     width: `${requiredRecipientFields.length === 0 ? 100 : 100 - (100 / requiredRecipientFields.length) * (recipientFieldsRemaining.length ?? 0)}%`,
+                   }}
 @@ -104,21 +91,6 @@ export const DocumentSigningMobileWidget = () => {
              </div>
            )}
@@ -464,6 +484,236 @@ index 4c76a5a..564f206 100644
            void handleTextFieldClick({ field, text: null })
              .then(async (payload) => {
                if (payload) {
+diff --git a/apps/remix/app/components/tables/admin-document-recipient-item-table.tsx b/apps/remix/app/components/tables/admin-document-recipient-item-table.tsx
+index cdf4b2a..d94d310 100644
+--- a/apps/remix/app/components/tables/admin-document-recipient-item-table.tsx
++++ b/apps/remix/app/components/tables/admin-document-recipient-item-table.tsx
+@@ -121,7 +121,7 @@ export const AdminDocumentRecipientItemTable = ({ envelopeId, isDocumentComplete
+       await updateRecipient({
+         id: recipient.id,
+         name,
+-        email,
++        phone: email, // MarthSign: the signer's ID is their phone (this logged-in screen can't be reached)
+         role,
+       });
+ 
+diff --git a/apps/remix/app/routes/_index.tsx b/apps/remix/app/routes/_index.tsx
+index 65424ce..7533bd4 100644
+--- a/apps/remix/app/routes/_index.tsx
++++ b/apps/remix/app/routes/_index.tsx
+@@ -1,53 +1,174 @@
+-import { extractCookieFromHeaders } from '@documenso/auth/server/lib/utils/cookies';
+-import { getOptionalSession } from '@documenso/auth/server/lib/utils/get-session';
+-import { PREFERRED_TEAM_URL_COOKIE } from '@documenso/lib/constants/cookies';
+-import { getTeams } from '@documenso/lib/server-only/team/get-teams';
+-import { formatDocumentsPath } from '@documenso/lib/utils/teams';
+-import { ZTeamUrlSchema } from '@documenso/trpc/server/team-router/schema';
+-import { redirect } from 'react-router';
++// MarthSign: the home page is the document lookup. Anyone with a document's ID (the 16 letters on its certificate and
++// signatures) can open a completed document: each signed PDF and its Signing Certificate, to view or download.
++import {
++  displayDocumentId,
++  envelopeIdFromDocumentId,
++  formatArizonaTime,
++} from '@documenso/lib/server-only/marthsign/certificate';
++import { prisma } from '@documenso/prisma';
++import { DocumentStatus, EnvelopeType } from '@prisma/client';
++import { msg } from '@lingui/core/macro';
++import { Form, useNavigation } from 'react-router';
+ 
+-import type { Route } from './+types/_index';
++import { appMetaTags } from '~/utils/meta';
+ 
+-export async function loader({ request }: Route.LoaderArgs) {
+-  const session = await getOptionalSession(request);
++import type { Route } from './+types/_index';
+ 
+-  // Embed sessions are rejected by the authenticated tree, so treat them as signed out here.
+-  if (session.isAuthenticated && !session.session.isEmbed) {
+-    const teamUrlCookie = extractCookieFromHeaders(PREFERRED_TEAM_URL_COOKIE, request.headers);
++export function meta() {
++  return appMetaTags(msg`Find A Document`);
++}
+ 
+-    // const referrer = request.headers.get('referer');
+-    // let isReferrerFromTeamUrl = false;
++export async function loader({ request }: Route.LoaderArgs) {
++  const typed = (new URL(request.url).searchParams.get('id') ?? '').trim().slice(0, 100);
+ 
+-    // if (referrer) {
+-    //   const referrerUrl = new URL(referrer);
++  if (!typed) {
++    return { typed, found: null, message: '' };
++  }
+ 
+-    //   if (referrerUrl.pathname.startsWith('/t/')) {
+-    //     isReferrerFromTeamUrl = true;
+-    //   }
+-    // }
++  const envelope = await prisma.envelope.findFirst({
++    where: { id: envelopeIdFromDocumentId(typed), type: EnvelopeType.DOCUMENT },
++    select: {
++      id: true,
++      title: true,
++      status: true,
++      completedAt: true,
++      envelopeItems: { select: { id: true, title: true }, orderBy: { order: 'asc' } },
++    },
++  });
+ 
+-    const preferredTeamUrl =
+-      teamUrlCookie && ZTeamUrlSchema.safeParse(teamUrlCookie).success ? teamUrlCookie : undefined;
++  if (!envelope) {
++    return { typed, found: null, message: 'No document has that ID. Check it and try again.' };
++  }
+ 
+-    // // Early return for no preferred team.
+-    // if (!preferredTeamUrl || isReferrerFromTeamUrl) {
+-    //   throw redirect('/inbox');
+-    // }
++  if (envelope.status !== DocumentStatus.COMPLETED) {
++    return { typed, found: null, message: "This document isn't complete yet. Once everyone has signed, it opens here." };
++  }
+ 
+-    const teams = await getTeams({ userId: session.user.id });
++  const documentId = displayDocumentId(envelope.id);
++  const base = `/api/marthsign/document/${documentId}`;
+ 
+-    let currentTeam = teams.find((team) => team.url === preferredTeamUrl);
++  return {
++    typed,
++    message: '',
++    found: {
++      documentId,
++      title: envelope.title.replace(/\.pdf$/i, ''),
++      completed: envelope.completedAt ? formatArizonaTime(envelope.completedAt) : '',
++      files: [
++        ...envelope.envelopeItems.map((item) => ({
++          name: item.title.replace(/\.pdf$/i, ''),
++          kind: 'Signed PDF',
++          href: `${base}/item/${item.id}`,
++        })),
++        { name: 'Signing Certificate', kind: 'Who signed, and when', href: `${base}/certificate` },
++      ],
++    },
++  };
++}
+ 
+-    if (!currentTeam && teams.length === 1) {
+-      currentTeam = teams[0];
+-    }
++export default function DocumentLookup({ loaderData }: Route.ComponentProps) {
++  const { typed, found, message } = loaderData;
++  const opening = useNavigation().state !== 'idle';
+ 
+-    if (!currentTeam) {
+-      throw redirect('/inbox');
+-    }
++  return (
++    <div className="ms-soft min-h-screen">
++      <header className="ms-hero">
++        <video
++          className="ms-hero-video"
++          poster="https://andrewmarth.com/images/banner_poster.webp"
++          autoPlay
++          loop
++          muted
++          playsInline
++          aria-hidden="true"
++        >
++          <source src="https://andrewmarth.com/images/banner_web.mp4" type="video/mp4" />
++        </video>
++        <div className="ms-hero-overlay" />
++        <div className="ms-top-bar">
++          <a href="https://andrewmarth.com" aria-label="Andrew Marth Real Estate">
++            <img
++              src="https://andrewmarth.com/images/andrew_marth_logo_alt.webp"
++              alt="Andrew Marth Real Estate Agent"
++              width={1600}
++              height={376}
++            />
++          </a>
++        </div>
++        <div className="ms-hero-content">
++          <span className="ms-hero-eyebrow">MarthSign</span>
++          <h1>Find A Document</h1>
++          <p className="ms-hero-sub">Open a signed document with the ID on its Signing Certificate.</p>
++        </div>
++      </header>
+ 
+-    throw redirect(formatDocumentsPath(currentTeam.url));
+-  }
++      <main className="ms-main">
++        <section className="ms-card" aria-labelledby="ms-lookup-title">
++          <span className="ms-eyebrow">Document ID</span>
++          <h2 id="ms-lookup-title">Open A Document</h2>
++          <Form method="get" className="ms-lookup-form">
++            <label htmlFor="ms-document-id" className="ms-label">
++              Document ID
++            </label>
++            <div className="ms-lookup-row">
++              <input
++                id="ms-document-id"
++                name="id"
++                className="ms-field ms-id-field"
++                defaultValue={typed}
++                placeholder="16 letters"
++                autoComplete="off"
++                autoCapitalize="characters"
++                spellCheck={false}
++                maxLength={100}
++                required
++              />
++              <button type="submit" className="ms-btn" disabled={opening}>
++                {opening ? 'Opening…' : 'Open'}
++              </button>
++            </div>
++          </Form>
++          {message && (
++            <p className="ms-note" role="alert">
++              {message}
++            </p>
++          )}
++        </section>
+ 
+-  throw redirect('/signin');
++        {found && (
++          <section className="ms-card" aria-labelledby="ms-found-title">
++            <span className="ms-eyebrow">Completed</span>
++            <h2 id="ms-found-title">{found.title}</h2>
++            <p className="ms-muted">
++              Document ID {found.documentId}
++              {found.completed && (
++                <>
++                  <br />
++                  Completed {found.completed}
++                </>
++              )}
++            </p>
++            <ul className="ms-files">
++              {found.files.map((file) => (
++                <li key={file.href} className="ms-file">
++                  <div>
++                    <strong>{file.name}</strong>
++                    <span className="ms-muted">{file.kind}</span>
++                  </div>
++                  <div className="ms-file-actions">
++                    <a className="ms-btn ms-btn-secondary" href={file.href} target="_blank" rel="noopener">
++                      View
++                    </a>
++                    <a className="ms-btn" href={`${file.href}?download=1`} download>
++                      Download
++                    </a>
++                  </div>
++                </li>
++              ))}
++            </ul>
++          </section>
++        )}
++      </main>
++    </div>
++  );
+ }
 diff --git a/apps/remix/app/routes/_share+/share.$slug.tsx b/apps/remix/app/routes/_share+/share.$slug.tsx
 index 4e8029f..229a8a5 100644
 --- a/apps/remix/app/routes/_share+/share.$slug.tsx
@@ -520,6 +770,96 @@ index 20490d8..b0d88ad 100644
            </Trans>
          </p>
        </article>
+diff --git a/apps/remix/app/routes/embed+/_v0+/_layout.tsx b/apps/remix/app/routes/embed+/_v0+/_layout.tsx
+index 4d9eb83..0cbbda2 100644
+--- a/apps/remix/app/routes/embed+/_v0+/_layout.tsx
++++ b/apps/remix/app/routes/embed+/_v0+/_layout.tsx
+@@ -43,6 +43,7 @@ export function ErrorBoundary() {
+         'embed-sender-disabled',
+         'embed-document-rejected',
+         'embed-document-completed',
++        'marthsign-pass-required',
+       ].includes(error.data?.type);
+ 
+     if (isExpectedEmbedResponse) {
+@@ -53,6 +54,15 @@ export function ErrorBoundary() {
+   }, [error]);
+ 
+   if (isRouteErrorResponse(error)) {
++    // MarthSign: opened without the portal's signing pass
++    if (error.status === 401 && error.data.type === 'marthsign-pass-required') {
++      return (
++        <div className="flex min-h-screen items-center justify-center p-6 text-center">
++          <p className="max-w-sm text-base text-muted-foreground">{error.data.message}</p>
++        </div>
++      );
++    }
++
+     if (error.status === 401 && error.data.type === 'embed-authentication-required') {
+       return <EmbedAuthenticationRequired email={error.data.email} />;
+     }
+diff --git a/apps/remix/app/routes/embed+/_v0+/sign.$token.tsx b/apps/remix/app/routes/embed+/_v0+/sign.$token.tsx
+index 2ba0a45..5c244a1 100644
+--- a/apps/remix/app/routes/embed+/_v0+/sign.$token.tsx
++++ b/apps/remix/app/routes/embed+/_v0+/sign.$token.tsx
+@@ -9,6 +9,7 @@ import { viewedDocument } from '@documenso/lib/server-only/document/viewed-docum
+ import { resolveEmbedSignature } from '@documenso/lib/server-only/embedding/resolve-embed-signature';
+ import { getEnvelopeForRecipientSigning } from '@documenso/lib/server-only/envelope/get-envelope-for-recipient-signing';
+ import { getEnvelopeRequiredAccessData } from '@documenso/lib/server-only/envelope/get-envelope-required-access-data';
++import { assertSigningPass, MarthsignPassError } from '@documenso/lib/server-only/marthsign/pass';
+ import { getCompletedFieldsForToken } from '@documenso/lib/server-only/field/get-completed-fields-for-token';
+ import { getFieldsForToken } from '@documenso/lib/server-only/field/get-fields-for-token';
+ import { getOrganisationClaimByTeamId } from '@documenso/lib/server-only/organisation/get-organisation-claims';
+@@ -392,10 +393,14 @@ export async function loader(loaderArgs: Route.LoaderArgs) {
+       token,
+     },
+     select: {
++      id: true,
++      envelopeId: true,
++      signingStatus: true,
+       envelope: {
+         select: {
+           internalVersion: true,
+           userId: true,
++          status: true,
+         },
+       },
+     },
+@@ -405,6 +410,21 @@ export async function loader(loaderArgs: Route.LoaderArgs) {
+     throw new Response('Not Found', { status: 404 });
+   }
+ 
++  // MarthSign: a document still waiting for this signer opens only with their signing pass from the portal
++  if (foundRecipient.signingStatus === SigningStatus.NOT_SIGNED && foundRecipient.envelope.status === 'PENDING') {
++    try {
++      await assertSigningPass(foundRecipient, new URL(loaderArgs.request.url).searchParams.get('pass'), {
++        needsConsent: false,
++      });
++    } catch (err) {
++      if (err instanceof MarthsignPassError) {
++        throw data({ type: 'marthsign-pass-required', message: err.message }, { status: 401 });
++      }
++
++      throw err;
++    }
++  }
++
+   try {
+     await assertSenderNotDisabled({ userId: foundRecipient.envelope.userId });
+   } catch (e) {
+diff --git a/apps/remix/app/routes/embed+/v2+/authoring+/envelope.create._index.tsx b/apps/remix/app/routes/embed+/v2+/authoring+/envelope.create._index.tsx
+index 2213ae5..dce7820 100644
+--- a/apps/remix/app/routes/embed+/v2+/authoring+/envelope.create._index.tsx
++++ b/apps/remix/app/routes/embed+/v2+/authoring+/envelope.create._index.tsx
+@@ -214,7 +214,7 @@ const EnvelopeCreatePage = ({ embedAuthoringOptions }: EnvelopeCreatePageProps)
+       });
+ 
+       return {
+-        email: recipient.email,
++        phone: recipient.email, // MarthSign: the "email" column holds the phone
+         name: recipient.name,
+         role: recipient.role,
+         signingOrder: recipient.signingOrder ?? undefined,
 diff --git a/apps/remix/app/utils/field-signing/signature-field.ts b/apps/remix/app/utils/field-signing/signature-field.ts
 index 57890e5..791cace 100644
 --- a/apps/remix/app/utils/field-signing/signature-field.ts
@@ -4425,17 +4765,436 @@ z7U3zSKUKTJ`9^5&RIE~|R4Nz3BD^kTFpTJL5nflas8lMI%9F)Hz8OK`sowWmsZ=VJ
 z2^##4Z->j@vRJ89DwPE&47c?7_ZZV}i~4chN~KaMPVQYXOVAh`eZBRpQmIr{<bOBn
 V%E|vP@<IRr002ovPDHLkV1n#J8IJ$}
 
+diff --git a/apps/remix/server/api/marthsign/route.ts b/apps/remix/server/api/marthsign/route.ts
+new file mode 100644
+index 0000000..a96222c
+--- /dev/null
++++ b/apps/remix/server/api/marthsign/route.ts
+@@ -0,0 +1,356 @@
++// MarthSign: the portal's server-only calls (they carry MARTHSIGN_ADMIN_KEY) and the lookup page's files.
++//
++// - POST /verified, /consented: a signer passed the portal's phone check / agreed to the electronic signature consent
++//   (with the IP and browser the portal saw); /verified answers with the signing pass
++// - POST /admin: the portal's MarthSign Admin page; runs MarthSign's own admin procedures and loaders
++// - GET /document/:id/item/:itemId, /document/:id/certificate: a completed document's signed PDF and its certificate,
++//   for anyone with the document ID (?download=1 to download)
++import { unsafeGetEntireEnvelope } from '@documenso/lib/server-only/admin/get-entire-document';
++import { getDocumentStats } from '@documenso/lib/server-only/admin/get-documents-stats';
++import { getOrganisationDetailedInsights } from '@documenso/lib/server-only/admin/get-organisation-detailed-insights';
++import { getRecipientsStats } from '@documenso/lib/server-only/admin/get-recipients-stats';
++import { getOrganisationInsights } from '@documenso/lib/server-only/admin/get-signing-volume';
++import {
++  getMonthlyActiveUsers,
++  getOrganisationsWithSubscriptionsCount,
++  getUsersCount,
++  getUserWithSignedDocumentMonthlyGrowth,
++} from '@documenso/lib/server-only/admin/get-users-stats';
++import { envelopeIdFromDocumentId, renderMarthsignCertificate } from '@documenso/lib/server-only/marthsign/certificate';
++import {
++  MarthsignPassError,
++  marthsignKey,
++  recordConsent,
++  recordVerification,
++  sameSecret,
++} from '@documenso/lib/server-only/marthsign/pass';
++import { findUsers } from '@documenso/lib/server-only/user/get-all-users';
++import { getSignerConversionMonthly } from '@documenso/lib/server-only/user/get-signer-conversion';
++import { alphaid } from '@documenso/lib/universal/id';
++import { logger } from '@documenso/lib/utils/logger';
++import { prisma } from '@documenso/prisma';
++import { adminRouter } from '@documenso/trpc/server/admin-router/router';
++import type { TrpcContext } from '@documenso/trpc/server/context';
++import { createCallerFactory } from '@documenso/trpc/server/trpc';
++import { sValidator } from '@hono/standard-validator';
++import { DocumentStatus, EnvelopeType, RecipientRole, Role, SigningStatus } from '@prisma/client';
++import { TRPCError } from '@trpc/server';
++import contentDisposition from 'content-disposition';
++import type { Context } from 'hono';
++import { Hono } from 'hono';
++import { createMiddleware } from 'hono/factory';
++import { z } from 'zod';
++
++import type { HonoEnv } from '../../router';
++import { handleEnvelopeItemFileRequest } from '../files/files.helpers';
++
++// Only the portal holds the key; without it these calls don't exist
++const portalOnly = createMiddleware<HonoEnv>(async (c, next) => {
++  if (!sameSecret(c.req.header('x-marthsign-key'), marthsignKey())) {
++    return c.notFound();
++  }
++
++  await next();
++});
++
++const ZSignerEventSchema = z.object({
++  recipientToken: z.string().min(1).max(200),
++  ipAddress: z.string().ip().optional(),
++  userAgent: z.string().max(1000).optional(),
++});
++
++// The signer, while the document is waiting for their signature
++const waitingSigner = async (token: string) =>
++  await prisma.recipient.findFirst({
++    where: {
++      token,
++      role: RecipientRole.SIGNER,
++      signingStatus: SigningStatus.NOT_SIGNED,
++      envelope: { type: EnvelopeType.DOCUMENT, status: DocumentStatus.PENDING },
++    },
++  });
++
++// What the Admin page can run: MarthSign's admin procedures, less the ones that only serve sign-in, billing, the
++// license, email or the site banner (it only showed in the logged-in app, which is gone)
++const ADMIN_PROCEDURES = [
++  'search',
++  'organisation.find',
++  'organisation.get',
++  'organisation.create',
++  'organisation.update',
++  'organisation.delete',
++  'organisation.stats.find',
++  'organisation.stats.reset',
++  'organisationMember.promoteToOwner',
++  'organisationMember.updateRole',
++  'organisationMember.delete',
++  'claims.find',
++  'claims.create',
++  'claims.update',
++  'claims.delete',
++  'user.get',
++  'user.update',
++  'user.delete',
++  'user.findTeams',
++  'document.find',
++  'document.findUnsealed',
++  'document.delete',
++  'document.reseal',
++  'document.findJobs',
++  'document.findAuditLogs',
++  'recipient.update',
++  'recipient.delete',
++  'team.get',
++  'teamMember.delete',
++];
++
++const ZPageSchema = z.object({
++  page: z.coerce.number().int().min(1).default(1),
++  perPage: z.coerce.number().int().min(1).max(100).default(10),
++});
++const ZDateRangeSchema = z.enum(['last30days', 'last90days', 'lastYear', 'allTime']).default('last30days');
++
++// ...and the admin panel's screens that read straight from the database
++const ADMIN_LOADERS: Record<string, (input: unknown) => Promise<unknown>> = {
++  stats: async () => {
++    const [
++      usersCount,
++      organisationsWithSubscriptionsCount,
++      docStats,
++      recipientStats,
++      signerConversionMonthly,
++      monthlyUsersWithDocuments,
++      monthlyActiveUsers,
++    ] = await Promise.all([
++      getUsersCount(),
++      getOrganisationsWithSubscriptionsCount(),
++      getDocumentStats(),
++      getRecipientsStats(),
++      getSignerConversionMonthly(),
++      getUserWithSignedDocumentMonthlyGrowth(),
++      getMonthlyActiveUsers(),
++    ]);
++
++    return {
++      usersCount,
++      organisationsWithSubscriptionsCount,
++      docStats,
++      recipientStats,
++      signerConversionMonthly,
++      monthlyUsersWithDocuments,
++      monthlyActiveUsers,
++    };
++  },
++  'user.find': async (input) => {
++    const { search, page, perPage } = ZPageSchema.extend({ search: z.string().max(200).default('') }).parse(input ?? {});
++
++    return await findUsers({ username: search, email: search, page, perPage });
++  },
++  'document.get': async (input) => {
++    const { id } = z.object({ id: z.string().min(1) }).parse(input);
++
++    return await unsafeGetEntireEnvelope({ id: { type: 'envelopeId', id }, type: EnvelopeType.DOCUMENT });
++  },
++  'organisationInsights.find': async (input) => {
++    const options = ZPageSchema.extend({
++      search: z.string().max(200).default(''),
++      sortBy: z.enum(['name', 'createdAt', 'signingVolume']).default('signingVolume'),
++      sortOrder: z.enum(['asc', 'desc']).default('desc'),
++      dateRange: ZDateRangeSchema,
++    }).parse(input ?? {});
++
++    return await getOrganisationInsights(options);
++  },
++  'organisationInsights.get': async (input) => {
++    const options = ZPageSchema.extend({
++      organisationId: z.string().min(1),
++      dateRange: ZDateRangeSchema,
++      view: z.enum(['teams', 'users', 'documents']).default('teams'),
++    }).parse(input);
++
++    return await getOrganisationDetailedInsights(options);
++  },
++};
++
++// The admin procedures run as MarthSign's admin user (nobody signs in to MarthSign any more)
++const adminContext = async (c: Context<HonoEnv>): Promise<TrpcContext> => {
++  const user = await prisma.user.findFirst({
++    where: { roles: { has: Role.ADMIN }, disabled: false },
++    orderBy: { id: 'asc' },
++    select: {
++      id: true,
++      name: true,
++      email: true,
++      emailVerified: true,
++      avatarImageId: true,
++      twoFactorEnabled: true,
++      roles: true,
++      signature: true,
++      disabled: true,
++    },
++  });
++
++  if (!user) {
++    throw new Error('MarthSign has no admin user');
++  }
++
++  const now = new Date();
++
++  return {
++    logger: logger.child({ requestId: alphaid(), marthsignAdmin: true }),
++    session: {
++      id: 'marthsign-admin',
++      sessionToken: '',
++      userId: user.id,
++      ipAddress: null,
++      userAgent: null,
++      expiresAt: now,
++      createdAt: now,
++      updatedAt: now,
++      isEmbed: false,
++    },
++    user,
++    teamId: undefined,
++    req: c.req.raw,
++    res: c.res,
++    metadata: { requestMetadata: c.get('context').requestMetadata, source: 'app', auth: 'session' },
++  };
++};
++
++const TRPC_STATUS: Partial<Record<TRPCError['code'], 400 | 403 | 404 | 409>> = {
++  BAD_REQUEST: 400,
++  FORBIDDEN: 403,
++  UNAUTHORIZED: 403,
++  NOT_FOUND: 404,
++  CONFLICT: 409,
++};
++
++// A completed document by the ID on its certificate (anyone with the ID may see it)
++const completedDocument = async (documentId: string) =>
++  await prisma.envelope.findFirst({
++    where: {
++      id: envelopeIdFromDocumentId(documentId),
++      type: EnvelopeType.DOCUMENT,
++      status: DocumentStatus.COMPLETED,
++    },
++    include: { envelopeItems: { include: { documentData: true } } },
++  });
++
++export const marthsignRoute = new Hono<HonoEnv>()
++  .post('/verified', portalOnly, sValidator('json', ZSignerEventSchema), async (c) => {
++    const { recipientToken, ipAddress, userAgent } = c.req.valid('json');
++    const recipient = await waitingSigner(recipientToken);
++
++    if (!recipient) {
++      return c.json({ error: 'This document is not waiting for this signer.' }, 409);
++    }
++
++    return c.json(await recordVerification(recipient, { ipAddress, userAgent }));
++  })
++  .post(
++    '/consented',
++    portalOnly,
++    sValidator('json', ZSignerEventSchema.extend({ pass: z.string().min(1).max(500) })),
++    async (c) => {
++      const { recipientToken, pass, ipAddress, userAgent } = c.req.valid('json');
++      const recipient = await waitingSigner(recipientToken);
++
++      if (!recipient) {
++        return c.json({ error: 'This document is not waiting for this signer.' }, 409);
++      }
++
++      try {
++        return c.json(await recordConsent(recipient, pass, { ipAddress, userAgent }));
++      } catch (error) {
++        if (error instanceof MarthsignPassError) {
++          return c.json({ error: error.message }, 403);
++        }
++
++        throw error;
++      }
++    },
++  )
++  .post(
++    '/admin',
++    portalOnly,
++    sValidator('json', z.object({ call: z.string().max(100), input: z.unknown().optional() })),
++    async (c) => {
++      const { call, input } = c.req.valid('json');
++      // (some answers hold Postgres BIGINT counts, which plain JSON can't carry)
++      const answer = (result: unknown) =>
++        c.json({
++          result: JSON.parse(
++            JSON.stringify(result ?? null, (_key, value: unknown) => (typeof value === 'bigint' ? Number(value) : value)),
++          ) as unknown,
++        });
++
++      try {
++        const loader = ADMIN_LOADERS[call];
++
++        if (loader) {
++          return answer(await loader(input));
++        }
++
++        if (!ADMIN_PROCEDURES.includes(call)) {
++          return c.json({ error: 'Unknown call' }, 404);
++        }
++
++        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions
++        let procedure = createCallerFactory(adminRouter)(await adminContext(c)) as any;
++
++        call.split('.').forEach((key) => {
++          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
++          procedure = procedure[key];
++        });
++
++        // eslint-disable-next-line @typescript-eslint/no-unsafe-call
++        return answer(await procedure(input));
++      } catch (error) {
++        if (error instanceof z.ZodError) {
++          return c.json({ error: error.issues.map((issue) => issue.message).join('; ') }, 400);
++        }
++
++        if (error instanceof TRPCError) {
++          return c.json({ error: error.message, code: error.code }, TRPC_STATUS[error.code] ?? 500);
++        }
++
++        throw error;
++      }
++    },
++  )
++  .get('/document/:id/item/:itemId', async (c) => {
++    const envelope = await completedDocument(c.req.param('id'));
++    const item = envelope?.envelopeItems.find((each) => each.id === c.req.param('itemId'));
++
++    if (!envelope || !item?.documentData) {
++      return c.json({ error: 'No completed document has that ID.' }, 404);
++    }
++
++    return await handleEnvelopeItemFileRequest({
++      title: item.title,
++      status: envelope.status,
++      documentData: item.documentData,
++      version: 'signed',
++      isDownload: c.req.query('download') === '1',
++      context: c,
++    });
++  })
++  .get('/document/:id/certificate', async (c) => {
++    const envelope = await completedDocument(c.req.param('id'));
++
++    if (!envelope) {
++      return c.json({ error: 'No completed document has that ID.' }, 404);
++    }
++
++    const certificate = await (await renderMarthsignCertificate(envelope.id)).save();
++    const filename = `${envelope.title.replace(/\.pdf$/i, '')} - Signing Certificate.pdf`;
++
++    c.header('Content-Type', 'application/pdf');
++    c.header(
++      'Content-Disposition',
++      contentDisposition(filename, { type: c.req.query('download') === '1' ? 'attachment' : 'inline' }),
++    );
++    c.header('Cache-Control', 'no-cache, no-store, must-revalidate');
++
++    return c.body(certificate);
++  });
+diff --git a/apps/remix/server/router.ts b/apps/remix/server/router.ts
+index bb96103..f8f6be5 100644
+--- a/apps/remix/server/router.ts
++++ b/apps/remix/server/router.ts
+@@ -28,6 +28,7 @@ import type { Logger } from 'pino';
+ import { aiRoute } from './api/ai/route';
+ import { downloadRoute } from './api/download/download';
+ import { filesRoute } from './api/files/files';
++import { marthsignRoute } from './api/marthsign/route';
+ import { type AppContext, appContext } from './context';
+ import { csrfMiddleware } from './csrf-middleware';
+ import { appMiddleware } from './middleware';
+@@ -96,6 +97,31 @@ app.use(async (c, next) => {
+   await next();
+ });
+ 
++// MarthSign: only signing (inside the portal), the document lookup and the portal's own calls are open. Sign-in, the
++// logged-in app and every email screen are gone: their pages land on the lookup page, anything else is not found.
++const MARTHSIGN_OPEN = [
++  /^\/$/,
++  /^\/(_root\.data|__manifest)$/,
++  /^\/embed\/sign\//,
++  /^\/articles\/signature-disclosure$/,
++  /^\/api\/(v2|trpc|files|jobs|marthsign)\//,
++  /^\/api\/health$/,
++  // (every page asks for its session; sessions are off, so the answer is always none)
++  /^\/api\/auth\/session-json$/,
++  /^\/(assets|static|fonts)\//,
++  /^\/[\w.-]+\.(ico|png|jpg|txt|webmanifest)$/,
++];
++
++app.use('*', async (c, next) => {
++  const path = c.req.path;
++
++  if (MARTHSIGN_OPEN.some((open) => open.test(path))) {
++    return await next();
++  }
++
++  return path.startsWith('/api/') || path.endsWith('.data') ? c.notFound() : c.redirect('/');
++});
++
+ // CSRF: mount on every route that accepts a session cookie. Must run after the logger.
+ // Not mounted on `/api/v1` (Authorization header only, see `authenticatedMiddleware`),
+ // `/api/jobs` (signature auth) or `/api/csc` (GET only).
+@@ -126,6 +152,9 @@ app.route('/api/auth', auth);
+ app.use('/api/files/upload-pdf', fileRateLimitMiddleware);
+ app.route('/api/files', filesRoute);
+ 
++// MarthSign: the portal's calls and the lookup page's files.
++app.route('/api/marthsign', marthsignRoute);
++
+ // AI route.
+ app.use('/api/ai/*', aiRateLimitMiddleware);
+ app.route('/api/ai', aiRoute);
 diff --git a/docker/Dockerfile b/docker/Dockerfile
-index 22cad2e..18feea2 100644
+index 22cad2e..9a94d3d 100644
 --- a/docker/Dockerfile
 +++ b/docker/Dockerfile
-@@ -5,6 +5,9 @@ FROM node:24-alpine3.23 AS base
+@@ -5,6 +5,12 @@ FROM node:24-alpine3.23 AS base
  
  RUN apk add --no-cache openssl
  RUN apk add --no-cache font-freefont
 +# MarthSign: Arial, for signed text fields. From Microsoft's free core fonts package (the one Linux distributions'
 +# installers use), checked against its known SHA-256 before it's unpacked.
 +RUN apk add --no-cache --virtual .arial curl cabextract   && curl -fsSL -o /tmp/arial32.exe https://downloads.sourceforge.net/corefonts/arial32.exe   && echo "85297a4d146e9c87ac6f74822734bdee5f4b2a722d7eaa584b7f2cbf76f478f6  /tmp/arial32.exe" | sha256sum -c -   && mkdir -p /usr/share/fonts/arial   && cabextract -q -L -d /usr/share/fonts/arial /tmp/arial32.exe   && find /usr/share/fonts/arial -type f ! -name "*.ttf" -delete   && test -f /usr/share/fonts/arial/arialbi.ttf   && rm /tmp/arial32.exe && apk del .arial
++# MarthSign: the portal's fonts (Bricolage Grotesque, Familjen Grotesk; SIL Open Font License), for the signing
++# certificate. From Google Fonts' own repository at a fixed commit, checked against their known SHA-256.
++RUN apk add --no-cache --virtual .portalfonts curl   && mkdir -p /usr/share/fonts/portal   && curl -fsSL -o /usr/share/fonts/portal/bricolage-grotesque.ttf "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/bricolagegrotesque/BricolageGrotesque%5Bopsz,wdth,wght%5D.ttf"   && curl -fsSL -o /usr/share/fonts/portal/familjen-grotesk.ttf "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/familjengrotesk/FamiljenGrotesk%5Bwght%5D.ttf"   && echo "413e7357809ddd12fd80a96a8a396de0e401638d4acd3cb3e37532f0472ac682  /usr/share/fonts/portal/bricolage-grotesque.ttf" | sha256sum -c -   && echo "2d25fc41321a04561fab20a90fc8bc9ed4d1c0743fe8ba76cc51cd3632138b80  /usr/share/fonts/portal/familjen-grotesk.ttf" | sha256sum -c -   && apk del .portalfonts
  
  
  ###########################
@@ -9194,6 +9953,224 @@ index 3746bdb..cb9665c 100644
 +  "background_color": "#e9e2d8",
    "display": "standalone"
  }
+diff --git a/packages/auth/server/lib/utils/get-session.ts b/packages/auth/server/lib/utils/get-session.ts
+index e154b45..c242bee 100644
+--- a/packages/auth/server/lib/utils/get-session.ts
++++ b/packages/auth/server/lib/utils/get-session.ts
+@@ -5,8 +5,6 @@ import type { Context } from 'hono';
+ 
+ import { AuthenticationErrorCode } from '../errors/error-codes';
+ import type { SessionValidationResult } from '../session/session';
+-import { validateSessionToken } from '../session/session';
+-import { getSessionCookie } from '../session/session-cookies';
+ 
+ export const getSession = async (c: Context | Request) => {
+   const { session, user } = await getOptionalSession(mapRequestToContextForCookie(c));
+@@ -22,19 +20,14 @@ export const getSession = async (c: Context | Request) => {
+   throw new AppError(AuthenticationErrorCode.Unauthorized);
+ };
+ 
+-export const getOptionalSession = async (c: Context | Request): Promise<SessionValidationResult> => {
+-  const sessionId = await getSessionCookie(mapRequestToContextForCookie(c));
+-
+-  if (!sessionId) {
+-    return {
+-      isAuthenticated: false,
+-      session: null,
+-      user: null,
+-    };
+-  }
+-
+-  return await validateSessionToken(sessionId);
+-};
++// MarthSign: nobody signs in (sign-in is gone; the portal's MarthSign Admin page stands in for the app), so no session
++// is ever valid, old ones included
++// eslint-disable-next-line @typescript-eslint/require-await
++export const getOptionalSession = async (_c: Context | Request): Promise<SessionValidationResult> => ({
++  isAuthenticated: false,
++  session: null,
++  user: null,
++});
+ 
+ export type ActiveSession = Omit<Session, 'sessionToken'>;
+ 
+diff --git a/packages/email/mailer.ts b/packages/email/mailer.ts
+index e357e1f..385ff49 100644
+--- a/packages/email/mailer.ts
++++ b/packages/email/mailer.ts
+@@ -1,108 +1,11 @@
+-import { env } from '@documenso/lib/utils/env';
+-import { ResendTransport } from '@documenso/nodemailer-resend';
+ import type { Transporter } from 'nodemailer';
+ import { createTransport } from 'nodemailer';
+ 
+-import { MailChannelsTransport } from './transports/mailchannels';
+-
+ /**
+- * Creates a Nodemailer transport object for sending emails.
+- *
+- * This function uses various environment variables to configure the appropriate
+- * email transport mechanism. It supports multiple types of email transports,
+- * including MailChannels, Resend, and different SMTP configurations.
+- *
+- * @returns {Transporter} A configured Nodemailer transporter instance.
+- *
+- * Supported Transports:
+- * - **mailchannels**: Uses MailChannelsTransport, requiring:
+- *   - `NEXT_PRIVATE_MAILCHANNELS_API_KEY`: API key for MailChannels
+- *   - `NEXT_PRIVATE_MAILCHANNELS_ENDPOINT`: Endpoint for MailChannels (optional)
+- * - **resend**: Uses ResendTransport, requiring:
+- *   - `NEXT_PRIVATE_RESEND_API_KEY`: API key for Resend
+- * - **smtp-api**: Uses a custom SMTP API configuration, requiring:
+- *   - `NEXT_PRIVATE_SMTP_HOST`: The SMTP server host
+- *   - `NEXT_PRIVATE_SMTP_APIKEY`: The API key for SMTP authentication
+- *   - `NEXT_PRIVATE_SMTP_APIKEY_USER`: The username for SMTP authentication (default: 'apikey')
+- * - **smtp-auth** (default): Uses a standard SMTP configuration, requiring:
+- *   - `NEXT_PRIVATE_SMTP_HOST`: The SMTP server host (default: 'localhost:2500')
+- *   - `NEXT_PRIVATE_SMTP_PORT`: The port to connect to (default: 587)
+- *   - `NEXT_PRIVATE_SMTP_SECURE`: Whether to use SSL/TLS (default: false)
+- *   - `NEXT_PRIVATE_SMTP_UNSAFE_IGNORE_TLS`: Whether to ignore TLS (default: false)
+- *   - `NEXT_PRIVATE_SMTP_USERNAME`: The username for SMTP authentication
+- *   - `NEXT_PRIVATE_SMTP_PASSWORD`: The password for SMTP authentication
+- *   - `NEXT_PRIVATE_SMTP_SERVICE`: The SMTP service provider (e.g., "gmail"). This option is used
+- *     when integrating with well-known services (like Gmail), enabling simplified configuration.
+- *
+- * Example Usage:
+- * ```env
+- * NEXT_PRIVATE_SMTP_TRANSPORT='smtp-auth';
+- * NEXT_PRIVATE_SMTP_HOST='smtp.example.com';
+- * NEXT_PRIVATE_SMTP_PORT=587;
+- * NEXT_PRIVATE_SMTP_SERVICE='gmail';
+- * NEXT_PRIVATE_SMTP_SECURE='true';
+- * NEXT_PRIVATE_SMTP_USERNAME='your-email@gmail.com';
+- * NEXT_PRIVATE_SMTP_PASSWORD='your-password';
+- * ```
+- *
+- * Notes:
+- * - Ensure that the required environment variables for each transport type are set.
+- * - If `NEXT_PRIVATE_SMTP_TRANSPORT` is not specified, the default is `smtp-auth`.
+- * - `NEXT_PRIVATE_SMTP_SERVICE` is optional and used specifically for well-known services like Gmail.
++ * MarthSign sends no email. Signers are identified by their phone number and sign only inside the portal, so the
++ * mail transports are gone: this "mailer" builds each message and drops it, without ever connecting anywhere, whatever
++ * settings or environment variables say.
+  */
+-const getTransport = (): Transporter => {
+-  const transport = env('NEXT_PRIVATE_SMTP_TRANSPORT') ?? 'smtp-auth';
+-
+-  if (transport === 'mailchannels') {
+-    return createTransport(
+-      MailChannelsTransport.makeTransport({
+-        apiKey: env('NEXT_PRIVATE_MAILCHANNELS_API_KEY'),
+-        endpoint: env('NEXT_PRIVATE_MAILCHANNELS_ENDPOINT'),
+-      }),
+-    );
+-  }
+-
+-  if (transport === 'resend') {
+-    if (!env('NEXT_PRIVATE_RESEND_API_KEY')) {
+-      throw new Error('Resend transport requires NEXT_PRIVATE_RESEND_API_KEY');
+-    }
+-
+-    return createTransport(
+-      ResendTransport.makeTransport({
+-        apiKey: env('NEXT_PRIVATE_RESEND_API_KEY'),
+-      }),
+-    );
+-  }
+-
+-  if (transport === 'smtp-api') {
+-    if (!env('NEXT_PRIVATE_SMTP_HOST') || !env('NEXT_PRIVATE_SMTP_APIKEY')) {
+-      throw new Error('SMTP API transport requires NEXT_PRIVATE_SMTP_HOST and NEXT_PRIVATE_SMTP_APIKEY');
+-    }
+-
+-    return createTransport({
+-      host: env('NEXT_PRIVATE_SMTP_HOST'),
+-      port: Number(env('NEXT_PRIVATE_SMTP_PORT')) || 587,
+-      secure: env('NEXT_PRIVATE_SMTP_SECURE') === 'true',
+-      auth: {
+-        user: env('NEXT_PRIVATE_SMTP_APIKEY_USER') ?? 'apikey',
+-        pass: env('NEXT_PRIVATE_SMTP_APIKEY') ?? '',
+-      },
+-    });
+-  }
+-
+-  return createTransport({
+-    host: env('NEXT_PRIVATE_SMTP_HOST') ?? '127.0.0.1:2500',
+-    port: Number(env('NEXT_PRIVATE_SMTP_PORT')) || 587,
+-    secure: env('NEXT_PRIVATE_SMTP_SECURE') === 'true',
+-    ignoreTLS: env('NEXT_PRIVATE_SMTP_UNSAFE_IGNORE_TLS') === 'true',
+-    auth: env('NEXT_PRIVATE_SMTP_USERNAME')
+-      ? {
+-          user: env('NEXT_PRIVATE_SMTP_USERNAME'),
+-          pass: env('NEXT_PRIVATE_SMTP_PASSWORD') ?? '',
+-        }
+-      : undefined,
+-    ...(env('NEXT_PRIVATE_SMTP_SERVICE') ? { service: env('NEXT_PRIVATE_SMTP_SERVICE') } : {}),
+-  });
+-};
++export const noEmailTransport = (): Transporter => createTransport({ jsonTransport: true });
+ 
+-export const mailer = getTransport();
++export const mailer = noEmailTransport();
+diff --git a/packages/email/transports/build-transport.ts b/packages/email/transports/build-transport.ts
+index a16dd4f..a6dfa3b 100644
+--- a/packages/email/transports/build-transport.ts
++++ b/packages/email/transports/build-transport.ts
+@@ -1,51 +1,7 @@
+ import type { TEmailTransportConfig } from '@documenso/lib/server-only/email/email-transport-config';
+-import { ResendTransport } from '@documenso/nodemailer-resend';
+ import type { Transporter } from 'nodemailer';
+-import { createTransport } from 'nodemailer';
+ 
+-import { MailChannelsTransport } from './mailchannels';
++import { noEmailTransport } from '../mailer';
+ 
+-export const buildTransport = (config: TEmailTransportConfig): Transporter => {
+-  switch (config.type) {
+-    case 'MAILCHANNELS':
+-      return createTransport(
+-        MailChannelsTransport.makeTransport({
+-          apiKey: config.apiKey,
+-          endpoint: config.endpoint,
+-        }),
+-      );
+-
+-    case 'RESEND':
+-      return createTransport(
+-        ResendTransport.makeTransport({
+-          apiKey: config.apiKey,
+-        }),
+-      );
+-
+-    case 'SMTP_API':
+-      return createTransport({
+-        host: config.host,
+-        port: config.port,
+-        secure: config.secure,
+-        auth: {
+-          user: config.apiKeyUser ?? 'apikey',
+-          pass: config.apiKey,
+-        },
+-      });
+-
+-    case 'SMTP_AUTH':
+-      return createTransport({
+-        host: config.host,
+-        port: config.port,
+-        secure: config.secure,
+-        ignoreTLS: config.ignoreTLS,
+-        auth: config.username
+-          ? {
+-              user: config.username,
+-              pass: config.password ?? '',
+-            }
+-          : undefined,
+-        ...(config.service ? { service: config.service } : {}),
+-      });
+-  }
+-};
++// MarthSign sends no email: an organisation's own mail settings get the same no-send transport (see mailer.ts)
++export const buildTransport = (_config: TEmailTransportConfig): Transporter => noEmailTransport();
 diff --git a/packages/lib/jobs/definitions/internal/seal-document.handler.ts b/packages/lib/jobs/definitions/internal/seal-document.handler.ts
 index 49758b3..56d2611 100644
 --- a/packages/lib/jobs/definitions/internal/seal-document.handler.ts
@@ -9259,6 +10236,590 @@ index bd2e55a..6c5531a 100644
    if (fieldsContainUnsignedRequiredField(fields)) {
      throw new AppError(AppErrorCode.RECIPIENT_HAS_UNSIGNED_FIELDS, {
        message: `Recipient ${recipient.id} has unsigned fields`,
+diff --git a/packages/lib/server-only/marthsign/certificate.ts b/packages/lib/server-only/marthsign/certificate.ts
+new file mode 100644
+index 0000000..b334d0c
+--- /dev/null
++++ b/packages/lib/server-only/marthsign/certificate.ts
+@@ -0,0 +1,430 @@
++// sort-imports-ignore
++import '../konva/skia-backend';
++
++import fs from 'node:fs';
++
++import type { Canvas } from '@documenso/skia-canvas';
++import { FontLibrary, Image as SkiaImage } from '@documenso/skia-canvas';
++import { PDF } from '@libpdf/core';
++import { prisma } from '@documenso/prisma';
++import type { DocumentAuditLog, Recipient } from '@prisma/client';
++import Konva from 'konva';
++import { DateTime } from 'luxon';
++import { UAParser } from 'ua-parser-js';
++
++import { getSignatureFontFamily, PDF_SIZE_A4_72PPI } from '../../constants/pdf';
++import { DOCUMENT_AUDIT_LOG_TYPE } from '../../types/document-audit-logs';
++import { ensureFontLibrary } from '../pdf/helpers';
++
++// MarthSign's signing certificate: a header (the document's title and ID), then one timeline, oldest first, of
++// timestamped blocks: each signer's newest phone check and consent before they finished, each filled field's newest
++// fill, each signer finishing, and the document being completed. Times are Arizona time. Drawn in the portal's colors
++// and fonts.
++
++const PORTAL_FONT_DIR = '/usr/share/fonts/portal';
++const NAVY = '#0E2A3B';
++const OLIVE = '#4e513e';
++const RUST = '#9a5d40';
++const MUTED = '#7a6f62';
++const CARD = '#f3eee7';
++const CARD_LINE = '#ddd3c6';
++const INK = '#00208e';
++
++const PAGE = PDF_SIZE_A4_72PPI;
++const MARGIN = 40;
++const WIDTH = PAGE.width - 2 * MARGIN;
++const PAD = 16;
++const GAP = 10;
++const LABEL_W = 84;
++const FOOTER_H = 30;
++
++let heading = 'Inter';
++let body = 'Inter';
++
++const ensureFonts = () => {
++  ensureFontLibrary();
++
++  const bricolage = `${PORTAL_FONT_DIR}/bricolage-grotesque.ttf`;
++  const familjen = `${PORTAL_FONT_DIR}/familjen-grotesk.ttf`;
++
++  if (!FontLibrary.has('Bricolage Grotesque') && fs.existsSync(bricolage)) {
++    // eslint-disable-next-line react-hooks/rules-of-hooks
++    FontLibrary.use({ 'Bricolage Grotesque': [bricolage] });
++  }
++
++  if (!FontLibrary.has('Familjen Grotesk') && fs.existsSync(familjen)) {
++    // eslint-disable-next-line react-hooks/rules-of-hooks
++    FontLibrary.use({ 'Familjen Grotesk': [familjen] });
++  }
++
++  heading = FontLibrary.has('Bricolage Grotesque') ? 'Bricolage Grotesque' : 'Inter';
++  body = FontLibrary.has('Familjen Grotesk') ? 'Familjen Grotesk' : 'Inter';
++};
++
++export const formatArizonaTime = (date: Date) =>
++  DateTime.fromJSDate(date).setZone('America/Phoenix').toFormat("LLLL d, yyyy, h:mm:ss a 'MST'");
++
++// Signers are stored by phone (+14805551234): shown as (480) 555-1234
++export const formatPhone = (value: string) => {
++  const digits = String(value || '').replace(/\D/g, '');
++  const ten = digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits;
++
++  return ten.length === 10 ? `(${ten.slice(0, 3)}) ${ten.slice(3, 6)}-${ten.slice(6)}` : value;
++};
++
++// "Apple iPhone (iOS 18.1) · Mobile Safari 18.1"
++export const formatDevice = (userAgent?: string | null) => {
++  if (!userAgent) {
++    return 'Unknown';
++  }
++
++  const { device, os, browser } = new UAParser(userAgent).getResult();
++  const kind = device.type === 'mobile' ? 'Phone' : device.type === 'tablet' ? 'Tablet' : 'Computer';
++  const name = device.model ? [device.vendor, device.model].filter(Boolean).join(' ') : kind;
++  const system = [os.name, os.version].filter(Boolean).join(' ');
++  const app = [browser.name, browser.version].filter(Boolean).join(' ');
++
++  return [system ? `${name} (${system})` : name, app].filter(Boolean).join(' · ');
++};
++
++const FIELD_KINDS: Record<string, string> = {
++  SIGNATURE: 'Signature',
++  FREE_SIGNATURE: 'Signature',
++  INITIALS: 'Initials',
++  NAME: 'Name',
++  DATE: 'Date',
++  TEXT: 'Text',
++  CHECKBOX: 'Checkbox',
++  NUMBER: 'Number',
++  RADIO: 'Choice',
++  DROPDOWN: 'Choice',
++  EMAIL: 'Text',
++};
++
++type Row = { label: string; value: string } | { label: string; signature: string; image?: string | null };
++
++type Block = {
++  at: Date;
++  order: number;
++  eyebrow: string;
++  rows: Row[];
++};
++
++const logData = (log: DocumentAuditLog) => (log.data ?? {}) as Record<string, unknown>;
++
++const newest = (logs: DocumentAuditLog[], test: (log: DocumentAuditLog) => boolean, before?: Date) =>
++  logs.filter((log) => test(log) && (!before || log.createdAt <= before)).at(-1);
++
++const signerRows = (recipient: Recipient, log: Pick<DocumentAuditLog, 'ipAddress' | 'userAgent'> | null) => [
++  { label: 'Name', value: recipient.name || 'Unknown' },
++  { label: 'Phone', value: formatPhone(recipient.email) },
++  { label: 'IP Address', value: log?.ipAddress || 'Unknown' },
++  { label: 'Device', value: formatDevice(log?.userAgent) },
++];
++
++// Every block, oldest first
++const certificateBlocks = async (envelopeId: string) => {
++  const envelope = await prisma.envelope.findUniqueOrThrow({
++    where: { id: envelopeId },
++    include: {
++      recipients: { orderBy: { id: 'asc' } },
++      fields: { where: { inserted: true }, include: { signature: true, envelopeItem: true } },
++    },
++  });
++
++  const logs = await prisma.documentAuditLog.findMany({ where: { envelopeId }, orderBy: { createdAt: 'asc' } });
++  const ofRecipient = (type: string, recipient: Recipient) => (log: DocumentAuditLog) =>
++    log.type === type && logData(log).recipientId === recipient.id;
++
++  const blocks: Block[] = [];
++
++  for (const recipient of envelope.recipients) {
++    const finished = newest(logs, ofRecipient(DOCUMENT_AUDIT_LOG_TYPE.DOCUMENT_RECIPIENT_COMPLETED, recipient));
++
++    if (!finished) {
++      continue;
++    }
++
++    const verified = newest(
++      logs,
++      ofRecipient(DOCUMENT_AUDIT_LOG_TYPE.MARTHSIGN_RECIPIENT_VERIFIED, recipient),
++      finished.createdAt,
++    );
++
++    if (verified) {
++      blocks.push({ at: verified.createdAt, order: 1, eyebrow: 'Phone Verified', rows: signerRows(recipient, verified) });
++    }
++
++    const consented = newest(
++      logs,
++      ofRecipient(DOCUMENT_AUDIT_LOG_TYPE.MARTHSIGN_RECIPIENT_CONSENTED, recipient),
++      finished.createdAt,
++    );
++
++    if (consented) {
++      blocks.push({
++        at: consented.createdAt,
++        order: 2,
++        eyebrow: 'Consent Given',
++        rows: [
++          ...signerRows(recipient, consented),
++          { label: 'Agreed To', value: 'The electronic signature consent and disclosure' },
++        ],
++      });
++    }
++
++    // Each field's newest fill (a several-line text box is one field: its lines share a lineGroup)
++    const fields = envelope.fields.filter((field) => field.recipientId === recipient.id);
++    const groups = new Map<string, typeof fields>();
++
++    for (const field of fields) {
++      const meta = (field.fieldMeta ?? {}) as { lineGroup?: string };
++      const key = field.type === 'TEXT' && meta.lineGroup ? `group:${meta.lineGroup}` : `field:${field.id}`;
++
++      groups.set(key, [...(groups.get(key) ?? []), field]);
++    }
++
++    for (const group of groups.values()) {
++      const lines = [...group].sort(
++        (a, b) =>
++          Number((a.fieldMeta as { lineIndex?: number } | null)?.lineIndex ?? 0) -
++          Number((b.fieldMeta as { lineIndex?: number } | null)?.lineIndex ?? 0),
++      );
++      const first = lines[0];
++      const fills = lines
++        .map((field) =>
++          newest(
++            logs,
++            (log) =>
++              log.type === DOCUMENT_AUDIT_LOG_TYPE.DOCUMENT_FIELD_INSERTED &&
++              logData(log).fieldId === field.secondaryId,
++          ),
++        )
++        .filter((log): log is DocumentAuditLog => Boolean(log));
++      const fill = [...fills].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).at(-1) ?? finished;
++
++      const kind = FIELD_KINDS[first.type] ?? 'Field';
++      const where = `${kind} · Page ${first.page} of ${first.envelopeItem.title.replace(/\.pdf$/i, '')}`;
++      let content: Row;
++
++      if (first.type === 'SIGNATURE' || first.type === 'FREE_SIGNATURE' || first.type === 'INITIALS') {
++        const text = first.signature?.typedSignature || first.customText || '';
++
++        content = { label: 'Filled In', signature: text, image: text ? null : first.signature?.signatureImageAsBase64 };
++      } else if (first.type === 'CHECKBOX') {
++        content = { label: 'Filled In', value: 'Checked' };
++      } else {
++        content = {
++          label: 'Filled In',
++          value:
++            lines
++              .map((field) => field.customText)
++              .filter(Boolean)
++              .join(' ') || '(blank)',
++        };
++      }
++
++      blocks.push({
++        at: fill.createdAt,
++        order: 3,
++        eyebrow: 'Field Filled',
++        rows: [...signerRows(recipient, fill), { label: 'Field', value: where }, content],
++      });
++    }
++
++    blocks.push({ at: finished.createdAt, order: 4, eyebrow: 'Finished Signing', rows: signerRows(recipient, finished) });
++  }
++
++  const completed = newest(logs, (log) => log.type === DOCUMENT_AUDIT_LOG_TYPE.DOCUMENT_COMPLETED);
++  const completedAt = completed?.createdAt ?? envelope.completedAt;
++
++  if (completedAt) {
++    blocks.push({
++      at: completedAt,
++      order: 5,
++      eyebrow: 'Document Completed',
++      rows: [{ label: 'Status', value: 'Every signer has finished. The document is complete.' }],
++    });
++  }
++
++  blocks.sort((a, b) => a.at.getTime() - b.at.getTime() || a.order - b.order);
++
++  return { envelope, blocks };
++};
++
++const text = (config: Konva.TextConfig) => new Konva.Text({ fontFamily: body, fill: NAVY, ...config });
++
++// One block as a card at the top-left of its group; its height is the group's
++const drawBlock = (block: Block) => {
++  const group = new Konva.Group();
++  const inner = WIDTH - 2 * PAD;
++  let y = PAD;
++
++  const eyebrow = text({ x: PAD, y, text: block.eyebrow.toUpperCase(), fontSize: 8, fontStyle: '700', fill: RUST, letterSpacing: 1 });
++  y += eyebrow.height() + 4;
++
++  const time = text({ x: PAD, y, text: formatArizonaTime(block.at), fontFamily: heading, fontSize: 12.5, fontStyle: '700' });
++  y += time.height() + 10;
++
++  group.add(eyebrow, time);
++
++  for (const row of block.rows) {
++    const label = text({ x: PAD, y: y + 1, width: LABEL_W, text: row.label, fontSize: 8.5, fill: MUTED });
++    let height = label.height();
++
++    if ('signature' in row) {
++      if (row.image) {
++        const image = new SkiaImage(Buffer.from(row.image.replace(/^data:image\/\w+;base64,/, ''), 'base64'));
++        const h = 32;
++        const w = Math.min(inner - LABEL_W, h * (image.width / image.height));
++
++        // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
++        group.add(new Konva.Image({ x: PAD + LABEL_W, y, width: w, height: h, image: image as unknown as HTMLImageElement }));
++        height = Math.max(height, h);
++      } else {
++        const signature = text({
++          x: PAD + LABEL_W,
++          y: y - 4,
++          width: inner - LABEL_W,
++          text: row.signature || '(blank)',
++          fontFamily: getSignatureFontFamily(row.signature || 'x'),
++          fontSize: 22,
++          fill: INK,
++          wrap: 'none',
++          ellipsis: true,
++        });
++
++        group.add(signature);
++        height = Math.max(height, signature.height() - 4);
++      }
++    } else {
++      const value = text({ x: PAD + LABEL_W, y, width: inner - LABEL_W, text: row.value, fontSize: 10, lineHeight: 1.3 });
++
++      group.add(value);
++      height = Math.max(height, value.height());
++    }
++
++    group.add(label);
++    y += height + 6;
++  }
++
++  const cardHeight = y - 6 + PAD;
++
++  const card = new Konva.Rect({ width: WIDTH, height: cardHeight, cornerRadius: 14, fill: CARD, stroke: CARD_LINE, strokeWidth: 0.75 });
++
++  group.add(card);
++  card.moveToBottom();
++
++  return { group, height: cardHeight };
++};
++
++const drawHeader = (title: string, documentId: string) => {
++  const group = new Konva.Group();
++  let y = 0;
++
++  const brand = text({ y, text: 'MarthSign', fontFamily: heading, fontSize: 12, fontStyle: '700', fill: OLIVE });
++  y += brand.height() + 6;
++
++  const name = text({ y, text: 'Signing Certificate', fontFamily: heading, fontSize: 26, fontStyle: '700' });
++  y += name.height() + 8;
++
++  const docTitle = text({ y, width: WIDTH, text: title, fontSize: 13, lineHeight: 1.3 });
++  y += docTitle.height() + 6;
++
++  const id = text({ y, text: `Document ID: ${documentId}`, fontSize: 10, fontStyle: '700', fill: RUST, letterSpacing: 0.5 });
++  y += id.height() + 16;
++
++  const line = new Konva.Line({ points: [0, y, WIDTH, y], stroke: CARD_LINE, strokeWidth: 1 });
++  y += 18;
++
++  group.add(brand, name, docTitle, id, line);
++
++  return { group, height: y };
++};
++
++// The 16 letters printed on signatures: the envelope ID without its prefix, in capitals
++export const displayDocumentId = (envelopeId: string) => envelopeId.replace(/^envelope_/, '').toUpperCase();
++
++// A document ID as someone typed it (any case, spaces, with or without "envelope_") → the envelope's ID
++export const envelopeIdFromDocumentId = (typed: string) =>
++  `envelope_${String(typed).toLowerCase().replace(/\s+/g, '').replace(/^envelope_/, '').replace(/[^a-z]/g, '')}`;
++
++export const renderMarthsignCertificate = async (envelopeId: string) => {
++  ensureFonts();
++
++  const { envelope, blocks } = await certificateBlocks(envelopeId);
++  const documentId = displayDocumentId(envelope.id);
++  const header = drawHeader(envelope.title.replace(/\.pdf$/i, ''), documentId);
++
++  // Lay the cards out on pages first (the footer needs the page count)
++  const pages: { header: boolean; cards: { group: Konva.Group; y: number }[] }[] = [];
++  let page = { header: true, cards: [] as { group: Konva.Group; y: number }[] };
++  let y = MARGIN + header.height;
++
++  for (const block of blocks) {
++    const card = drawBlock(block);
++
++    if (y + card.height > PAGE.height - MARGIN - FOOTER_H && page.cards.length) {
++      pages.push(page);
++      page = { header: false, cards: [] };
++      y = MARGIN;
++    }
++
++    page.cards.push({ group: card.group, y });
++    y += card.height + GAP;
++  }
++
++  pages.push(page);
++
++  const stage = new Konva.Stage({ width: PAGE.width, height: PAGE.height });
++  const buffers: Uint8Array[] = [];
++
++  for (const [index, content] of pages.entries()) {
++    stage.destroyChildren();
++
++    const layer = new Konva.Layer();
++
++    layer.add(new Konva.Rect({ width: PAGE.width, height: PAGE.height, fill: '#ffffff' }));
++
++    if (content.header) {
++      header.group.setAttrs({ x: MARGIN, y: MARGIN });
++      layer.add(header.group);
++    }
++
++    for (const card of content.cards) {
++      card.group.setAttrs({ x: MARGIN, y: card.y });
++      layer.add(card.group);
++    }
++
++    layer.add(
++      text({
++        x: MARGIN,
++        y: PAGE.height - MARGIN + 6,
++        width: WIDTH,
++        text: `Document ID: ${documentId}`,
++        fontSize: 8,
++        fill: MUTED,
++      }),
++      text({
++        x: MARGIN,
++        y: PAGE.height - MARGIN + 6,
++        width: WIDTH,
++        align: 'right',
++        text: `Page ${index + 1} of ${pages.length}`,
++        fontSize: 8,
++        fill: MUTED,
++      }),
++    );
++
++    stage.add(layer);
++
++    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
++    const canvas = layer.canvas._canvas as unknown as Canvas;
++
++    buffers.push(new Uint8Array(await canvas.toBuffer('pdf')));
++  }
++
++  stage.destroy();
++
++  return await PDF.merge(buffers);
++};
+diff --git a/packages/lib/server-only/marthsign/pass.ts b/packages/lib/server-only/marthsign/pass.ts
+new file mode 100644
+index 0000000..c57791c
+--- /dev/null
++++ b/packages/lib/server-only/marthsign/pass.ts
+@@ -0,0 +1,142 @@
++// MarthSign: the signing pass. Signing happens only inside the portal, after the signer passes the portal's phone check.
++// The portal tells MarthSign about each check (a MARTHSIGN_RECIPIENT_VERIFIED audit event) and gets back a pass for it;
++// the signing screen carries the pass (?pass= on its address, and the x-marthsign-pass header on its requests).
++// Only the signer's newest pass works, for 12 hours at most, and fields, the finish and a decline also need the
++// signer to have agreed to the electronic signature consent under that pass (a MARTHSIGN_RECIPIENT_CONSENTED event).
++import { createHmac, timingSafeEqual } from 'node:crypto';
++
++import { prisma } from '@documenso/prisma';
++import type { Recipient } from '@prisma/client';
++
++import { DOCUMENT_AUDIT_LOG_TYPE } from '../../types/document-audit-logs';
++import { alphaid } from '../../universal/id';
++import type { RequestMetadata } from '../../universal/extract-request-metadata';
++import { createDocumentAuditLogData } from '../../utils/document-audit-logs';
++
++const PASS_HOURS = 12;
++
++// The portal's server-only key (Secret Manager): it signs passes and guards /api/marthsign's server-only calls
++export const marthsignKey = () => {
++  const key = process.env.MARTHSIGN_ADMIN_KEY;
++
++  if (!key || key.length < 32) {
++    throw new Error('MARTHSIGN_ADMIN_KEY is not set');
++  }
++
++  return key;
++};
++
++export const sameSecret = (given: string | null | undefined, expected: string) => {
++  const a = Buffer.from(String(given ?? ''));
++  const b = Buffer.from(expected);
++
++  return a.length === b.length && timingSafeEqual(a, b);
++};
++
++const sign = (body: string) => createHmac('sha256', marthsignKey()).update(body).digest('base64url');
++
++// recipientId.verificationId.issuedAt.signature
++const makePass = (recipientId: number, verificationId: string, issuedAt: number) => {
++  const body = `${recipientId}.${verificationId}.${issuedAt}`;
++
++  return `${body}.${sign(body)}`;
++};
++
++export class MarthsignPassError extends Error {
++  constructor(message: string) {
++    super(message);
++    this.name = 'MarthsignPassError';
++  }
++}
++
++const newestEvent = async (recipient: Pick<Recipient, 'id' | 'envelopeId'>, type: string) =>
++  await prisma.documentAuditLog.findFirst({
++    where: { envelopeId: recipient.envelopeId, type, data: { path: ['recipientId'], equals: recipient.id } },
++    orderBy: { createdAt: 'desc' },
++  });
++
++// The pass's verification, when the pass is this signer's newest and still good. needsConsent: and they've agreed to the
++// consent under it.
++export const assertSigningPass = async (
++  recipient: Pick<Recipient, 'id' | 'envelopeId'>,
++  pass: string | null | undefined,
++  { needsConsent }: { needsConsent: boolean },
++) => {
++  const [recipientId, verificationId, issuedAt, signature] = String(pass ?? '').split('.');
++
++  if (!signature || !sameSecret(signature, sign(`${recipientId}.${verificationId}.${issuedAt}`))) {
++    throw new MarthsignPassError('Open this document from the portal to sign it.');
++  }
++
++  if (Number(recipientId) !== recipient.id || Date.now() - Number(issuedAt) > PASS_HOURS * 3600e3) {
++    throw new MarthsignPassError('This signing session has ended. Open the document from the portal again.');
++  }
++
++  const newest = await newestEvent(recipient, DOCUMENT_AUDIT_LOG_TYPE.MARTHSIGN_RECIPIENT_VERIFIED);
++
++  if (!newest || newest.id !== verificationId) {
++    throw new MarthsignPassError('This document was opened again somewhere else. Open it from the portal again.');
++  }
++
++  if (needsConsent) {
++    const consent = await prisma.documentAuditLog.findFirst({
++      where: {
++        envelopeId: recipient.envelopeId,
++        type: DOCUMENT_AUDIT_LOG_TYPE.MARTHSIGN_RECIPIENT_CONSENTED,
++        data: { path: ['passId'], equals: verificationId },
++      },
++    });
++
++    if (!consent) {
++      throw new MarthsignPassError('Agree to the electronic signature consent first.');
++    }
++  }
++
++  return newest;
++};
++
++const recipientData = (recipient: Recipient, passId: string) => ({
++  recipientEmail: recipient.email,
++  recipientName: recipient.name,
++  recipientId: recipient.id,
++  recipientRole: recipient.role,
++  passId,
++});
++
++// The portal's phone check passed: recorded (with the device's IP and browser, as the portal saw them), and a pass for it
++export const recordVerification = async (recipient: Recipient, requestMetadata: RequestMetadata) => {
++  // The event's passId is its own ID
++  const id = `msv_${alphaid()}`;
++
++  const log = await prisma.documentAuditLog.create({
++    data: {
++      id,
++      ...createDocumentAuditLogData({
++        envelopeId: recipient.envelopeId,
++        type: DOCUMENT_AUDIT_LOG_TYPE.MARTHSIGN_RECIPIENT_VERIFIED,
++        user: { name: recipient.name, email: recipient.email },
++        requestMetadata,
++        data: recipientData(recipient, id),
++      }),
++    },
++  });
++
++  return { pass: makePass(recipient.id, log.id, Date.now()), verifiedAt: log.createdAt };
++};
++
++// The signer agreed to the electronic signature consent, under this pass
++export const recordConsent = async (recipient: Recipient, pass: string, requestMetadata: RequestMetadata) => {
++  const verification = await assertSigningPass(recipient, pass, { needsConsent: false });
++
++  const log = await prisma.documentAuditLog.create({
++    data: createDocumentAuditLogData({
++      envelopeId: recipient.envelopeId,
++      type: DOCUMENT_AUDIT_LOG_TYPE.MARTHSIGN_RECIPIENT_CONSENTED,
++      user: { name: recipient.name, email: recipient.email },
++      requestMetadata,
++      data: recipientData(recipient, verification.id),
++    }),
++  });
++
++  return { consentedAt: log.createdAt };
++};
 diff --git a/packages/lib/server-only/pdf/export-field-style.ts b/packages/lib/server-only/pdf/export-field-style.ts
 new file mode 100644
 index 0000000..1c775db
@@ -9320,6 +10881,30 @@ index 0000000..1c775db
 +    reinkImage(node as Konva.Image);
 +  }
 +};
+diff --git a/packages/lib/server-only/pdf/generate-certificate-pdf.ts b/packages/lib/server-only/pdf/generate-certificate-pdf.ts
+index f3b629e..49a3092 100644
+--- a/packages/lib/server-only/pdf/generate-certificate-pdf.ts
++++ b/packages/lib/server-only/pdf/generate-certificate-pdf.ts
+@@ -11,6 +11,7 @@ import type { TDocumentAuditLogBaseSchema } from '../../types/document-audit-log
+ import { extractDocumentAuthMethods } from '../../utils/document-auth';
+ import { getTranslations } from '../../utils/i18n';
+ import { getDocumentCertificateAuditLogs } from '../document/get-document-certificate-audit-logs';
++import { renderMarthsignCertificate } from '../marthsign/certificate';
+ import { getOrganisationClaimByTeamId } from '../organisation/get-organisation-claims';
+ import { renderCertificate } from './render-certificate';
+ 
+@@ -39,6 +40,11 @@ export type GenerateCertificatePdfOptions = {
+ };
+ 
+ export const generateCertificatePdf = async (options: GenerateCertificatePdfOptions) => {
++  // MarthSign: its own certificate, drawn from the document's records (see marthsign/certificate.ts)
++  if (options.envelope.id) {
++    return await renderMarthsignCertificate(options.envelope.id);
++  }
++
+   const { envelope, envelopeOwner, recipients, fields, language, pageWidth, pageHeight } = options;
+ 
+   const documentLanguage = ZSupportedLanguageCodeSchema.parse(language);
 diff --git a/packages/lib/server-only/pdf/insert-field-in-pdf-v2.ts b/packages/lib/server-only/pdf/insert-field-in-pdf-v2.ts
 index ee337c1..31b5653 100644
 --- a/packages/lib/server-only/pdf/insert-field-in-pdf-v2.ts
@@ -9420,6 +11005,90 @@ index 9fa2a73..ea693c2 100644
    });
  
    const qrSize = qrToken ? 72 : 0;
+diff --git a/packages/lib/types/document-audit-logs.ts b/packages/lib/types/document-audit-logs.ts
+index 5f9c832..8ceacc5 100644
+--- a/packages/lib/types/document-audit-logs.ts
++++ b/packages/lib/types/document-audit-logs.ts
+@@ -62,6 +62,10 @@ export const ZDocumentAuditLogTypeSchema = z.enum([
+   'DOCUMENT_RECIPIENT_CSC_SIGN_REQUESTED', // Recipient clicked Sign; CSC session created with captured per-item hashes.
+   'DOCUMENT_RECIPIENT_CSC_AUTHORIZED', // Credential-scope OAuth complete; SAD attached to the CSC session.
+   'DOCUMENT_RECIPIENT_CSC_SIGNED', // TSP returned signatures and they were embedded into the recipient's PDF bytes.
++
++  // MarthSign: the portal's phone check before signing, and the signer agreeing to the electronic signature consent
++  'MARTHSIGN_RECIPIENT_VERIFIED',
++  'MARTHSIGN_RECIPIENT_CONSENTED',
+ ]);
+ 
+ export const ZDocumentAuditLogEmailTypeSchema = z.enum([
+@@ -820,6 +824,20 @@ export const ZDocumentAuditLogEventDocumentRecipientCscSignedSchema = z.object({
+   }),
+ });
+ 
++/**
++ * MarthSign: the signer passed the portal's phone check (passId: this verification, the signing pass it gave), and the
++ * signer agreed to the electronic signature consent (passId: the verification it followed).
++ */
++export const ZDocumentAuditLogEventMarthsignVerifiedSchema = z.object({
++  type: z.literal(DOCUMENT_AUDIT_LOG_TYPE.MARTHSIGN_RECIPIENT_VERIFIED),
++  data: ZBaseRecipientDataSchema.extend({ passId: z.string() }),
++});
++
++export const ZDocumentAuditLogEventMarthsignConsentedSchema = z.object({
++  type: z.literal(DOCUMENT_AUDIT_LOG_TYPE.MARTHSIGN_RECIPIENT_CONSENTED),
++  data: ZBaseRecipientDataSchema.extend({ passId: z.string() }),
++});
++
+ export const ZDocumentAuditLogBaseSchema = z.object({
+   id: z.string(),
+   createdAt: z.date(),
+@@ -874,6 +892,8 @@ export const ZDocumentAuditLogSchema = ZDocumentAuditLogBaseSchema.and(
+     ZDocumentAuditLogEventDocumentRecipientCscSignRequestedSchema,
+     ZDocumentAuditLogEventDocumentRecipientCscAuthorizedSchema,
+     ZDocumentAuditLogEventDocumentRecipientCscSignedSchema,
++    ZDocumentAuditLogEventMarthsignVerifiedSchema,
++    ZDocumentAuditLogEventMarthsignConsentedSchema,
+   ]),
+ );
+ 
+diff --git a/packages/lib/types/document-email.ts b/packages/lib/types/document-email.ts
+index 04c5213..4a045dc 100644
+--- a/packages/lib/types/document-email.ts
++++ b/packages/lib/types/document-email.ts
+@@ -1,5 +1,4 @@
+ import type { DocumentMeta } from '@prisma/client';
+-import { DocumentDistributionMethod } from '@prisma/client';
+ import { z } from 'zod';
+ 
+ export enum DocumentEmailEvents {
+@@ -60,13 +59,8 @@ export const ZDocumentEmailSettingsSchema = z
+ 
+ export type TDocumentEmailSettings = z.infer<typeof ZDocumentEmailSettingsSchema>;
+ 
+-export const extractDerivedDocumentEmailSettings = (documentMeta?: DocumentMeta | null): TDocumentEmailSettings => {
+-  const emailSettings = ZDocumentEmailSettingsSchema.parse(documentMeta?.emailSettings ?? {});
+-
+-  if (!documentMeta?.distributionMethod || documentMeta?.distributionMethod === DocumentDistributionMethod.EMAIL) {
+-    return emailSettings;
+-  }
+-
++// MarthSign: no email, ever. Every setting is off whatever the document says, so no job writes an "email sent" record.
++export const extractDerivedDocumentEmailSettings = (_documentMeta?: DocumentMeta | null): TDocumentEmailSettings => {
+   return {
+     recipientSigningRequest: false,
+     recipientRemoved: false,
+@@ -74,9 +68,9 @@ export const extractDerivedDocumentEmailSettings = (documentMeta?: DocumentMeta
+     documentPending: false,
+     documentCompleted: false,
+     documentDeleted: false,
+-    ownerDocumentCompleted: emailSettings.ownerDocumentCompleted,
+-    ownerRecipientExpired: emailSettings.ownerRecipientExpired,
+-    ownerDocumentCreated: emailSettings.ownerDocumentCreated,
++    ownerDocumentCompleted: false,
++    ownerRecipientExpired: false,
++    ownerDocumentCreated: false,
+   };
+ };
+ 
 diff --git a/packages/lib/types/field-meta.ts b/packages/lib/types/field-meta.ts
 index bb65bf7..0605d4c 100644
 --- a/packages/lib/types/field-meta.ts
@@ -9434,6 +11103,23 @@ index bb65bf7..0605d4c 100644
    characterLimit: z.coerce.number({ invalid_type_error: 'Value must be a number' }).min(0).optional(),
    textAlign: ZFieldTextAlignSchema.optional(),
    lineHeight: ZFieldMetaLineHeight.nullish(),
+diff --git a/packages/lib/types/recipient.ts b/packages/lib/types/recipient.ts
+index f7fd3b9..b0fee78 100644
+--- a/packages/lib/types/recipient.ts
++++ b/packages/lib/types/recipient.ts
+@@ -126,6 +126,12 @@ export type TEnvelopeRecipientMany = z.infer<typeof ZEnvelopeRecipientManySchema
+ 
+ export const ZRecipientEmailSchema = z.union([z.literal(''), zEmail('Invalid email').trim().toLowerCase().max(254)]);
+ 
++// MarthSign: a signer is known by their phone (+1 and 10 digits), kept in the database column called "email"
++export const ZRecipientPhoneSchema = z
++  .string()
++  .trim()
++  .regex(/^\+1\d{10}$/,'A phone number is +1 and 10 digits');
++
+ /**
+  * Signing order for a recipient, for use in request schemas.
+  *
 diff --git a/packages/lib/universal/field-renderer/field-generic-items.ts b/packages/lib/universal/field-renderer/field-generic-items.ts
 index d37d023..3ecd793 100644
 --- a/packages/lib/universal/field-renderer/field-generic-items.ts
@@ -9842,6 +11528,23 @@ index eb3d94c..778380b 100644
    const overflowLayout = calculateOverflowLayout({
      overflowMode: resolveFieldOverflowMode(fieldMeta),
      isLabel,
+diff --git a/packages/lib/universal/get-ip-address.ts b/packages/lib/universal/get-ip-address.ts
+index 8b83885..5bdcf30 100644
+--- a/packages/lib/universal/get-ip-address.ts
++++ b/packages/lib/universal/get-ip-address.ts
+@@ -3,8 +3,10 @@ export const getIpAddress = (req: Request) => {
+   const forwarded = req.headers.get('x-forwarded-for');
+ 
+   if (forwarded) {
+-    // x-forwarded-for can contain multiple IPs, take the first one
+-    return forwarded.split(',')[0].trim();
++    // MarthSign: Cloud Run adds the address it saw last; anything before it came from the device and can be made up
++    const addresses = forwarded.split(',');
++
++    return addresses[addresses.length - 1].trim();
+   }
+ 
+   // Check for real IP header (used by some proxies)
 diff --git a/packages/lib/utils/advanced-fields-helpers.ts b/packages/lib/utils/advanced-fields-helpers.ts
 index ae75098..5dd650c 100644
 --- a/packages/lib/utils/advanced-fields-helpers.ts
@@ -9864,6 +11567,27 @@ index ae75098..5dd650c 100644
    // All fields without the optional metadata are assumed to be required.
    if (!ADVANCED_FIELD_TYPES_WITH_OPTIONAL_SETTING.includes(field.type)) {
      return true;
+diff --git a/packages/lib/utils/document-audit-logs.ts b/packages/lib/utils/document-audit-logs.ts
+index 1b4b796..ff46ca7 100644
+--- a/packages/lib/utils/document-audit-logs.ts
++++ b/packages/lib/utils/document-audit-logs.ts
+@@ -489,6 +489,16 @@ export const formatDocumentAuditLogAction = (i18n: I18n, auditLog: TDocumentAudi
+       you: msg`You moved the document to team`,
+       user: msg`${user} moved the document to team`,
+     }))
++    .with({ type: DOCUMENT_AUDIT_LOG_TYPE.MARTHSIGN_RECIPIENT_VERIFIED }, () => ({
++      anonymous: msg`Recipient verified their phone number`,
++      you: msg`You verified your phone number`,
++      user: msg`${user} verified their phone number`,
++    }))
++    .with({ type: DOCUMENT_AUDIT_LOG_TYPE.MARTHSIGN_RECIPIENT_CONSENTED }, () => ({
++      anonymous: msg`Recipient agreed to the electronic signature consent`,
++      you: msg`You agreed to the electronic signature consent`,
++      user: msg`${user} agreed to the electronic signature consent`,
++    }))
+     .with({ type: DOCUMENT_AUDIT_LOG_TYPE.DOCUMENT_RECIPIENT_COMPLETED }, ({ data }) => {
+       return match(data.recipientRole)
+         .with(RecipientRole.SIGNER, () => ({
 diff --git a/packages/lib/utils/marthsign-text-lines.ts b/packages/lib/utils/marthsign-text-lines.ts
 new file mode 100644
 index 0000000..c78f052
@@ -9928,6 +11652,15 @@ index 0000000..c78f052
 +
 +  return lines;
 +};
+diff --git a/packages/prisma/migrations/20261207120000_marthsign_recipient_phone/migration.sql b/packages/prisma/migrations/20261207120000_marthsign_recipient_phone/migration.sql
+new file mode 100644
+index 0000000..2d4181a
+--- /dev/null
++++ b/packages/prisma/migrations/20261207120000_marthsign_recipient_phone/migration.sql
+@@ -0,0 +1,3 @@
++-- MarthSign: a signer's "email" column only ever holds their phone (+1 and 10 digits), so no email address can be stored.
++-- NOT VALID: rows from before this (the test documents) are left as they are.
++ALTER TABLE "Recipient" ADD CONSTRAINT "Recipient_email_is_phone" CHECK ("email" = '' OR "email" ~ '^\+1[0-9]{10}$') NOT VALID;
 diff --git a/packages/tailwind-config/index.cjs b/packages/tailwind-config/index.cjs
 index 2b7703f..31e4780 100644
 --- a/packages/tailwind-config/index.cjs
@@ -9974,6 +11707,206 @@ index 2b7703f..31e4780 100644
          },
          dawn: {
            DEFAULT: '#aaa89f',
+diff --git a/packages/trpc/react/index.tsx b/packages/trpc/react/index.tsx
+index 0bc567e..3291d97 100644
+--- a/packages/trpc/react/index.tsx
++++ b/packages/trpc/react/index.tsx
+@@ -34,6 +34,18 @@ export interface TrpcProviderProps {
+   headers?: Record<string, string>;
+ }
+ 
++// MarthSign: the signing screen's pass (its ?pass=, from the portal), sent with every request (see marthsign/pass.ts).
++// Kept from the first request, in case the screen's address changes later.
++let marthsignPass: string | null = null;
++
++const marthsignPassHeader = (): Record<string, string> => {
++  if (marthsignPass === null && typeof window !== 'undefined') {
++    marthsignPass = new URLSearchParams(window.location.search).get('pass') ?? '';
++  }
++
++  return marthsignPass ? { 'x-marthsign-pass': marthsignPass } : {};
++};
++
+ export function TrpcProvider({ children, headers }: TrpcProviderProps) {
+   const [queryClient] = useState(() => new QueryClient());
+ 
+@@ -46,12 +58,12 @@ export function TrpcProvider({ children, headers }: TrpcProviderProps) {
+             condition: (op) => op.context.skipBatch === true || isNonJsonSerializable(op.input),
+             true: httpLink({
+               url: `${getBaseUrl()}/api/trpc`,
+-              headers,
++              headers: () => ({ ...headers, ...marthsignPassHeader() }),
+               transformer: dataTransformer,
+             }),
+             false: httpBatchLink({
+               url: `${getBaseUrl()}/api/trpc`,
+-              headers,
++              headers: () => ({ ...headers, ...marthsignPassHeader() }),
+               transformer: dataTransformer,
+             }),
+           }),
+diff --git a/packages/trpc/server/admin-router/update-recipient.ts b/packages/trpc/server/admin-router/update-recipient.ts
+index c7b051c..9c7fd5a 100644
+--- a/packages/trpc/server/admin-router/update-recipient.ts
++++ b/packages/trpc/server/admin-router/update-recipient.ts
+@@ -7,7 +7,7 @@ export const updateRecipientRoute = adminProcedure
+   .input(ZUpdateRecipientRequestSchema)
+   .output(ZUpdateRecipientResponseSchema)
+   .mutation(async ({ input, ctx }) => {
+-    const { id, name, email, role } = input;
++    const { id, name, phone, role } = input;
+ 
+     ctx.logger.info({
+       input: {
+@@ -15,5 +15,6 @@ export const updateRecipientRoute = adminProcedure
+       },
+     });
+ 
+-    await updateRecipient({ id, name, email, role });
++    // MarthSign: the phone lives in the column called "email"
++    await updateRecipient({ id, name, email: phone, role });
+   });
+diff --git a/packages/trpc/server/admin-router/update-recipient.types.ts b/packages/trpc/server/admin-router/update-recipient.types.ts
+index 9fe78e6..b3d15f4 100644
+--- a/packages/trpc/server/admin-router/update-recipient.types.ts
++++ b/packages/trpc/server/admin-router/update-recipient.types.ts
+@@ -1,10 +1,10 @@
+-import { zEmail } from '@documenso/lib/utils/zod';
++import { ZRecipientPhoneSchema } from '@documenso/lib/types/recipient';
+ import { z } from 'zod';
+ 
+ export const ZUpdateRecipientRequestSchema = z.object({
+   id: z.number().min(1),
+   name: z.string().optional(),
+-  email: zEmail().optional(),
++  phone: ZRecipientPhoneSchema.optional(),
+   role: z.enum(['CC', 'SIGNER', 'VIEWER', 'APPROVER', 'ASSISTANT']).optional(),
+ });
+ 
+diff --git a/packages/trpc/server/envelope-router/create-envelope.ts b/packages/trpc/server/envelope-router/create-envelope.ts
+index 1a5038a..6893243 100644
+--- a/packages/trpc/server/envelope-router/create-envelope.ts
++++ b/packages/trpc/server/envelope-router/create-envelope.ts
+@@ -142,7 +142,7 @@ export const createEnvelopeRouteCaller = async ({
+   );
+ 
+   const recipientsToCreate = recipients?.map((recipient) => ({
+-    email: recipient.email,
++    email: recipient.phone,
+     name: recipient.name,
+     role: recipient.role,
+     signingOrder: recipient.signingOrder,
+diff --git a/packages/trpc/server/envelope-router/envelope-recipients/create-envelope-recipients.ts b/packages/trpc/server/envelope-router/envelope-recipients/create-envelope-recipients.ts
+index e801972..d770efb 100644
+--- a/packages/trpc/server/envelope-router/envelope-recipients/create-envelope-recipients.ts
++++ b/packages/trpc/server/envelope-router/envelope-recipients/create-envelope-recipients.ts
+@@ -28,7 +28,7 @@ export const createEnvelopeRecipientsRoute = authenticatedProcedure
+         type: 'envelopeId',
+         id: envelopeId,
+       },
+-      recipients,
++      recipients: recipients.map(({ phone, ...recipient }) => ({ ...recipient, email: phone })),
+       requestMetadata: metadata,
+     });
+ 
+diff --git a/packages/trpc/server/envelope-router/envelope-recipients/create-envelope-recipients.types.ts b/packages/trpc/server/envelope-router/envelope-recipients/create-envelope-recipients.types.ts
+index 8162786..86a25fa 100644
+--- a/packages/trpc/server/envelope-router/envelope-recipients/create-envelope-recipients.types.ts
++++ b/packages/trpc/server/envelope-router/envelope-recipients/create-envelope-recipients.types.ts
+@@ -1,7 +1,7 @@
+ import { ZRecipientAccessAuthTypesSchema, ZRecipientActionAuthTypesSchema } from '@documenso/lib/types/document-auth';
+ import {
+   ZEnvelopeRecipientLiteSchema,
+-  ZRecipientEmailSchema,
++  ZRecipientPhoneSchema,
+   ZRecipientSigningOrderSchema,
+ } from '@documenso/lib/types/recipient';
+ import { RecipientRole } from '@prisma/client';
+@@ -20,7 +20,7 @@ export const createEnvelopeRecipientsMeta: TrpcRouteMeta = {
+ };
+ 
+ export const ZCreateEnvelopeRecipientSchema = z.object({
+-  email: ZRecipientEmailSchema,
++  phone: ZRecipientPhoneSchema,
+   name: z.string().max(255),
+   role: z.nativeEnum(RecipientRole),
+   signingOrder: ZRecipientSigningOrderSchema.optional(),
+diff --git a/packages/trpc/server/trpc.ts b/packages/trpc/server/trpc.ts
+index 3e76b44..430b9be 100644
+--- a/packages/trpc/server/trpc.ts
++++ b/packages/trpc/server/trpc.ts
+@@ -1,6 +1,8 @@
+ import { assertNotEmbedSession } from '@documenso/auth/server/lib/session/embed-session-restrictions';
+ import { AppError, genericErrorCodeToTrpcErrorCodeMap } from '@documenso/lib/errors/app-error';
++import { assertSigningPass, MarthsignPassError } from '@documenso/lib/server-only/marthsign/pass';
+ import { getApiTokenByToken } from '@documenso/lib/server-only/public-api/get-api-token-by-token';
++import { prisma } from '@documenso/prisma';
+ import { assertUserNotDisabled } from '@documenso/lib/server-only/user/assert-user-not-disabled';
+ import type { TrpcApiLog } from '@documenso/lib/types/api-logs';
+ import type { ApiRequestMetadata } from '@documenso/lib/universal/extract-request-metadata';
+@@ -196,7 +198,41 @@ export const authenticatedMiddleware = t.middleware(async ({ ctx, next, path, me
+   });
+ });
+ 
+-export const maybeAuthenticatedMiddleware = t.middleware(async ({ ctx, next, path, meta }) => {
++// MarthSign: every way a signer fills, clears, finishes or declines needs their signing pass (see marthsign/pass.ts)
++const MARTHSIGN_PASS_PATHS = [
++  'field.signFieldWithToken',
++  'field.removeSignedFieldWithToken',
++  'recipient.completeDocumentWithToken',
++  'recipient.rejectDocumentWithToken',
++  'envelope.field.sign',
++];
++
++const assertMarthsignPass = async (path: string, ctx: TrpcContext, getRawInput: () => Promise<unknown>) => {
++  if (!MARTHSIGN_PASS_PATHS.includes(path)) {
++    return;
++  }
++
++  const input = (await getRawInput()) as { token?: unknown } | null;
++  const recipient = await prisma.recipient.findFirst({ where: { token: String(input?.token ?? '') } });
++
++  if (!recipient) {
++    throw new TRPCError({ code: 'NOT_FOUND', message: 'Not found' });
++  }
++
++  try {
++    await assertSigningPass(recipient, ctx.req.headers.get('x-marthsign-pass'), { needsConsent: true });
++  } catch (err) {
++    if (err instanceof MarthsignPassError) {
++      throw new TRPCError({ code: 'FORBIDDEN', message: err.message });
++    }
++
++    throw err;
++  }
++};
++
++export const maybeAuthenticatedMiddleware = t.middleware(async ({ ctx, next, path, meta, getRawInput }) => {
++  await assertMarthsignPass(path, ctx, getRawInput);
++
+   const baseLogAttributes: TrpcApiLog = {
+     path,
+     auth: null,
+@@ -374,7 +410,9 @@ export const adminMiddleware = t.middleware(async ({ ctx, next, path }) => {
+   });
+ });
+ 
+-export const procedureMiddleware = t.middleware(async ({ ctx, next, path }) => {
++export const procedureMiddleware = t.middleware(async ({ ctx, next, path, getRawInput }) => {
++  await assertMarthsignPass(path, ctx, getRawInput);
++
+   // Recreate the logger with a sub request ID to differentiate between batched
+   // requests, as well as identifying attributes so every subsequent log line
+   // (including errors) inherits them.
+@@ -405,6 +443,8 @@ export const procedureMiddleware = t.middleware(async ({ ctx, next, path }) => {
+  * Routers and Procedures
+  */
+ export const router = t.router;
++// MarthSign: the portal's Admin page runs the admin procedures server-side (apps/remix/server/api/marthsign)
++export const createCallerFactory = t.createCallerFactory;
+ export const procedure = t.procedure.use(procedureMiddleware);
+ export const authenticatedProcedure = t.procedure.use(authenticatedMiddleware);
+ // While this is functionally the same as `procedure`, it's useful for indicating purpose
 diff --git a/packages/ui/components/field/envelope-field-tooltip.tsx b/packages/ui/components/field/envelope-field-tooltip.tsx
 index c40d3a8..9634667 100644
 --- a/packages/ui/components/field/envelope-field-tooltip.tsx
@@ -10028,11 +11961,95 @@ index 401393c..0d5ba84 100644
        secondary:
          'bg-blue-50 text-blue-700 ring-blue-700/10 dark:bg-blue-400/10 dark:text-blue-400 dark:ring-blue-400/30',
        orange:
+diff --git a/packages/ui/primitives/button.tsx b/packages/ui/primitives/button.tsx
+index 3cf3635..880550c 100644
+--- a/packages/ui/primitives/button.tsx
++++ b/packages/ui/primitives/button.tsx
+@@ -6,16 +6,17 @@ import * as React from 'react';
+ 
+ import { cn } from '../lib/utils';
+ 
++// (ms-ui-btn: MarthSign's soft look, packages/ui/styles/theme.css)
+ const buttonVariants = cva(
+-  'inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ring-offset-background',
++  'ms-ui-btn inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ring-offset-background',
+   {
+     variants: {
+       variant: {
+-        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
++        default: 'ms-ui-btn--primary bg-primary text-primary-foreground hover:bg-primary/90',
+         destructive:
+-          'bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:ring-destructive',
+-        outline: 'border border-input hover:bg-accent hover:text-accent-foreground',
+-        secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
++          'ms-ui-btn--danger bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:ring-destructive',
++        outline: 'ms-ui-btn--plain border border-input hover:bg-accent hover:text-accent-foreground',
++        secondary: 'ms-ui-btn--plain bg-secondary text-secondary-foreground hover:bg-secondary/80',
+         ghost: 'hover:bg-accent hover:text-accent-foreground',
+         link: 'underline-offset-4 hover:underline text-primary',
+         none: '',
+diff --git a/packages/ui/primitives/dialog.tsx b/packages/ui/primitives/dialog.tsx
+index c346dcf..6be0c3f 100644
+--- a/packages/ui/primitives/dialog.tsx
++++ b/packages/ui/primitives/dialog.tsx
+@@ -38,7 +38,7 @@ const DialogOverlay = React.forwardRef<
+   <DialogPrimitive.Overlay
+     ref={ref}
+     className={cn(
+-      'data-[state=closed]:fade-out data-[state=open]:fade-in fixed inset-0 z-50 bg-background/80 backdrop-blur-sm transition-all duration-100 data-[state=closed]:animate-out',
++      'ms-ui-overlay data-[state=closed]:fade-out data-[state=open]:fade-in fixed inset-0 z-50 bg-background/80 backdrop-blur-sm transition-all duration-100 data-[state=closed]:animate-out',
+       className,
+     )}
+     {...props}
+@@ -61,7 +61,7 @@ const DialogContent = React.forwardRef<
+     <DialogPrimitive.Content
+       ref={ref}
+       className={cn(
+-        'data-[state=open]:fade-in-90 data-[state=open]:slide-in-from-bottom-10 sm:zoom-in-90 data-[state=open]:sm:slide-in-from-bottom-0 fixed z-50 grid w-full animate-in gap-4 border bg-background p-6 shadow-lg focus:outline-none sm:max-w-lg sm:rounded-lg',
++        'ms-ui-dialog data-[state=open]:fade-in-90 data-[state=open]:slide-in-from-bottom-10 sm:zoom-in-90 data-[state=open]:sm:slide-in-from-bottom-0 fixed z-50 grid w-full animate-in gap-4 border bg-background p-6 shadow-lg focus:outline-none sm:max-w-lg sm:rounded-lg',
+         {
+           'rounded-b-xl': position === 'start',
+           'rounded-t-xl': position === 'end',
+@@ -112,7 +112,7 @@ const DialogTitle = React.forwardRef<
+ >(({ className, ...props }, ref) => (
+   <DialogPrimitive.Title
+     ref={ref}
+-    className={cn('truncate font-semibold text-lg tracking-tight', className)}
++    className={cn('ms-ui-dialog-title truncate font-semibold text-lg tracking-tight', className)}
+     {...props}
+   />
+ ));
+diff --git a/packages/ui/primitives/input.tsx b/packages/ui/primitives/input.tsx
+index cbce02c..d2c6236 100644
+--- a/packages/ui/primitives/input.tsx
++++ b/packages/ui/primitives/input.tsx
+@@ -9,7 +9,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(({ className, type,
+     <input
+       type={type}
+       className={cn(
+-        'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background file:border-0 file:bg-transparent file:font-medium file:text-sm placeholder:text-muted-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm',
++        'ms-ui-field flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background file:border-0 file:bg-transparent file:font-medium file:text-sm placeholder:text-muted-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm',
+         className,
+         {
+           '!ring-destructive ring-2 transition-all': props['aria-invalid'],
+diff --git a/packages/ui/primitives/textarea.tsx b/packages/ui/primitives/textarea.tsx
+index 5bf1f71..1a6ef47 100644
+--- a/packages/ui/primitives/textarea.tsx
++++ b/packages/ui/primitives/textarea.tsx
+@@ -8,7 +8,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(({ classNa
+   return (
+     <textarea
+       className={cn(
+-        'flex h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
++        'ms-ui-field flex h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+         className,
+         {
+           '!ring-destructive ring-2 transition-all': props['aria-invalid'],
 diff --git a/packages/ui/styles/theme.css b/packages/ui/styles/theme.css
-index aa4691c..d2e39c0 100644
+index aa4691c..d131179 100644
 --- a/packages/ui/styles/theme.css
 +++ b/packages/ui/styles/theme.css
-@@ -297,3 +297,160 @@
+@@ -297,3 +297,229 @@
  .swagger-dark-theme .swagger-ui .microlight {
    filter: invert(100%) hue-rotate(180deg);
  }
@@ -10111,7 +12128,6 @@ index aa4691c..d2e39c0 100644
 +  font-display: swap;
 +  src: url(https://fonts.gstatic.com/s/familjengrotesk/v11/Qw3GZR9ZHiDnImG6-NEMQ41wby8WbHoEjw.woff2) format('woff2');
 +}
-+.ms-page { background: #e9e2d8; }
 +.ms-hero {
 +  position: relative;
 +  overflow: hidden;
@@ -10193,3 +12209,73 @@ index aa4691c..d2e39c0 100644
 +  .ms-top-actions { gap: 8px; }
 +  .ms-pill { padding: 8px 13px; gap: 6px; font-size: 0.85rem; }
 +}
++
++/* --- MarthSign: the portal's soft look (its soft-ui.css): one warm stone surface that everything is carved from,
++   raised for cards and buttons, pressed in for boxes, lit from the top left. Navy, olive, rust and gold stay as ink. --- */
++/* (the variables are on :root: pop-ups are drawn outside the page) */
++:root {
++  --nm-bg: #e6dfd5;
++  --nm-hi: rgba(255, 251, 245, 0.92);
++  --nm-lo: rgba(146, 125, 101, 0.42);
++  --nm-raise: 10px 10px 24px var(--nm-lo), -10px -10px 24px var(--nm-hi);
++  --nm-raise-sm: 5px 5px 12px var(--nm-lo), -5px -5px 12px var(--nm-hi);
++  --nm-raise-xs: 3px 3px 7px var(--nm-lo), -3px -3px 7px var(--nm-hi);
++  --nm-inset-sm: inset 3px 3px 7px var(--nm-lo), inset -3px -3px 7px var(--nm-hi);
++  --nm-accent: linear-gradient(145deg, #5d614b, #464939);
++  --nm-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
++}
++.ms-page,
++.ms-soft { background: var(--nm-bg); }
++.ms-soft { color: #0e2a3b; font-family: 'Familjen Grotesk', sans-serif; line-height: 1.55; }
++.ms-main { max-width: 760px; margin: 36px auto 0 auto; padding: 0 16px 70px 16px; display: flex; flex-direction: column; gap: 36px; position: relative; z-index: 3; }
++.ms-card { background: var(--nm-bg); border-radius: 32px; box-shadow: var(--nm-raise); padding: 32px 30px 28px 30px; }
++.ms-card h2 { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 1.7rem; line-height: 1.15; letter-spacing: -0.3px; color: #0e2a3b; margin: 4px 0 14px 0; overflow-wrap: anywhere; }
++.ms-eyebrow { display: inline-flex; align-items: center; gap: 10px; color: #9a5d40; font-size: 0.78rem; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; }
++.ms-eyebrow::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
++.ms-label { display: block; margin: 0 0 8px 6px; font-size: 0.9rem; font-weight: 700; }
++.ms-muted { color: rgba(14, 42, 59, 0.72); }
++.ms-field { width: 100%; min-height: 54px; border: none; border-radius: 999px; background: var(--nm-bg); box-shadow: var(--nm-inset-sm); padding: 12px 22px; font: inherit; font-size: 1.05rem; color: #0e2a3b; }
++.ms-field::placeholder { color: rgba(14, 42, 59, 0.45); }
++.ms-field:focus { outline: none; box-shadow: var(--nm-inset-sm), 0 0 0 3px rgba(192, 144, 80, 0.55); }
++.ms-id-field { text-transform: uppercase; letter-spacing: 2px; }
++.ms-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 26px; border: none; border-radius: 999px; background: var(--nm-accent); color: #e9e2d8; font: inherit; font-weight: 700; white-space: nowrap; text-decoration: none; box-shadow: var(--nm-raise-sm); cursor: pointer; transition: transform 0.22s var(--nm-spring); }
++.ms-btn-secondary { background: var(--nm-bg); color: #4e513e; }
++@media (hover: hover) { .ms-btn:hover:not(:disabled) { transform: translateY(-2px); } .ms-btn-secondary:hover { color: #9a5d40; } }
++.ms-btn:active:not(:disabled) { transform: scale(0.96); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
++.ms-btn:disabled { opacity: 0.55; cursor: default; box-shadow: var(--nm-raise-xs); }
++.ms-btn:focus-visible { outline: 3px solid #c09050; outline-offset: 3px; }
++.ms-lookup-row { display: flex; gap: 14px; align-items: center; }
++.ms-note { margin-top: 18px; padding: 14px 20px; border-radius: 22px; box-shadow: var(--nm-inset-sm); color: #9a5d40; font-weight: 700; }
++.ms-files { list-style: none; margin: 18px 0 0 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
++.ms-file { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 18px 16px 22px; border-radius: 24px; box-shadow: var(--nm-raise-xs); }
++.ms-file strong { display: block; overflow-wrap: anywhere; }
++.ms-file-actions { display: flex; gap: 10px; flex-shrink: 0; }
++@media (max-width: 560px) {
++  .ms-card { padding: 26px 20px 22px 20px; border-radius: 28px; }
++  .ms-lookup-row, .ms-file { flex-direction: column; align-items: stretch; }
++  .ms-file-actions .ms-btn { flex: 1; }
++}
++
++/* The signing screen (and its pop-ups): buttons are pills, raised from the surface (the main one olive), pop-ups are
++   raised cards, boxes are pressed in. Doubled classes outrank Tailwind's hover and focus utilities. */
++.ms-ui-btn.ms-ui-btn { border-radius: 999px; font-weight: 700; transition: transform 0.22s var(--nm-spring); }
++.ms-ui-btn--primary.ms-ui-btn--primary { border: none; background: var(--nm-accent); color: #e9e2d8; box-shadow: var(--nm-raise-sm); }
++.ms-ui-btn--plain.ms-ui-btn--plain { border: none; background: var(--nm-bg); color: #4e513e; box-shadow: var(--nm-raise-xs); }
++.ms-ui-btn--danger.ms-ui-btn--danger { border: none; background: var(--nm-bg); color: #a8382e; box-shadow: var(--nm-raise-xs); }
++@media (hover: hover) {
++  .ms-ui-btn--primary.ms-ui-btn--primary:hover { background: var(--nm-accent); transform: translateY(-2px); }
++  .ms-ui-btn--plain.ms-ui-btn--plain:hover, .ms-ui-btn--danger.ms-ui-btn--danger:hover { background: var(--nm-bg); color: #9a5d40; transform: translateY(-2px); }
++}
++.ms-ui-btn.ms-ui-btn:active:not(:disabled) { transform: scale(0.96); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
++.ms-ui-btn.ms-ui-btn:focus-visible { outline: 3px solid #c09050; outline-offset: 3px; box-shadow: none; }
++.ms-ui-overlay.ms-ui-overlay { background: rgba(14, 42, 59, 0.35); }
++.ms-ui-dialog.ms-ui-dialog { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise); }
++@media (min-width: 640px) { .ms-ui-dialog.ms-ui-dialog { border-radius: 28px; } }
++.ms-ui-dialog-title.ms-ui-dialog-title { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; color: #0e2a3b; }
++.ms-ui-field.ms-ui-field { border: none; border-radius: 16px; background: var(--nm-bg); box-shadow: var(--nm-inset-sm); }
++.ms-ui-field.ms-ui-field:focus-visible { box-shadow: var(--nm-inset-sm), 0 0 0 3px rgba(192, 144, 80, 0.55); }
++.ms-page .embed--DocumentWidgetHeader { border: none; background: var(--nm-bg); box-shadow: 0 8px 18px -10px var(--nm-lo); }
++.ms-widget.ms-widget { border: none; border-radius: 28px; background: var(--nm-bg); box-shadow: var(--nm-raise); }
++.ms-widget h2 { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; color: #0e2a3b; }
++.ms-progress.ms-progress { height: 8px; border-radius: 999px; background: var(--nm-bg); box-shadow: var(--nm-inset-sm); overflow: hidden; }
++.ms-progress-fill.ms-progress-fill { border-radius: 999px; background: var(--nm-accent); }
