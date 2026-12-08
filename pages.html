@@ -1139,13 +1139,16 @@
             .lp-moves { grid-column: 1 / -1; justify-content: flex-end; }
         }
         .delete-dialog .delete-text { margin: 4px 0 0 0; line-height: 1.5; }
-        /* Flip: which version's purchase every version gets */
+        /* Flip: which version's purchase every version gets (and Offer Settings' title company office and escrow officer) */
         .purchase-pick { display: grid; gap: 10px; margin-top: 16px; }
         .purchase-pick-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px; border-radius: 16px; border: 2px solid rgba(78, 81, 62, 0.15); cursor: pointer; }
         .purchase-pick-row:has(input:checked) { border-color: var(--olive); background: #f5f6ef; }
         .purchase-pick-row input { width: 20px; height: 20px; accent-color: var(--olive); flex-shrink: 0; }
         .purchase-pick-row span { display: grid; gap: 2px; }
         .purchase-pick-row small { opacity: 0.7; }
+        /* (inside a field pop-up, over the pop-up's own label and text box rules) */
+        .field .purchase-pick label.purchase-pick-row { display: flex; margin: 0; font-size: inherit; font-weight: inherit; }
+        .field .purchase-pick-row input[type="radio"] { width: 20px; height: 20px; min-height: 0; padding: 0; }
         .delete-dialog .delete-text strong { color: #b3392f; }
         #buyer-card .money-list .v.is-credit { color: #9fd8a9; }
         #buyer-card .money-list .v.is-debit { color: #f2b8a8; }
@@ -1980,7 +1983,7 @@
         import { dpaInfo, dpaMax, dpaDisclaimers, dpaKindText, productGroups, groupsDisclaimer, PROFESSION_GROUPS } from '/dpa.js';
         import { productLenderCredits, creditCheck, creditAmount, creditTerms, conditionText } from '/lender-credits.js';
         import { isHardMoney, hardMoneyTerms, sizeHardMoney, monthlyInterest, borrowerChecks, experienceCount, financingSchedule } from '/hard-money.js';
-        import { loadPlaces, ensurePickerStyles } from '/new-property.js';
+        import { formatPhone } from '/client-menu.js';
 
         const params = new URLSearchParams(location.search);
         // Switching versions changes which page this is (and the ?page= in the link)
@@ -5472,6 +5475,7 @@
             wholeField(home, 'Year Built', 'YEAR BUILT', { key: 'YEAR BUILT' });
             toggleField(home, 'Pool', 'HAS POOL', [['TRUE', 'Yes'], ['FALSE', 'No']]);
             choiceField(home, 'Census Designation', 'CENSUS DESIGNATION', CENSUS_DESIGNATIONS.map(v => ({ value: v, main: v, icon: 'map' })), { help: CENSUS_HELP });
+            placeFields(home);
 
             const hoa = document.getElementById('g-hoa-fields');
             const hoaStart = hoaQuestion(hoa);
@@ -7099,9 +7103,6 @@
             const grid = document.getElementById('offer-fields');
             grid.innerHTML = '';
             sellerNamesField(grid);
-            paragraphsField(grid, 'Legal Description', 'LEGAL DESCRIPTION');
-            textField(grid, 'APN', 'APN');
-            textField(grid, 'County', 'COUNTY');
             groupField(grid, 'Earnest Money Form', [
                 { label: 'Form', column: 'EARNEST MONEY FORM', kind: 'choice', icon: 'cash', options: ['Personal Check', 'Wire Transfer', 'Other'] },
                 { label: 'Details', column: 'EARNEST MONEY OTHER', kind: 'text', show: () => current('EARNEST MONEY FORM') === 'Other' },
@@ -7114,7 +7115,13 @@
             const solar = fieldShell('Solar');
             solar.body.append(segToggle([['Yes', 'Yes'], ['No', 'No']], current('SOLAR'), v => setDraft('SOLAR', v), 'Solar'));
             grid.append(solar.wrap);
-            titleAddressField(grid);
+            titleOfficeField(grid);
+        }
+        // Global Settings (every page type): the county and APN (looked up when the page was made) and the legal description
+        function placeFields(parent) {
+            textField(parent, 'County', 'COUNTY');
+            textField(parent, 'APN', 'APN');
+            paragraphsField(parent, 'Legal Description', 'LEGAL DESCRIPTION');
         }
         // A short text (100 characters at most)
         function textField(parent, label, column) {
@@ -7219,116 +7226,66 @@
             f.wrap.groupSync = build;
             f.wrap.groupDisplay = () => saved().map(x => (String(x.ITEM).startsWith('OTHER') ? text(x.NAME) : (PROPERTY_ITEMS.find(p => p[0] === x.ITEM) || [])[1])).filter(Boolean).join(', ') || 'None';
         }
-        // Title Company Address: a Google search (businesses too, like "First American Title Scottsdale") whose pick fills in
-        // the Street, Suite, City, State and Zip, each still editable
-        const PIN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
-        function titleAddressField(parent) {
-            ensurePickerStyles();
-            const parts = [['TITLE COMPANY STREET', 'Street'], ['TITLE COMPANY SUITE', 'Suite'], ['TITLE COMPANY CITY', 'City'], ['TITLE COMPANY STATE', 'State'], ['TITLE COMPANY ZIP', 'Zip']];
-            const f = fieldShell('Title Company Address', { span: true });
+        // Title Company Office: the offices of the page's Title Company (Purchase Settings, set up in Settings' Title Companies),
+        // a radio each, then the picked office's escrow officers, a radio each. Saved as TITLE OFFICE and ESCROW OFFICER (their
+        // IDs); one no longer in the company's offices counts as not picked.
+        const officeLine = o => [o.street, o.suite, o.city, [o.state, o.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+        // (get: a column's value, the page's or the settings being edited)
+        function pickedOffice(get) {
+            const company = titleCompanyById(text(get('TITLE COMPANY')));
+            const office = company && (company.offices || []).find(o => o.id === text(get('TITLE OFFICE')));
+            const officer = office && office.officers.find(x => x.id === text(get('ESCROW OFFICER')));
+            return { company, office, officer };
+        }
+        function titleOfficeField(parent) {
+            const f = fieldShell('Title Company Office', { span: true });
             f.wrap.dataset.display = 'group';
-            const searchBox = textBox({ value: '', inputmode: 'text', placeholder: 'Title company or address', onInput: () => typed() });
-            const search = searchBox.input;
-            search.setAttribute('role', 'combobox');
-            search.setAttribute('aria-autocomplete', 'list');
-            search.setAttribute('aria-expanded', 'false');
-            search.setAttribute('aria-labelledby', f.labelId);
-            const suggestions = el('div', 'addr-suggestions');
-            suggestions.setAttribute('role', 'listbox');
-            const note = el('p', 'field-help');
-            note.hidden = true;
-            const grid = el('div', 'sub-grid');
-            grid.style.marginTop = '14px';
-            const boxes = {};
-            parts.forEach(([column, label]) => {
-                const cell = el('div', 'sub-field' + (column === 'TITLE COMPANY STREET' ? ' is-wide' : ''));
-                cell.append(el('span', 'sub-label', label));
-                const t = textBox({ value: text(current(column)), inputmode: column === 'TITLE COMPANY ZIP' ? 'numeric' : 'text', onInput: i => setDraft(column, i.value) });
-                t.input.maxLength = 100;
-                t.input.setAttribute('aria-label', 'Title company ' + label.toLowerCase());
-                boxes[column] = t.input;
-                cell.append(t.wrap);
-                grid.append(cell);
-            });
-            f.body.append(searchBox.wrap, suggestions, note, grid);
+            const box = el('div');
+            f.body.append(box);
             parent.append(f.wrap);
-            let places = null, session = null, results = [], highlighted = -1, timer = null, requestId = 0;
-            const close = () => { suggestions.classList.remove('is-open'); search.setAttribute('aria-expanded', 'false'); highlighted = -1; };
-            const draw = () => {
-                if (!results.length) { close(); return; }
-                suggestions.innerHTML = results.map((s, i) => {
-                    const pr = s.placePrediction;
-                    return '<div class="addr-option' + (i === highlighted ? ' is-active' : '') + '" role="option" data-i="' + i + '">' + PIN_ICON
-                        + '<span class="addr-option-text"><span class="addr-main">' + escapeHtml(pr.mainText ? pr.mainText.text : pr.text.text) + '</span>'
-                        + '<span class="addr-secondary">' + escapeHtml(pr.secondaryText ? pr.secondaryText.text : '') + '</span></span></div>';
-                }).join('') + '<div class="addr-credit">Google Maps</div>';
-                suggestions.querySelectorAll('.addr-option').forEach(o => {
-                    o.addEventListener('pointerdown', e => e.preventDefault());
-                    o.addEventListener('click', () => choose(Number(o.dataset.i)));
+            const radios = (name, label, items, picked, onPick) => {
+                const group = el('div', 'purchase-pick');
+                group.setAttribute('role', 'radiogroup');
+                group.setAttribute('aria-label', label);
+                items.forEach(it => {
+                    const row = el('label', 'purchase-pick-row');
+                    const input = el('input');
+                    input.type = 'radio';
+                    input.name = name;
+                    input.value = it.id;
+                    input.checked = it.id === picked;
+                    input.addEventListener('change', () => { if (input.checked) onPick(it.id); });
+                    row.append(input, el('span', '', '<b>' + escapeHtml(it.main) + '</b>' + (it.sub ? '<small>' + escapeHtml(it.sub) + '</small>' : '')));
+                    group.append(row);
                 });
-                suggestions.classList.add('is-open');
-                search.setAttribute('aria-expanded', 'true');
+                return group;
             };
-            const unavailable = () => { close(); note.textContent = 'Google search isn’t available right now. Type the address in the boxes below.'; note.hidden = false; };
-            async function fetchSuggestions(input) {
-                const id = ++requestId;
-                try {
-                    places = places || await loadPlaces();
-                    session = session || new places.AutocompleteSessionToken();
-                    const { suggestions: found } = await places.AutocompleteSuggestion.fetchAutocompleteSuggestions({
-                        input, sessionToken: session, includedRegionCodes: ['us'], locationBias: { center: { lat: 33.4484, lng: -112.074 }, radius: 50000 },
-                    });
-                    if (id !== requestId) return;
-                    results = (found || []).filter(s => s.placePrediction).slice(0, 5);
-                    highlighted = -1;
-                    draw();
-                } catch (err) {
-                    console.error('Google suggestions unavailable:', err);
-                    unavailable();
-                }
+            const contact = x => [formatPhone(x.phone), x.email].filter(Boolean).join(' · ');
+            function build() {
+                box.innerHTML = '';
+                const company = titleCompanyById(text(current('TITLE COMPANY')));
+                if (!company) { box.append(el('p', 'field-help', 'Pick a title company in Purchase Settings first.')); return; }
+                const offices = company.offices || [];
+                if (!offices.length) { box.append(el('p', 'field-help', escapeHtml(company.name) + ' has no offices yet. Add them in Settings, under Title Companies.')); return; }
+                const officeId = text(current('TITLE OFFICE'));
+                box.append(radios('offer-office', 'Office', offices.map(o => ({ id: o.id, main: officeLine(o), sub: contact(o) })), officeId, id => {
+                    draft['ESCROW OFFICER'] = '';
+                    setDraft('TITLE OFFICE', id);
+                    build();
+                }));
+                const office = offices.find(o => o.id === officeId);
+                if (!office) return;
+                const head = el('span', 'sub-label', 'Escrow Officer');
+                head.style.display = 'block';
+                head.style.marginTop = '18px';
+                box.append(head, radios('offer-officer', 'Escrow Officer', office.officers.map(x => ({ id: x.id, main: x.name, sub: contact(x) })),
+                    text(current('ESCROW OFFICER')), id => setDraft('ESCROW OFFICER', id)));
             }
-            async function choose(i) {
-                const s = results[i];
-                if (!s) return;
-                close();
-                const pr = s.placePrediction;
-                search.value = pr.mainText ? pr.mainText.text : pr.text.text;
-                try {
-                    const place = pr.toPlace();
-                    await place.fetchFields({ fields: ['addressComponents'] });
-                    const get = (type, short) => { const c = (place.addressComponents || []).find(x => x.types.includes(type)); return c ? (short ? c.shortText : c.longText) : ''; };
-                    const picked = {
-                        'TITLE COMPANY STREET': [get('street_number'), get('route', true)].filter(Boolean).join(' '),
-                        'TITLE COMPANY SUITE': get('subpremise'),
-                        'TITLE COMPANY CITY': get('locality') || get('postal_town') || get('sublocality') || get('administrative_area_level_3'),
-                        'TITLE COMPANY STATE': get('administrative_area_level_1', true),
-                        'TITLE COMPANY ZIP': get('postal_code'),
-                    };
-                    parts.forEach(([column]) => { boxes[column].value = picked[column]; draft[column] = picked[column]; });
-                    settingsEdited();
-                } catch (err) {
-                    console.error('Could not load the address:', err);
-                    unavailable();
-                }
-                session = null;
-            }
-            function typed() {
-                clearTimeout(timer);
-                const input = search.value.trim();
-                if (input.length < 3) { results = []; close(); return; }
-                timer = setTimeout(() => fetchSuggestions(input), 220);
-            }
-            search.addEventListener('keydown', e => {
-                if (!suggestions.classList.contains('is-open')) return;
-                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); highlighted = (highlighted + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length; draw(); }
-                else if (e.key === 'Enter') { e.preventDefault(); choose(highlighted >= 0 ? highlighted : 0); }
-                else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
-            });
-            search.addEventListener('blur', () => setTimeout(close, 150));
-            f.wrap.groupSync = () => { search.value = ''; note.hidden = true; close(); parts.forEach(([column]) => { boxes[column].value = text(current(column)); }); };
+            build();
+            f.wrap.groupSync = build;
             f.wrap.groupDisplay = () => {
-                const v = c => text(current(c));
-                return [v('TITLE COMPANY STREET'), v('TITLE COMPANY SUITE'), v('TITLE COMPANY CITY'), [v('TITLE COMPANY STATE'), v('TITLE COMPANY ZIP')].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+                const { office, officer } = pickedOffice(current);
+                return office ? [officeLine(office), officer ? officer.name : ''].filter(Boolean).join(' · ') : '';
             };
         }
 
@@ -7346,10 +7303,12 @@
             const t = c => text(col(page, c));
             const cents = n => Math.round(n * 100) / 100;
             const values = {}, answers = {};
-            ['STREET ADDRESS', 'CITY', 'ZIP', 'COUNTY', 'APN', 'LEGAL DESCRIPTION', 'TITLE COMPANY STREET', 'TITLE COMPANY SUITE', 'TITLE COMPANY CITY',
-                'TITLE COMPANY STATE', 'TITLE COMPANY ZIP'].forEach(c => { values[c] = t(c); });
+            ['STREET ADDRESS', 'CITY', 'ZIP', 'COUNTY', 'APN', 'LEGAL DESCRIPTION'].forEach(c => { values[c] = t(c); });
             values['SELLER NAMES'] = jsonList(t('SELLER NAMES')).map(text).filter(Boolean).join(', ');
-            values['TITLE COMPANY'] = (titleCompanyById(t('TITLE COMPANY')) || {}).name || '';
+            // The title company and its escrow officer ("First American Title - Jane Doe"), and the picked office's address
+            const { company, office, officer } = pickedOffice(c => col(page, c));
+            values['TITLE COMPANY'] = company && officer ? company.name + ' - ' + officer.name : '';
+            [['STREET', 'street'], ['SUITE', 'suite'], ['CITY', 'city'], ['STATE', 'state'], ['ZIP', 'zip']].forEach(([c, k]) => { values['TITLE COMPANY ' + c] = office ? office[k] : ''; });
             if (t('EARNEST MONEY FORM') === 'Other') values['EARNEST MONEY OTHER'] = t('EARNEST MONEY OTHER');
             if (t('POSSESSION') === 'Other') values['POSSESSION DATE'] = toInputDate(t('POSSESSION DATE'));
             if (t('SELLER CREDIT') !== '') values['SELLER CREDIT'] = Number(decimalToPercent(t('SELLER CREDIT')));
@@ -8138,6 +8097,7 @@
             sewer.body.append(segToggle(['Sewer', 'Septic', 'Alternate System'].map(v => [v, v]), sewerSystem(current), v => setDraft('SEWER SYSTEM', v), 'Sewer'));
             home.append(sewer.wrap);
             toggleField(home, 'Pool', 'HAS POOL', [['TRUE', 'Yes'], ['FALSE', 'No']]);
+            placeFields(home);
 
             sellerVersionFields(false);
             validateSettings();
@@ -8353,7 +8313,6 @@
             const dialog = document.createElement('dialog');
             dialog.className = 'income-dialog edit-dialog flip-card setting-dialog';
             // (Offer Settings' Title Company Address: the address search's styles)
-            if (field.querySelector('.addr-suggestions')) dialog.classList.add('property-dialog');
             // (a sale setting stays on the sale's side in the pop-up)
             const sale = Boolean(field.closest('[data-scope="sale"]'));
             if (sale) dialog.dataset.scope = 'sale';

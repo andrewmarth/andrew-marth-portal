@@ -6,14 +6,14 @@ import { verifyPhone, folderFiles, driveImage, createDriveFile, updateDriveFile,
 import { FILL_VALUES, CONDITIONS, SIGNERS, labelOf, cleanBoxes, cleanSnapshot, missingFor, stampFills, usedSnapshot, changedValues, signingFields } from './lib/contracts.js';
 import { db } from './lib/store.js';
 import { putGithubFile } from './lib/github.js';
-import { lookupPropertyFacts, phoenixStamp } from './lib/property-facts.js';
+import { lookupPropertyFacts, phoenixStamp, countyName, formatApn } from './lib/property-facts.js';
 import { censusDesignation, TRACT_LIST_YEAR } from './lib/census.js';
 import { PREFERENCES, PREFERENCE_COLUMN, MOVED_FROM, PAGE_DEFAULTS, SELLER_QUESTIONS, genericFields, defaultFields, withStarts, columnsOf, checkFields, blankFields, limitOf } from './lib/page-setup.js';
 import { firebaseUsage, neonUsage } from './lib/usage.js';
 import { roadhouseShows, saveRoadhouseShows, completeRoadhouseStep, undoRoadhouseStep } from './lib/roadhouse-shows.js';
 import { roadhouseSchedule, saveRoadhouseShowtime, saveRoadhouseSchedule, roadhouseAssignments, completeRoadhouseAssignment, undoRoadhouseAssignment } from './lib/roadhouse-schedule.js';
 import { FieldValue } from 'firebase-admin/firestore';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
 import { fetchMndIndex, easternDate, rateCheckStep, rateSchedule, easternTextToDate, MND_MAIN_PRODUCT, MND_INDEX_URL, RATE_BASES, rateBaseOfType, historyKey } from './lib/mnd-rate.js';
 
@@ -189,13 +189,16 @@ const PAGE_SETTING_FIELDS = {
   'LISTING STATUS': [...new Set(['Nurturing', 'Searching', 'Under Contract For Purchase', 'Building', 'Prelisting', 'Listed', 'Under Contract', 'Closed'])],
   // Seller Net: who is selling (each seller's signer title comes from their own profile)
   'SELLER TYPE': ['Individual(s)', 'LLC', 'Trust'], 'LLC NAME': 'text', 'TRUST NAME': 'text',
-  // Buyer Breakdown's Offer Settings (for the contracts made from templates): the sellers' names (JSON list), the property's
-  // legal description, APN and county; how the earnest money is paid (Other: its details); possession (Other: the date);
-  // the Additional Property the buyer gets (see the propertyItems kind); solar; the title company's address
-  'SELLER NAMES': 'names', 'LEGAL DESCRIPTION': 'paragraphs', 'APN': 'text', 'COUNTY': 'text',
+  // The property's legal description, APN and county (Global Settings, every page type; COUNTY and APN are looked up when
+  // the page is made)
+  'LEGAL DESCRIPTION': 'paragraphs', 'APN': 'text', 'COUNTY': 'text',
+  // Buyer Breakdown's Offer Settings (for the contracts made from templates): the sellers' names (JSON list); how the earnest
+  // money is paid (Other: its details); possession (Other: the date); the Additional Property the buyer gets (see the
+  // propertyItems kind); solar; the title company's office and escrow officer (their IDs in the TITLE COMPANY's OFFICES)
+  'SELLER NAMES': 'names',
   'EARNEST MONEY FORM': ['Personal Check', 'Wire Transfer', 'Other'], 'EARNEST MONEY OTHER': 'text',
   'POSSESSION': ['Close Of Escrow', 'Other'], 'POSSESSION DATE': 'date', 'ADDITIONAL PROPERTY': 'propertyItems', 'SOLAR': ['Yes', 'No'],
-  'TITLE COMPANY STREET': 'text', 'TITLE COMPANY SUITE': 'text', 'TITLE COMPANY CITY': 'text', 'TITLE COMPANY STATE': 'text', 'TITLE COMPANY ZIP': 'text',
+  'TITLE OFFICE': 'id', 'ESCROW OFFICER': 'id',
 };
 
 // Each page type's own LISTING STATUS list (a Flip page: looking to buy, buying, rehabbing, then selling). A Buyer Breakdown's
@@ -1196,7 +1199,7 @@ async function copyFlipPurchase_(fromDocId, docIds) {
 // The purchase is each version's own while Searching or Under Contract For Purchase; from Building on, it's shared too.
 const FLIP_GLOBAL_FIELDS = ['BUYER ENTITY TYPE', 'BUYER ENTITY NAME', 'LISTING STATUS', 'LIST PRICE', 'LIST DATE', 'REHAB FINISHED DATE', 'LISTING DESCRIPTION',
   'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'SEWER SYSTEM', 'CENSUS DESIGNATION',
-  'HAS HOA', 'HAS MASTER ASSOCIATION', 'HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA OTHER FEE', 'HAS HOA OTHER FEES', 'HOA OTHER FEES',
+  'COUNTY', 'APN', 'LEGAL DESCRIPTION', 'HAS HOA', 'HAS MASTER ASSOCIATION', 'HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA OTHER FEE', 'HAS HOA OTHER FEES', 'HOA OTHER FEES',
   'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES', 'HOA PRIMARY DUES INTERVAL', 'HOA MASTER DUES INTERVAL', 'HOA PREPAID DUES MONTHS',
   'HOA TRANSFER FEE STATUS', 'HOA CAP FEE STATUS', 'HOA DISCLOSURE FEE STATUS', 'HOA PRIMARY MONTHLY DUES STATUS', 'HOA MASTER MONTHLY DUES STATUS'];
 const FLIP_BEFORE_PURCHASE = ['Searching', 'Under Contract For Purchase'];
@@ -1207,7 +1210,7 @@ const FLIP_ADDITIONS = ['PROPERTY TYPE', 'BEDS', 'BATHS', 'SQFT', 'SEWER SYSTEM'
 const flipVersionOnly_ = c => ['VERSION TITLE', 'VERSION DATE', PAGE_MORE_COLLABORATORS, PAGE_LENDER_COLUMN, 'ORIGINAL PROJECTIONS', 'REHAB PROJECTIONS', 'FINANCING PROJECTIONS'].includes(c) || c.startsWith('SALE ')
   || PAGE_PEOPLE_COLUMNS.includes(c) || PAGE_ROLE_COLUMNS.includes(c) || PAGE_SIGNER_COLUMNS.includes(c);
 const SELLER_NET_GLOBAL_FIELDS = () => ['SELLER TYPE', 'LLC NAME', 'TRUST NAME', 'FOREIGN SELLER', 'SELLER NON PROFIT', 'HAS SEPTIC', 'SEWER SYSTEM', 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION', 'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'LIST DATE',
-  'ORIGINAL LOAN AMOUNT', 'ORIGINAL LOAN DATE', 'LOAN TERM MONTHS', 'LOAN TYPE', 'DAILY INTEREST BASIS', 'CLIENT ANSWERED'].concat(CLIENT_INPUT_FIELDS);
+  'COUNTY', 'APN', 'LEGAL DESCRIPTION', 'ORIGINAL LOAN AMOUNT', 'ORIGINAL LOAN DATE', 'LOAN TERM MONTHS', 'LOAN TYPE', 'DAILY INTEREST BASIS', 'CLIENT ANSWERED'].concat(CLIENT_INPUT_FIELDS);
 
 // The page's sellers (everyone on it who isn't a collaborator), sorted, as one string
 function sellerKey_(page) {
@@ -2642,8 +2645,41 @@ function titleCompanyOut_(doc) {
     titleTable: table(f['OWNERS TITLE TABLE']),
     titleOverFee: num(f['OWNERS TITLE OVER TABLE FEE']),
     titleOverPer: num(f['OWNERS TITLE OVER TABLE PER']),
+    // Its offices, each with its escrow officers (a page's Offer Settings picks one of each; only admins get these)
+    offices: (Array.isArray(f['OFFICES']) ? f['OFFICES'] : []).map(o => ({ id: String(o['ID'] || ''), street: String(o['STREET'] || ''), suite: String(o['SUITE'] || ''),
+      city: String(o['CITY'] || ''), state: String(o['STATE'] || ''), zip: String(o['ZIP'] || ''), phone: String(o['PHONE'] || ''), email: String(o['EMAIL'] || ''),
+      officers: (Array.isArray(o['OFFICERS']) ? o['OFFICERS'] : []).map(x => ({ id: String(x['ID'] || ''), name: String(x['NAME'] || ''), phone: String(x['PHONE'] || ''), email: String(x['EMAIL'] || '') })) })),
     order: Number(f._order) || 0,
   };
+}
+
+// A title company's offices from its Settings form: [{ id (kept; a new one gets one), street, suite, city, state, zip,
+// phone, email, officers: [{ id, name, phone, email }] }]. Each office needs its address (Suite may be blank), a phone
+// and an email, and at least one escrow officer with a name, phone and email. Returns the OFFICES to save, or an error.
+const CONTACT_EMAIL_RE = /^[^\s@=+]+@[^\s@]+\.[a-z]{2,}$/i;
+function contactPhone_(v) {
+  const d = String(v || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  return d.length === 10 ? d : '';
+}
+const keptId_ = v => (/^[A-Za-z0-9_-]{1,64}$/.test(String(v || '')) ? String(v) : randomUUID());
+function cleanOffices_(list) {
+  if (!Array.isArray(list)) return 'invalid_office';
+  const out = [];
+  for (const o of list.slice(0, 30)) {
+    const office = { 'ID': keptId_(o && o.id), 'STREET': cleanText_(o && o.street, 120), 'SUITE': cleanText_(o && o.suite, 40), 'CITY': cleanText_(o && o.city, 80),
+      'STATE': cleanText_(o && o.state, 20), 'ZIP': cleanText_(o && o.zip, 10), 'PHONE': contactPhone_(o && o.phone), 'EMAIL': String((o && o.email) || '').trim().toLowerCase().slice(0, 120) };
+    if (!office['STREET'] || !office['CITY'] || !office['STATE'] || !office['ZIP'] || !office['PHONE'] || !CONTACT_EMAIL_RE.test(office['EMAIL'])) return 'invalid_office';
+    const officers = [];
+    for (const x of (Array.isArray(o.officers) ? o.officers : []).slice(0, 30)) {
+      const officer = { 'ID': keptId_(x && x.id), 'NAME': cleanText_(x && x.name, 100), 'PHONE': contactPhone_(x && x.phone), 'EMAIL': String((x && x.email) || '').trim().toLowerCase().slice(0, 120) };
+      if (!officer['NAME'] || !officer['PHONE'] || !CONTACT_EMAIL_RE.test(officer['EMAIL'])) return 'invalid_officer';
+      officers.push(officer);
+    }
+    if (!officers.length) return 'missing_officer';
+    office['OFFICERS'] = officers;
+    out.push(office);
+  }
+  return out;
 }
 async function titleCompanyList_() {
   const snap = await db.collection('titleCompanies').get();
@@ -2778,6 +2814,12 @@ async function saveTitleCompany_(account, body) {
   fields['LOAN ENDORSEMENT LIST'] = endorsements;
   fields['LOAN ENDORSEMENTS'] = FieldValue.delete();
   fields['VA SELLER PAYS BUYER FEES'] = c.vaSellerPays === true;
+  // (a form without the offices, as before they existed, leaves them as they are)
+  if (c.offices !== undefined) {
+    const offices = cleanOffices_(c.offices);
+    if (typeof offices === 'string') return { ok: false, error: offices };
+    fields['OFFICES'] = offices;
+  }
 
   // The "above the last row" choices
   fields['SHORT SALE OVER MODE'] = modes.shortSale;
@@ -3271,7 +3313,8 @@ async function signup_(id, found, body) {
   let address = null;
   if (has('sell')) {
     const a = body.address || {};
-    address = { street: cleanText_(a.street, 120), city: cleanText_(a.city, 80), state: cleanText_(a.state, 20), zip: cleanText_(a.zip, 10) };
+    address = { street: cleanText_(a.street, 120), city: cleanText_(a.city, 80), state: cleanText_(a.state, 20), zip: cleanText_(a.zip, 10),
+      county: countyName(cleanText_(a.county, 60)) };
     if (!address.street || !address.city || !address.state || !address.zip) return { ok: false, error: 'missing_address' };
   }
 
@@ -3309,6 +3352,8 @@ async function signup_(id, found, body) {
     const page = {
       'PAGE TYPE': 'Seller Net',
       'STREET ADDRESS': address.street, 'CITY': address.city, 'STATE': address.state, 'ZIP': address.zip,
+      // (looked up like New Property's; a failed lookup leaves them blank)
+      ...placeOf_(address.county, await lookupPropertyFacts(address)),
       'VERSION TITLE': 'Initial Version',
       'VERSION DATE': new Date(today.getFullYear(), today.getMonth(), today.getDate()),
     };
@@ -4687,6 +4732,13 @@ async function savePageDefaults_(account, body) {
 // for an admin, any client's. body: { pageType, clientId (admins), address: { street, city, state, zip }, price,
 // answers (Seller Net: SELLER_QUESTIONS), newVersion (they already have it: a copy at this price), check (only whether they
 // already have it), facts ({ beds, baths, sqft } from the flip map, for what the lookup doesn't find) }
+// A new page's COUNTY (Google's, given with the address; otherwise the property API's) and APN (the property API's, with
+// Maricopa's dashes)
+function placeOf_(givenCounty, facts) {
+  const county = countyName(givenCounty || facts.county);
+  return { 'COUNTY': county, 'APN': formatApn(facts.apn, county) };
+}
+
 async function createProperty_(account, body) {
   const role = Object.keys(NEW_PAGE_TYPES).find(r => NEW_PAGE_TYPES[r].toLowerCase() === String(body.pageType || '').trim().toLowerCase());
   const isAdmin = isAdmin_(account);
@@ -4701,6 +4753,8 @@ async function createProperty_(account, body) {
   const given = body.address || {};
   const address = { street: cleanText_(given.street, 120), city: cleanText_(given.city, 120), state: cleanText_(given.state, 20), zip: cleanText_(given.zip, 10) };
   if (!address.street || !address.city || !address.state || !address.zip) return { ok: false, error: 'missing_address' };
+  // (the county Google gave with the address, if it was picked from Google's suggestions)
+  const givenCounty = countyName(cleanText_(given.county, 60));
   const where = { 'STREET ADDRESS': address.street, 'CITY': address.city, 'STATE': address.state, 'ZIP': address.zip };
   const type = NEW_PAGE_TYPES[role];
   const existing = (await rows('pages')).filter(p => String(p['PAGE ID'] || '').trim() && pageTypeOf_(p) === type.toLowerCase() && !isTrashed_(p)
@@ -4750,7 +4804,7 @@ async function createProperty_(account, body) {
   const home = {
     'CENSUS DESIGNATION': census, 'PROPERTY TYPE': facts.propertyType, 'SQFT': facts.sqft, 'YEAR BUILT': facts.yearBuilt, 'YEARLY TAXES': facts.taxes,
     'BEDS': facts.beds, 'BATHS': facts.baths, 'SEWER SYSTEM': facts.sewer,
-    'HAS POOL': facts.pool ?? '',
+    'HAS POOL': facts.pool ?? '', ...placeOf_(givenCounty, facts),
     ...(role === 'SELLER' ? answered : { 'HAS HOA': facts.hasHoa, ...(facts.hasHoa === 'Yes' ? { 'HOA PRIMARY MONTHLY DUES': facts.hoaDues, 'HOA PRIMARY DUES INTERVAL': facts.hoaInterval,
       'HAS MASTER ASSOCIATION': facts.hasMaster, 'HOA MASTER MONTHLY DUES': facts.masterDues, 'HOA MASTER DUES INTERVAL': facts.masterInterval } : {}) }),
   };
@@ -4860,7 +4914,8 @@ async function pageData_(id, account, pageId) {
   // Buyer Breakdown and Seller Net: every title company's filed rates (they're public filings)
   if (['buyer breakdown', 'seller net', 'flip'].includes(result.pageType.toLowerCase())) {
     try {
-      result.titleCompanies = (await titleCompanyList_()).map(({ notes, order, ...c }) => c);
+      // (the offices and their escrow officers' contacts: admins only, for Offer Settings)
+      result.titleCompanies = (await titleCompanyList_()).map(({ notes, order, offices, ...c }) => (result.isAdmin ? { ...c, offices } : c));
     } catch (err) {
       console.error(err);
       result.titleCompanies = [];

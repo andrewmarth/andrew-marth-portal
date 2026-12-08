@@ -574,7 +574,16 @@
         .tc-missing-list svg { flex: 0 0 auto; width: 16px; height: 16px; margin-top: 2px; color: #b7791f; }
         .tc-help-date { max-width: 240px; margin-bottom: 14px; }
         .tc-sub { margin: 18px 0 8px 2px; font-size: 0.95rem; }
+        /* Offices: a box each (its address search, address, phone and email), its escrow officers a line each */
+        .tc-office { display: grid; gap: 10px; margin-top: 12px; padding: 14px; border-radius: 18px; box-shadow: var(--nm-inset-sm); }
+        .tc-office-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .tc-office .tc-help { margin: 0; }
+        .tc-officers { display: grid; gap: 6px; }
+        .tc-row.is-officer { grid-template-columns: 1.3fr 1fr 1.5fr 40px; }
         @media (max-width: 600px) {
+            .tc-row.is-officer { grid-template-columns: 1fr 40px; row-gap: 6px; }
+            .tc-row.is-officer input { grid-column: 1; }
+            .tc-row.is-officer .tc-remove { grid-column: 2; grid-row: 1; }
             .tc-row.is-fee { grid-template-columns: 1fr 1fr; }
             .tc-row.is-fee.is-head { display: none; }
             .tc-row.is-fee .tc-fee-name { grid-column: 1 / -1; }
@@ -987,7 +996,7 @@
     </main>
 
     <!-- Add / edit a title company pop-up (admins) -->
-    <dialog class="edit-dialog tc-dialog" id="tc-dialog" aria-labelledby="tc-dialog-title">
+    <dialog class="edit-dialog tc-dialog property-dialog" id="tc-dialog" aria-labelledby="tc-dialog-title">
         <form class="dialog-inner" id="tc-form" novalidate>
             <div class="dialog-head">
                 <h2 id="tc-dialog-title">New Title Company</h2>
@@ -3117,10 +3126,145 @@
             btn.setAttribute('aria-expanded', String(!locked));
         }
 
+        // Offices: each office's address (Google's search, businesses too, fills the boxes; each stays editable), phone, email
+        // and escrow officers (a line each: name, phone, email). A Buyer Breakdown's Offer Settings picks one office and officer.
+        const OFFICE_PARTS = [['street', 'Street', 120], ['suite', 'Suite', 40], ['city', 'City', 80], ['state', 'State', 20], ['zip', 'Zip', 10], ['phone', 'Phone', 20], ['email', 'Email', 120]];
+        const officeInput = (k, label, max, value, extra = '') => '<input type="text" data-ok="' + k + '" aria-label="' + esc(label) + '" maxlength="' + max + '" autocomplete="off"'
+            + (k === 'phone' ? ' inputmode="tel"' : k === 'email' ? ' inputmode="email" autocapitalize="off" spellcheck="false"' : k === 'zip' ? ' inputmode="numeric"' : '') + extra
+            + ' value="' + esc(k === 'phone' ? formatPhone(value || '') : value || '') + '">';
+        const officerRow = (x = {}) => '<div class="tc-row is-officer" data-officer data-id="' + esc(x.id || '') + '">'
+            + officeInput('name', 'Escrow officer name', 100, x.name, ' placeholder="Name"') + officeInput('phone', 'Escrow officer phone', 20, x.phone, ' placeholder="Phone"')
+            + officeInput('email', 'Escrow officer email', 120, x.email, ' placeholder="Email"')
+            + '<button type="button" class="tc-remove" data-remove-officer aria-label="Remove escrow officer">' + REMOVE_ICON + '</button></div>';
+        const officeBlock = (o = {}) => '<div class="tc-office" data-office data-id="' + esc(o.id || '') + '">'
+            + '<div class="tc-office-head"><b>Office</b><button type="button" class="tc-remove" data-remove-office aria-label="Remove office">' + REMOVE_ICON + '</button></div>'
+            + '<div class="field"><label>Find It</label><input type="text" data-office-search placeholder="The office or its address" autocomplete="off" autocapitalize="words" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-label="Find the office">'
+            + '<div class="addr-suggestions" role="listbox"></div><p class="tc-help" data-office-note hidden>Google search isn’t available right now. Type the address in the boxes below.</p></div>'
+            + '<div class="tc-grid">' + OFFICE_PARTS.map(([k, label, max]) => tcField(label, officeInput(k, 'Office ' + label.toLowerCase(), max, o[k]))).join('') + '</div>'
+            + '<div class="field"><label>Escrow Officers</label><div class="tc-officers">' + (o.officers && o.officers.length ? o.officers : [{}]).map(officerRow).join('') + '</div>'
+            + '<button type="button" class="tc-add-row" data-add-officer>+ Add Escrow Officer</button></div></div>';
+        const officesSection = c => section('Offices', 'Each office’s address, phone and email, and its escrow officers. A Buyer Breakdown’s Offer Settings picks one office and one of its escrow officers for the contract.',
+            '<div data-offices>' + (c.offices || []).map(officeBlock).join('') + '</div><button type="button" class="tc-add-row" data-add-office>+ Add Office</button>');
+        // The offices as typed (a line left all blank is dropped, as is an office with nothing typed in)
+        function readOffices() {
+            const v = (el, k) => el.querySelector('[data-ok="' + k + '"]').value.trim();
+            return [...tcBody.querySelectorAll('[data-office]')].map(o => ({
+                id: o.dataset.id, ...Object.fromEntries(OFFICE_PARTS.map(([k]) => [k, k === 'phone' ? v(o.querySelector('.tc-grid'), k).replace(/\D/g, '') : v(o.querySelector('.tc-grid'), k)])),
+                officers: [...o.querySelectorAll('[data-officer]')].map(x => ({ id: x.dataset.id, name: v(x, 'name'), phone: v(x, 'phone').replace(/\D/g, ''), email: v(x, 'email') }))
+                    .filter(x => x.name || x.phone || x.email),
+            })).filter(o => o.officers.length || OFFICE_PARTS.some(([k]) => o[k]));
+        }
+        // Marks what an office still needs; returns how many offices are incomplete
+        function markOffices() {
+            const okPhone = t => t.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '').length === 10;
+            const okEmail = t => /^[^\s@=+]+@[^\s@]+\.[a-z]{2,}$/i.test(t);
+            let bad = 0;
+            tcBody.querySelectorAll('[data-office]').forEach(o => {
+                const grid = o.querySelector('.tc-grid');
+                const box = k => grid.querySelector('[data-ok="' + k + '"]');
+                const blank = OFFICE_PARTS.every(([k]) => !box(k).value.trim()) && ![...o.querySelectorAll('[data-officer] input')].some(i => i.value.trim());
+                if (blank) return;
+                const wrong = ['street', 'city', 'state', 'zip'].filter(k => !box(k).value.trim()).map(box);
+                if (!okPhone(box('phone').value)) wrong.push(box('phone'));
+                if (!okEmail(box('email').value.trim())) wrong.push(box('email'));
+                const lines = [...o.querySelectorAll('[data-officer]')].filter(x => [...x.querySelectorAll('input')].some(i => i.value.trim()));
+                lines.forEach(x => {
+                    const f = k => x.querySelector('[data-ok="' + k + '"]');
+                    if (!f('name').value.trim()) wrong.push(f('name'));
+                    if (!okPhone(f('phone').value)) wrong.push(f('phone'));
+                    if (!okEmail(f('email').value.trim())) wrong.push(f('email'));
+                });
+                if (!lines.length) wrong.push(o.querySelector('[data-officer] [data-ok="name"]') || o.querySelector('[data-add-officer]'));
+                wrong.forEach(i => i.classList.add('is-invalid'));
+                if (wrong.length) bad++;
+            });
+            return bad;
+        }
+        // An office's search box: Google's suggestions (any place, near Phoenix); a pick fills the address boxes
+        const officeSearches = new WeakMap();
+        function officeSearchFor(input) {
+            if (officeSearches.has(input)) return officeSearches.get(input);
+            const office = input.closest('[data-office]');
+            const list = office.querySelector('.addr-suggestions');
+            const note = office.querySelector('[data-office-note]');
+            let places = null, session = null, results = [], highlighted = -1, timer = null, requestId = 0;
+            const close = () => { list.classList.remove('is-open'); input.setAttribute('aria-expanded', 'false'); highlighted = -1; };
+            const draw = () => {
+                if (!results.length) { close(); return; }
+                list.innerHTML = results.map((r, i) => {
+                    const pr = r.placePrediction;
+                    return '<div class="addr-option' + (i === highlighted ? ' is-active' : '') + '" role="option" data-i="' + i + '">' + REO_PIN
+                        + '<span class="addr-option-text"><span class="addr-main">' + escapeHtml(pr.mainText ? pr.mainText.text : pr.text.text) + '</span>'
+                        + '<span class="addr-secondary">' + escapeHtml(pr.secondaryText ? pr.secondaryText.text : '') + '</span></span></div>';
+                }).join('') + '<div class="addr-credit">Google Maps</div>';
+                list.querySelectorAll('.addr-option').forEach(o => {
+                    o.addEventListener('pointerdown', e => e.preventDefault());
+                    o.addEventListener('click', () => choose(Number(o.dataset.i)));
+                });
+                list.classList.add('is-open');
+                input.setAttribute('aria-expanded', 'true');
+            };
+            async function fetchFor(text) {
+                const id = ++requestId;
+                try {
+                    places = places || await loadPlaces();
+                    session = session || new places.AutocompleteSessionToken();
+                    const { suggestions: found } = await places.AutocompleteSuggestion.fetchAutocompleteSuggestions({
+                        input: text, sessionToken: session, includedRegionCodes: ['us'], locationBias: { center: { lat: 33.4484, lng: -112.074 }, radius: 50000 },
+                    });
+                    if (id !== requestId) return;
+                    results = (found || []).filter(r => r.placePrediction).slice(0, 5);
+                    highlighted = -1;
+                    draw();
+                } catch (err) {
+                    console.error('Google suggestions unavailable:', err);
+                    close();
+                    note.hidden = false;
+                }
+            }
+            async function choose(i) {
+                const r = results[i];
+                if (!r) return;
+                close();
+                try {
+                    const place = r.placePrediction.toPlace();
+                    await place.fetchFields({ fields: ['addressComponents'] });
+                    const get = (type, short) => { const c = (place.addressComponents || []).find(x => x.types.includes(type)); return c ? (short ? c.shortText : c.longText) : ''; };
+                    const picked = { street: [get('street_number'), get('route', true)].filter(Boolean).join(' '), suite: get('subpremise'),
+                        city: get('locality') || get('postal_town') || get('sublocality') || get('administrative_area_level_3'), state: get('administrative_area_level_1', true), zip: get('postal_code') };
+                    const grid = office.querySelector('.tc-grid');
+                    Object.entries(picked).forEach(([k, v]) => { const b = grid.querySelector('[data-ok="' + k + '"]'); b.value = v; b.classList.remove('is-invalid'); });
+                    input.value = '';
+                } catch (err) {
+                    console.error('Could not load the address:', err);
+                    note.hidden = false;
+                }
+                session = null;
+            }
+            input.addEventListener('keydown', e => {
+                if (!list.classList.contains('is-open')) return;
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); highlighted = (highlighted + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length; draw(); }
+                else if (e.key === 'Enter') { e.preventDefault(); choose(highlighted >= 0 ? highlighted : 0); }
+                else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+            });
+            input.addEventListener('blur', () => setTimeout(close, 150));
+            const api = {
+                typed() {
+                    clearTimeout(timer);
+                    const text = input.value.trim();
+                    if (text.length < 3) { results = []; close(); return; }
+                    timer = setTimeout(() => fetchFor(text), 220);
+                },
+            };
+            officeSearches.set(input, api);
+            return api;
+        }
+
         // locked: a saved company opens with every section locked
         function drawTitleForm(c, { locked = false } = {}) {
             tcBody.innerHTML =
-                section('Company', '', '<div class="tc-grid">' + tcField('Company Name', '<input type="text" id="tc-name" maxlength="100" placeholder="WFG National Title" value="' + esc(c.name || '') + '">')
+                officesSection(c)
+                + section('Company', '', '<div class="tc-grid">' + tcField('Company Name', '<input type="text" id="tc-name" maxlength="100" placeholder="WFG National Title" value="' + esc(c.name || '') + '">')
                 + tcField('Escrow Rates Effective', '<input type="date" id="tc-date" value="' + esc(c.manualDate || '') + '">') + '</div>')
 
                 + section('Escrow Fee', 'From the <b>Basic Escrow Rate Schedule</b> (WFG section 2.1, the <b>Standard</b> column). Each row is the fee for a sale price up to that amount. Add one row per line of the table.',
@@ -3281,6 +3425,7 @@
                 refiPolicyPercent: parsePct(val('tc-refi-pct')), refiEndorsements: parseMoney(val('tc-refi-endorse')),
                 escrowOverTiers: rowsOf('escrowOverTiers'), titleOverTiers: rowsOf('titleOverTiers'), shortSaleOverTiers: rowsOf('shortSaleOverTiers'),
                 reoOverTiers: rowsOf('reoOverTiers'), refiOverTiers: rowsOf('refiOverTiers'),
+                offices: readOffices(),
             };
         }
 
@@ -3321,6 +3466,7 @@
         }
 
         function openTitleCompany(c) {
+            ensurePickerStyles();
             tcEditing = c || null;
             tcSaved.textContent = '';
             tcMessage.textContent = '';
@@ -3340,7 +3486,8 @@
             const typed = readTitleForm();
             const preset = FILED_RATES[document.getElementById('tc-preset').value];
             if ((tcEditing || JSON.stringify(typed) !== tcStart) && !window.confirm('Replace everything in this form with ' + preset.name + '’s filed rates?')) return;
-            drawTitleForm(preset);
+            // (the offices aren't rates: the ones typed in stay)
+            drawTitleForm({ ...preset, offices: typed.offices });
             tcMessage.textContent = '';
         });
         tcBody.addEventListener('click', e => {
@@ -3353,6 +3500,24 @@
                 if (opening) { const first = s.querySelector('.tc-lock-body input, .tc-lock-body select, .tc-lock-body textarea'); if (first) first.focus({ preventScroll: true }); }
                 return;
             }
+            // Offices and their escrow officers
+            if (e.target.closest('[data-add-office]')) {
+                const list = tcBody.querySelector('[data-offices]');
+                list.insertAdjacentHTML('beforeend', officeBlock());
+                list.lastElementChild.querySelector('[data-office-search]').focus();
+                return;
+            }
+            const removeOffice = e.target.closest('[data-remove-office]');
+            if (removeOffice) { removeOffice.closest('[data-office]').remove(); return; }
+            const addOfficer = e.target.closest('[data-add-officer]');
+            if (addOfficer) {
+                const list = addOfficer.closest('[data-office]').querySelector('.tc-officers');
+                list.insertAdjacentHTML('beforeend', officerRow());
+                list.lastElementChild.querySelector('input').focus();
+                return;
+            }
+            const removeOfficer = e.target.closest('[data-remove-officer]');
+            if (removeOfficer) { removeOfficer.closest('[data-officer]').remove(); return; }
             // A Holdback fee's amount ranges
             const addRange = e.target.closest('[data-add-range]');
             if (addRange) {
@@ -3376,6 +3541,7 @@
         tcBody.addEventListener('input', e => {
             e.target.classList.remove('is-invalid');
             tcMessage.textContent = '';
+            if (e.target.matches('[data-office-search]')) { officeSearchFor(e.target).typed(); return; }
             if (e.target.closest('.tc-box')) e.target.value = e.target.value.replace(/[^\d.,]/g, '');
             updateTitleTry();
             markMissing();
@@ -3406,6 +3572,8 @@
             markMissing();
         });
         tcBody.addEventListener('focusout', e => {
+            // (a phone shows as (480) 555-1234 once it has its 10 digits)
+            if (e.target.matches('[data-ok="phone"]')) { const d = e.target.value.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); if (d.length === 10) e.target.value = formatPhone(d); }
             const box = e.target.closest('.tc-box.is-money');
             if (box && e.target.value.trim() !== '') { const n = parseMoney(e.target.value); if (isFinite(n)) e.target.value = moneyText(n); }
         });
@@ -3449,6 +3617,9 @@
             invalid_other_fee: 'Each other fee needs a name, an amount and the seller’s share (0 to 100%).',
             invalid_sellerEscrowShare: 'The seller’s share of the escrow fee must be 0 to 100%.',
             invalid_sellerRecordingShare: 'The seller’s share of recording must be 0 to 100%.',
+            invalid_office: 'Each office needs its street, city, state, zip, phone and email, and at least one escrow officer with a name, phone and email (marked in red).',
+            invalid_officer: 'Each escrow officer needs a name, a 10-digit phone and an email.',
+            missing_officer: 'Each office needs at least one escrow officer.',
         };
         function tcSetBusy(busy, btn) {
             tcBusy = busy;
@@ -3460,6 +3631,14 @@
             if (tcBusy) return;
             const c = readTitleForm();
             if (!c.name) { document.getElementById('tc-name').classList.add('is-invalid'); document.getElementById('tc-name').focus(); tcMessage.textContent = TC_ERRORS.missing_name; return; }
+            // Each office needs its address, phone and email, and at least one escrow officer (with a name, phone and email)
+            if (markOffices()) {
+                const first = tcBody.querySelector('[data-offices] .is-invalid');
+                setSectionLocked(first.closest('[data-lock]'), false);
+                first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                tcMessage.textContent = TC_ERRORS.invalid_office;
+                return;
+            }
             // Every rate is required (0 counts)
             const missing = markMissing(c);
             if (missing.length) {

@@ -1,4 +1,4 @@
-// Beds, baths, sqft, yearly taxes, property type, year built, the HOA, pool and sewer for an address, from Redfin.com Data
+// Beds, baths, sqft, yearly taxes, property type, year built, the HOA, pool, sewer, county and APN for an address, from Redfin.com Data
 // (RapidAPI, ntd119/redfin-com-data), the property API the wholesale deal extractor uses too (wholesale-extractor/index.js).
 // For the home page's New Property form.
 //
@@ -19,14 +19,15 @@ export class OutOfRequestsError extends Error {}
 
 /**
  * { beds, baths, sqft, taxes, propertyType, yearBuilt, hasHoa (Yes / No), hoaDues, hoaInterval, hasMaster (Yes / No), masterDues,
- * masterInterval, pool (true / false), sewer (Sewer / Septic / Alternate System) }: '' for anything not found.
+ * masterInterval, pool (true / false), sewer (Sewer / Septic / Alternate System), county ("Maricopa": no " County"), apn (as Redfin
+ * gives it: formatApn adds Maricopa's dashes) }: '' for anything not found.
  * address: { street, city, state, zip } (a unit may be in street as "#12"). Never throws for a lookup problem.
  */
 export async function lookupPropertyFacts(address) {
   const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
   const m = clean(address.street).match(/^(.*?)[\s,]*(?:#|\b(?:unit|apt|apartment|ste|suite)\b\.?)\s*#?\s*([\w-]*\d[\w-]*|[a-z])$/i);
   const a = { street: m ? clean(m[1]) : clean(address.street), unit: m ? m[2] : '', city: clean(address.city), state: clean(address.state), zip: clean(address.zip).slice(0, 5) };
-  const empty = { beds: '', baths: '', sqft: '', taxes: '', propertyType: '', yearBuilt: '', hasHoa: '', hoaDues: '', hoaInterval: '', hasMaster: '', masterDues: '', masterInterval: '', pool: '', sewer: '' };
+  const empty = { beds: '', baths: '', sqft: '', taxes: '', propertyType: '', yearBuilt: '', hasHoa: '', hoaDues: '', hoaInterval: '', hasMaster: '', masterDues: '', masterInterval: '', pool: '', sewer: '', county: '', apn: '' };
   if (!process.env.RAPIDAPI_KEY || !a.street || !a.zip) return empty;
 
   let found = null;
@@ -104,10 +105,24 @@ async function redfinLookup(a) {
   const home = a.unit ? homes.find(r => r.url.toLowerCase().includes(unitSlug)) : homes.find(r => !/\/unit-/i.test(r.url)) || homes[0];
   if (!home) return null;
   const d = (await rapidApiGet_('/properties/details', { url: home.url })).data || {};
-  const facts = redfinFacts_((d.aboveTheFold && d.aboveTheFold.addressSectionInfo) || {}, (d.belowTheFold && d.belowTheFold.publicRecordsInfo) || {}, d.statsInfo || {});
+  const records = (d.belowTheFold && d.belowTheFold.publicRecordsInfo) || {};
+  const facts = redfinFacts_((d.aboveTheFold && d.aboveTheFold.addressSectionInfo) || {}, records, d.statsInfo || {});
+  facts.county = countyName(records.countyName);
+  facts.apn = String((records.basicInfo || {}).apn || '').trim().slice(0, 40);
   const amenities = (((d.belowTheFold && d.belowTheFold.amenitiesInfo) || {}).superGroups || []).flatMap(s => s.amenityGroups || []).flatMap(g => g.amenityEntries || []);
   const listing = listingFacts_(amenities);
   return { ...facts, ...listing, pool: listing.pool === '' ? facts.pool : listing.pool };
+}
+
+// "Maricopa County" -> "Maricopa" (Google's and Redfin's county names, as the pages keep them)
+export const countyName = v => String(v || '').replace(/\s+/g, ' ').trim().replace(/\s+county$/i, '').slice(0, 60);
+
+// A Maricopa County APN with its dashes, as the county writes it: 10286210 -> 102-86-210, 10286210A -> 102-86-210A. Any other
+// county's (or any other shape) is kept as given.
+export function formatApn(apn, county) {
+  const raw = String(apn || '').trim();
+  const m = /^maricopa$/i.test(countyName(county)) && raw.replace(/[\s-]/g, '').match(/^(\d{3})(\d{2})(\d{3})([a-z]?)$/i);
+  return m ? `${m[1]}-${m[2]}-${m[3]}${m[4].toUpperCase()}` : raw;
 }
 
 const REDFIN_TYPE_CODES = { 3: 'Condo', 4: 'Multi-Family', 6: 'Single Family Residential', 13: 'Townhouse' };

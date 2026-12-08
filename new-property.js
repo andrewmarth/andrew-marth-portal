@@ -386,6 +386,8 @@ function build() {
                         city: get('locality') || get('postal_town') || get('sublocality') || get('administrative_area_level_3'),
                         state: get('administrative_area_level_1', true),
                         zip: get('postal_code'),
+                        // (the API keeps it as the page's County, e.g. "Maricopa")
+                        county: get('administrative_area_level_2'),
                     };
                     search.value = chosen.street;
                     selected.querySelector('span').textContent = [chosen.city, (chosen.state + ' ' + chosen.zip).trim()].filter(Boolean).join(', ');
