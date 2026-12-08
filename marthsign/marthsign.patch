@@ -4767,15 +4767,17 @@ V%E|vP@<IRr002ovPDHLkV1n#J8IJ$}
 
 diff --git a/apps/remix/server/api/marthsign/route.ts b/apps/remix/server/api/marthsign/route.ts
 new file mode 100644
-index 0000000..a96222c
+index 0000000..95daccd
 --- /dev/null
 +++ b/apps/remix/server/api/marthsign/route.ts
-@@ -0,0 +1,356 @@
+@@ -0,0 +1,399 @@
 +// MarthSign: the portal's server-only calls (they carry MARTHSIGN_ADMIN_KEY) and the lookup page's files.
 +//
 +// - POST /verified, /consented: a signer passed the portal's phone check / agreed to the electronic signature consent
 +//   (with the IP and browser the portal saw); /verified answers with the signing pass
 +// - POST /admin: the portal's MarthSign Admin page; runs MarthSign's own admin procedures and loaders
++// - POST /stamp: a contract template filled in (text and check marks drawn as signed fields are), or with no fills
++//   just unlocked; answers the PDF
 +// - GET /document/:id/item/:itemId, /document/:id/certificate: a completed document's signed PDF and its certificate,
 +//   for anyone with the document ID (?download=1 to download)
 +import { unsafeGetEntireEnvelope } from '@documenso/lib/server-only/admin/get-entire-document';
@@ -4789,6 +4791,7 @@ index 0000000..a96222c
 +  getUsersCount,
 +  getUserWithSignedDocumentMonthlyGrowth,
 +} from '@documenso/lib/server-only/admin/get-users-stats';
++import { AppError } from '@documenso/lib/errors/app-error';
 +import { envelopeIdFromDocumentId, renderMarthsignCertificate } from '@documenso/lib/server-only/marthsign/certificate';
 +import {
 +  MarthsignPassError,
@@ -4797,6 +4800,7 @@ index 0000000..a96222c
 +  recordVerification,
 +  sameSecret,
 +} from '@documenso/lib/server-only/marthsign/pass';
++import { stampPdf } from '@documenso/lib/server-only/marthsign/stamp';
 +import { findUsers } from '@documenso/lib/server-only/user/get-all-users';
 +import { getSignerConversionMonthly } from '@documenso/lib/server-only/user/get-signer-conversion';
 +import { alphaid } from '@documenso/lib/universal/id';
@@ -5009,6 +5013,27 @@ index 0000000..a96222c
 +    include: { envelopeItems: { include: { documentData: true } } },
 +  });
 +
++// A contract template's fills: positions are percentages of the page, like fields'
++const ZStampRectSchema = z.object({
++  page: z.number().int().min(1).max(1000),
++  x: z.number().min(0).max(100),
++  y: z.number().min(0).max(100),
++  w: z.number().min(0.1).max(100),
++  h: z.number().min(0.1).max(100),
++});
++
++const ZStampSchema = z.object({
++  pdf: z.string().min(1),
++  fills: z
++    .array(
++      z.discriminatedUnion('kind', [
++        z.object({ kind: z.literal('text'), text: z.string().max(5000), lines: z.array(ZStampRectSchema).min(1).max(30) }),
++        z.object({ kind: z.literal('check'), lines: z.array(ZStampRectSchema).length(1) }),
++      ]),
++    )
++    .max(1000),
++});
++
 +export const marthsignRoute = new Hono<HonoEnv>()
 +  .post('/verified', portalOnly, sValidator('json', ZSignerEventSchema), async (c) => {
 +    const { recipientToken, ipAddress, userAgent } = c.req.valid('json');
@@ -5091,6 +5116,24 @@ index 0000000..a96222c
 +      }
 +    },
 +  )
++  .post('/stamp', portalOnly, sValidator('json', ZStampSchema), async (c) => {
++    const { pdf, fills } = c.req.valid('json');
++
++    try {
++      const bytes = await stampPdf(Buffer.from(pdf, 'base64'), fills);
++
++      c.header('Content-Type', 'application/pdf');
++
++      return c.body(bytes);
++    } catch (error) {
++      // (a PDF that's broken or needs a password to open)
++      if (error instanceof AppError) {
++        return c.json({ error: 'bad_pdf' }, 400);
++      }
++
++      throw error;
++    }
++  })
 +  .get('/document/:id/item/:itemId', async (c) => {
 +    const envelope = await completedDocument(c.req.param('id'));
 +    const item = envelope?.envelopeItems.find((each) => each.id === c.req.param('itemId'));
@@ -10820,6 +10863,192 @@ index 0000000..c57791c
 +
 +  return { consentedAt: log.createdAt };
 +};
+diff --git a/packages/lib/server-only/marthsign/stamp.ts b/packages/lib/server-only/marthsign/stamp.ts
+new file mode 100644
+index 0000000..775df34
+--- /dev/null
++++ b/packages/lib/server-only/marthsign/stamp.ts
+@@ -0,0 +1,180 @@
++// sort-imports-ignore
++import '../konva/skia-backend';
++
++import type { FieldWithSignature } from '@documenso/prisma/types/field-with-signature';
++import { PDF } from '@libpdf/core';
++import { FieldType } from '@prisma/client';
++import Konva from 'konva';
++
++import { ensureArial } from '../pdf/export-field-style';
++import { generatePartialSignedPdf } from '../pdf/generate-partial-signed-pdf';
++import { ensureFontLibrary } from '../pdf/helpers';
++import { normalizePdf } from '../pdf/normalize-pdf';
++
++/**
++ * MarthSign: the portal's contract templates. A PDF filled in with text and check marks drawn exactly as signed
++ * fields are (MarthSign's own renderer: blue Arial bold italic, a blue "X"), before it's sent for signing.
++ *
++ * A text fill runs across its box's lines in whole words at the signing size (8pt); when it doesn't fit, every line
++ * of that box drops to 7pt, then 6pt, and at 6pt whatever still doesn't fit is cut off.
++ */
++export type StampRect = { page: number; x: number; y: number; w: number; h: number };
++export type StampFill = { kind: 'text'; text: string; lines: StampRect[] } | { kind: 'check'; lines: StampRect[] };
++
++const SIZES = [8, 7, 6];
++// The text field's own padding on each side (render-generic-text-field.ts)
++const X_PADDING = 6;
++
++const measure = (text: string, fontSize: number) => {
++  const probe = new Konva.Text({ text, fontSize, fontFamily: 'Arial, "Noto Sans", sans-serif', fontStyle: 'italic bold', fontVariant: '' });
++  const width = probe.width();
++  probe.destroy();
++
++  return width;
++};
++
++// The longest start of a word that fits (a word too long for a whole line, at the last size)
++const cutToFit = (word: string, width: number, fontSize: number) => {
++  let end = word.length;
++
++  while (end > 0 && measure(word.slice(0, end), fontSize) > width) {
++    end--;
++  }
++
++  return word.slice(0, end);
++};
++
++/**
++ * The text of each line, in whole words, at one size (line breaks in the text start a new line).
++ * cut: fill what fits and drop the rest; otherwise null when it doesn't all fit.
++ */
++export const layoutLines = (text: string, widths: number[], fontSize: number, cut: boolean): string[] | null => {
++  const out = widths.map(() => '');
++  let line = 0;
++  const paragraphs = text.replace(/\r\n?/g, '\n').split('\n');
++
++  for (let p = 0; p < paragraphs.length; p++) {
++    const words = paragraphs[p].split(/\s+/).filter(Boolean);
++
++    if (p > 0 && out[line] !== '') {
++      line++;
++    }
++
++    for (const word of words) {
++      if (line >= widths.length) {
++        return cut ? out : null;
++      }
++
++      const tried = out[line] ? `${out[line]} ${word}` : word;
++
++      if (measure(tried, fontSize) <= widths[line]) {
++        out[line] = tried;
++        continue;
++      }
++
++      // The next line, unless this one is still empty (the word alone is too long for it)
++      if (out[line] !== '') {
++        line++;
++      }
++
++      if (line >= widths.length) {
++        return cut ? out : null;
++      }
++
++      if (measure(word, fontSize) <= widths[line]) {
++        out[line] = word;
++      } else if (cut) {
++        out[line] = cutToFit(word, widths[line], fontSize);
++        line++;
++      } else {
++        return null;
++      }
++    }
++  }
++
++  return out;
++};
++
++export const stampPdf = async (pdf: Buffer, fills: StampFill[]) => {
++  // Unlocked (an owner-locked PDF opens without a password), forms and layers flattened
++  const plain = await normalizePdf(pdf);
++
++  if (!fills.length) {
++    return new Uint8Array(plain);
++  }
++
++  ensureFontLibrary();
++  ensureArial();
++
++  const fields: FieldWithSignature[] = [];
++  let id = 0;
++  const pageSizes = await pageSizesOf(plain);
++
++  const field = (rect: StampRect, type: FieldType, customText: string, fieldMeta: Record<string, unknown>) => {
++    id++;
++    fields.push({
++      id,
++      secondaryId: `stamp-${id}`,
++      envelopeId: '',
++      envelopeItemId: '',
++      recipientId: 0,
++      type,
++      page: rect.page,
++      positionX: rect.x,
++      positionY: rect.y,
++      width: rect.w,
++      height: rect.h,
++      customText,
++      inserted: true,
++      fieldMeta,
++      signature: null,
++      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
++    } as unknown as FieldWithSignature);
++  };
++
++  for (const fill of fills) {
++    if (fill.kind === 'check') {
++      field(fill.lines[0], FieldType.CHECKBOX, '[0]', {
++        type: 'checkbox',
++        values: [{ id: 1, checked: false, value: '' }],
++        direction: 'vertical',
++      });
++      continue;
++    }
++
++    const widths = fill.lines.map((rect) => {
++      const size = pageSizes[rect.page - 1];
++
++      return (rect.w / 100) * (size ? size.width : 612) - X_PADDING * 2;
++    });
++    let size = SIZES[0];
++    let lines: string[] | null = null;
++
++    for (const s of SIZES) {
++      size = s;
++      lines = layoutLines(fill.text, widths, s, s === SIZES[SIZES.length - 1]);
++
++      if (lines) {
++        break;
++      }
++    }
++
++    (lines || []).forEach((text, i) => {
++      if (text) {
++        field(fill.lines[i], FieldType.TEXT, text, { type: 'text', marthsignFontSize: size });
++      }
++    });
++  }
++
++  return await generatePartialSignedPdf({ pdfData: new Uint8Array(plain), fields });
++};
++
++const pageSizesOf = async (pdf: Buffer) => {
++  const doc = await PDF.load(new Uint8Array(pdf));
++
++  return Array.from({ length: doc.getPageCount() }, (_, i) => {
++    const page = doc.getPage(i);
++
++    return { width: page ? page.width : 612, height: page ? page.height : 792 };
++  });
++};
 diff --git a/packages/lib/server-only/pdf/export-field-style.ts b/packages/lib/server-only/pdf/export-field-style.ts
 new file mode 100644
 index 0000000..1c775db
@@ -11449,7 +11678,7 @@ index 46b82bb..3691772 100644
 +  return rendered;
  };
 diff --git a/packages/lib/universal/field-renderer/render-generic-text-field.ts b/packages/lib/universal/field-renderer/render-generic-text-field.ts
-index c4163fe..615794b 100644
+index c4163fe..9f95d11 100644
 --- a/packages/lib/universal/field-renderer/render-generic-text-field.ts
 +++ b/packages/lib/universal/field-renderer/render-generic-text-field.ts
 @@ -1,6 +1,8 @@
@@ -11461,15 +11690,16 @@ index c4163fe..615794b 100644
  import type { GenericTextFieldTypeMetas } from '../../types/field-meta';
  import {
    FIELD_DEFAULT_GENERIC_ALIGN,
-@@ -42,13 +44,17 @@ const upsertFieldText = (field: FieldToRender, options: RenderFieldElementOption
+@@ -42,13 +44,18 @@ const upsertFieldText = (field: FieldToRender, options: RenderFieldElementOption
    // Calculate text positioning based on alignment
    const textX = 0;
    const textY = 0;
 -  const textFontSize = fieldMeta?.fontSize || DEFAULT_STANDARD_FONT_SIZE;
 +  // MarthSign: name, email, date, text and number fields are 8pt, the size DocuSign fills them in at (whatever size the
-+  // field was given); initials keep theirs
++  // field was given); initials keep theirs. (A contract template's fill can be smaller to fit: marthsign/stamp.ts)
++  const stampFontSize = (fieldMeta as { marthsignFontSize?: number } | undefined)?.marthsignFontSize;
 +  const textFontSize =
-+    field.type === 'INITIALS' ? fieldMeta?.fontSize || DEFAULT_STANDARD_FONT_SIZE : MARTHSIGN_TEXT_FONT_SIZE;
++    field.type === 'INITIALS' ? fieldMeta?.fontSize || DEFAULT_STANDARD_FONT_SIZE : stampFontSize || MARTHSIGN_TEXT_FONT_SIZE;
  
    // By default, render the field name or label centered.
    // isLabel tracks whether we're rendering the field type name (like "Text", "Date", "Email")

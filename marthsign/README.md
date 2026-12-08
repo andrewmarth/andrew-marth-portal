@@ -35,7 +35,11 @@ What `marthsign.patch` changes:
   `/consented` and `/admin` answer only calls carrying `MARTHSIGN_ADMIN_KEY` (Secret Manager; the portal API has the
   same one). `/admin` runs MarthSign's own admin procedures and stats as its first admin user, for the portal's
   MarthSign Admin page (`marthsign-admin.html`): everything but sign-in, billing, the license, email and the site
-  banner (it only showed in the logged-in app).
+  banner (it only showed in the logged-in app). `/stamp` fills a PDF in for the portal's contract templates (the
+  Buyer Breakdown's Generate Contract): it unlocks an owner-locked PDF and draws each fill with the signing renderer
+  (the same 8pt blue Arial bold italic and "X" as a signed field), a long text running across its box's lines in
+  whole words, dropping every line of that box to 7pt, then 6pt, then cut off. It reads and writes nothing in the
+  database. No fills: just the unlocked PDF.
 - **Name:** `marthsign-rebrand.sh` (added by the patch, run by Cloud Build) writes MarthSign wherever the app writes
   its name: screens, page titles, the disclosure, the PDFs' signing reason and certificate, translations. The logos,
   icons and certificate logo are MarthSign's (the icons are the portal's).

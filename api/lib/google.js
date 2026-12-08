@@ -110,6 +110,12 @@ export async function updateDriveFile(id, metadata) {
   });
 }
 
+// A file's bytes (a Buffer)
+export async function driveFileBytes(id) {
+  const res = await drive(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
 // --- Geocoder (wholesale map) ---
 // { status: 'OK', lat, lng } | { status: 'ZERO_RESULTS' } | { status: <error> }
 export async function geocode(address) {

@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Contract Templates | Andrew Marth Client Portal</title>
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#4e513e">
+    <!-- Installable app: manifest, icons, iPhone home-screen settings and the service worker -->
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="My Homes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});</script>
+    <script src="/app-gate.js"></script>
+    <script type="module" src="/inputs.js"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Familjen+Grotesk:wght@400..700&family=Caveat:wght@400..700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/soft-ui.css">
+
+    <style>
+        /* --- Brand Palette (same as andrewmarth.com) --- */
+        :root {
+            --cream: #e9e2d8;
+            --brown: #4f2d2c;
+            --olive: #4e513e;
+            --tan: #99724b;
+            --rust: #9a5d40;
+            --gold: #c09050;
+            --navy: #0E2A3B;
+            --white: #ffffff;
+            --ease: cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html { position: relative; background-color: var(--cream); }
+        html::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background-image: url('https://andrewmarth.com/images/tiling_background_alt.png');
+            background-size: 420px;
+            mix-blend-mode: multiply;
+            opacity: 0.07;
+        }
+        body {
+            position: relative;
+            z-index: 1;
+            font-family: 'Familjen Grotesk', sans-serif;
+            line-height: 1.6;
+            color: var(--brown);
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Hidden until we know who is signed in and the data has loaded (only the loading screen shows) */
+        body.is-checking > *:not(.page-loader) { visibility: hidden; }
+        /* No scrolling (or pull-to-refresh bounce) while the loading screen is up */
+        html:has(body.is-checking), body.is-checking { overflow: hidden; overscroll-behavior: none; }
+        .page-loader { touch-action: none; }
+        .page-loader {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            background: var(--cream);
+            color: var(--brown);
+            transition: opacity 0.4s ease, visibility 0.4s ease;
+        }
+        body:not(.is-checking) .page-loader { opacity: 0; visibility: hidden; pointer-events: none; }
+        /* Morphing icon (loader.js): sits on the background and pops with a twist each time it changes */
+        .loader-badge {
+            width: 120px;
+            height: 120px;
+            margin-bottom: 14px;
+            color: var(--brown);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .loader-icon { width: 92px; height: 92px; overflow: visible; }
+        .loader-badge.is-morphing .loader-icon { animation: iconMorph 0.65s cubic-bezier(0.34, 1.4, 0.64, 1); }
+        @keyframes iconMorph {
+            0% { transform: rotate(0deg) scale(1); }
+            40% { transform: rotate(-12deg) scale(0.84); }
+            75% { transform: rotate(4deg) scale(1.08); }
+            100% { transform: rotate(0deg) scale(1); }
+        }
+        .page-loader-text {
+            font-family: 'Bricolage Grotesque', sans-serif;
+            font-size: 1.15rem;
+            font-weight: 700;
+            opacity: 0.85;
+            transition: opacity 0.22s ease, transform 0.22s ease;
+        }
+        .page-loader-text.is-leaving { opacity: 0; transform: translateY(-8px); }
+        .page-loader-text.is-entering { animation: phraseIn 0.35s cubic-bezier(0.2, 0.8, 0.3, 1); }
+        @keyframes phraseIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 0.85; transform: none; } }
+        /* Loading bar: a gold segment that sweeps across the track, over and over */
+        .loader-bar {
+            position: relative;
+            width: 180px;
+            height: 6px;
+            margin-top: 16px;
+            border-radius: 999px;
+            background: rgba(78, 81, 62, 0.15);
+            overflow: hidden;
+        }
+        .loader-bar::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            width: 40%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, var(--gold), var(--rust));
+            animation: loaderBar 1.3s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+        }
+        @keyframes loaderBar {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(250%); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .loader-bar::before { animation-duration: 3s; }
+            .loader-badge.is-morphing .loader-icon, .page-loader-text.is-entering { animation: none; }
+        }
+        .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
+        h1, h2, h3 { font-family: 'Bricolage Grotesque', sans-serif; }
+        a:focus-visible, button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+        /* --- Header --- */
+        header {
+            position: relative;
+            overflow: hidden;
+            background-color: var(--olive);
+            color: var(--cream);
+            text-align: center;
+            padding: calc(env(safe-area-inset-top, 0px) + 22px) 20px 110px 20px;
+        }
+        .hero-video-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+        .hero-color-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            background:
+                radial-gradient(ellipse at center, rgba(78, 81, 62, 0.55) 0%, rgba(78, 81, 62, 0.85) 75%),
+                linear-gradient(180deg, rgba(14, 42, 59, 0.3) 0%, rgba(78, 81, 62, 0.35) 55%, rgba(79, 45, 44, 0.75) 100%);
+        }
+        .top-bar {
+            position: relative;
+            z-index: 2;
+            max-width: 900px;
+            margin: 0 auto 44px auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .top-bar img { height: 34px; width: auto; display: block; filter: drop-shadow(0 2px 8px rgba(0,0,0,0.35)); }
+        .top-actions { display: flex; align-items: center; gap: 10px; }
+        .sign-out {
+            display: inline-flex;
+            justify-content: center;
+            text-decoration: none;
+            white-space: nowrap;
+            align-items: center;
+            gap: 8px;
+            min-height: 40px;
+            padding: 8px 18px;
+            border: 2px solid rgba(233, 226, 216, 0.7);
+            border-radius: 999px;
+            background: rgba(14, 42, 59, 0.25);
+            color: var(--cream);
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: bold;
+            cursor: pointer;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            transition: background-color 0.25s ease, border-color 0.25s ease;
+        }
+        .sign-out svg { width: 16px; height: 16px; }
+        /* Round gear-only button */
+        .sign-out.icon-only { width: 40px; padding: 0; }
+        .sign-out.icon-only svg { width: 19px; height: 19px; transition: transform 0.5s var(--ease); }
+        @media (hover: hover) { .sign-out.icon-only:hover svg { transform: rotate(60deg); } }
+        @media (hover: hover) { .sign-out:hover { background: var(--rust); border-color: var(--rust); } }
+
+        .hero-content { position: relative; z-index: 2; }
+        .hero-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--gold);
+            margin-bottom: 10px;
+        }
+        .hero-eyebrow::before, .hero-eyebrow::after { content: ''; width: 24px; height: 2px; background: currentColor; }
+        header h1 { font-size: clamp(2.2rem, 7vw, 3.4rem); line-height: 1.05; text-shadow: 0 2px 12px rgba(0,0,0,0.3); }
+        .hero-sub { margin-top: 10px; font-size: 1.05rem; opacity: 0.9; }
+
+        /* --- Main cards --- */
+        main {
+            position: relative;
+            z-index: 3;
+            flex: 1;
+            width: 100%;
+            max-width: 760px;
+            margin: -70px auto 0 auto;
+            padding: 0 20px 60px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+        }
+        .main-card {
+            background: var(--white);
+            border: 2px solid var(--navy);
+            border-radius: 24px;
+            box-shadow: 6px 6px 0px var(--navy);
+            padding: 30px 30px 26px 30px;
+            width: calc(100% - 6px);
+        }
+        .card-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--rust);
+            margin-bottom: 6px;
+        }
+        .card-eyebrow::before { content: ''; width: 18px; height: 2px; background: currentColor; }
+        .main-card h2 { font-size: 1.7rem; line-height: 1.15; margin-bottom: 14px; }
+
+        .id-row {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 14px 16px;
+            border-radius: 16px;
+            background: #f7f4f0;
+            border: 1px solid rgba(78, 81, 62, 0.15);
+        }
+        .id-icon {
+            flex: 0 0 auto;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: var(--olive);
+            color: var(--cream);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .id-icon svg { width: 22px; height: 22px; }
+        .id-label { font-size: 0.8rem; font-weight: bold; text-transform: uppercase; letter-spacing: 1.5px; opacity: 0.7; }
+        .id-value { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.3rem; font-weight: 700; }
+
+        /* Details from the portal's data */
+        .details { list-style: none; }
+        .details li {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 20px;
+            padding: 13px 2px;
+            border-bottom: 1px solid rgba(78, 81, 62, 0.15);
+        }
+        .details li:last-child { border-bottom: none; }
+        .details .k { font-weight: bold; opacity: 0.75; flex: 0 0 auto; }
+        .details .v { text-align: right; overflow-wrap: anywhere; }
+        .details .v a { color: var(--tan); font-weight: bold; }
+
+        .status-text { text-align: center; font-style: italic; opacity: 0.75; padding: 14px 0; }
+        .status-text.is-error { color: var(--rust); font-style: normal; font-weight: bold; opacity: 1; }
+        .spinner {
+            display: block;
+            width: 30px;
+            height: 30px;
+            margin: 6px auto 10px auto;
+            border-radius: 50%;
+            border: 3px solid rgba(78, 81, 62, 0.2);
+            border-top-color: var(--olive);
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .placeholder-note {
+            padding: 16px 18px;
+            border-radius: 16px;
+            background: #fdf6e9;
+            border: 1px dashed rgba(192, 144, 80, 0.7);
+        }
+
+        /* Brown "Ready When You Are" style contact card */
+        .contact-card { background: var(--brown); color: var(--cream); text-align: center; }
+        .contact-card .card-eyebrow { color: var(--gold); }
+        .contact-card .card-eyebrow::after { content: ''; width: 18px; height: 2px; background: currentColor; }
+        .contact-card h2 { color: var(--cream); margin-bottom: 6px; }
+        .contact-card p { opacity: 0.88; margin-bottom: 18px; }
+        .btn-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 48px;
+            padding: 12px 26px;
+            border: 2px solid var(--navy);
+            border-radius: 999px;
+            background-color: var(--tan);
+            color: var(--cream);
+            font-weight: bold;
+            text-decoration: none;
+            transition: background-color 0.25s ease, transform 0.25s ease;
+        }
+        @media (hover: hover) { .btn:hover { background-color: var(--rust); transform: translateY(-3px); } }
+
+        /* --- Scroll Reveal --- */
+        .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.8s var(--ease), transform 0.8s var(--ease); }
+        .reveal.is-visible { opacity: 1; transform: none; }
+
+        footer {
+            position: relative;
+            z-index: 2;
+            background-color: var(--olive);
+            color: var(--cream);
+            text-align: center;
+            padding: 28px 20px calc(env(safe-area-inset-bottom, 0px) + 28px) 20px;
+            font-size: 0.85rem;
+        }
+        footer a { color: var(--cream); }
+        .footer-disclosure { max-width: 760px; margin: 12px auto 0 auto; font-size: 0.72rem; opacity: 0.7; line-height: 1.5; }
+
+        @media (max-width: 600px) {
+            header { padding-bottom: 100px; }
+            .top-bar { margin-bottom: 34px; }
+            .top-bar img { height: 28px; }
+            .top-actions { gap: 8px; }
+            .sign-out { padding: 8px 13px; gap: 6px; font-size: 0.85rem; }
+            .main-card { padding: 24px 20px 20px 20px; }
+            .main-card h2 { font-size: 1.45rem; }
+            .details li { flex-direction: column; gap: 2px; }
+            .details .v { text-align: left; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .reveal { opacity: 1; transform: none; transition: none; }
+            .spinner { animation-duration: 2.4s; }
+        }
+
+        /* --- Settings rows --- */
+        .setting-list { list-style: none; margin-top: 6px; }
+        .setting-row {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 16px 4px;
+            border-top: 1px solid rgba(78, 81, 62, 0.15);
+        }
+        /* (the line under the last row is on the list, so it stays put when a row is hidden) */
+        .setting-list { border-bottom: 1px solid rgba(78, 81, 62, 0.15); }
+        .setting-value .sv-line { display: block; white-space: nowrap; }
+        .setting-value .sv-line + .sv-line { opacity: 0.75; font-size: 0.92em; }
+        .setting-row[hidden] { display: none; }
+        .setting-label { font-weight: bold; flex: 0 1 auto; }
+        .setting-value { flex: 1; min-width: 0; text-align: right; overflow-wrap: anywhere; }
+        .setting-value.is-empty { font-style: italic; opacity: 0.6; }
+        .edit-btn {
+            flex: 0 0 auto;
+            width: 40px;
+            height: 40px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid var(--navy);
+            border-radius: 50%;
+            background: var(--white);
+            color: var(--olive);
+            cursor: pointer;
+            transition: background-color 0.25s ease, color 0.25s ease, transform 0.25s ease;
+        }
+        .edit-btn svg { width: 17px; height: 17px; }
+        .edit-btn:disabled { opacity: 0.4; cursor: default; }
+        @media (hover: hover) { .edit-btn:not(:disabled):hover { background: var(--olive); color: var(--cream); transform: translateY(-2px); } }
+        /* Nothing on file yet: the pencil becomes a "Start" pill */
+        .edit-btn.is-start {
+            width: auto;
+            gap: 6px;
+            padding: 0 14px 0 16px;
+            border-radius: 999px;
+            background: var(--tan);
+            color: var(--cream);
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: bold;
+        }
+        .edit-btn.is-start svg { width: 15px; height: 15px; }
+        @media (hover: hover) { .edit-btn.is-start:not(:disabled):hover { background: var(--rust); color: var(--cream); } }
+        .page-message { min-height: 1.4em; margin: 14px 4px 0 4px; font-size: 0.95rem; font-weight: bold; }
+        .page-message:empty { min-height: 0; margin: 0; }
+        .page-message.is-error { color: var(--rust); }
+        .page-message.is-success { color: var(--olive); }
+
+        /* --- Edit pop-up (centered card on desktop, slides up from the bottom on phones) --- */
+        .edit-dialog {
+            margin: auto;
+            width: calc(100% - 40px);
+            max-width: 480px;
+            padding: 0;
+            border: 2px solid var(--navy);
+            border-radius: 24px;
+            box-shadow: 6px 6px 0px var(--navy);
+            background: var(--white);
+            color: var(--brown);
+            overflow: visible;
+        }
+        .edit-dialog::backdrop { background: rgba(14, 42, 59, 0.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+        .edit-dialog[open] { animation: dialogIn 0.4s var(--ease); }
+        .edit-dialog[open]::backdrop { animation: fadeIn 0.3s ease; }
+        @keyframes dialogIn { from { opacity: 0; transform: translateY(24px) scale(0.98); } to { opacity: 1; transform: none; } }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .dialog-inner { padding: 28px 28px 24px 28px; }
+        .dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+        .dialog-head h2 { font-size: 1.6rem; line-height: 1.15; }
+        .close-btn {
+            flex: 0 0 auto;
+            width: 40px;
+            height: 40px;
+            margin: -4px -6px 0 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: none;
+            border-radius: 50%;
+            background: #f2ede6;
+            color: var(--brown);
+            cursor: pointer;
+        }
+        .close-btn svg { width: 18px; height: 18px; }
+        .muted { opacity: 0.75; font-size: 0.95rem; margin-bottom: 18px; }
+
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .field label { display: block; font-size: 0.9rem; font-weight: bold; margin: 0 0 8px 6px; }
+        .field input {
+            width: 100%;
+            min-height: 54px;
+            padding: 12px 20px;
+            border: 2px solid var(--navy);
+            border-radius: 999px;
+            background: #f7f4f0;
+            font-family: inherit;
+            font-size: 1.05rem;
+            color: var(--brown);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+        }
+        .field input:focus { outline: none; background: var(--white); border-color: var(--tan); box-shadow: 0 0 0 4px rgba(192, 144, 80, 0.22); }
+        .form-message { min-height: 1.4em; margin: 12px 4px 0 4px; font-size: 0.92rem; font-weight: bold; color: var(--rust); }
+        .form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+        button.btn { font-family: inherit; font-size: 1rem; cursor: pointer; gap: 8px; }
+        button.btn:disabled { opacity: 0.65; cursor: wait; transform: none; }
+        .btn-secondary { background: var(--white); color: var(--brown); }
+        @media (hover: hover) { .btn-secondary:hover { background: #f2ede6; } }
+        .btn .btn-spinner {
+            display: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 3px solid rgba(233, 226, 216, 0.35);
+            border-top-color: var(--cream);
+            animation: spin 0.8s linear infinite;
+        }
+        .btn.is-loading .btn-spinner { display: inline-block; }
+
+        @media (max-width: 600px) {
+            /* Phones: label on top, value(s) underneath, pencil on the right */
+            .setting-row { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; row-gap: 3px; padding: 14px 0; }
+            .setting-label { grid-column: 1; }
+            .setting-value { grid-column: 1; text-align: left; opacity: 0.85; }
+            .setting-row .edit-btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+            .setting-label { font-size: 0.95rem; }
+            .edit-btn { width: 36px; height: 36px; }
+            /* The Start button already says nothing is on file, so skip the "Not added yet" text on phones */
+            .setting-value.is-empty { visibility: hidden; }
+            .edit-dialog {
+                width: 100%;
+                max-width: none;
+                margin: auto 0 0 0;
+                border-radius: 24px 24px 0 0;
+                border-bottom: none;
+                box-shadow: none;
+            }
+            .edit-dialog[open] { animation: sheetIn 0.42s var(--ease); }
+            @keyframes sheetIn { from { transform: translateY(100%); } to { transform: none; } }
+            .dialog-inner { padding: 24px 20px calc(env(safe-area-inset-bottom, 0px) + 20px) 20px; }
+            .form-grid { grid-template-columns: 1fr; }
+            .form-actions { flex-direction: column-reverse; }
+            .form-actions .btn { width: 100%; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .edit-dialog[open], .edit-dialog[open]::backdrop { animation: none; }
+        }
+
+        /* --- Send for Signature --- */
+        .main-card + .main-card { margin-top: 0; }
+        .step-card h2 { margin-bottom: 6px; }
+        .step-lead { margin-bottom: 16px; opacity: 0.8; }
+        .pill-input { width: 100%; min-height: 50px; padding: 10px 20px; border: 2px solid var(--navy); border-radius: 999px; background: #f7f4f0; font-family: inherit; font-size: 1rem; color: var(--brown); }
+        .pill-input:focus { outline: none; background: var(--white); border-color: var(--tan); box-shadow: 0 0 0 4px rgba(192, 144, 80, 0.22); }
+        .field-label { display: block; margin: 0 0 8px 6px; font-weight: bold; font-size: 0.92rem; }
+        .field-label.is-spaced { margin-top: 16px; }
+        .pill-select { width: 100%; min-height: 50px; padding: 10px 18px; border: 2px solid var(--navy); border-radius: 999px; background: #f7f4f0; font-family: inherit; font-size: 1rem; color: var(--brown); }
+        /* PDFs: tiles like the role choices in Add New Client (an uploaded PDF is a filled tile) */
+        .pdf-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+        .pdf-list:empty { display: none; }
+        .pdf-list:not(:empty) { margin-bottom: 10px; }
+        .pdf-tile { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 10px; border: 2px solid rgba(233, 226, 216, 0.55); border-radius: 18px; background: rgba(233, 226, 216, 0.08); color: var(--cream); font-weight: bold; }
+        label.pdf-tile { cursor: pointer; transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease; -webkit-tap-highlight-color: transparent; }
+        label.pdf-tile.is-drop { min-height: 92px; border-style: dashed; }
+        label.pdf-tile.is-over { border-color: var(--gold); background: rgba(192, 144, 80, 0.16); }
+        @media (hover: hover) { label.pdf-tile:hover { transform: translateX(3px); border-color: var(--gold); } }
+        .pdf-icon { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; background: rgba(233, 226, 216, 0.14); color: var(--gold); }
+        .pdf-icon svg { width: 21px; height: 21px; }
+        .pdf-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+        .pdf-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .pdf-sub { font-size: 0.85rem; font-weight: normal; opacity: 0.75; }
+        .pdf-tile.is-file { background: var(--cream); border-color: var(--cream); color: var(--brown); }
+        .pdf-tile.is-file .pdf-icon { background: var(--white); color: var(--rust); }
+        .pdf-remove { flex: 0 0 auto; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: none; border-radius: 50%; background: transparent; color: var(--brown); cursor: pointer; }
+        .pdf-remove:hover { background: #ddd3c5; }
+        .pdf-remove svg { width: 16px; height: 16px; }
+
+        /* Placing fields */
+        .placer-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-direction: column; gap: 10px; margin: 0 -8px 14px -8px; padding: 12px 8px; background: var(--white); border-bottom: 1px solid rgba(78, 81, 62, 0.15); }
+        .bar-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .bar-label { font-size: 0.8rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.7; margin-right: 4px; }
+        .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 14px; border: 2px solid rgba(78, 81, 62, 0.25); border-radius: 999px; background: var(--white); font-family: inherit; font-size: 0.92rem; font-weight: bold; color: var(--brown); cursor: pointer; }
+        .chip.is-on { border-color: var(--navy); background: var(--navy); color: var(--white); }
+        .chip .signer-dot { width: 11px; height: 11px; }
+        .chip svg { width: 16px; height: 16px; }
+        .placer-hint { font-size: 0.88rem; opacity: 0.75; }
+        .pages { display: flex; flex-direction: column; align-items: center; gap: 30px; }
+        .doc-pages { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+        .doc-heading { align-self: stretch; display: flex; align-items: center; gap: 10px; font-size: 1.1rem; color: var(--gold); }
+        .doc-heading svg { flex: 0 0 auto; width: 20px; height: 20px; }
+        .doc-heading span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pages:not(.is-multi) .doc-heading { display: none; }
+        .send-row { display: flex; align-items: center; justify-content: flex-end; gap: 14px; flex-wrap: wrap; }
+        .send-row .btn { border: 2px solid var(--navy); font-family: inherit; font-size: 1.02rem; cursor: pointer; gap: 8px; }
+        .send-row .btn:disabled { opacity: 0.6; cursor: wait; }
+        .btn .btn-spinner { display: none; width: 16px; height: 16px; border-radius: 50%; border: 3px solid rgba(233, 226, 216, 0.35); border-top-color: var(--cream); animation: spin 0.8s linear infinite; }
+        .btn.is-loading .btn-spinner { display: inline-block; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        /* Back / Next under each step */
+        .step-nav { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 24px; padding-top: 18px; border-top: 1px solid rgba(233, 226, 216, 0.2); }
+        .step-nav .btn { border: 2px solid var(--navy); font-family: inherit; font-size: 1.02rem; cursor: pointer; gap: 8px; }
+        .step-nav .btn svg { width: 17px; height: 17px; }
+        .step-nav .btn:disabled { opacity: 0.6; cursor: wait; transform: none; }
+        .step-nav .btn-back { margin-right: auto; background: transparent; color: var(--cream); border-color: rgba(233, 226, 216, 0.75); }
+        @media (hover: hover) { .step-nav .btn-back:hover { background: rgba(233, 226, 216, 0.12); } }
+        .step-message { flex: 1 1 100%; text-align: right; font-weight: bold; color: #f2b8a8; }
+        .step-message:empty { display: none; }
+        /* Brown card with soft gold and rust glows (same as the admin cards on the home page) */
+        .glow-card { position: relative; overflow: hidden; overflow: clip; background: var(--brown); color: var(--cream); }
+        .glow-card::before,
+        .glow-card::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
+        .glow-card::before { width: 420px; height: 420px; top: -220px; right: -120px; background: radial-gradient(circle, rgba(192, 144, 80, 0.35), transparent 70%); }
+        .glow-card::after { width: 360px; height: 360px; bottom: -200px; left: -100px; background: radial-gradient(circle, rgba(154, 93, 64, 0.4), transparent 70%); }
+        .glow-card > *:not(.sr-only) { position: relative; z-index: 1; }
+        .glow-card .card-eyebrow { color: var(--gold); }
+        .glow-card h2 { color: var(--cream); }
+        .glow-card .placer-bar { position: sticky; z-index: 5; background: var(--brown); border-bottom-color: rgba(233, 226, 216, 0.25); }
+        .glow-card .chip { border-color: rgba(233, 226, 216, 0.5); }
+        .glow-card .chip.is-on { border-color: var(--gold); background: var(--gold); color: var(--brown); }
+        .glow-card.done-card svg { color: var(--gold); }
+
+        @media (max-width: 600px) {
+            .step-nav .btn { flex: 1; white-space: nowrap; padding-left: 16px; padding-right: 16px; }
+            .step-message { text-align: left; }
+            .placer-bar { margin: 0 -4px 12px -4px; }
+
+        }
+
+        /* --- The soft look (soft-ui.css): the steps are admin cards, and what's drawn inside them follows the card's surface:
+           boxes pressed in, tiles, chips and menus raised, the chosen chip olive --- */
+        body.soft-ui .glow-card { color: var(--brown); }
+        body.soft-ui :is(.send-row, .step-nav) .btn { border: none; }
+        body.soft-ui .step-nav { border-top-color: var(--nm-line); }
+        body.soft-ui .step-nav .btn-back { background: var(--nm-bg); color: var(--olive); }
+        @media (hover: hover) { body.soft-ui .step-nav .btn-back:hover { background: var(--nm-bg); color: var(--rust); } }
+        body.soft-ui .step-message { color: var(--rust); }
+        body.soft-ui .pdf-tile { position: relative; border: none; background: var(--nm-bg); color: var(--brown); box-shadow: var(--nm-raise-xs); }
+        body.soft-ui label.pdf-tile.is-drop::after { content: ''; position: absolute; inset: 6px; border: 2px dashed currentColor; border-radius: 14px; opacity: 0.35; pointer-events: none; }
+        body.soft-ui label.pdf-tile.is-over { box-shadow: var(--nm-inset-sm); }
+        body.soft-ui .pdf-icon, body.soft-ui .pdf-tile.is-file .pdf-icon { background: var(--nm-bg); color: var(--rust); box-shadow: var(--nm-inset-sm); }
+        body.soft-ui .glow-card .placer-bar { background: var(--nm-bg); border-bottom-color: var(--nm-line); }
+        body.soft-ui .glow-card .chip { border: none; background: var(--nm-bg); color: var(--brown); box-shadow: var(--nm-raise-xs); }
+        body.soft-ui .glow-card .chip.is-on { background: var(--nm-accent); color: var(--cream); }
+        body.soft-ui .glow-card.done-card svg { color: var(--olive); }
+        .no-access { text-align: center; padding: 40px 10px; font-weight: bold; }
+        .signer-dot { flex: 0 0 auto; width: 14px; height: 14px; border-radius: 50%; }
+        .step-message.is-ok { color: var(--gold); }
+        body.soft-ui .step-message.is-ok { color: var(--olive); }
+
+        /* --- Contract Templates: the list (a tile opens a template; its buttons rename and delete it) --- */
+        .tpl-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 0; border: none; background: none; color: inherit; font: inherit; font-weight: bold; text-align: left; cursor: pointer; }
+        .tpl-open:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; border-radius: 10px; }
+        .tpl-open .pdf-name { white-space: normal; overflow-wrap: anywhere; }
+        .pdf-tile.is-busy { opacity: 0.6; pointer-events: none; }
+        .tpl-empty { margin-bottom: 10px; opacity: 0.75; }
+        .tpl-empty:empty { display: none; }
+        /* Boxes: "if" on a box with conditions; a Fill Text box with no value yet in red */
+        .field-if { position: absolute; top: -9px; right: -9px; z-index: 1; padding: 2px 5px; border-radius: 999px; background: var(--signer); color: #fff; font: bold 9px / 1 Inter, Arial, sans-serif; pointer-events: none; }
+        .field.is-empty .fp-text { color: #a33a2a; }
+        /* A box's menu: its value and switches, a heading over each part */
+        .field-menu .fm-part + .fm-part, .field-menu .fm-part + .fm-actions { margin-top: 10px; }
+        .field-menu .fm-head { display: block; margin-bottom: 6px; font-size: 0.72rem; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7; }
+        .field-menu .fm-value { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .field-menu .fm-radios { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+        .field-menu .fm-part > label + label { margin-top: 6px; }
+        /* Phones: each row of the bar scrolls sideways instead of wrapping */
+        @media (max-width: 600px) {
+            .placer-bar .bar-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -6px -8px; padding: 6px 8px; }
+            .placer-bar .bar-row::-webkit-scrollbar { display: none; }
+            .placer-bar .bar-row > * { flex: none; }
+        }
+
+        /* --- The pop-ups (naming, deleting, leaving, conditions), in the look of /inputs.js's --- */
+        .ui-text { padding: 0 22px 16px 22px; line-height: 1.45; }
+        .ui-foot button.is-danger { background: #9a5d40; color: #e9e2d8; }
+        .cond-group { margin-top: 12px; padding: 12px; border-radius: 20px; box-shadow: var(--ui-in); }
+        .cond-head { margin: 0 0 4px 4px; font-size: 0.75rem; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7; }
+        .cond-rule { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "s s x" "n o o"; gap: 8px; padding: 10px 0; border-bottom: 1px solid rgba(146, 125, 101, 0.28); }
+        .cond-rule [data-pick="s"] { grid-area: s; }
+        .cond-rule [data-pick="o"] { grid-area: o; }
+        .cond-rule .cond-not { grid-area: n; }
+        .cond-rule .cond-x { grid-area: x; }
+        .ui-pop .cond-pick { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; min-height: 44px; padding: 6px 14px; border-radius: 999px; box-shadow: var(--ui-out); font-weight: bold; text-align: left; }
+        .cond-pick span { min-width: 0; overflow-wrap: anywhere; }
+        .cond-pick svg { flex: none; width: 14px !important; height: 14px !important; }
+        .ui-pop .cond-pick.is-blank { color: #9a5d40; }
+        .ui-pop .cond-not { min-height: 44px; padding: 6px 14px; border-radius: 999px; box-shadow: var(--ui-in); font-weight: bold; white-space: nowrap; }
+        .ui-pop .cond-not[aria-pressed="true"] { background: #9a5d40; color: #e9e2d8; box-shadow: var(--ui-out); }
+        .ui-pop .cond-x { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; box-shadow: var(--ui-out); }
+        .ui-pop .cond-add { min-height: 44px; margin-top: 12px; padding: 6px 18px; border-radius: 999px; box-shadow: var(--ui-out); font-weight: bold; color: #4e513e; }
+        .cond-or { margin: 14px 0 0 0; text-align: center; font-size: 0.8rem; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; color: #9a5d40; }
+        .field-menu .fm-cond-row { margin-top: 8px; }
+        .bar-row[hidden] { display: none; }
+        h2[tabindex="-1"]:focus { outline: none; }
+        .cond-msg { margin: 0; padding: 10px 22px 0 22px; font-weight: bold; color: #9a5d40; }
+        #list-message { margin-top: 12px; text-align: left; }
+    </style>
+</head>
+<body class="is-checking soft-ui">
+    <div class="page-loader" role="status">
+        <span class="loader-badge" aria-hidden="true"><svg class="loader-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg></span>
+        <span class="sr-only">Loading</span>
+        <span class="page-loader-text" aria-hidden="true">Nailing the boards...</span>
+        <span class="loader-bar" aria-hidden="true"></span>
+    </div>
+    <script src="/loader.js"></script>
+
+    <header>
+        <video class="hero-video-bg" poster="https://andrewmarth.com/images/banner_poster.webp" autoplay loop muted playsinline aria-hidden="true">
+            <source src="https://andrewmarth.com/images/banner_web.mp4" type="video/mp4">
+        </video>
+        <div class="hero-color-overlay"></div>
+        <div class="top-bar">
+            <a href="https://andrewmarth.com" aria-label="Andrew Marth Real Estate">
+                <img src="https://andrewmarth.com/images/andrew_marth_logo_alt.webp" alt="Andrew Marth Real Estate Agent" width="1600" height="376">
+            </a>
+            <div class="top-actions">
+                <a href="/settings" class="sign-out" id="back-link">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+                    Back
+                </a>
+                <button type="button" class="sign-out" id="sign-out">
+                    Sign Out
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+                </button>
+            </div>
+        </div>
+        <div class="hero-content">
+            <span class="hero-eyebrow">Admin</span>
+            <h1>Contract Templates</h1>
+            <p class="hero-sub">Contracts and the boxes a Buyer Breakdown's offer fills in and sends for signing.</p>
+        </div>
+    </header>
+
+    <main>
+        <p class="main-card no-access" id="no-access" hidden>You do not have access to this page.</p>
+
+        <!-- The templates: tap one to place its boxes -->
+        <section class="main-card admin-card glow-card step-card reveal" id="list-card">
+            <span class="card-eyebrow">Contracts</span>
+            <h2 id="list-title" tabindex="-1">Templates</h2>
+            <p class="step-lead">Each contract's PDF and the boxes a Buyer Breakdown fills in and sends for signing. Tap one to place its boxes.</p>
+            <p class="tpl-empty" id="template-empty"></p>
+            <ul class="pdf-list" id="template-list"></ul>
+            <label class="pdf-tile is-drop" id="file-drop" for="template-file">
+                <span class="pdf-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg></span>
+                <span class="pdf-text"><span class="pdf-name">Add Contract</span><span class="pdf-sub" id="file-drop-sub">Choose a PDF or drop it here (up to 20 MB)</span></span>
+            </label>
+            <input id="template-file" type="file" accept="application/pdf,.pdf" hidden>
+            <p class="step-message" id="list-message" role="alert"></p>
+        </section>
+
+        <!-- One template's boxes, placed like the send page's fields -->
+        <section class="main-card admin-card glow-card step-card" id="editor-card" hidden>
+            <span class="card-eyebrow">Template</span>
+            <h2 id="editor-title" tabindex="-1"></h2>
+            <p class="step-lead">Pick a box (and for a signing box, its signer), then click where it goes.</p>
+            <div class="placer-bar" id="placer-bar">
+                <div class="bar-row" id="kind-chips"></div>
+                <div class="bar-row" id="signer-chips" hidden></div>
+                <p class="placer-hint">Click a page to drop the box. Drag to move; tap a box for its options.</p>
+            </div>
+            <div class="pages" id="pages"></div>
+            <div class="step-nav">
+                <p class="step-message" id="editor-message" role="alert"></p>
+                <button type="button" class="btn btn-back" id="editor-back">Back</button>
+                <button type="button" class="btn" id="save-btn"><span class="btn-spinner" aria-hidden="true"></span>Save Template</button>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p><strong>Cell:</strong> <a href="tel:4806521330">480.652.1330</a> &nbsp;|&nbsp; <strong>AZ License:</strong> SA711359000</p>
+        <p class="footer-disclosure">
+            Andrew Marth is an agent affiliated with Compass, a licensed real estate broker and abides by Equal Housing Opportunity laws. All material presented herein is intended for informational purposes only.
+        </p>
+    </footer>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script type="module">
+        import { renderPdfPages, pageOf, dropPoint, boxElement, dragBox, openBoxMenu, closeBoxMenu, lineBelow } from '/field-placer.js';
+        import { firebaseConfig, isConfigured, PORTAL_API_URL, FIREBASE_SDK } from '/firebase-config.js';
+        import { openChoices } from '/inputs.js';
+        import { fitSheetToKeyboard } from '/keyboard-fit.js';
+
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        const $ = sel => document.querySelector(sel);
+        const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const X_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+        const DOC_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
+        const PEN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+        const TRASH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
+        const DOWN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+        // Box kinds, with their standard size (percent of the page width / height), as on the send page. Fill boxes are
+        // pasted in when a contract is generated; the rest are signing fields for a signer.
+        const KINDS = [
+            { kind: 'FILL', label: 'Fill Text', w: 22, h: 2 },
+            { kind: 'CHECK', label: 'Fill Check', w: 1.8, h: 1.4 },
+            { kind: 'SIGNATURE', label: 'Signature', w: 18, h: 2.8 },
+            { kind: 'INITIALS', label: 'Initials', w: 6, h: 2.8 },
+            { kind: 'NAME', label: 'Name', w: 22, h: 2 },
+            { kind: 'DATE', label: 'Date', w: 12, h: 2 },
+            { kind: 'TEXT', label: 'Text', w: 22, h: 2 },
+            { kind: 'CHECKBOX', label: 'Checkbox', w: 1.8, h: 1.4 },
+        ];
+        const FILL_KINDS = ['FILL', 'CHECK'];
+        const LINED = ['FILL', 'TEXT'];
+        const CAN_BE_OPTIONAL = ['SIGNATURE', 'INITIALS', 'CHECKBOX'];
+        const FILL_COLOR = '#117a65';
+        const SIGNER_COLORS = { 'BUYER 1': '#c0392b', 'BUYER 2': '#2471a3', 'BUYER 3': '#1e8449', 'BUYER 4': '#b9770e', 'YOU': '#7d3c98' };
+        const signerLabel = s => (s === 'YOU' ? 'You' : s.charAt(0) + s.slice(1).toLowerCase());
+        const MAX_BYTES = 20 * 1024 * 1024;
+        let currentUser = null;
+        let templates = [];        // [{ id, name, pages, updated }]
+        let values = [];           // what a Fill Text box can paste: [{ key, kind (text, money, percent, date), label }]
+        let conditions = [];       // what a box's conditions can check: [{ key, label, options }]
+        let signers = [];          // ['BUYER 1', ..., 'YOU']
+        let current = null;        // the template being edited: { id, name }
+        let boxes = [];            // its boxes (api/lib/contracts.js), each with doc: 1 for the placer
+        let saved = '';            // its boxes as last saved (to know when there are changes)
+        let boxKey = 0;
+        let selected = null;       // the highlighted box's key
+        let activeKind = 'FILL';
+        let activeSigner = 'BUYER 1';
+
+        async function api(payload) {
+            const idToken = await currentUser.getIdToken();
+            return fetch(PORTAL_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ idToken, ...payload }),
+            }).then(r => r.json());
+        }
+        const ERRORS = {
+            not_admin: 'Only admins can change contract templates.',
+            not_found: 'That template is gone. Please refresh.',
+            missing_name: 'Please give it a name.',
+            bad_pdf: 'That PDF couldn’t be opened.',
+            pdf_too_large: 'A contract’s PDF can be up to 20 MB.',
+            bad_boxes: 'The boxes couldn’t be saved. Please check them and try again.',
+        };
+        const errorText = (err, fallback) => ERRORS[err.message] || fallback;
+        const setMessage = (sel, text, ok) => { $(sel).textContent = text; $(sel).classList.toggle('is-ok', Boolean(ok)); };
+
+        // --- Pop-ups in /inputs.js's look: a title, what's inside, Cancel and the yes button.
+        // check(dialog): when yes is pressed → what the pop-up resolves to, or nothing to keep it open. Closed: null.
+        function popUp(title, body, yes, { danger, check, setup } = {}) {
+            const dialog = document.createElement('dialog');
+            dialog.className = 'ui-pop';
+            dialog.setAttribute('aria-label', title);
+            dialog.innerHTML = '<div class="ui-head"><h2>' + escapeHtml(title) + '</h2><button type="button" data-close aria-label="Close">' + X_ICON + '</button></div>'
+                + body + '<div class="ui-foot"><button type="button" data-close>Cancel</button><button type="button" class="' + (danger ? 'is-danger' : 'is-main') + '" data-yes>' + escapeHtml(yes) + '</button></div>';
+            document.body.append(dialog);
+            return new Promise(resolve => {
+                let result = null;
+                dialog.addEventListener('click', e => {
+                    if (e.target.closest('[data-close]')) dialog.close();
+                    else if (e.target.closest('[data-yes]')) {
+                        const r = check ? check(dialog) : true;
+                        if (r) { result = r; dialog.close(); }
+                    }
+                });
+                dialog.addEventListener('close', () => { dialog.remove(); resolve(result); });
+                dialog.showModal();
+                fitSheetToKeyboard(dialog, { sheet: dialog, scroller: dialog });
+                if (setup) setup(dialog);
+            });
+        }
+        // A name (Add Contract and Rename) → the name, or null
+        function askName(title, name, yes) {
+            return popUp(title, '<div class="ui-type"><input type="text" maxlength="100" aria-label="Name" autocomplete="off"></div>', yes, {
+                setup: dialog => {
+                    const input = dialog.querySelector('input');
+                    input.value = name;
+                    input.addEventListener('input', () => input.removeAttribute('aria-invalid'));
+                    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); dialog.querySelector('[data-yes]').click(); } });
+                    input.focus();
+                },
+                check: dialog => {
+                    const input = dialog.querySelector('input');
+                    const v = input.value.trim();
+                    if (!v) input.setAttribute('aria-invalid', 'true');
+                    return v;
+                },
+            });
+        }
+        const askSure = (title, text, yes) => popUp(title, '<p class="ui-text">' + escapeHtml(text) + '</p>', yes, { danger: true });
+
+        // --- The list ---
+        const pageWord = n => n + (n === 1 ? ' page' : ' pages');
+        function renderList() {
+            $('#template-empty').textContent = templates.length ? '' : 'No contracts yet.';
+            $('#template-list').innerHTML = templates.map(t => '<li class="pdf-tile is-file">'
+                + '<button type="button" class="tpl-open" data-open="' + escapeHtml(t.id) + '"><span class="pdf-icon">' + DOC_ICON + '</span>'
+                + '<span class="pdf-text"><span class="pdf-name">' + escapeHtml(t.name) + '</span><span class="pdf-sub">' + pageWord(t.pages) + '</span></span></button>'
+                + '<button type="button" class="pdf-remove" data-rename="' + escapeHtml(t.id) + '" aria-label="Rename ' + escapeHtml(t.name) + '">' + PEN_ICON + '</button>'
+                + '<button type="button" class="pdf-remove" data-delete="' + escapeHtml(t.id) + '" aria-label="Delete ' + escapeHtml(t.name) + '">' + TRASH_ICON + '</button></li>').join('');
+        }
+        $('#template-list').addEventListener('click', async e => {
+            const b = e.target.closest('[data-open], [data-rename], [data-delete]');
+            const t = b && templates.find(x => x.id === (b.dataset.open || b.dataset.rename || b.dataset.delete));
+            if (!t) return;
+            setMessage('#list-message', '');
+            if (b.dataset.open) { openTemplate(t); return; }
+            const renaming = Boolean(b.dataset.rename);
+            let payload;
+            if (renaming) {
+                const name = await askName('Rename Contract', t.name, 'Save');
+                if (!name || name === t.name) return;
+                payload = { action: 'saveContractTemplate', id: t.id, name };
+            } else {
+                if (!await askSure('Delete ' + t.name + '?', 'Its boxes are deleted and its PDF goes to the Drive trash. Contracts already generated from it stay.', 'Delete')) return;
+                payload = { action: 'deleteContractTemplate', id: t.id };
+            }
+            const tile = b.closest('.pdf-tile');
+            tile.classList.add('is-busy');
+            try {
+                const json = await api(payload);
+                if (!json.ok) throw new Error(json.error || 'failed');
+                templates = json.templates;
+                renderList();
+            } catch (err) {
+                console.error(err);
+                tile.classList.remove('is-busy');
+                setMessage('#list-message', errorText(err, renaming ? 'We couldn’t rename it. Please try again.' : 'We couldn’t delete it. Please try again.'));
+            }
+        });
+
+        // --- Add Contract: a PDF (one that needs a password to open can't be filled in) and its name ---
+        const fileInput = $('#template-file');
+        fileInput.addEventListener('change', () => {
+            const file = fileInput.files[0];
+            fileInput.value = ''; // (so the same file can be chosen again)
+            if (file) addContract(file);
+        });
+        const drop = $('#file-drop');
+        ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('is-over'); }));
+        ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('is-over'); }));
+        drop.addEventListener('drop', e => { if (e.dataTransfer.files[0]) addContract(e.dataTransfer.files[0]); });
+        const toBase64 = buf => new Promise(resolve => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result).split(',')[1]);
+            reader.readAsDataURL(new Blob([buf], { type: 'application/pdf' }));
+        });
+        async function addContract(file) {
+            setMessage('#list-message', '');
+            if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)) { setMessage('#list-message', file.name + ' isn’t a PDF.'); return; }
+            if (file.size > MAX_BYTES) { setMessage('#list-message', 'A contract’s PDF can be up to 20 MB.'); return; }
+            const bytes = await file.arrayBuffer();
+            const pageWidths = [];
+            try {
+                const doc = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+                for (let n = 1; n <= doc.numPages; n++) pageWidths.push((await doc.getPage(n)).getViewport({ scale: 1 }).width);
+            } catch (err) {
+                console.error(err);
+                setMessage('#list-message', err.name === 'PasswordException' ? file.name + ' needs a password to open, so it can’t be used.' : 'We couldn’t open ' + file.name + '.');
+                return;
+            }
+            const name = await askName('Name This Contract', file.name.replace(/\.pdf$/i, ''), 'Add Contract');
+            if (!name) return;
+            drop.classList.add('is-busy');
+            $('#file-drop-sub').textContent = 'Uploading…';
+            try {
+                const json = await api({ action: 'uploadContractTemplate', name, pdf: await toBase64(bytes), pageWidths });
+                if (!json.ok) throw new Error(json.error || 'failed');
+                templates = json.templates;
+                renderList();
+                openTemplate(templates.find(t => t.id === json.id));
+            } catch (err) {
+                console.error(err);
+                setMessage('#list-message', errorText(err, 'We couldn’t add it. Please try again.'));
+            } finally {
+                drop.classList.remove('is-busy');
+                $('#file-drop-sub').textContent = 'Choose a PDF or drop it here (up to 20 MB)';
+            }
+        }
+
+        // --- The editor ---
+        const kindOf = k => KINDS.find(x => x.kind === k);
+        const valueOf = key => values.find(v => v.key === key);
+        const conditionOf = key => conditions.find(c => c.key === key);
+        const isDirty = () => current !== null && JSON.stringify(boxes) !== saved;
+        window.addEventListener('beforeunload', e => { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+        async function openTemplate(t) {
+            current = { id: t.id, name: t.name };
+            boxes = [];
+            saved = '[]';
+            selected = null;
+            $('#list-card').hidden = true;
+            $('#editor-card').hidden = false;
+            $('#editor-title').textContent = t.name;
+            $('#editor-title').focus({ preventScroll: true }); // (not left on the hidden list, where an Enter could open it again)
+            $('#pages').innerHTML = '<p class="placer-hint">Opening the PDF…</p>';
+            setMessage('#editor-message', '');
+            refreshBar();
+            window.scrollTo({ top: $('#editor-card').getBoundingClientRect().top + scrollY - 20 });
+            try {
+                const json = await api({ action: 'contractTemplate', id: t.id });
+                if (!json.ok) throw new Error(json.error || 'failed');
+                if (!current || current.id !== t.id) return; // (Back was pressed meanwhile)
+                const bytes = Uint8Array.from(atob(json.pdf), c => c.charCodeAt(0));
+                const doc = await pdfjsLib.getDocument({ data: bytes }).promise;
+                // (the boxes first: each page shows its boxes, and takes new ones, as soon as it's placed)
+                boxes = json.template.boxes.map(b => ({ ...b, doc: 1 }));
+                boxKey = boxes.reduce((n, b) => Math.max(n, b.key), 0);
+                saved = JSON.stringify(boxes);
+                // (its own section: if Back is pressed meanwhile, the rest of its pages go nowhere)
+                const section = document.createElement('div');
+                section.className = 'doc-pages';
+                $('#pages').replaceChildren(section);
+                await renderPdfPages(section, doc, 1, () => { if (current && current.id === t.id) drawBoxes(); });
+            } catch (err) {
+                console.error(err);
+                $('#pages').innerHTML = '';
+                setMessage('#editor-message', errorText(err, 'We couldn’t open it. Please go back and try again.'));
+            }
+        }
+        function closeEditor() {
+            current = null;
+            boxes = [];
+            closeBoxMenu();
+            $('#pages').innerHTML = '';
+            $('#editor-card').hidden = true;
+            $('#list-card').hidden = false;
+            $('#list-card').classList.add('is-visible');
+            $('#list-title').focus({ preventScroll: true });
+            window.scrollTo({ top: $('#list-card').getBoundingClientRect().top + scrollY - 20 });
+        }
+        $('#editor-back').addEventListener('click', async () => {
+            if (isDirty() && !await askSure('Leave Without Saving?', 'The changes to ' + current.name + ' haven’t been saved.', 'Leave')) return;
+            closeEditor();
+        });
+
+        // The bar: the box kind, and a signing box's signer
+        function refreshBar() {
+            $('#kind-chips').innerHTML = '<span class="bar-label">Box</span>' + KINDS.map(k =>
+                '<button type="button" class="chip' + (k.kind === activeKind ? ' is-on' : '') + '" data-kind="' + k.kind + '">' + k.label + '</button>').join('');
+            $('#signer-chips').hidden = FILL_KINDS.includes(activeKind);
+            $('#signer-chips').innerHTML = '<span class="bar-label">Signer</span>' + signers.map(s =>
+                '<button type="button" class="chip' + (s === activeSigner ? ' is-on' : '') + '" data-signer="' + s + '"><span class="signer-dot" style="background:' + SIGNER_COLORS[s] + '"></span>' + signerLabel(s) + '</button>').join('');
+        }
+        $('#placer-bar').addEventListener('click', e => {
+            const k = e.target.closest('[data-kind]');
+            const s = e.target.closest('[data-signer]');
+            if (k) activeKind = k.dataset.kind;
+            if (s) activeSigner = s.dataset.signer;
+            if (k || s) refreshBar();
+        });
+
+        // A box's lines (just itself when it has none), and its head (line 1, which has the settings)
+        const linesOf = b => (LINED.includes(b.kind) ? boxes.filter(x => x.kind === b.kind && x.group === b.group).sort((p, q) => p.line - q.line) : [b]);
+        const headOf = b => linesOf(b)[0];
+        const colorOf = b => (FILL_KINDS.includes(b.kind) ? FILL_COLOR : SIGNER_COLORS[b.signer] || '#555');
+        const whenText = when => (!when || !when.length ? 'Always applies.' : 'Applies if ' + when.map(g => g.map(r =>
+            (conditionOf(r.s) || { label: r.s }).label + (r.not ? ' is not ' : ' is ') + r.o).join(' and ')).join(', or ') + '.');
+        const DATE_STYLES = [{ value: 'monthDay', label: 'January 15' }, { value: 'year2', label: '26' }];
+        // What a Fill Text box shows: its value's name ($ in front when the box pastes one)
+        function fillText(head) {
+            const v = valueOf(head.value);
+            if (!v) return 'Pick a value';
+            return (v.kind === 'money' && head.dollar ? '$' : '') + v.label;
+        }
+        // How many characters a signer's text box holds (as on the send page)
+        function textLimit(b) {
+            const page = pageOf(b);
+            return Math.max(1, Math.floor((b.w / 100 * (page ? Number(page.dataset.pt) : 612) - 12) / 4.8));
+        }
+        function boxTitle(b) {
+            const head = headOf(b);
+            const v = valueOf(head.value);
+            const parts = [kindOf(b.kind).label];
+            if (b.kind === 'FILL') {
+                parts.push(v ? v.label : 'no value yet');
+                if (v && v.kind === 'money') parts.push(head.dollar ? 'with $' : 'without $');
+                if (v && v.kind === 'percent') parts.push(head.percent ? 'with %' : 'without %');
+                if (v && v.kind === 'date') parts.push('as ' + (DATE_STYLES.find(d => d.value === head.date) || DATE_STYLES[0]).label);
+            }
+            if (!FILL_KINDS.includes(b.kind)) parts.push(signerLabel(b.signer));
+            if (b.kind === 'TEXT') parts.push('up to ' + textLimit(b) + ' characters');
+            if (head.required === false) parts.push('optional');
+            return parts.join(' · ') + '. ' + whenText(head.when);
+        }
+        const today = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
+        // What a box looks like in the PDF: fills and signer text in blue Arial bold italic, signatures and initials framed
+        function boxPreview(b) {
+            if (b.kind === 'SIGNATURE' || b.kind === 'INITIALS') {
+                return '<div class="fp"><div class="fp-frame"><span class="fp-label fp-top">Signed by:</span>'
+                    + (b.kind === 'SIGNATURE' ? '<span class="fp-sign">Sign Here</span><span class="fp-label fp-id">XXXXXXXXXXXXXXXX</span>' : '<span class="fp-ini">INI</span>')
+                    + '</div></div>';
+            }
+            if (b.kind === 'CHECK' || b.kind === 'CHECKBOX') return '<div class="fp"><span class="fp-check">X</span></div>';
+            const text = b.kind === 'FILL' ? fillText(headOf(b)) : b.kind === 'NAME' ? signerLabel(b.signer) : b.kind === 'DATE' ? today : 'User input text here';
+            return '<div class="fp"><span class="fp-text">' + escapeHtml(text) + '</span></div>';
+        }
+        function drawBoxes() {
+            document.querySelectorAll('.page .field').forEach(el => el.remove());
+            boxes.forEach(b => {
+                const lines = linesOf(b);
+                const head = lines[0];
+                const color = colorOf(b);
+                const el = boxElement(b, {
+                    cls: ({ SIGNATURE: ' is-framed', INITIALS: ' is-framed is-initials' }[b.kind] || '')
+                        + (head.required === false ? ' is-optional' : '') + (b.key === selected ? ' is-selected' : '')
+                        + (b.kind === 'FILL' && !valueOf(head.value) ? ' is-empty' : ''),
+                    style: 'border-color:' + color + ';color:' + color + ';background:' + color + '1f;--signer:' + color,
+                    html: boxPreview(b)
+                        + (LINED.includes(b.kind) ? '<span class="field-grow" aria-hidden="true"></span>' : '')
+                        + (lines.length > 1 ? '<span class="field-num" aria-hidden="true">' + b.line + '</span>' : '')
+                        + (b === head && head.when && head.when.length ? '<span class="field-if" aria-hidden="true">if</span>' : ''),
+                });
+                if (el) el.title = boxTitle(b);
+            });
+        }
+
+        // Pick a Fill Text box's value (dropping one opens this right away)
+        const KIND_WORDS = { text: 'Text', money: 'Money', percent: 'Percent', date: 'Date' };
+        function pickValue(head, then) {
+            openChoices({
+                title: 'Value',
+                search: true,
+                items: () => values.map(v => ({ value: v.key, main: v.label, sub: KIND_WORDS[v.kind], on: v.key === head.value })),
+                onPick: key => {
+                    if (key !== head.value) {
+                        const kind = valueOf(key).kind;
+                        head.value = key;
+                        delete head.dollar; delete head.percent; delete head.date;
+                        // ($ and % start on; dates start as "January 15")
+                        if (kind === 'money') head.dollar = true;
+                        if (kind === 'percent') head.percent = true;
+                        if (kind === 'date') head.date = 'monthDay';
+                    }
+                    drawBoxes();
+                    if (then) then();
+                },
+            });
+        }
+
+        // Click empty space on a page: drop a box there (centered on the click)
+        $('#pages').addEventListener('click', e => {
+            if (!current || e.target.closest('.field, .field-menu')) return;
+            const page = e.target.closest('.page');
+            if (!page) return;
+            const k = kindOf(activeKind);
+            const { x, y } = dropPoint(page, e, k.w, k.h);
+            const b = { key: ++boxKey, kind: k.kind, doc: 1, page: Number(page.dataset.page), x, y, w: k.w, h: k.h };
+            if (LINED.includes(k.kind)) Object.assign(b, { group: b.key, line: 1 });
+            if (!FILL_KINDS.includes(k.kind)) b.signer = activeSigner;
+            if (CAN_BE_OPTIONAL.includes(k.kind)) b.required = true;
+            boxes.push(b);
+            selected = b.key;
+            setMessage('#editor-message', '');
+            drawBoxes();
+            if (k.kind === 'FILL') pickValue(b);
+        });
+
+        // A box's menu, under it. Line 1 has the box's settings; the other lines only add or remove lines.
+        function openMenu(b) {
+            const head = headOf(b);
+            const v = b.kind === 'FILL' ? valueOf(head.value) : null;
+            const what = { SIGNATURE: 'sign here', INITIALS: 'initial here', CHECKBOX: 'check this box' }[b.kind];
+            const reqText = () => (head.required === false ? 'The signer can leave this blank.' : 'The signer must ' + what + ' before finishing.');
+            // (all its text goes in now: the menu is kept on the page by its size when it opens)
+            let html = '';
+            if (b !== head) {
+                html += '<div class="fm-part"><span class="fm-note">Line ' + b.line + ' of ' + linesOf(b).length + '. The box’s settings are on line 1.</span></div>';
+            } else {
+                if (b.kind === 'FILL') {
+                    html += '<div class="fm-part"><span class="fm-head">Value</span><button type="button" class="fm-btn fm-value">' + escapeHtml(v ? v.label : 'Pick a value') + '</button></div>';
+                    if (v && v.kind === 'money') html += '<div class="fm-part"><label><input type="checkbox" class="fm-switch" data-key="dollar"' + (head.dollar ? ' checked' : '') + '> Show $</label></div>';
+                    if (v && v.kind === 'percent') html += '<div class="fm-part"><label><input type="checkbox" class="fm-switch" data-key="percent"' + (head.percent ? ' checked' : '') + '> Show %</label></div>';
+                    if (v && v.kind === 'date') html += '<div class="fm-part"><span class="fm-head">Show As</span><div class="fm-radios">' + DATE_STYLES.map(d =>
+                        '<label><input type="radio" name="fm-date" value="' + d.value + '"' + (head.date === d.value ? ' checked' : '') + '> ' + d.label + '</label>').join('') + '</div></div>';
+                }
+                if (what) html += '<div class="fm-part"><label><input type="checkbox" class="fm-required"' + (head.required === false ? '' : ' checked') + '> Required</label><span class="fm-note fm-req-note">' + reqText() + '</span></div>';
+                html += '<div class="fm-part"><span class="fm-head">Conditions</span><span class="fm-note">' + escapeHtml(whenText(head.when)) + '</span><div class="fm-actions fm-cond-row"><button type="button" class="fm-btn fm-cond">Conditions…</button></div></div>';
+            }
+            html += '<div class="fm-actions">'
+                + (LINED.includes(b.kind) ? '<button type="button" class="fm-btn fm-add-line">Add a line</button>' : '')
+                + '<button type="button" class="fm-btn fm-remove">' + (b !== head ? 'Remove Line' : 'Remove') + '</button></div>';
+            const menu = openBoxMenu(b, html);
+            if (!menu) return;
+            menu.querySelector('.fm-required')?.addEventListener('change', e => {
+                head.required = e.target.checked;
+                menu.querySelector('.fm-req-note').textContent = reqText();
+                drawBoxes();
+            });
+            menu.querySelector('.fm-value')?.addEventListener('click', () => pickValue(head, () => openMenu(b)));
+            menu.querySelectorAll('.fm-switch').forEach(input => input.addEventListener('change', () => { head[input.dataset.key] = input.checked; drawBoxes(); }));
+            menu.querySelectorAll('[name="fm-date"]').forEach(input => input.addEventListener('change', () => { head.date = input.value; drawBoxes(); }));
+            menu.querySelector('.fm-cond')?.addEventListener('click', async () => {
+                const next = await editConditions(head.when || []);
+                if (!next) return;
+                head.when = next;
+                drawBoxes();
+                openMenu(b);
+            });
+            // Add a line below the box's last line (and open the new line's menu, to add another)
+            menu.querySelector('.fm-add-line')?.addEventListener('click', () => {
+                const below = lineBelow(linesOf(b).pop(), boxKey + 1);
+                if (!below) { setMessage('#editor-message', 'There’s no room for another line below on this page.'); return; }
+                const { value, dollar, percent, date, when, required, ...line } = below; // (only line 1 has the settings)
+                boxKey++;
+                boxes.push(line);
+                selected = line.key;
+                setMessage('#editor-message', '');
+                drawBoxes();
+                openMenu(line);
+            });
+            menu.querySelector('.fm-remove').addEventListener('click', () => {
+                if (b === head) boxes = boxes.filter(x => !linesOf(head).includes(x));
+                else {
+                    boxes = boxes.filter(x => x !== b);
+                    linesOf(head).forEach((x, i) => { x.line = i + 1; });
+                }
+                selected = null;
+                closeBoxMenu();
+                drawBoxes();
+            });
+        }
+        // Move, or with a lined box's right edge, resize its width. Tapping a box (without moving it) opens its menu.
+        $('#pages').addEventListener('pointerdown', e => {
+            const el = e.target.closest('.field');
+            if (!el) return;
+            const b = boxes.find(x => String(x.key) === el.dataset.key);
+            selected = b.key;
+            document.querySelectorAll('.page .field').forEach(x => x.classList.toggle('is-selected', x === el));
+            dragBox(e, el, b, { onTap: () => openMenu(b), onResize: () => { el.title = boxTitle(b); } });
+        });
+
+        // --- Conditions: groups of rules. A group holds when all its rules do; the box applies when any group holds
+        // (no groups: always). → the new groups, or null (Cancel)
+        function editConditions(start) {
+            const groups = start.map(g => g.map(r => ({ ...r })));
+            const pick = (which, text, blank, g, r) => '<button type="button" class="cond-pick' + (blank ? ' is-blank' : '') + '" data-pick="' + which + '" data-g="' + g + '" data-r="' + r + '"><span>' + escapeHtml(text) + '</span>' + DOWN_ICON + '</button>';
+            const draw = dialog => {
+                dialog.querySelector('.ui-list').innerHTML = (groups.length ? '' : '<p class="ui-empty">No conditions: the box always applies.</p>')
+                    + groups.map((g, gi) => (gi ? '<p class="cond-or">Or</p>' : '') + '<div class="cond-group"><p class="cond-head">All of these</p>'
+                        + g.map((r, ri) => '<div class="cond-rule">'
+                            + pick('s', r.s ? conditionOf(r.s).label : 'Pick a setting', !r.s, gi, ri)
+                            + '<button type="button" class="cond-not" data-not data-g="' + gi + '" data-r="' + ri + '" aria-pressed="' + r.not + '" title="Tap for is / is not">' + (r.not ? 'is not' : 'is') + '</button>'
+                            + pick('o', r.o || 'Pick an option', !r.o, gi, ri)
+                            + '<button type="button" class="cond-x" data-del data-g="' + gi + '" data-r="' + ri + '" aria-label="Remove this rule">' + X_ICON + '</button></div>').join('')
+                        + '<button type="button" class="cond-add" data-add-rule="' + gi + '">+ Rule</button></div>').join('')
+                    + '<button type="button" class="cond-add" data-add-group>' + (groups.length ? '+ Or Group' : '+ Rule') + '</button>';
+            };
+            // The setting, then its option (each from the shared pop-up)
+            const pickOption = (dialog, rule) => openChoices({
+                title: conditionOf(rule.s).label,
+                items: () => conditionOf(rule.s).options.map(o => ({ value: o, main: o, on: o === rule.o })),
+                onPick: o => { rule.o = o; draw(dialog); },
+            });
+            const pickSetting = (dialog, rule) => openChoices({
+                title: 'Setting',
+                items: () => conditions.map(c => ({ value: c.key, main: c.label, on: c.key === rule.s })),
+                onPick: key => {
+                    if (key !== rule.s) { rule.s = key; rule.o = ''; }
+                    draw(dialog);
+                    if (!rule.o) pickOption(dialog, rule);
+                },
+            });
+            const newRule = (dialog, group) => {
+                const r = { s: '', not: false, o: '' };
+                group.push(r);
+                draw(dialog);
+                pickSetting(dialog, r);
+            };
+            return popUp('Conditions', '<div class="ui-list"></div>', 'Save', {
+                setup: dialog => {
+                    draw(dialog);
+                    dialog.querySelector('.ui-list').addEventListener('click', e => {
+                        const b = e.target.closest('button');
+                        if (!b) return;
+                        dialog.querySelector('.cond-msg')?.remove();
+                        const g = Number(b.dataset.g), r = Number(b.dataset.r);
+                        const rule = 'r' in b.dataset ? groups[g][r] : null;
+                        if (b.dataset.pick === 's' || (b.dataset.pick === 'o' && !rule.s)) pickSetting(dialog, rule);
+                        else if (b.dataset.pick === 'o') pickOption(dialog, rule);
+                        else if ('not' in b.dataset) { rule.not = !rule.not; draw(dialog); }
+                        else if ('del' in b.dataset) {
+                            groups[g].splice(r, 1);
+                            if (!groups[g].length) groups.splice(g, 1); // (its last rule takes the group with it)
+                            draw(dialog);
+                        } else if ('addRule' in b.dataset) newRule(dialog, groups[Number(b.dataset.addRule)]);
+                        else if ('addGroup' in b.dataset) { groups.push([]); newRule(dialog, groups[groups.length - 1]); }
+                    });
+                },
+                check: dialog => {
+                    if (groups.some(g => g.some(r => !r.s || !r.o))) {
+                        if (!dialog.querySelector('.cond-msg')) dialog.querySelector('.ui-foot').insertAdjacentHTML('beforebegin', '<p class="cond-msg" role="alert">Pick a setting and an option for each rule.</p>');
+                        return null;
+                    }
+                    return groups;
+                },
+            });
+        }
+
+        // --- Save Template ---
+        $('#save-btn').addEventListener('click', async () => {
+            if (!current) return;
+            closeBoxMenu();
+            const blank = boxes.find(b => b.kind === 'FILL' && b.line === 1 && !valueOf(b.value));
+            if (blank) {
+                selected = blank.key;
+                drawBoxes();
+                document.querySelector('.page .field.is-selected')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                setMessage('#editor-message', 'Every Fill Text box needs a value. Tap the red one to pick its value.');
+                return;
+            }
+            const btn = $('#save-btn');
+            btn.disabled = true;
+            btn.classList.add('is-loading');
+            setMessage('#editor-message', '');
+            const snapshot = JSON.stringify(boxes);
+            try {
+                const json = await api({ action: 'saveContractTemplate', id: current.id, boxes: boxes.map(({ doc, ...b }) => b) });
+                if (!json.ok) throw new Error(json.error || 'failed');
+                saved = snapshot;
+                templates = json.templates;
+                renderList();
+                setMessage('#editor-message', 'Saved.', true);
+            } catch (err) {
+                console.error(err);
+                setMessage('#editor-message', errorText(err, 'We couldn’t save it. Please try again.'));
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('is-loading');
+            }
+        });
+
+        async function load(user) {
+            currentUser = user;
+            try {
+                const me = await api({});
+                const isAdmin = me.ok && String((me.row || {}).ADMIN || '').trim().toUpperCase() === 'TRUE';
+                if (!isAdmin) {
+                    $('#list-card').hidden = true;
+                    $('#no-access').hidden = false;
+                    return;
+                }
+                const data = await api({ action: 'contractTemplates' });
+                if (!data.ok) throw new Error(data.error || 'failed');
+                ({ templates, values, conditions, signers } = data);
+                renderList();
+            } catch (err) {
+                console.error(err);
+                setMessage('#list-message', 'We couldn’t load the templates. Please refresh.');
+            }
+        }
+
+        function initReveal() {
+            const items = document.querySelectorAll('.reveal');
+            if (!('IntersectionObserver' in window)) { items.forEach(el => el.classList.add('is-visible')); return; }
+            const observer = new IntersectionObserver(entries => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) { entry.target.classList.add('is-visible'); observer.unobserve(entry.target); }
+                });
+            }, { threshold: 0, rootMargin: '0px 0px -40px 0px' });
+            items.forEach(el => observer.observe(el));
+        }
+
+        if (!isConfigured) {
+            location.replace('/login');
+        } else {
+            const { initializeApp } = await import(`${FIREBASE_SDK}/firebase-app.js`);
+            const { getAuth, onAuthStateChanged, signOut } = await import(`${FIREBASE_SDK}/firebase-auth.js`);
+            const auth = getAuth(initializeApp(firebaseConfig));
+            onAuthStateChanged(auth, user => {
+                if (!user) { location.replace('/login?next=' + encodeURIComponent(location.pathname + location.search)); return; }
+                const timeLimit = new Promise(resolve => setTimeout(resolve, 30000));
+                Promise.race([load(user), timeLimit]).then(() => {
+                    document.body.classList.remove('is-checking');
+                    initReveal();
+                });
+            });
+            const signOutBtn = document.getElementById('sign-out');
+            if (signOutBtn) signOutBtn.addEventListener('click', async () => { signOutBtn.disabled = true; await signOut(auth); });
+        }
+    </script>
+</body>
+</html>

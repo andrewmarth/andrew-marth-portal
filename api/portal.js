@@ -2,7 +2,8 @@
 //
 // The data lives in Firestore (see firestore/LAYOUT.md). Rows come from lib/store.js as { COLUMN: text }.
 import { rows, row as getRow, columns, update, add, remove, withLock, forgetRows } from './lib/store.js';
-import { verifyPhone, folderFiles, driveImage, createDriveFile, updateDriveFile, geocode } from './lib/google.js';
+import { verifyPhone, folderFiles, driveImage, createDriveFile, updateDriveFile, driveFileBytes, geocode } from './lib/google.js';
+import { FILL_VALUES, CONDITIONS, SIGNERS, labelOf, cleanBoxes, cleanSnapshot, missingFor, stampFills, usedSnapshot, changedValues, signingFields } from './lib/contracts.js';
 import { db } from './lib/store.js';
 import { putGithubFile } from './lib/github.js';
 import { lookupPropertyFacts, phoenixStamp } from './lib/property-facts.js';
@@ -188,6 +189,13 @@ const PAGE_SETTING_FIELDS = {
   'LISTING STATUS': [...new Set(['Nurturing', 'Searching', 'Under Contract For Purchase', 'Building', 'Prelisting', 'Listed', 'Under Contract', 'Closed'])],
   // Seller Net: who is selling (each seller's signer title comes from their own profile)
   'SELLER TYPE': ['Individual(s)', 'LLC', 'Trust'], 'LLC NAME': 'text', 'TRUST NAME': 'text',
+  // Buyer Breakdown's Offer Settings (for the contracts made from templates): the sellers' names (JSON list), the property's
+  // legal description, APN and county; how the earnest money is paid (Other: its details); possession (Other: the date);
+  // the Additional Property the buyer gets (see the propertyItems kind); solar; the title company's address
+  'SELLER NAMES': 'names', 'LEGAL DESCRIPTION': 'paragraphs', 'APN': 'text', 'COUNTY': 'text',
+  'EARNEST MONEY FORM': ['Personal Check', 'Wire Transfer', 'Other'], 'EARNEST MONEY OTHER': 'text',
+  'POSSESSION': ['Close Of Escrow', 'Other'], 'POSSESSION DATE': 'date', 'ADDITIONAL PROPERTY': 'propertyItems', 'SOLAR': ['Yes', 'No'],
+  'TITLE COMPANY STREET': 'text', 'TITLE COMPANY SUITE': 'text', 'TITLE COMPANY CITY': 'text', 'TITLE COMPANY STATE': 'text', 'TITLE COMPANY ZIP': 'text',
 };
 
 // Each page type's own LISTING STATUS list (a Flip page: looking to buy, buying, rehabbing, then selling). A Buyer Breakdown's
@@ -200,6 +208,8 @@ const LISTING_STATUS_LISTS = {
 const pageTypeOf_ = p => String(p['PAGE TYPE'] || '').trim().toLowerCase();
 // Every type's versions share Global Settings (versionKey_); Seller Net and Flip pages have a listing too (Listing Settings)
 const hasListing_ = p => ['seller net', 'flip'].includes(pageTypeOf_(p));
+
+const PROPERTY_ITEMS = ['REFRIGERATOR', 'WASHER', 'DRYER', 'SPA', 'OTHER 1', 'OTHER 2'];
 
 // Checks one submitted setting. Returns the value to write, or null if it isn't allowed. Blank is always allowed.
 export function cleanSetting_(kind, value) {
@@ -217,6 +227,30 @@ export function cleanSetting_(kind, value) {
   // A document ID, or a list of names joined by " | "
   if (kind === 'id') return /^[A-Za-z0-9_-]{1,64}$/.test(raw) ? raw : null;
   if (kind === 'list') return cleanText_(raw, 1000);
+  // Names: JSON [names] (up to 10, none blank)
+  if (kind === 'names') {
+    const list = parseJson_(raw, null);
+    if (!Array.isArray(list) || list.length > 10) return null;
+    const out = list.map(n => cleanText_(n, 100));
+    return out.every(Boolean) ? JSON.stringify(out) : null;
+  }
+  // Offer Settings' Additional Property: JSON [{ ITEM, NAME (the Other items only), DESCRIPTION }], the checked items in
+  // PROPERTY_ITEMS' order, each at most once, every one described
+  if (kind === 'propertyItems') {
+    const list = parseJson_(raw, null);
+    if (!Array.isArray(list)) return null;
+    const out = [];
+    for (const item of PROPERTY_ITEMS) {
+      const found = list.filter(x => x && x.ITEM === item);
+      if (found.length > 1) return null;
+      if (!found.length) continue;
+      const description = cleanText_(found[0].DESCRIPTION, 300);
+      const name = item.startsWith('OTHER') ? cleanText_(found[0].NAME, 100) : '';
+      if (!description || (item.startsWith('OTHER') && !name)) return null;
+      out.push({ ITEM: item, ...(name ? { NAME: name } : {}), DESCRIPTION: description });
+    }
+    return out.length === list.length ? JSON.stringify(out) : null;
+  }
   // A loan product's added lender fees: JSON [{ NAME, AMOUNT }] (up to 30, each named, $0 to $100,000,000)
   if (kind === 'fees') {
     let list;
@@ -660,6 +694,19 @@ export async function handle(body, query, meta = {}) {
     if (body.action === 'marthsignAdminPass') return await marthsignAdminPass_(id, account, body);
     if (body.action === 'marthsignAdmin') return await marthsignAdmin_(id, account, body);
     if (body.action === 'fileSigned') return await fileSigned_(id, body);
+    // contract-templates.html (admins): the contract templates and their boxes
+    if (body.action === 'contractTemplates') return await contractTemplates_(account);
+    if (body.action === 'contractTemplate') return await contractTemplate_(account, body);
+    if (body.action === 'uploadContractTemplate') return await uploadContractTemplate_(account, body);
+    if (body.action === 'saveContractTemplate') return await saveContractTemplate_(account, body);
+    if (body.action === 'deleteContractTemplate') return await deleteContractTemplate_(account, body);
+    // pages.html, a Buyer Breakdown's Offer Settings card (admins): contracts made from those templates
+    if (body.action === 'generatedContracts') return await generatedContracts_(account, body);
+    if (body.action === 'generateContract') return await generateContract_(account, body);
+    if (body.action === 'viewGeneratedContract') return await viewGeneratedContract_(account, body);
+    if (body.action === 'deleteGeneratedContract') return await deleteGeneratedContract_(account, body);
+    if (body.action === 'signGeneratedContract') return await signGeneratedContract_(id, account, body);
+    if (body.action === 'voidGeneratedContract') return await voidGeneratedContract_(account, body);
 
     // pages.html: one PAGES row (its PAGE TYPE decides what the page shows) plus what that type needs
     if (body.action === 'page') return await pageData_(id, account, body.pageId);
@@ -3757,13 +3804,22 @@ async function adminSendForSignature_(account, body) {
       const page = Math.round(Number(f.page));
       const x = num(f.x, 0, 100), y = num(f.y, 0, 100), w = num(f.w, 1, 100), h = num(f.h, 1, 100);
       if (!(doc >= 0 && doc < files.length) || !(page >= 1) || x === null || y === null || w === null || h === null) return null;
-      return { type, identifier: doc, page, positionX: x, positionY: y, width: w, height: h, ...signatureFieldMeta_(type, f) };
+      return envelopeField_({ ...f, type, doc, page, x, y, w, h });
     });
     if (!fields.length || fields.some(f => !f)) return { ok: false, error: 'bad_fields' };
     if (!fields.some(f => f.type === 'SIGNATURE' || f.type === 'INITIALS')) return { ok: false, error: 'needs_signature' };
     recipients.push({ accountId, name, phone, fields });
   }
+  return { ok: true, envelopeId: await sendEnvelope_(account, { title, category, address, files, recipients }) };
+}
 
+// A signer's field as MarthSign takes it (f: { type, doc, page, x, y, w, h, ... } as the send page gives it, checked)
+const envelopeField_ = f =>
+  ({ type: f.type, identifier: f.doc, page: f.page, positionX: f.x, positionY: f.y, width: f.w, height: f.h, ...signatureFieldMeta_(f.type, f) });
+
+// Sends one envelope (files: [{ name, blob }]; recipients: [{ accountId, name, phone, fields }] in MarthSign's form) with
+// MarthSign's emails off, adds each signer's signatures entry and Signature task. → the envelope's ID
+async function sendEnvelope_(account, { title, category, address, files, recipients }) {
   const meta = {
     distributionMethod: 'NONE',
     timezone: 'America/Phoenix',
@@ -3797,7 +3853,7 @@ async function adminSendForSignature_(account, body) {
     'ASSIGNED': r.accountId, 'SECTION': 'Signature', 'TYPE': 'Signature', 'TITLE': 'Signature Request',
     'DESCRIPTION': 'You have been requested to sign ' + title, 'LINK': SIGN_PAGE_URL + encodeURIComponent(created.id),
   })));
-  return { ok: true, envelopeId: created.id };
+  return created.id;
 }
 
 const dayOf_ = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -4047,6 +4103,271 @@ async function marthsignAdmin_(id, account, body) {
 }
 // An email address inside a JSON string (it can't run past a quote or a backslash, so the JSON stays whole)
 const EMAIL_IN_JSON = /[^\s"\\@,;:<>()[\]]+@[^\s"\\@,;:<>()[\]]+\.[a-z]{2,}/gi;
+
+// --- Contract templates (contract-templates.html) and generated contracts (pages.html's Offer Settings card), admins ---
+// A template is a contract PDF and its boxes (lib/contracts.js). contractTemplates documents: NAME, FILE ID (the PDF, unlocked,
+// in the CONTRACT_TEMPLATES_FOLDER_ID Drive folder), PAGE WIDTHS (JSON: each page's width in points), BOXES (JSON) and
+// UPDATED (when its boxes were last saved, in ms).
+// generatedContracts documents, one per template per Buyer Breakdown version (ID: PAGE ID-TEMPLATE ID): PAGE ID, TEMPLATE ID,
+// TEMPLATE NAME, FILE ID (the filled-in PDF, in SIGNED_FOLDER_ID), CREATED, TEMPLATE UPDATED (the template's UPDATED it was
+// made from), SNAPSHOT (JSON: what it was made from that the template uses: lib/contracts.js usedSnapshot) and, once it's
+// sent for signature, ENVELOPE ID. Its status comes from that envelope's signatures entries; once signed, their LOGGED is
+// the signed PDF's Drive file.
+const CONTRACT_TEMPLATES_FOLDER_ID = '1DfQLHEqmxnnEN730vQop6l9HSYl_5NzW';
+const CONTRACT_TEMPLATE_MAX_BYTES = 20 * 1024 * 1024; // (as base64 in the request, 20 MB stays under Cloud Run's 32 MB limit)
+const parseJson_ = (s, fallback) => { try { return JSON.parse(String(s || '')) ?? fallback; } catch (e) { return fallback; } };
+
+// MarthSign fills a PDF in, in the signing page's style (the patch's /api/marthsign/stamp; no fills: just unlocks it).
+// → the PDF's bytes, or null when it isn't a PDF MarthSign can open
+async function marthsignStamp_(pdf, fills) {
+  const key = process.env.MARTHSIGN_ADMIN_KEY;
+  if (!key) throw new Error('MARTHSIGN_ADMIN_KEY is not set');
+  const res = await fetch(MARTHSIGN_URL + '/api/marthsign/stamp', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-marthsign-key': key },
+    body: JSON.stringify({ pdf: pdf.toString('base64'), fills }),
+  });
+  if (res.ok) return Buffer.from(await res.arrayBuffer());
+  const text = await res.text();
+  if (res.status === 400 && text.includes('bad_pdf')) return null;
+  throw new Error('MarthSign /stamp failed (' + res.status + '): ' + text.slice(0, 300));
+}
+
+const templateOut_ = r => ({ id: r._id, name: r['NAME'], pages: parseJson_(r['PAGE WIDTHS'], []).length, updated: Number(r['UPDATED']) || 0 });
+async function templateList_() {
+  return (await rows('contractTemplates')).map(templateOut_).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// The templates, and what a box can paste and check (for the templates page's menus)
+async function contractTemplates_(account) {
+  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
+  return {
+    ok: true, templates: await templateList_(),
+    values: Object.entries(FILL_VALUES).map(([key, kind]) => ({ key, kind, label: labelOf(key) })),
+    conditions: Object.entries(CONDITIONS).map(([key, options]) => ({ key, label: labelOf(key), options })),
+    signers: SIGNERS,
+  };
+}
+
+// One template with its boxes, page widths and PDF (base64)
+async function contractTemplate_(account, body) {
+  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
+  const r = await getRow('contractTemplates', String(body.id || ''));
+  if (!r) return { ok: false, error: 'not_found' };
+  return {
+    ok: true, template: { ...templateOut_(r), boxes: parseJson_(r['BOXES'], []), pageWidths: parseJson_(r['PAGE WIDTHS'], []) },
+    pdf: (await driveFileBytes(r['FILE ID'])).toString('base64'),
+  };
+}
+
+// Add Contract. body: { name, pdf (base64), pageWidths (each page's width in points, from the browser's PDF reader) }
+async function uploadContractTemplate_(account, body) {
+  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
+  if (!CONTRACT_TEMPLATES_FOLDER_ID) throw new Error('CONTRACT_TEMPLATES_FOLDER_ID is not set');
+  const name = cleanText_(body.name, 100);
+  if (!name) return { ok: false, error: 'missing_name' };
+  const widths = Array.isArray(body.pageWidths) ? body.pageWidths.map(Number) : [];
+  if (!widths.length || widths.length > 200 || widths.some(w => !(w >= 50 && w <= 5000))) return { ok: false, error: 'bad_pdf' };
+  const bytes = Buffer.from(String(body.pdf || ''), 'base64');
+  if (!bytes.length) return { ok: false, error: 'bad_pdf' };
+  if (bytes.length > CONTRACT_TEMPLATE_MAX_BYTES) return { ok: false, error: 'pdf_too_large' };
+  const unlocked = await marthsignStamp_(bytes, []);
+  if (!unlocked) return { ok: false, error: 'bad_pdf' };
+  const file = await createDriveFile(CONTRACT_TEMPLATES_FOLDER_ID, name.replace(/[\\/]+/g, '-') + '.pdf', 'application/pdf', unlocked);
+  const { id } = await add('contractTemplates', { 'NAME': name, 'FILE ID': file.id, 'PAGE WIDTHS': JSON.stringify(widths.map(w => Math.round(w * 100) / 100)), 'BOXES': '[]', 'UPDATED': Date.now() });
+  return { ok: true, id, templates: await templateList_() };
+}
+
+// Save Template (body.boxes) and renaming (body.name); either or both
+async function saveContractTemplate_(account, body) {
+  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
+  const r = await getRow('contractTemplates', String(body.id || ''));
+  if (!r) return { ok: false, error: 'not_found' };
+  const changes = {};
+  if (body.name !== undefined) {
+    changes['NAME'] = cleanText_(body.name, 100);
+    if (!changes['NAME']) return { ok: false, error: 'missing_name' };
+  }
+  if (body.boxes !== undefined) {
+    const boxes = cleanBoxes(body.boxes, parseJson_(r['PAGE WIDTHS'], []).length);
+    if (!boxes) return { ok: false, error: 'bad_boxes' };
+    Object.assign(changes, { 'BOXES': JSON.stringify(boxes), 'UPDATED': Date.now() });
+  }
+  if (Object.keys(changes).length) await update('contractTemplates', r._id, changes);
+  return { ok: true, templates: await templateList_() };
+}
+
+// Deletes a template (its PDF goes to the Drive trash). Contracts already made from it stay.
+async function deleteContractTemplate_(account, body) {
+  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
+  const r = await getRow('contractTemplates', String(body.id || ''));
+  if (!r) return { ok: false, error: 'not_found' };
+  await updateDriveFile(r['FILE ID'], { trashed: true });
+  await remove('contractTemplates', r._id);
+  return { ok: true, templates: await templateList_() };
+}
+
+// A generated contract's status: Generated, Waiting For Signatures, Declined (a signer declined) or Signed
+function contractStatus_(rec, sigRows) {
+  if (!rec['ENVELOPE ID']) return 'Generated';
+  const status = (sigRows.find(r => r['ENVELOPE ID'] === rec['ENVELOPE ID']) || {})['DOCUMENT STATUS'];
+  return status === 'COMPLETED' ? 'Signed' : status === 'REJECTED' ? 'Declined' : 'Waiting For Signatures';
+}
+
+// A Buyer Breakdown version the admin can make contracts for → its row, or null
+async function contractPage_(pageId) {
+  const found = await findPage_(pageId);
+  return found && pageTypeOf_(found.row) === 'buyer breakdown' && !isTrashed_(found.row) ? found.row : null;
+}
+
+// A version's generated contracts: [{ id, templateId, name, created, status }] (waiting ones brought up to date first)
+async function contractList_(pageId) {
+  const mine = (await rows('generatedContracts')).filter(r => r['PAGE ID'] === String(pageId));
+  const sigRows = await signatureRows_();
+  for (const rec of mine) {
+    if (contractStatus_(rec, sigRows) !== 'Waiting For Signatures') continue;
+    try { await refreshEnvelope_(sigRows, rec['ENVELOPE ID'], true); } catch (err) { console.error(err); }
+  }
+  return mine.map(rec => ({ id: rec._id, templateId: rec['TEMPLATE ID'], name: rec['TEMPLATE NAME'], created: rec['CREATED'], status: contractStatus_(rec, sigRows) }));
+}
+
+async function generatedContracts_(account, body) {
+  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
+  const page = await contractPage_(body.pageId);
+  if (!page) return { ok: false, error: 'page_not_found' };
+  return { ok: true, contracts: await contractList_(page['PAGE ID']) };
+}
+
+// Generate Contract. body: { pageId, templateId, values, answers } (lib/contracts.js cleanSnapshot). Stops with the list of
+// what's missing; otherwise MarthSign fills the template in and it's saved to Drive (replacing this template's last one for
+// this version, which goes to the Drive trash).
+async function generateContract_(account, body) {
+  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
+  const page = await contractPage_(body.pageId);
+  if (!page) return { ok: false, error: 'page_not_found' };
+  const t = await getRow('contractTemplates', String(body.templateId || ''));
+  if (!t) return { ok: false, error: 'template_not_found' };
+  const snap = cleanSnapshot(body);
+  if (!snap) return { ok: false, error: 'bad_values' };
+  const boxes = parseJson_(t['BOXES'], []);
+  const missing = missingFor(boxes, snap);
+  if (missing.length) return { ok: false, error: 'missing', missing };
+  const pageId = page['PAGE ID'];
+  const before = await getRow('generatedContracts', pageId + '-' + t._id);
+  if (before && before['ENVELOPE ID']) return { ok: false, error: 'locked' };
+
+  const pdf = await marthsignStamp_(await driveFileBytes(t['FILE ID']), stampFills(boxes, snap));
+  if (!pdf) throw new Error('MarthSign could not open template ' + t._id);
+  const street = String(page['STREET ADDRESS'] || '').trim() || 'Page ' + pageId;
+  const file = await createDriveFile(SIGNED_FOLDER_ID, (street + ' - ' + t['NAME'] + ' (Unsigned).pdf').replace(/[\\/]+/g, '-'), 'application/pdf', pdf);
+  const fields = { 'FILE ID': file.id, 'TEMPLATE NAME': t['NAME'], 'CREATED': new Date(), 'TEMPLATE UPDATED': Number(t['UPDATED']) || 0,
+    'SNAPSHOT': JSON.stringify(usedSnapshot(boxes, snap)) };
+  if (before) {
+    await update('generatedContracts', before._id, fields);
+    try { await updateDriveFile(before['FILE ID'], { trashed: true }); } catch (err) { console.error(err); }
+  } else {
+    await add('generatedContracts', { 'PAGE ID': pageId, 'TEMPLATE ID': t._id, ...fields }, pageId + '-' + t._id);
+  }
+  return { ok: true, contracts: await contractList_(pageId) };
+}
+
+// A generated contract the admin may act on, with its version's row and status → { rec, page, status } or { error }
+async function generatedContract_(account, body) {
+  if (!isAdmin_(account)) return { error: 'not_admin' };
+  const rec = await getRow('generatedContracts', String(body.id || ''));
+  const page = rec && await contractPage_(rec['PAGE ID']);
+  if (!rec || !page) return { error: 'not_found' };
+  return { rec, page, status: contractStatus_(rec, await signatureRows_()) };
+}
+
+// View: the PDF (base64); once it's signed, the signed copy filed in Drive
+async function viewGeneratedContract_(account, body) {
+  const { rec, status, error } = await generatedContract_(account, body);
+  if (error) return { ok: false, error };
+  let fileId = rec['FILE ID'];
+  if (status === 'Signed') {
+    fileId = ((await signatureRows_()).find(r => r['ENVELOPE ID'] === rec['ENVELOPE ID'] && r['LOGGED'] && r['LOGGED'] !== 'no files') || {})['LOGGED'];
+    if (!fileId) return { ok: false, error: 'not_filed' };
+  }
+  return { ok: true, pdf: (await driveFileBytes(fileId)).toString('base64') };
+}
+
+// Delete (only before it's sent): its PDF goes to the Drive trash
+async function deleteGeneratedContract_(account, body) {
+  const { rec, error } = await generatedContract_(account, body);
+  if (error) return { ok: false, error };
+  if (rec['ENVELOPE ID']) return { ok: false, error: 'locked' };
+  await updateDriveFile(rec['FILE ID'], { trashed: true });
+  await remove('generatedContracts', rec._id);
+  return { ok: true, contracts: await contractList_(rec['PAGE ID']) };
+}
+
+// Sign: sends the generated PDF for signature with the template's signing fields that apply, all signers at once. Buyer N is
+// the version's Nth purchaser (fields for a buyer it doesn't have are left out); You is the admin sending it.
+// body: { id, values, answers, check }: the page as it is now, which has to match what the contract was made from.
+async function signGeneratedContract_(id, account, body) {
+  const { rec, page, error } = await generatedContract_(account, body);
+  if (error) return { ok: false, error };
+  if (rec['ENVELOPE ID']) return { ok: false, error: 'locked' };
+  const t = await getRow('contractTemplates', rec['TEMPLATE ID']);
+  if (!t) return { ok: false, error: 'template_not_found' };
+  if (Number(t['UPDATED']) !== Number(rec['TEMPLATE UPDATED'])) return { ok: false, error: 'template_changed' };
+  const snap = cleanSnapshot(body);
+  if (!snap) return { ok: false, error: 'bad_values' };
+  const boxes = parseJson_(t['BOXES'], []);
+  const was = parseJson_(rec['SNAPSHOT'], { values: {}, answers: {} });
+  const now = usedSnapshot(boxes, snap);
+  const changed = [...new Set(changedValues(was.values, now.values).concat(changedValues(was.answers, now.answers)).map(labelOf))].sort();
+  if (changed.length) return { ok: false, error: 'changed', changed };
+
+  const buyers = PAGE_PEOPLE_COLUMNS.filter((c, i) => String(page[PAGE_ROLE_COLUMNS[i]] || '').trim().toLowerCase() !== 'collaborator')
+    .map(c => phoneToId_(page[c])).filter(Boolean).slice(0, MAX_BUYERS);
+  const accountOf = signer => (signer === 'YOU' ? id : buyers[Number(signer.slice(-1)) - 1]);
+  const byId = {};
+  (await rows('accounts')).forEach(r => { const aid = phoneToId_(r['ACCOUNT ID']); if (aid) byId[aid] = r; });
+  const recipients = [];
+  signingFields(boxes, was.answers, parseJson_(t['PAGE WIDTHS'], [])).forEach(f => {
+    const accountId = accountOf(f.signer);
+    if (!accountId || !byId[accountId]) return;
+    let r = recipients.find(x => x.accountId === accountId);
+    if (!r) recipients.push(r = { accountId, name: fullName_(byId[accountId]) || accountId, phone: '+1' + accountId, fields: [] });
+    r.fields.push(envelopeField_(f));
+  });
+  if (!recipients.length) return { ok: false, error: 'no_signers' };
+  const unsigned = recipients.filter(r => !r.fields.some(f => f.type === 'SIGNATURE' || f.type === 'INITIALS')).map(r => r.name);
+  if (unsigned.length) return { ok: false, error: 'needs_signature', names: unsigned };
+  // (body.check: only the checks, and who it would go to, for the page's confirmation)
+  if (body.check) return { ok: true, signers: recipients.map(r => r.name) };
+
+  const street = String(page['STREET ADDRESS'] || '').trim();
+  const title = (street || 'Page ' + page['PAGE ID']) + ' - ' + rec['TEMPLATE NAME'];
+  const pdf = await driveFileBytes(rec['FILE ID']);
+  const envelopeId = await sendEnvelope_(account, {
+    title, category: 'Property',
+    address: { street, city: String(page['CITY'] || '').trim(), state: String(page['STATE'] || '').trim() || 'AZ', zip: String(page['ZIP'] || '').trim() },
+    files: [{ name: title.replace(/[^\w .()&,-]+/g, '').trim() + '.pdf', blob: new Blob([pdf], { type: 'application/pdf' }) }],
+    recipients,
+  });
+  await update('generatedContracts', rec._id, { 'ENVELOPE ID': envelopeId });
+  return { ok: true, contracts: await contractList_(rec['PAGE ID']) };
+}
+
+// Void (while it's waiting, or after a signer declined): MarthSign deletes the document, its signatures entries and
+// Signature tasks go, and the contract is back to Generated. A signed one can't be voided.
+async function voidGeneratedContract_(account, body) {
+  const { rec, error } = await generatedContract_(account, body);
+  if (error) return { ok: false, error };
+  const envelopeId = rec['ENVELOPE ID'];
+  if (!envelopeId) return { ok: false, error: 'not_sent' };
+  let env = null;
+  try { env = await marthsign_('get', '/envelope/' + encodeURIComponent(envelopeId)); } catch (err) { if (!/\(404\)/.test(err.message)) throw err; }
+  if (env && env.status === 'COMPLETED') return { ok: false, error: 'already_signed' };
+  if (env) await marthsign_('post', '/envelope/delete', { envelopeId });
+  for (const r of (await signatureRows_()).filter(x => x['ENVELOPE ID'] === envelopeId)) await remove('signatures', r.docId);
+  const link = SIGN_PAGE_URL + encodeURIComponent(envelopeId);
+  for (const r of (await taskRows_()).filter(x => String(x['TYPE']).toUpperCase() === 'SIGNATURE' && x['LINK'] === link)) await remove('tasks', r.docId);
+  await update('generatedContracts', rec._id, { 'ENVELOPE ID': '' });
+  return { ok: true, contracts: await contractList_(rec['PAGE ID']) };
+}
 
 // --- Tasks (the home page's Current Tasks card) ---
 // One document per task (its document ID is its TASK ID). ASSIGNED is the account the task belongs to;
