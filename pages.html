@@ -1191,6 +1191,9 @@
         :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .access-message.is-error { color: #f2b8a8; }
         /* The Offer Package pop-up: its rows as on the card */
         .offer-pack { padding: 0 4px; }
+        /* (Generate sits in the Offer Package row, before its pencil) */
+        #generate-btn.btn-small { flex: none; min-height: 40px; padding: 8px 18px; font-size: 0.95rem; }
+        @media (max-width: 600px) { #offer-package .view-row { grid-template-columns: 1fr auto auto; } #offer-package #generate-btn { grid-column: 2; grid-row: 1 / span 2; } #offer-package .edit-btn { grid-column: 3; } }
         .offer-pack .settings-grid { display: block; }
         :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .access-message.is-success { color: var(--gold); }
         button.btn { font-family: inherit; font-size: 1rem; cursor: pointer; gap: 8px; }
@@ -1878,6 +1881,7 @@
             <div class="settings-section">
                 <div class="field editable" id="offer-package">
                     <div class="view-row"><span class="vk">Offer Package</span><span class="vv" id="offer-package-count"></span>
+                        <button type="button" class="btn btn-small" id="generate-btn"><span class="btn-spinner" aria-hidden="true"></span>Generate</button>
                         <button type="button" class="edit-btn" id="offer-package-edit" title="Edit" aria-label="Edit Offer Package"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg></button></div>
                 </div>
                 <!-- (its settings, each with its own pencil; moved into the Offer Package pop-up while it's open) -->
@@ -1885,7 +1889,6 @@
             </div>
             <div class="settings-section">
                 <h3 class="money-section-title">Generated Contracts</h3>
-                <button type="button" class="btn" id="generate-btn"><span class="btn-spinner" aria-hidden="true"></span>Generate Contract</button>
                 <p class="contract-message" id="contract-message" role="status"></p>
                 <ul class="contract-list" id="contract-list" aria-label="Generated contracts" hidden></ul>
             </div>
@@ -7115,6 +7118,10 @@
             grid.innerHTML = '';
             // (each row is tagged with its setting: OFFER_SETTINGS in api/lib/contracts.js says which contracts need it)
             const tag = key => { grid.lastElementChild.dataset.offer = key; };
+            const includeSeller = fieldShell('Include Seller');
+            includeSeller.body.append(segToggle([['Yes', 'Yes'], ['No', 'No']], current('INCLUDE SELLER'), v => setDraft('INCLUDE SELLER', v), 'Include Seller'));
+            grid.append(includeSeller.wrap);
+            tag('INCLUDE SELLER');
             sellerNamesField(grid);
             tag('SELLER NAMES');
             radioBoxField(grid, 'Seller Type', 'OFFER SELLER TYPE', ['Individual(s)', 'LLC', 'Trust'], { when: ['LLC', 'Trust'], column: 'OFFER SELLER ENTITY NAME', label: 'Entity Name' });
@@ -7156,7 +7163,9 @@
         function offerPackageSync() {
             const shown = offerSettingsShown();
             const rows = [...document.querySelectorAll('.field[data-offer]')];
-            rows.forEach(r => { r.hidden = Boolean(shown) && !shown.has(r.dataset.offer); });
+            // (Include Seller No: no seller names or type)
+            const noSeller = current('INCLUDE SELLER') === 'No';
+            rows.forEach(r => { r.hidden = (Boolean(shown) && !shown.has(r.dataset.offer)) || (noSeller && ['SELLER NAMES', 'OFFER SELLER TYPE'].includes(r.dataset.offer)); });
             const visible = rows.filter(r => !r.hidden).map(r => r.dataset.offer);
             document.getElementById('offer-package-count').textContent = visible.filter(offerSettingSet).length + ' of ' + visible.length + ' set';
         }
@@ -7404,7 +7413,8 @@
             const values = {}, answers = {};
             ['STREET ADDRESS', 'CITY', 'ZIP', 'COUNTY', 'APN', 'LEGAL DESCRIPTION'].forEach(c => { values[c] = t(c); });
             // (Seller Type LLC or Trust: its name)
-            values['SELLER NAMES'] = ['LLC', 'Trust'].includes(t('OFFER SELLER TYPE')) ? t('OFFER SELLER ENTITY NAME')
+            // (Include Seller No: none)
+            values['SELLER NAMES'] = t('INCLUDE SELLER') === 'No' ? '' : ['LLC', 'Trust'].includes(t('OFFER SELLER TYPE')) ? t('OFFER SELLER ENTITY NAME')
                 : jsonList(t('SELLER NAMES')).map(text).filter(Boolean).join(', ');
             // The buyers' legal names, or their LLC or trust's; each signer's name, with their title in the LLC or trust
             const entityType = t('BUYER ENTITY TYPE'), entityName = t('BUYER ENTITY NAME');
@@ -7456,6 +7466,7 @@
             const built = t('YEAR BUILT');
             Object.assign(answers, {
                 'LOAN TYPE': ['Cash', 'Conventional', 'FHA', 'VA', 'Hard Money', 'Jumbo', 'Non-Conforming'].includes(type) ? type : '',
+                'INCLUDE SELLER': yesNo(t('INCLUDE SELLER')),
                 'EARNEST MONEY FORM': t('EARNEST MONEY FORM'), 'POSSESSION': t('POSSESSION'), 'SOLAR': yesNo(t('SOLAR')), 'HOA': yesNo(t('HAS HOA')),
                 'SELLER PAID COMMISSION': num(col(page, 'SELLER PAID BUYER COMMISSION %')) > 0 || num(col(page, 'SELLER PAID BUYER COMMISSION $')) > 0 ? 'True' : 'False',
                 'SEWER': SEWER_SYSTEMS.includes(t('SEWER SYSTEM')) ? t('SEWER SYSTEM') : '',
@@ -7477,6 +7488,7 @@
         };
         const contractError = json => (json.error === 'missing' ? 'Missing: ' + listText(json.missing) + '. Fill ' + (json.missing.length === 1 ? 'it' : 'them') + ' in, then generate it again.'
             : json.error === 'changed' ? 'The page has changed since this was generated: ' + listText(json.changed) + '. Generate it again first.'
+            : json.error === 'seller_box' ? 'Include Seller is No, but ' + listText(json.names) + ' still ' + (json.names.length === 1 ? 'pastes' : 'paste') + ' Seller Names. Give that box an Include Seller condition on the Contract Templates page, then generate again.'
             : json.error === 'needs_signature' ? listText(json.names) + (json.names.length === 1 ? ' has' : ' have') + ' no signature or initials box on the template.'
             : CONTRACT_ERRORS[json.error] || 'Something went wrong. Please try again.');
         // One request at a time; its button spins, and the others wait. A new list of contracts is shown.

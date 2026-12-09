@@ -49,7 +49,7 @@ const YES_NO = ['True', 'False'];
 export const CONDITIONS = {
   'LOAN TYPE': ['Cash', 'Conventional', 'FHA', 'VA', 'Hard Money', 'Jumbo', 'Non-Conforming'],
   'EARNEST MONEY FORM': ['Personal Check', 'Wire Transfer', 'Other'],
-  'SOLAR': YES_NO, 'HOA': YES_NO, 'SELLER PAID COMMISSION': YES_NO, 'SHORT SALE': YES_NO, 'BUILT PRIOR TO 1978': YES_NO,
+  'INCLUDE SELLER': YES_NO, 'SOLAR': YES_NO, 'HOA': YES_NO, 'SELLER PAID COMMISSION': YES_NO, 'SHORT SALE': YES_NO, 'BUILT PRIOR TO 1978': YES_NO,
   'SEWER': ['Sewer', 'Septic', 'Alternate System'],
   'POSSESSION': ['Close Of Escrow', 'Other'],
   'REFRIGERATOR': YES_NO, 'WASHER': YES_NO, 'DRYER': YES_NO, 'SPA': YES_NO, 'OTHER 1': YES_NO, 'OTHER 2': YES_NO,
@@ -241,8 +241,12 @@ export function missingFor(boxes, snap) {
     (b.when || []).flat().forEach(r => { if (!(r.s in snap.answers)) missing.add(labelOf(r.s)); });
     if (b.kind === 'FILL' && applies(b.when, snap.answers) && !(b.value in snap.values) && !MAY_BE_EMPTY.includes(b.value)) missing.add(labelOf(b.value));
   });
+  // (pasting Seller Names needs Include Seller picked: Yes or No)
+  if (pastesSeller(boxes, snap.answers) && !('INCLUDE SELLER' in snap.answers)) missing.add(labelOf('INCLUDE SELLER'));
   return [...missing].sort();
 }
+// A box that applies pastes Seller Names (with Include Seller No, Generate stops: the template needs an Include Seller condition)
+export const pastesSeller = (boxes, answers) => headsOf(boxes).some(b => b.kind === 'FILL' && b.value === 'SELLER NAMES' && applies(b.when, answers));
 
 // What MarthSign pastes in for a snapshot (with nothing missing): [{ kind: 'text', text, lines }, { kind: 'check', lines }],
 // lines being the box's rectangles ({ page, x, y, w, h })
@@ -287,7 +291,7 @@ export const usesOf = boxes => new Set(headsOf(boxes).flatMap(b => (b.value ? [b
 // a setting shows when a contract in the set uses one of them
 const ITEMS = ['REFRIGERATOR', 'WASHER', 'DRYER', 'SPA', 'OTHER 1', 'OTHER 2'];
 export const OFFER_SETTINGS = {
-  'SELLER NAMES': ['SELLER NAMES'], 'OFFER SELLER TYPE': ['SELLER NAMES'],
+  'INCLUDE SELLER': ['SELLER NAMES', 'INCLUDE SELLER'], 'SELLER NAMES': ['SELLER NAMES'], 'OFFER SELLER TYPE': ['SELLER NAMES'],
   'EARNEST MONEY FORM': ['EARNEST MONEY FORM', 'EARNEST MONEY OTHER'], 'POSSESSION': ['POSSESSION', 'POSSESSION DATE'],
   'ADDITIONAL PROPERTY': ITEMS, 'SOLAR': ['SOLAR'],
   'TITLE OFFICE': ['TITLE COMPANY', 'TITLE COMPANY STREET', 'TITLE COMPANY CITY', 'TITLE COMPANY STATE', 'TITLE COMPANY ZIP', 'TITLE COMPANY PHONE', 'TITLE COMPANY EMAIL'],

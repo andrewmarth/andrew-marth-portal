@@ -3,7 +3,7 @@
 // The data lives in Firestore (see firestore/LAYOUT.md). Rows come from lib/store.js as { COLUMN: text }.
 import { rows, row as getRow, columns, update, add, remove, withLock, forgetRows } from './lib/store.js';
 import { verifyPhone, folderFiles, driveImage, createDriveFile, updateDriveFile, driveFileBytes, geocode } from './lib/google.js';
-import { FILL_VALUES, CONDITIONS, SIGNERS, AGENT_VALUES, OFFER_SETTINGS, labelOf, cleanBoxes, cleanSnapshot, missingFor, stampFills, usedSnapshot, changedValues, signingFields, headsOf, contractSet } from './lib/contracts.js';
+import { FILL_VALUES, CONDITIONS, SIGNERS, AGENT_VALUES, OFFER_SETTINGS, pastesSeller, labelOf, cleanBoxes, cleanSnapshot, missingFor, stampFills, usedSnapshot, changedValues, signingFields, headsOf, contractSet } from './lib/contracts.js';
 import { db } from './lib/store.js';
 import { putGithubFile } from './lib/github.js';
 import { lookupPropertyFacts, phoenixStamp, countyName, formatApn } from './lib/property-facts.js';
@@ -197,7 +197,8 @@ const PAGE_SETTING_FIELDS = {
   // propertyItems kind); solar; the title company's office and escrow officer (their IDs in the TITLE COMPANY's OFFICES);
   // the seller type (LLC or Trust: its name, pasted as the Seller Names); the inspection period (Other: its days)
   // (OFFER SELLER TYPE: not Seller Net's own SELLER TYPE, which is its sellers' LLC or trust from their profiles)
-  'SELLER NAMES': 'names', 'OFFER SELLER TYPE': ['Individual(s)', 'LLC', 'Trust'], 'OFFER SELLER ENTITY NAME': 'text',
+  // the seller is on the contracts (INCLUDE SELLER; No: no seller names or type, and a template pasting them can't be generated)
+  'INCLUDE SELLER': ['Yes', 'No'], 'SELLER NAMES': 'names', 'OFFER SELLER TYPE': ['Individual(s)', 'LLC', 'Trust'], 'OFFER SELLER ENTITY NAME': 'text',
   'INSPECTION PERIOD': ['Default', 'Other'], 'INSPECTION DAYS': 'days',
   'EARNEST MONEY FORM': ['Personal Check', 'Wire Transfer', 'Other'], 'EARNEST MONEY OTHER': 'text',
   'POSSESSION': ['Close Of Escrow', 'Other'], 'POSSESSION DATE': 'date', 'ADDITIONAL PROPERTY': 'propertyItems', 'SOLAR': ['Yes', 'No'],
@@ -4313,7 +4314,8 @@ async function generatedContracts_(account, body) {
 // Generate Contract. body: { pageId, values, answers } (lib/contracts.js cleanSnapshot). Makes the purchase contract and
 // every template its boxes bring in (contractSet). Stops with the list of what's missing (a brought-in contract's as
 // "Name: Value"); otherwise MarthSign fills each in and it's saved to Drive, replacing this version's last ones (to the
-// Drive trash), and a contract the purchase contract no longer brings in is removed. Not while the set is sent.
+// Drive trash), and a contract the purchase contract no longer brings in is removed. Not while the set is sent, nor
+// (seller_box, with their names) when Include Seller is No and a template still pastes Seller Names.
 async function generateContract_(account, body) {
   if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
   const page = await contractPage_(body.pageId);
@@ -4325,6 +4327,9 @@ async function generateContract_(account, body) {
   if (!snap) return { ok: false, error: 'bad_values' };
   const boxesOf = Object.fromEntries(all.map(r => [r._id, parseJson_(r['BOXES'], [])]));
   const set = contractSet(boxesOf, main._id, snap.answers).map(id => all.find(r => r._id === id));
+  // (Include Seller No, but a template still pastes Seller Names: its box needs an Include Seller condition)
+  const pasting = snap.answers['INCLUDE SELLER'] === 'False' ? set.filter(t => pastesSeller(boxesOf[t._id], snap.answers)).map(t => t['NAME']) : [];
+  if (pasting.length) return { ok: false, error: 'seller_box', names: pasting };
   const missing = [];
   set.forEach((t, i) => missingFor(boxesOf[t._id], snap).forEach(m => { const label = i ? t['NAME'] + ': ' + m : m; if (!missing.includes(label)) missing.push(label); }));
   if (missing.length) return { ok: false, error: 'missing', missing };
