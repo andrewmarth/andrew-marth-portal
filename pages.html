@@ -867,10 +867,10 @@
         .picker-secondary { font-size: 0.85rem; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .picker-btn .picker-main.is-placeholder { font-weight: normal; opacity: 0.55; }
 
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .field + .field { margin-top: 22px; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, .offer-pack) .field + .field { margin-top: 22px; }
         /* Settings: each value on its own row with an edit (pencil) button */
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .field.editable { margin-top: 0; padding: 12px 2px; border-bottom: 1px solid rgba(78, 81, 62, 0.15); }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .settings-section .field.editable:last-child { border-bottom: none; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, .offer-pack) .field.editable { margin-top: 0; padding: 12px 2px; border-bottom: 1px solid rgba(78, 81, 62, 0.15); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, .offer-pack) .settings-section .field.editable:last-child { border-bottom: none; }
         .view-row { display: flex; align-items: center; gap: 14px; }
         .view-row .vk { font-weight: bold; flex: 0 1 auto; }
         .view-row .vv { flex: 1; min-width: 0; text-align: right; overflow-wrap: anywhere; }
@@ -907,7 +907,7 @@
         .settings-section .money-section-title { margin-bottom: 4px; }
         .settings-grid { display: grid; grid-template-columns: 1fr; gap: 0; margin-top: 0; }
         .settings-section > .money-section-title + .settings-grid { margin-top: 0; }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .settings-grid .field + .field { margin-top: 0; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, .offer-pack) .settings-grid .field + .field { margin-top: 0; }
         .settings-grid .span-2 { grid-column: 1 / -1; }
         .input-wrap { position: relative; }
         .set-input {
@@ -1189,6 +1189,9 @@
         /* (the :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) row padding would otherwise win over the editor's own padding) */
         :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .field.editable.is-editing { color: var(--brown); background: #fbf9f6; padding: 18px 18px; margin: 8px -6px; }
         :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .access-message.is-error { color: #f2b8a8; }
+        /* The Offer Package pop-up: its rows as on the card */
+        .offer-pack { padding: 0 4px; }
+        .offer-pack .settings-grid { display: block; }
         :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .access-message.is-success { color: var(--gold); }
         button.btn { font-family: inherit; font-size: 1rem; cursor: pointer; gap: 8px; }
         button.btn:disabled { opacity: 0.55; cursor: default; transform: none; }
@@ -1284,8 +1287,8 @@
         body.soft-ui .seg button.is-on { background: var(--nm-bg); color: var(--rust); box-shadow: var(--nm-raise-xs); animation: nm-pop 0.42s var(--nm-spring); }
 
         /* Settings rows and the cards' edit forms: open ones lift out of the card, so their fields read as pressed in */
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .field.editable { border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .field.editable.is-editing,
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, .offer-pack) .field.editable { border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, .offer-pack) .field.editable.is-editing,
         body.soft-ui .flip-card .flip-form { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); border-radius: 24px; }
         body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-section-title { color: var(--rust); border-bottom-color: var(--nm-line); }
         body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list li, body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable { border-bottom-color: var(--nm-line); }
@@ -1516,7 +1519,7 @@
 
         /* Edit forms and open settings unfold from their row */
         body.soft-ui .flip-card .flip-form,
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .field.editable.is-editing > :not(.view-row) { animation: nm-open 0.38s var(--nm-settle) both; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, .offer-pack) .field.editable.is-editing > :not(.view-row) { animation: nm-open 0.38s var(--nm-settle) both; }
         /* Offer Settings: an Additional Property item's boxes under its checkbox, and the generated contracts (each with
            its date, status and buttons) */
         .offer-item + .offer-item { margin-top: 12px; }
@@ -1866,16 +1869,22 @@
             </div>
         </section>
 
-        <!-- 5b. Buyer Breakdown, admins only: what the contracts made from templates (the Contract Templates page) need that
-             the page doesn't have, saved per version; then Generate Contract and this version's generated contracts -->
+        <!-- 5b. Buyer Breakdown, admins only: the Offer Package (what the contracts made from templates need that the page
+             doesn't have, saved per version: one row whose pencil opens its settings in a pop-up), then Generate Contract
+             and this version's generated contracts -->
         <section class="main-card admin-card reveal" id="offer-card" hidden>
             <span class="card-eyebrow">The Offer</span>
-            <h2>Offer Settings</h2>
+            <h2>Contracts</h2>
             <div class="settings-section">
-                <div class="settings-grid" id="offer-fields"></div>
+                <div class="field editable" id="offer-package">
+                    <div class="view-row"><span class="vk">Offer Package</span><span class="vv" id="offer-package-count"></span>
+                        <button type="button" class="edit-btn" id="offer-package-edit" title="Edit" aria-label="Edit Offer Package"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg></button></div>
+                </div>
+                <!-- (its settings, each with its own pencil; moved into the Offer Package pop-up while it's open) -->
+                <div class="offer-pack" id="offer-pack" hidden><div class="settings-grid" id="offer-fields"></div></div>
             </div>
             <div class="settings-section">
-                <h3 class="money-section-title">Contracts</h3>
+                <h3 class="money-section-title">Generated Contracts</h3>
                 <button type="button" class="btn" id="generate-btn"><span class="btn-spinner" aria-hidden="true"></span>Generate Contract</button>
                 <p class="contract-message" id="contract-message" role="status"></p>
                 <ul class="contract-list" id="contract-list" aria-label="Generated contracts" hidden></ul>
@@ -1984,6 +1993,7 @@
         import { productLenderCredits, creditCheck, creditAmount, creditTerms, conditionText } from '/lender-credits.js';
         import { isHardMoney, hardMoneyTerms, sizeHardMoney, monthlyInterest, borrowerChecks, experienceCount, financingSchedule } from '/hard-money.js';
         import { formatPhone } from '/client-menu.js';
+        import { contractSet, usesOf, OFFER_SETTINGS } from '/api/lib/contracts.js';
 
         const params = new URLSearchParams(location.search);
         // Switching versions changes which page this is (and the ?page= in the link)
@@ -5451,7 +5461,7 @@
             document.getElementById('lender-field').append(el('p', 'field-help', 'This version’s own: the lender sees only the versions they’re on.'));
             savedLinesFields(document.getElementById('saved-lines-fields'), ['Financial', 'Prorations', 'Loan', 'Title', 'Miscellaneous'], isFlip() ? 'purchase' : 'sale');
             setupSettingsFields();
-            if (isBuyer()) { setupOfferFields(); [listingCard, offerCard].forEach(makeEditable); return; }
+            if (isBuyer()) { setupOfferFields(); [listingCard, offerCard, document.getElementById('offer-fields')].forEach(makeEditable); offerPackageSync(); return; }
             inScope(true, () => {
                 savedLinesFields(document.getElementById('sale-saved-lines-fields'), SALE_LINE_SECTIONS, 'sale');
                 sellerVersionFields(true);
@@ -5644,6 +5654,7 @@
             result.inspections = inspections(page, lists);
             renderEscrow(result);
             flipPurchase = { result, page, product: flipProduct };
+            if (isBuyer() && data.isAdmin) offerPackageSync();
             if (isFlip()) { renderFlipHouse(page); renderFlipSale(); renderFlipCards(); }
             else {
                 renderHouse(page, [houseStat(text(col(page, 'BEDS')), 'Bed', 'Beds'), houseStat(text(col(page, 'BATHS')), 'Bath', 'Baths'), houseSqft(page)],
@@ -7102,23 +7113,77 @@
         function setupOfferFields() {
             const grid = document.getElementById('offer-fields');
             grid.innerHTML = '';
+            // (each row is tagged with its setting: OFFER_SETTINGS in api/lib/contracts.js says which contracts need it)
+            const tag = key => { grid.lastElementChild.dataset.offer = key; };
             sellerNamesField(grid);
+            tag('SELLER NAMES');
             radioBoxField(grid, 'Seller Type', 'OFFER SELLER TYPE', ['Individual(s)', 'LLC', 'Trust'], { when: ['LLC', 'Trust'], column: 'OFFER SELLER ENTITY NAME', label: 'Entity Name' });
+            tag('OFFER SELLER TYPE');
             groupField(grid, 'Earnest Money Form', [
                 { label: 'Form', column: 'EARNEST MONEY FORM', kind: 'choice', icon: 'cash', options: ['Personal Check', 'Wire Transfer', 'Other'] },
                 { label: 'Details', column: 'EARNEST MONEY OTHER', kind: 'text', show: () => current('EARNEST MONEY FORM') === 'Other' },
             ], { lines: true });
+            tag('EARNEST MONEY FORM');
             groupField(grid, 'Possession', [
                 { label: 'Possession', column: 'POSSESSION', kind: 'seg', options: ['Close Of Escrow', 'Other'] },
                 { label: 'Date', column: 'POSSESSION DATE', kind: 'date', show: () => current('POSSESSION') === 'Other' },
             ], { lines: true });
+            tag('POSSESSION');
             propertyItemsField(grid);
+            tag('ADDITIONAL PROPERTY');
             const solar = fieldShell('Solar');
             solar.body.append(segToggle([['Yes', 'Yes'], ['No', 'No']], current('SOLAR'), v => setDraft('SOLAR', v), 'Solar'));
             grid.append(solar.wrap);
+            tag('SOLAR');
             titleOfficeField(grid);
+            tag('TITLE OFFICE');
             radioBoxField(grid, 'Inspection Period', 'INSPECTION PERIOD', ['Default', 'Other'], { when: ['Other'], column: 'INSPECTION DAYS', label: 'Days', days: true });
+            tag('INSPECTION PERIOD');
         }
+        // --- The Offer Package: which settings show, and how many are set ---
+        // The templates' boxes (values, conditions, Dependent On: contractTemplates' links) and the purchase contract's ID,
+        // loaded with the generated contracts. A setting shows when the purchase contract, or a contract it brings in with
+        // the version's answers now, uses what it supplies; with no purchase contract marked, every setting shows.
+        let contractLinks = null, purchaseTemplate = null;
+        function offerSettingsShown() {
+            if (!contractLinks || !purchaseTemplate || !flipPurchase) return null;
+            const used = new Set(contractSet(contractLinks, purchaseTemplate, offerSnapshot().answers).flatMap(id => [...usesOf(contractLinks[id] || [])]));
+            return new Set(Object.keys(OFFER_SETTINGS).filter(key => OFFER_SETTINGS[key].some(v => used.has(v))));
+        }
+        // A setting has an answer (Title Company Office: its escrow officer too)
+        const offerSettingSet = key => (key === 'TITLE OFFICE' ? text(current('TITLE OFFICE')) !== '' && text(current('ESCROW OFFICER')) !== ''
+            : key === 'SELLER NAMES' ? jsonList(current('SELLER NAMES')).map(text).some(Boolean) : text(current(key)) !== '');
+        function offerPackageSync() {
+            const shown = offerSettingsShown();
+            const rows = [...document.querySelectorAll('.field[data-offer]')];
+            rows.forEach(r => { r.hidden = Boolean(shown) && !shown.has(r.dataset.offer); });
+            const visible = rows.filter(r => !r.hidden).map(r => r.dataset.offer);
+            document.getElementById('offer-package-count').textContent = visible.filter(offerSettingSet).length + ' of ' + visible.length + ' set';
+        }
+        // The pencil: the settings in a pop-up, each row with its own pencil (its own pop-up opens on top, as on the card)
+        document.getElementById('offer-package-edit').addEventListener('click', () => {
+            ensureDialogStyles();
+            const pack = document.getElementById('offer-pack');
+            const spot = document.createComment('offer package');
+            pack.before(spot);
+            const dialog = document.createElement('dialog');
+            dialog.className = 'income-dialog edit-dialog flip-card setting-dialog offer-package-dialog';
+            dialog.setAttribute('aria-labelledby', 'offer-package-title');
+            dialog.innerHTML = '<div class="income-form"><div class="dialog-head"><h2 id="offer-package-title">Offer Package</h2><button type="button" class="close-btn" data-close aria-label="Close">' + CLOSE_ICON + '</button></div>'
+                + '<div class="flip-form">' + menuForm('', '<button type="button" class="btn" data-close>Done</button>') + '</div></div>';
+            dialog.querySelector('.dialog-scroll').append(pack);
+            pack.hidden = false;
+            dialog.addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target === dialog) dialog.close(); });
+            dialog.addEventListener('close', () => {
+                pack.hidden = true;
+                spot.replaceWith(pack);
+                dialog.remove();
+                document.getElementById('offer-package-edit').focus({ preventScroll: true });
+            });
+            document.body.append(dialog);
+            dialog.showModal();
+            lockPageScroll(dialog);
+        });
         // Portal radios for one choice: items [{ id, main, sub? }]
         function pickRadios(name, label, items, picked, onPick) {
             const group = el('div', 'purchase-pick');
@@ -7402,6 +7467,8 @@
         const CONTRACT_ERRORS = {
             locked: 'It’s been sent for signature. Void it first.',
             template_not_found: 'Its template has been deleted.',
+            no_purchase_contract: 'No template is marked as the purchase contract. Mark one on the Contract Templates page (Settings, E-Signatures).',
+            part_of: 'This one goes with its purchase contract: sign, void or delete that one.',
             template_changed: 'The template was saved since this was generated. Generate it again first.',
             no_signers: 'The template has no signing boxes for this version’s purchasers or you.',
             not_filed: 'The signed copy isn’t filed in Drive yet. Please try again in a few minutes.',
@@ -7440,7 +7507,12 @@
             contracts = [];
             renderContracts();
             sayContract('');
-            const json = await api({ action: 'generatedContracts', pageId }).catch(() => null);
+            const [json, tpl] = await Promise.all([api({ action: 'generatedContracts', pageId }).catch(() => null), contractLinks ? null : api({ action: 'contractTemplates' }).catch(() => null)]);
+            if (tpl && tpl.ok) {
+                contractLinks = tpl.links;
+                purchaseTemplate = (tpl.templates.find(t => t.purchase) || {}).id || null;
+                offerPackageSync();
+            }
             if (forPage !== pageId) return;
             if (json && json.ok) { contracts = json.contracts; renderContracts(); } else sayContract('The generated contracts couldn’t be loaded. Please refresh the page.', true);
         }
@@ -7448,13 +7520,16 @@
         function renderContracts() {
             contractList.hidden = !contracts.length;
             contractList.innerHTML = '';
-            contracts.slice().sort((a, b) => a.name.localeCompare(b.name)).forEach(c => {
-                const row = el('li', 'contract-row');
+            // (the API's order: each purchase contract, then the contracts it brought in, which are View only: the rest is
+            // done on the purchase contract, for all of them)
+            contracts.forEach(c => {
+                const row = el('li', 'contract-row' + (c.partOf ? ' is-part' : ''));
                 const day = parseDate(c.created);
+                const main = c.partOf && contracts.find(x => x.id === c.partOf);
                 row.append(el('span', 'contract-name', escapeHtml(c.name)),
-                    el('span', 'contract-meta', '<span>Generated ' + escapeHtml(day ? fmtDate(day) : text(c.created)) + '</span><span class="status-pill ' + CONTRACT_PILLS[c.status] + '">' + escapeHtml(c.status) + '</span>'));
+                    el('span', 'contract-meta', '<span>' + (main ? 'With ' + escapeHtml(main.name) : 'Generated ' + escapeHtml(day ? fmtDate(day) : text(c.created))) + '</span><span class="status-pill ' + CONTRACT_PILLS[c.status] + '">' + escapeHtml(c.status) + '</span>'));
                 const actions = el('div', 'contract-actions');
-                (c.status === 'Generated' ? ['View', 'Sign', 'Delete'] : c.status === 'Signed' ? ['View'] : ['View', 'Void']).forEach(name => {
+                (c.partOf ? ['View'] : c.status === 'Generated' ? ['View', 'Sign', 'Delete'] : c.status === 'Signed' ? ['View'] : ['View', 'Void']).forEach(name => {
                     const b = el('button', 'btn' + (name === 'Sign' ? '' : ' btn-secondary'), '<span class="btn-spinner" aria-hidden="true"></span>' + name);
                     b.type = 'button';
                     b.setAttribute('aria-label', name + ' ' + c.name);
@@ -7465,22 +7540,11 @@
                 contractList.append(row);
             });
         }
+        // Generate: the purchase contract and the contracts it brings in (each replaces the one made before)
         generateBtn.addEventListener('click', async () => {
             if (!flipPurchase) return;
-            const json = await contractCall({ action: 'contractTemplates' }, generateBtn);
-            if (!json || !json.ok) return;
-            if (!json.templates.length) { sayContract('There are no contract templates yet. Add one from Settings (E-Signatures, Open Contract Templates).', true); return; }
-            openChoices({ title: 'Generate Contract', from: generateBtn,
-                items: () => json.templates.map(t => {
-                    const made = contracts.find(c => c.templateId === t.id);
-                    const sent = Boolean(made) && made.status !== 'Generated';
-                    return { value: t.id, main: t.name, disabled: sent,
-                        sub: sent ? 'Sent for signature. Void it to generate it again.' : made ? 'Replaces the one generated ' + (parseDate(made.created) ? fmtDate(parseDate(made.created)) : made.created) : t.pages + (t.pages === 1 ? ' page' : ' pages') };
-                }),
-                onPick: async templateId => {
-                    const done = await contractCall({ action: 'generateContract', pageId, templateId, ...offerSnapshot() }, generateBtn);
-                    if (done && done.ok) sayContract('Generated and saved in Drive.');
-                } });
+            const done = await contractCall({ action: 'generateContract', pageId, ...offerSnapshot() }, generateBtn);
+            if (done && done.ok) sayContract('Generated and saved in Drive.');
         });
         const CONTRACT_ACTIONS = {
             View: viewContract,
@@ -7488,17 +7552,20 @@
             Sign: async (c, b) => {
                 const check = await contractCall({ action: 'signGeneratedContract', id: c.id, ...offerSnapshot(), check: true }, b);
                 if (!check || !check.ok) return;
-                if (!await askConfirm('Send It For Signature?', 'MarthSign sends ' + c.name + ' to ' + listText(check.signers) + ', all at once. Each gets a Signature task.', 'Send It', true)) return;
+                const parts = contracts.filter(x => x.partOf === c.id).map(x => x.name);
+                if (!await askConfirm('Send It For Signature?', 'MarthSign sends ' + listText([c.name].concat(parts)) + ' to ' + listText(check.signers) + ', all at once' + (parts.length ? ' in one envelope' : '') + '. Each gets a Signature task.', 'Send It', true)) return;
                 const json = await contractCall({ action: 'signGeneratedContract', id: c.id, ...offerSnapshot() }, b);
                 if (json && json.ok) sayContract('Sent for signature.');
             },
             Delete: async (c, b) => {
-                if (!await askConfirm('Delete This Contract?', c.name + ' is removed from this version, and its PDF goes to the Drive trash.', 'Delete')) return;
+                const names = [c.name].concat(contracts.filter(x => x.partOf === c.id).map(x => x.name));
+                if (!await askConfirm('Delete This Contract?', listText(names) + (names.length > 1 ? ' are' : ' is') + ' removed from this version, and ' + (names.length > 1 ? 'their PDFs go' : 'its PDF goes') + ' to the Drive trash.', 'Delete')) return;
                 const json = await contractCall({ action: 'deleteGeneratedContract', id: c.id }, b);
                 if (json && json.ok) sayContract('Deleted.');
             },
             Void: async (c, b) => {
-                if (!await askConfirm('Void This Contract?', 'MarthSign cancels it, so it’s gone for the signers, and their Signature tasks go too. It goes back to Generated.', 'Void It')) return;
+                const withIt = contracts.filter(x => x.partOf === c.id).map(x => x.name);
+                if (!await askConfirm('Void This Contract?', 'MarthSign cancels it' + (withIt.length ? ' (with ' + listText(withIt) + ')' : '') + ', so it’s gone for the signers, and their Signature tasks go too. It goes back to Generated.', 'Void It')) return;
                 const json = await contractCall({ action: 'voidGeneratedContract', id: c.id }, b);
                 if (json && json.ok) sayContract('Voided.');
             },

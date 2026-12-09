@@ -13,6 +13,9 @@
 // FILL and TEXT boxes can have several lines (the text runs from one to the next): each line is a box of its own with
 // the same group (the first line's key) and its line number (1, 2, ...). Only the first line has the box's settings.
 //
+// deps: the IDs of other templates this box brings in when it applies (Dependent On): generated with the purchase
+// contract and signed in its envelope; a brought-in template's own boxes can bring in more. Left out when none.
+//
 // when: the box applies if any group is true; a group is true when all its rules are: [[{ s, not, o }]] (s: one of
 // CONDITIONS, o: one of its options; not: "is not"). No groups: always.
 
@@ -89,8 +92,9 @@ export function applies(when, answers) {
   }));
 }
 
-// A template's boxes, checked and tidied (pageCount: its PDF's pages). → the boxes, or null when anything is wrong
-export function cleanBoxes(raw, pageCount) {
+// A template's boxes, checked and tidied (pageCount: its PDF's pages; others: the other templates' IDs, for deps).
+// → the boxes, or null when anything is wrong
+export function cleanBoxes(raw, pageCount, others = []) {
   if (!Array.isArray(raw) || raw.length > MAX_BOXES) return null;
   const out = [];
   const keys = new Set();
@@ -130,6 +134,8 @@ export function cleanBoxes(raw, pageCount) {
       const when = cleanWhen(b.when);
       if (when === null) return null;
       box.when = when;
+      if (b.deps !== undefined && !(Array.isArray(b.deps) && b.deps.length === new Set(b.deps).size && b.deps.every(d => others.includes(d)))) return null;
+      if (b.deps && b.deps.length) box.deps = b.deps.slice();
     }
     out.push(box);
   }
@@ -261,3 +267,29 @@ export function signingFields(boxes, answers, pageWidths) {
   });
   return out;
 }
+
+// The contracts made together (Generate): the purchase contract (start), then every template a box that applies brings
+// in, and what those bring in, each once. boxesById: { templateId: its boxes }. → template IDs, the purchase contract first
+export function contractSet(boxesById, start, answers) {
+  const set = [start];
+  for (let i = 0; i < set.length; i++) {
+    headsOf(boxesById[set[i]] || []).forEach(b => {
+      if (b.deps && applies(b.when, answers)) b.deps.forEach(d => { if (boxesById[d] && !set.includes(d)) set.push(d); });
+    });
+  }
+  return set;
+}
+
+// The values and conditions a template's boxes use (each once)
+export const usesOf = boxes => new Set(headsOf(boxes).flatMap(b => (b.value ? [b.value] : []).concat((b.when || []).flat().map(r => r.s))));
+
+// The Buyer Breakdown's Offer Package settings (by their column) and the template values and conditions each supplies:
+// a setting shows when a contract in the set uses one of them
+const ITEMS = ['REFRIGERATOR', 'WASHER', 'DRYER', 'SPA', 'OTHER 1', 'OTHER 2'];
+export const OFFER_SETTINGS = {
+  'SELLER NAMES': ['SELLER NAMES'], 'OFFER SELLER TYPE': ['SELLER NAMES'],
+  'EARNEST MONEY FORM': ['EARNEST MONEY FORM', 'EARNEST MONEY OTHER'], 'POSSESSION': ['POSSESSION', 'POSSESSION DATE'],
+  'ADDITIONAL PROPERTY': ITEMS, 'SOLAR': ['SOLAR'],
+  'TITLE OFFICE': ['TITLE COMPANY', 'TITLE COMPANY STREET', 'TITLE COMPANY CITY', 'TITLE COMPANY STATE', 'TITLE COMPANY ZIP', 'TITLE COMPANY PHONE', 'TITLE COMPANY EMAIL'],
+  'INSPECTION PERIOD': ['INSPECTION PERIOD OVERRIDE'],
+};

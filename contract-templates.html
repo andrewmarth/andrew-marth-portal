@@ -522,6 +522,8 @@
         .main-card + .main-card { margin-top: 0; }
         .step-card h2 { margin-bottom: 6px; }
         .step-lead { margin-bottom: 16px; opacity: 0.8; }
+        .tpl-purchase { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: -4px 0 14px; font-weight: bold; cursor: pointer; }
+        .tpl-purchase small { flex-basis: 100%; padding-left: 32px; font-weight: normal; opacity: 0.75; }
         .pill-input { width: 100%; min-height: 50px; padding: 10px 20px; border: 2px solid var(--navy); border-radius: 999px; background: #f7f4f0; font-family: inherit; font-size: 1rem; color: var(--brown); }
         .pill-input:focus { outline: none; background: var(--white); border-color: var(--tan); box-shadow: 0 0 0 4px rgba(192, 144, 80, 0.22); }
         .field-label { display: block; margin: 0 0 8px 6px; font-weight: bold; font-size: 0.92rem; }
@@ -726,6 +728,8 @@
         <section class="main-card admin-card glow-card step-card" id="editor-card" hidden>
             <span class="card-eyebrow">Template</span>
             <h2 id="editor-title" tabindex="-1"></h2>
+            <!-- The purchase contract: what a Buyer Breakdown's Generate makes (one template at most; saved at once) -->
+            <label class="tpl-purchase"><input type="checkbox" id="purchase-switch"> Purchase Contract <small>Generate makes this one, with the contracts its boxes bring in.</small></label>
             <p class="step-lead">Pick a box (and for a signing box, its signer), then click where it goes.</p>
             <div class="placer-bar" id="placer-bar">
                 <div class="bar-row" id="kind-chips"></div>
@@ -783,7 +787,7 @@
         const signerLabel = s => (s === 'YOU' ? 'You' : s.charAt(0) + s.slice(1).toLowerCase());
         const MAX_BYTES = 20 * 1024 * 1024;
         let currentUser = null;
-        let templates = [];        // [{ id, name, pages, updated }]
+        let templates = [];        // [{ id, name, pages, updated, purchase }]
         let values = [];           // what a Fill Text box can paste: [{ key, kind (text, money, percent, date), label }]
         let conditions = [];       // what a box's conditions can check: [{ key, label, options }]
         let signers = [];          // ['BUYER 1', ..., 'YOU']
@@ -806,6 +810,7 @@
         const ERRORS = {
             not_admin: 'Only admins can change contract templates.',
             not_found: 'That template is gone. Please refresh.',
+            in_use: 'Another template brings it in (Dependent On). Take it out there first.',
             missing_name: 'Please give it a name.',
             bad_pdf: 'That PDF couldn’t be opened.',
             pdf_too_large: 'A contract’s PDF can be up to 20 MB.',
@@ -864,7 +869,7 @@
             $('#template-empty').textContent = templates.length ? '' : 'No contracts yet.';
             $('#template-list').innerHTML = templates.map(t => '<li class="pdf-tile is-file">'
                 + '<button type="button" class="tpl-open" data-open="' + escapeHtml(t.id) + '"><span class="pdf-icon">' + DOC_ICON + '</span>'
-                + '<span class="pdf-text"><span class="pdf-name">' + escapeHtml(t.name) + '</span><span class="pdf-sub">' + pageWord(t.pages) + '</span></span></button>'
+                + '<span class="pdf-text"><span class="pdf-name">' + escapeHtml(t.name) + '</span><span class="pdf-sub">' + pageWord(t.pages) + (t.purchase ? ' · Purchase Contract' : '') + '</span></span></button>'
                 + '<button type="button" class="pdf-remove" data-rename="' + escapeHtml(t.id) + '" aria-label="Rename ' + escapeHtml(t.name) + '">' + PEN_ICON + '</button>'
                 + '<button type="button" class="pdf-remove" data-delete="' + escapeHtml(t.id) + '" aria-label="Delete ' + escapeHtml(t.name) + '">' + TRASH_ICON + '</button></li>').join('');
         }
@@ -888,6 +893,7 @@
             tile.classList.add('is-busy');
             try {
                 const json = await api(payload);
+                if (json.error === 'in_use') { tile.classList.remove('is-busy'); setMessage('#list-message', json.names.join(', ') + ' brings it in (Dependent On). Take it out there first.'); return; }
                 if (!json.ok) throw new Error(json.error || 'failed');
                 templates = json.templates;
                 renderList();
@@ -962,6 +968,7 @@
             $('#list-card').hidden = true;
             $('#editor-card').hidden = false;
             $('#editor-title').textContent = t.name;
+            $('#purchase-switch').checked = Boolean(t.purchase);
             $('#editor-title').focus({ preventScroll: true }); // (not left on the hidden list, where an Enter could open it again)
             $('#pages').innerHTML = '<p class="placer-hint">Opening the PDF…</p>';
             setMessage('#editor-message', '');
@@ -1146,6 +1153,7 @@
                 }
                 if (what) html += '<div class="fm-part"><label><input type="checkbox" class="fm-required"' + (head.required === false ? '' : ' checked') + '> Required</label><span class="fm-note fm-req-note">' + reqText() + '</span></div>';
                 html += '<div class="fm-part"><span class="fm-head">Conditions</span><span class="fm-note">' + escapeHtml(whenText(head.when)) + '</span><div class="fm-actions fm-cond-row"><button type="button" class="fm-btn fm-cond">Conditions…</button></div></div>';
+                html += '<div class="fm-part"><span class="fm-head">Dependent On</span><span class="fm-note fm-dep-note">' + escapeHtml(depsText(head)) + '</span><div class="fm-actions fm-cond-row"><button type="button" class="fm-btn fm-deps">Dependent On…</button></div></div>';
             }
             html += '<div class="fm-actions">'
                 + (LINED.includes(b.kind) ? '<button type="button" class="fm-btn fm-add-line">Add a line</button>' : '')
@@ -1160,6 +1168,19 @@
             menu.querySelector('.fm-value')?.addEventListener('click', () => pickValue(head, () => openMenu(b)));
             menu.querySelectorAll('.fm-switch').forEach(input => input.addEventListener('change', () => { head[input.dataset.key] = input.checked; drawBoxes(); }));
             menu.querySelectorAll('[name="fm-date"]').forEach(input => input.addEventListener('change', () => { head.date = input.value; drawBoxes(); }));
+            // Dependent On: the other templates, ticked on and off (saved with the template)
+            menu.querySelector('.fm-deps')?.addEventListener('click', () => openChoices({
+                title: 'Dependent On', multiple: true,
+                note: () => 'Made with this contract while this box applies.',
+                items: () => templates.filter(t => t.id !== current.id).map(t => ({ value: t.id, main: t.name, on: (head.deps || []).includes(t.id) })),
+                onPick: id => {
+                    const deps = (head.deps || []).includes(id) ? head.deps.filter(d => d !== id) : (head.deps || []).concat(id);
+                    if (deps.length) head.deps = deps; else delete head.deps;
+                    const note = menu.querySelector('.fm-dep-note');
+                    if (note) note.textContent = depsText(head);
+                    drawBoxes();
+                },
+            }));
             menu.querySelector('.fm-cond')?.addEventListener('click', async () => {
                 const next = await editConditions(head.when || []);
                 if (!next) return;
@@ -1198,6 +1219,25 @@
             selected = b.key;
             document.querySelectorAll('.page .field').forEach(x => x.classList.toggle('is-selected', x === el));
             dragBox(e, el, b, { onTap: () => openMenu(b), onResize: () => { el.title = boxTitle(b); } });
+        });
+
+        // What a box brings in (Dependent On), by the templates' names
+        const depsText = head => ((head.deps || []).map(id => (templates.find(t => t.id === id) || {}).name).filter(Boolean).join(', ') || 'None');
+        // The Purchase Contract switch, saved at once (turning it on here turns it off on the others)
+        $('#purchase-switch').addEventListener('change', async e => {
+            const on = e.target.checked;
+            e.target.disabled = true;
+            setMessage('#editor-message', '');
+            try {
+                const json = await api({ action: 'saveContractTemplate', id: current.id, purchase: on });
+                if (!json.ok) throw new Error(json.error || 'failed');
+                templates = json.templates;
+                renderList();
+            } catch (err) {
+                console.error(err);
+                e.target.checked = !on;
+                setMessage('#editor-message', errorText(err, 'We couldn’t change that. Please try again.'));
+            } finally { e.target.disabled = false; }
         });
 
         // --- Conditions: groups of rules. A group holds when all its rules do; the box applies when any group holds

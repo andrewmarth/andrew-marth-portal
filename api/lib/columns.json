@@ -907,14 +907,16 @@
   "CITY",
   "STATE",
   "ZIP",
-  "LOGGED"
+  "LOGGED",
+  "LOGGED FILES"
  ],
  "contractTemplates": [
   "NAME",
   "FILE ID",
   "PAGE WIDTHS",
   "BOXES",
-  "UPDATED"
+  "UPDATED",
+  "PURCHASE CONTRACT"
  ],
  "generatedContracts": [
   "PAGE ID",
@@ -924,6 +926,8 @@
   "CREATED",
   "TEMPLATE UPDATED",
   "SNAPSHOT",
-  "ENVELOPE ID"
+  "ENVELOPE ID",
+  "PART OF",
+  "PART ORDER"
  ]
 }
