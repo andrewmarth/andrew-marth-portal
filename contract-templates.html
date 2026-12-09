@@ -1026,7 +1026,7 @@
         const colorOf = b => (FILL_KINDS.includes(b.kind) ? FILL_COLOR : SIGNER_COLORS[b.signer] || '#555');
         const whenText = when => (!when || !when.length ? 'Always applies.' : 'Applies if ' + when.map(g => g.map(r =>
             (conditionOf(r.s) || { label: r.s }).label + (r.not ? ' is not ' : ' is ') + r.o).join(' and ')).join(', or ') + '.');
-        const DATE_STYLES = [{ value: 'monthDay', label: 'January 15' }, { value: 'year2', label: '26' }];
+        const DATE_STYLES = [{ value: 'month', label: 'Month (January)' }, { value: 'day', label: 'Day (15)' }, { value: 'year2', label: 'Year Short (26)' }, { value: 'year4', label: 'Year Full (2026)' }, { value: 'full', label: 'Full Date (01/01/2026)' }];
         // What a Fill Text box shows: its value's name ($ in front when the box pastes one)
         function fillText(head) {
             const v = valueOf(head.value);
@@ -1100,7 +1100,7 @@
                         // ($ and % start on; dates start as "January 15")
                         if (kind === 'money') head.dollar = true;
                         if (kind === 'percent') head.percent = true;
-                        if (kind === 'date') head.date = 'monthDay';
+                        if (kind === 'date') head.date = 'full';
                     }
                     drawBoxes();
                     if (then) then();

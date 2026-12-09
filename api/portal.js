@@ -3,7 +3,7 @@
 // The data lives in Firestore (see firestore/LAYOUT.md). Rows come from lib/store.js as { COLUMN: text }.
 import { rows, row as getRow, columns, update, add, remove, withLock, forgetRows } from './lib/store.js';
 import { verifyPhone, folderFiles, driveImage, createDriveFile, updateDriveFile, driveFileBytes, geocode } from './lib/google.js';
-import { FILL_VALUES, CONDITIONS, SIGNERS, labelOf, cleanBoxes, cleanSnapshot, missingFor, stampFills, usedSnapshot, changedValues, signingFields } from './lib/contracts.js';
+import { FILL_VALUES, CONDITIONS, SIGNERS, AGENT_VALUES, labelOf, cleanBoxes, cleanSnapshot, missingFor, stampFills, usedSnapshot, changedValues, signingFields } from './lib/contracts.js';
 import { db } from './lib/store.js';
 import { putGithubFile } from './lib/github.js';
 import { lookupPropertyFacts, phoenixStamp, countyName, formatApn } from './lib/property-facts.js';
@@ -194,8 +194,11 @@ const PAGE_SETTING_FIELDS = {
   'LEGAL DESCRIPTION': 'paragraphs', 'APN': 'text', 'COUNTY': 'text',
   // Buyer Breakdown's Offer Settings (for the contracts made from templates): the sellers' names (JSON list); how the earnest
   // money is paid (Other: its details); possession (Other: the date); the Additional Property the buyer gets (see the
-  // propertyItems kind); solar; the title company's office and escrow officer (their IDs in the TITLE COMPANY's OFFICES)
-  'SELLER NAMES': 'names',
+  // propertyItems kind); solar; the title company's office and escrow officer (their IDs in the TITLE COMPANY's OFFICES);
+  // the seller type (LLC or Trust: its name, pasted as the Seller Names); the inspection period (Other: its days)
+  // (OFFER SELLER TYPE: not Seller Net's own SELLER TYPE, which is its sellers' LLC or trust from their profiles)
+  'SELLER NAMES': 'names', 'OFFER SELLER TYPE': ['Individual(s)', 'LLC', 'Trust'], 'OFFER SELLER ENTITY NAME': 'text',
+  'INSPECTION PERIOD': ['Default', 'Other'], 'INSPECTION DAYS': 'days',
   'EARNEST MONEY FORM': ['Personal Check', 'Wire Transfer', 'Other'], 'EARNEST MONEY OTHER': 'text',
   'POSSESSION': ['Close Of Escrow', 'Other'], 'POSSESSION DATE': 'date', 'ADDITIONAL PROPERTY': 'propertyItems', 'SOLAR': ['Yes', 'No'],
   'TITLE OFFICE': 'id', 'ESCROW OFFICER': 'id',
@@ -442,6 +445,8 @@ export function cleanSetting_(kind, value) {
     const s = Number(raw.replace(/[%\s]/g, ''));
     return isFinite(s) && s >= -1 && s <= 1 ? Math.round(s * 1e6) / 1e6 : null;
   }
+  // A number of days: a whole number from 1 to 365
+  if (kind === 'days') return /^\d{1,3}$/.test(raw) && +raw >= 1 && +raw <= 365 ? +raw : null;
   // A credit score: a whole number from 300 to 850 (the lowest and highest possible)
   if (kind === 'score') return /^\d{3}$/.test(raw) && +raw >= 300 && +raw <= 850 ? +raw : null;
   // A loan product's max DTI tiers: JSON [{ SCORE, DTI, HOUSING }] (1 to 20, each credit score listed once, 300 to 850;
@@ -2647,15 +2652,16 @@ function titleCompanyOut_(doc) {
     titleOverPer: num(f['OWNERS TITLE OVER TABLE PER']),
     // Its offices, each with its escrow officers (a page's Offer Settings picks one of each; only admins get these)
     offices: (Array.isArray(f['OFFICES']) ? f['OFFICES'] : []).map(o => ({ id: String(o['ID'] || ''), street: String(o['STREET'] || ''), suite: String(o['SUITE'] || ''),
-      city: String(o['CITY'] || ''), state: String(o['STATE'] || ''), zip: String(o['ZIP'] || ''), phone: String(o['PHONE'] || ''), email: String(o['EMAIL'] || ''),
+      city: String(o['CITY'] || ''), state: String(o['STATE'] || ''), zip: String(o['ZIP'] || ''),
       officers: (Array.isArray(o['OFFICERS']) ? o['OFFICERS'] : []).map(x => ({ id: String(x['ID'] || ''), name: String(x['NAME'] || ''), phone: String(x['PHONE'] || ''), email: String(x['EMAIL'] || '') })) })),
     order: Number(f._order) || 0,
   };
 }
 
 // A title company's offices from its Settings form: [{ id (kept; a new one gets one), street, suite, city, state, zip,
-// phone, email, officers: [{ id, name, phone, email }] }]. Each office needs its address (Suite may be blank), a phone
-// and an email, and at least one escrow officer with a name, phone and email. Returns the OFFICES to save, or an error.
+// officers: [{ id, name, phone, email }] }]. Each office needs its address (Suite may be blank) and at least one escrow
+// officer with a name, phone and email (the contract's title company phone and email are the officer's). Returns the
+// OFFICES to save, or an error.
 const CONTACT_EMAIL_RE = /^[^\s@=+]+@[^\s@]+\.[a-z]{2,}$/i;
 function contactPhone_(v) {
   const d = String(v || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
@@ -2667,8 +2673,8 @@ function cleanOffices_(list) {
   const out = [];
   for (const o of list.slice(0, 30)) {
     const office = { 'ID': keptId_(o && o.id), 'STREET': cleanText_(o && o.street, 120), 'SUITE': cleanText_(o && o.suite, 40), 'CITY': cleanText_(o && o.city, 80),
-      'STATE': cleanText_(o && o.state, 20), 'ZIP': cleanText_(o && o.zip, 10), 'PHONE': contactPhone_(o && o.phone), 'EMAIL': String((o && o.email) || '').trim().toLowerCase().slice(0, 120) };
-    if (!office['STREET'] || !office['CITY'] || !office['STATE'] || !office['ZIP'] || !office['PHONE'] || !CONTACT_EMAIL_RE.test(office['EMAIL'])) return 'invalid_office';
+      'STATE': cleanText_(o && o.state, 20), 'ZIP': cleanText_(o && o.zip, 10) };
+    if (!office['STREET'] || !office['CITY'] || !office['STATE'] || !office['ZIP']) return 'invalid_office';
     const officers = [];
     for (const x of (Array.isArray(o.officers) ? o.officers : []).slice(0, 30)) {
       const officer = { 'ID': keptId_(x && x.id), 'NAME': cleanText_(x && x.name, 100), 'PHONE': contactPhone_(x && x.phone), 'EMAIL': String((x && x.email) || '').trim().toLowerCase().slice(0, 120) };
@@ -4291,7 +4297,7 @@ async function generateContract_(account, body) {
   if (!page) return { ok: false, error: 'page_not_found' };
   const t = await getRow('contractTemplates', String(body.templateId || ''));
   if (!t) return { ok: false, error: 'template_not_found' };
-  const snap = cleanSnapshot(body);
+  const snap = await withAgentValues_(cleanSnapshot(body));
   if (!snap) return { ok: false, error: 'bad_values' };
   const boxes = parseJson_(t['BOXES'], []);
   const missing = missingFor(boxes, snap);
@@ -4356,7 +4362,7 @@ async function signGeneratedContract_(id, account, body) {
   const t = await getRow('contractTemplates', rec['TEMPLATE ID']);
   if (!t) return { ok: false, error: 'template_not_found' };
   if (Number(t['UPDATED']) !== Number(rec['TEMPLATE UPDATED'])) return { ok: false, error: 'template_changed' };
-  const snap = cleanSnapshot(body);
+  const snap = await withAgentValues_(cleanSnapshot(body));
   if (!snap) return { ok: false, error: 'bad_values' };
   const boxes = parseJson_(t['BOXES'], []);
   const was = parseJson_(rec['SNAPSHOT'], { values: {}, answers: {} });
@@ -5411,6 +5417,33 @@ async function saveMiSettings_(account, body) {
   else await add('settings', clean, 'mortgageInsurance');
   return { ok: true, miSettings: await miSettingsRow_() };
 }
+// Andrew's account: the agent on every contract (its legal name, phone and email)
+const AGENT_ACCOUNT_ID = '4806521330';
+// The Brokerage & Commission card's brokerage and agent details for the contracts: { 'BROKERAGE NAME': ..., 'AGENT
+// PHONE': '(480) 652-1330', ... } (blank ones left out). The street includes the suite.
+async function agentValues_() {
+  const s = (await commissionSplitRow_()) || {};
+  const a = ((await findAccount_(AGENT_ACCOUNT_ID)) || {}).row || {};
+  const t = v => String(v ?? '').trim();
+  const d = AGENT_ACCOUNT_ID;
+  const out = {
+    'BROKERAGE NAME': t(s['BROKERAGE NAME']), 'BROKERAGE MLS CODE': t(s['BROKERAGE MLS CODE']),
+    'BROKERAGE STREET': [t(s['BROKERAGE STREET']), t(s['BROKERAGE SUITE'])].filter(Boolean).join(' '),
+    'BROKERAGE CITY': t(s['BROKERAGE CITY']), 'BROKERAGE STATE': t(s['BROKERAGE STATE']), 'BROKERAGE ZIP': t(s['BROKERAGE ZIP']),
+    'BROKERAGE LICENSE NUMBER': t(s['BROKERAGE LICENSE NUMBER']),
+    'AGENT NAME': fullName_(a), 'AGENT MLS CODE': t(s['AGENT MLS CODE']), 'AGENT LICENSE NUMBER': t(s['AGENT LICENSE NUMBER']),
+    'AGENT PHONE': '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6), 'AGENT EMAIL': t(a['EMAIL']),
+  };
+  return Object.fromEntries(Object.entries(out).filter(([k, v]) => AGENT_VALUES.includes(k) && v));
+}
+// A checked snapshot with the brokerage and agent values in place of any the page sent (null stays null)
+async function withAgentValues_(snap) {
+  if (!snap) return null;
+  AGENT_VALUES.forEach(k => { delete snap.values[k]; });
+  Object.assign(snap.values, await agentValues_());
+  return snap;
+}
+
 // The commission split between the agent and the brokerage (settings commissionSplit): AGENT SPLIT and BROKERAGE SPLIT
 // (decimals that add up to 1: 0.8 is 80%), BROKERAGE FLAT FEE (dollars the brokerage also charges per transaction),
 // COMMISSION CAP (the most the brokerage takes from its split in a year, in dollars) and PAST TRANSACTIONS (JSON
@@ -5420,11 +5453,16 @@ async function commissionSplitRow_() {
 }
 async function commissionSplit_(account) {
   if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
-  return { ok: true, commissionSplit: await commissionSplitRow_() };
+  // (the agent's name, phone and email, shown locked: they come from Andrew's profile)
+  const a = ((await findAccount_(AGENT_ACCOUNT_ID)) || {}).row || {};
+  return { ok: true, commissionSplit: await commissionSplitRow_(), agent: { name: fullName_(a), phone: AGENT_ACCOUNT_ID, email: String(a['EMAIL'] || '').trim() } };
 }
+// The Brokerage & Commission card's brokerage and agent details (text; blank clears one), and each one's longest
+const BROKERAGE_DETAILS = { 'BROKERAGE NAME': 100, 'BROKERAGE MLS CODE': 40, 'BROKERAGE STREET': 120, 'BROKERAGE SUITE': 40,
+  'BROKERAGE CITY': 80, 'BROKERAGE STATE': 20, 'BROKERAGE ZIP': 10, 'BROKERAGE LICENSE NUMBER': 40, 'AGENT MLS CODE': 40, 'AGENT LICENSE NUMBER': 40 };
 // Admins: saves any of it; what isn't sent keeps what's saved (each setting and the transaction list save on their own).
 // body.values: { 'AGENT SPLIT': 0 to 1 (BROKERAGE SPLIT is the rest), 'BROKERAGE FLAT FEE': 0 to 1,000,000,
-// 'COMMISSION CAP': 0 to 10,000,000, 'PAST TRANSACTIONS': [{ STREET, CITY, STATE, ZIP, GCI (0 to 100,000,000), DATE
+// 'COMMISSION CAP': 0 to 10,000,000, BROKERAGE_DETAILS (text), 'PAST TRANSACTIONS': [{ STREET, CITY, STATE, ZIP, GCI (0 to 100,000,000), DATE
 // (YYYY-MM-DD, not in the future) }] (up to 500; the whole list) }
 async function saveCommissionSplit_(account, body) {
   if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
@@ -5443,6 +5481,12 @@ async function saveCommissionSplit_(account, body) {
     const n = num(col);
     if (n === null || n < 0 || n > max) return { ok: false, error: 'invalid_value', field: col };
     clean[col] = Math.round(n * 100) / 100;
+  }
+  for (const [col, max] of Object.entries(BROKERAGE_DETAILS)) {
+    if (!has(col)) continue;
+    const v = String(given[col] ?? '').replace(/\s+/g, ' ').trim().replace(/^[=+\-@]+/, '');
+    if (v.length > max) return { ok: false, error: 'invalid_value', field: col };
+    clean[col] = v;
   }
   if (has('PAST TRANSACTIONS')) {
     const list = Array.isArray(given['PAST TRANSACTIONS']) ? given['PAST TRANSACTIONS'] : null;

@@ -4,7 +4,7 @@
 //   { key, kind, page, x, y, w, h, ... }   positions are percentages of the page (x / y from the top-left corner)
 //
 // kind FILL: a value pasted in when the contract is generated (value: one of FILL_VALUES; money: dollar, percent:
-//   percent, true to show the sign; date: date, 'monthDay' "January 15" or 'year2' "26")
+//   percent, true to show the sign; date: date, one of DATE_FORMATS)
 // kind CHECK: an "X" pasted in when the box applies
 // kind SIGNATURE, INITIALS, NAME, DATE, TEXT, CHECKBOX: signing fields for a signer (BUYER 1-4: the version's
 //   purchasers in order; YOU: the admin who sends it), placed when it's sent (required: signatures, initials and
@@ -18,19 +18,35 @@
 
 export const FILL_VALUES = {
   'STREET ADDRESS': 'text', 'CITY': 'text', 'ZIP': 'text', 'COUNTY': 'text', 'APN': 'text', 'LEGAL DESCRIPTION': 'text',
+  'BUYER NAMES': 'text', 'SIGNER NAME 1': 'text', 'SIGNER NAME 2': 'text', 'SIGNER NAME 3': 'text', 'SIGNER NAME 4': 'text',
   'SELLER NAMES': 'text',
-  'PURCHASE PRICE': 'money', 'LOAN AMOUNT': 'money', 'CONSTRUCTION HOLDBACK': 'money', 'INTEREST RESERVE': 'money',
-  'DRAW FEE HOLDBACK': 'money', 'DOWN PAYMENT': 'money', 'EARNEST MONEY': 'money', 'DOWN PAYMENT ASSISTANCE': 'money',
+  'PURCHASE PRICE': 'money', 'LOAN LABEL': 'text', 'LOAN AMOUNT': 'money',
+  'CONSTRUCTION HOLDBACK LABEL': 'text', 'CONSTRUCTION HOLDBACK': 'money', 'INTEREST RESERVE LABEL': 'text', 'INTEREST RESERVE': 'money',
+  'DRAW FEE HOLDBACK LABEL': 'text', 'DRAW FEE HOLDBACK': 'money', 'DOWN PAYMENT': 'money', 'EARNEST MONEY': 'money', 'DOWN PAYMENT ASSISTANCE': 'money',
   'DOWN PAYMENT LABEL': 'text', 'CLOSE OF ESCROW DATE': 'date', 'POSSESSION DATE': 'date', 'SELLER CREDIT': 'percent',
-  'TITLE COMPANY': 'text', 'TITLE COMPANY STREET': 'text', 'TITLE COMPANY SUITE': 'text', 'TITLE COMPANY CITY': 'text',
-  'TITLE COMPANY STATE': 'text', 'TITLE COMPANY ZIP': 'text', 'EARNEST MONEY OTHER': 'text',
+  'INSPECTION PERIOD OVERRIDE': 'text',
+  'TITLE COMPANY': 'text', 'TITLE COMPANY STREET': 'text', 'TITLE COMPANY CITY': 'text',
+  'TITLE COMPANY STATE': 'text', 'TITLE COMPANY ZIP': 'text', 'TITLE COMPANY PHONE': 'text', 'TITLE COMPANY EMAIL': 'text',
+  'EARNEST MONEY OTHER': 'text',
   'REFRIGERATOR': 'text', 'WASHER': 'text', 'DRYER': 'text', 'SPA': 'text', 'OTHER 1': 'text', 'OTHER 2': 'text',
+  // (from the Brokerage & Commission settings and Andrew's profile, added by the API: see AGENT_VALUES)
+  'BROKERAGE NAME': 'text', 'BROKERAGE MLS CODE': 'text', 'BROKERAGE STREET': 'text', 'BROKERAGE CITY': 'text',
+  'BROKERAGE STATE': 'text', 'BROKERAGE ZIP': 'text', 'BROKERAGE LICENSE NUMBER': 'text',
+  'AGENT NAME': 'text', 'AGENT MLS CODE': 'text', 'AGENT LICENSE NUMBER': 'text', 'AGENT PHONE': 'text', 'AGENT EMAIL': 'text',
 };
+// The values the API adds itself (the page doesn't send them)
+export const AGENT_VALUES = Object.keys(FILL_VALUES).filter(k => /^(BROKERAGE|AGENT) /.test(k));
+// Values that may be empty: a box with none pastes nothing and Generate doesn't list it (a $0 holdback and its label,
+// the signers past the first, the inspection period when it's the default)
+export const MAY_BE_EMPTY = ['CONSTRUCTION HOLDBACK', 'CONSTRUCTION HOLDBACK LABEL', 'INTEREST RESERVE', 'INTEREST RESERVE LABEL',
+  'DRAW FEE HOLDBACK', 'DRAW FEE HOLDBACK LABEL', 'SIGNER NAME 2', 'SIGNER NAME 3', 'SIGNER NAME 4', 'INSPECTION PERIOD OVERRIDE'];
+// How a date box shows its date
+export const DATE_FORMATS = ['month', 'day', 'year2', 'year4', 'full'];
 const YES_NO = ['True', 'False'];
 export const CONDITIONS = {
   'LOAN TYPE': ['Cash', 'Conventional', 'FHA', 'VA', 'Hard Money', 'Jumbo', 'Non-Conforming'],
   'EARNEST MONEY FORM': ['Personal Check', 'Wire Transfer', 'Other'],
-  'SOLAR': YES_NO, 'HOA': YES_NO, 'SELLER PAID COMMISSION': YES_NO,
+  'SOLAR': YES_NO, 'HOA': YES_NO, 'SELLER PAID COMMISSION': YES_NO, 'SHORT SALE': YES_NO, 'BUILT PRIOR TO 1978': YES_NO,
   'SEWER': ['Sewer', 'Septic', 'Alternate System'],
   'POSSESSION': ['Close Of Escrow', 'Other'],
   'REFRIGERATOR': YES_NO, 'WASHER': YES_NO, 'DRYER': YES_NO, 'SPA': YES_NO, 'OTHER 1': YES_NO, 'OTHER 2': YES_NO,
@@ -106,7 +122,7 @@ export function cleanBoxes(raw, pageCount) {
         if (kind === 'money') box.dollar = b.dollar === true;
         if (kind === 'percent') box.percent = b.percent === true;
         if (kind === 'date') {
-          if (!['monthDay', 'year2'].includes(b.date)) return null;
+          if (!DATE_FORMATS.includes(b.date)) return null;
           box.date = b.date;
         }
       }
@@ -144,6 +160,8 @@ export function changedValues(before, now) {
 const LABELS = {
   'ZIP': 'Zip Code', 'APN': 'APN', 'SELLER CREDIT': 'Seller Credit To Buyer %', 'EARNEST MONEY OTHER': 'Earnest Money Other Details',
   'SPA': 'Above Ground Spa', 'OTHER 1': 'Other Item 1', 'OTHER 2': 'Other Item 2', 'HOA': 'HOA',
+  'BROKERAGE MLS CODE': 'Brokerage MLS Code', 'AGENT MLS CODE': 'Agent MLS Code', 'AGENT EMAIL': 'Agent Email',
+  'SIGNER NAME 1': 'Signer Name 1 (Buyer)', 'SIGNER NAME 2': 'Signer Name 2 (Buyer)', 'SIGNER NAME 3': 'Signer Name 3 (Buyer)', 'SIGNER NAME 4': 'Signer Name 4 (Buyer)',
 };
 export const labelOf = key => LABELS[key] || key.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
 
@@ -179,7 +197,7 @@ export function cleanSnapshot(raw) {
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 // A value as a FILL box pastes it: money with commas (cents only when it has them; $ when the box says so), a percent as
-// entered (% when the box says so), a date as "January 15" or "26"
+// entered (% when the box says so), a date as "January", "15", "26", "2026" or "01/15/2026"
 export function formatValue(box, v) {
   const kind = FILL_VALUES[box.value];
   if (kind === 'money') {
@@ -190,7 +208,8 @@ export function formatValue(box, v) {
   if (kind === 'percent') return String(v) + (box.percent ? '%' : '');
   if (kind === 'date') {
     const [y, m, d] = v.split('-').map(Number);
-    return box.date === 'year2' ? String(y).slice(-2) : MONTHS[m - 1] + ' ' + d;
+    const two = n => String(n).padStart(2, '0');
+    return { month: MONTHS[m - 1], day: String(d), year2: String(y).slice(-2), year4: String(y), full: two(m) + '/' + two(d) + '/' + y }[box.date] || '';
   }
   return v;
 }
@@ -214,7 +233,7 @@ export function missingFor(boxes, snap) {
   const missing = new Set();
   headsOf(boxes).forEach(b => {
     (b.when || []).flat().forEach(r => { if (!(r.s in snap.answers)) missing.add(labelOf(r.s)); });
-    if (b.kind === 'FILL' && applies(b.when, snap.answers) && !(b.value in snap.values)) missing.add(labelOf(b.value));
+    if (b.kind === 'FILL' && applies(b.when, snap.answers) && !(b.value in snap.values) && !MAY_BE_EMPTY.includes(b.value)) missing.add(labelOf(b.value));
   });
   return [...missing].sort();
 }
@@ -222,7 +241,8 @@ export function missingFor(boxes, snap) {
 // What MarthSign pastes in for a snapshot (with nothing missing): [{ kind: 'text', text, lines }, { kind: 'check', lines }],
 // lines being the box's rectangles ({ page, x, y, w, h })
 export function stampFills(boxes, snap) {
-  return headsOf(boxes).filter(b => (b.kind === 'FILL' || b.kind === 'CHECK') && applies(b.when, snap.answers)).map(b => (b.kind === 'CHECK'
+  // (an empty value pastes nothing)
+  return headsOf(boxes).filter(b => (b.kind === 'CHECK' || (b.kind === 'FILL' && b.value in snap.values)) && applies(b.when, snap.answers)).map(b => (b.kind === 'CHECK'
     ? { kind: 'check', lines: [rectOf(b)] }
     : { kind: 'text', text: formatValue(b, snap.values[b.value]), lines: linesOf(boxes, b).map(rectOf) }));
 }

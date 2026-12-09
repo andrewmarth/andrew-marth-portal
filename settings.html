@@ -639,6 +639,10 @@
         .split-load-error:empty { display: none; }
         .split-dollar { font-weight: bold; opacity: 0.85; }
         .split-section-title { margin: 26px 0 0 0; padding-top: 18px; border-top: 1px solid var(--nm-line); }
+        .split-section-title.is-first { margin-top: 8px; padding-top: 0; border-top: none; }
+        .split-row-value.is-text { white-space: normal; overflow-wrap: anywhere; }
+        /* A setting that comes from the profile: a lock in place of the edit button */
+        .edit-btn.is-lock { cursor: default; color: var(--brown); opacity: 0.7; }
         .split-txns { display: grid; gap: 12px; margin-top: 12px; }
         .split-empty { margin: 0; opacity: 0.7; font-style: italic; }
 
@@ -958,16 +962,22 @@
                 <p class="cf-saved" id="defaults-saved" role="status"></p>
             </div>
         </section>
-        <!-- Admins only: how commissions split between the agent and the brokerage (the brokerage gets the rest), the
-             brokerage's flat fee and yearly cap, past transactions, and this year's progress toward the cap
+        <!-- Admins only: the brokerage's and agent's details (pasted into contracts; the agent's name, phone and email are
+             Andrew's profile's, shown locked), how commissions split between the agent and the brokerage (the brokerage gets
+             the rest), the brokerage's flat fee and yearly cap, past transactions, and this year's progress toward the cap
              (settings commissionSplit). Each setting and each transaction is edited and saved on its own. -->
         <section class="main-card admin-card" id="split-card" hidden>
             <span class="card-eyebrow">Sales</span>
-            <h2>Commission Split</h2>
+            <h2>Brokerage &amp; Commission</h2>
             <div class="card-summary" id="split-summary">Loading...</div>
-            <button type="button" class="fold-toggle" data-fold aria-expanded="false" aria-controls="split-fold"><span>Show Commission Split</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+            <button type="button" class="fold-toggle" data-fold aria-expanded="false" aria-controls="split-fold"><span>Show Brokerage &amp; Commission</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
             <div class="card-more" id="split-fold" hidden>
-                <p class="mp-intro">How each commission splits between the agent and the brokerage, the brokerage’s flat fee and cap, and the sales that count toward the cap.</p>
+                <p class="mp-intro">The brokerage’s and agent’s details for contracts, how each commission splits between the agent and the brokerage, the brokerage’s flat fee and cap, and the sales that count toward the cap.</p>
+                <h3 class="cf-group-title split-section-title is-first">Brokerage</h3>
+                <ul class="split-settings" id="split-brokerage"></ul>
+                <h3 class="cf-group-title split-section-title">Agent</h3>
+                <ul class="split-settings" id="split-agent"></ul>
+                <h3 class="cf-group-title split-section-title">Commission Split</h3>
                 <ul class="split-settings" id="split-settings"></ul>
                 <h3 class="cf-group-title split-section-title">Past Transactions</h3>
                 <p class="mp-intro">Each sale’s address, gross commission income (GCI) and closing date.</p>
@@ -3126,9 +3136,9 @@
             btn.setAttribute('aria-expanded', String(!locked));
         }
 
-        // Offices: each office's address (Google's search, businesses too, fills the boxes; each stays editable), phone, email
-        // and escrow officers (a line each: name, phone, email). A Buyer Breakdown's Offer Settings picks one office and officer.
-        const OFFICE_PARTS = [['street', 'Street', 120], ['suite', 'Suite', 40], ['city', 'City', 80], ['state', 'State', 20], ['zip', 'Zip', 10], ['phone', 'Phone', 20], ['email', 'Email', 120]];
+        // Offices: each office's address (Google's search, businesses too, fills the boxes; each stays editable) and escrow
+        // officers (a line each: name, phone, email). A Buyer Breakdown's Offer Settings picks one office and officer.
+        const OFFICE_PARTS = [['street', 'Street', 120], ['suite', 'Suite', 40], ['city', 'City', 80], ['state', 'State', 20], ['zip', 'Zip', 10]];
         const officeInput = (k, label, max, value, extra = '') => '<input type="text" data-ok="' + k + '" aria-label="' + esc(label) + '" maxlength="' + max + '" autocomplete="off"'
             + (k === 'phone' ? ' inputmode="tel"' : k === 'email' ? ' inputmode="email" autocapitalize="off" spellcheck="false"' : k === 'zip' ? ' inputmode="numeric"' : '') + extra
             + ' value="' + esc(k === 'phone' ? formatPhone(value || '') : value || '') + '">';
@@ -3143,13 +3153,13 @@
             + '<div class="tc-grid">' + OFFICE_PARTS.map(([k, label, max]) => tcField(label, officeInput(k, 'Office ' + label.toLowerCase(), max, o[k]))).join('') + '</div>'
             + '<div class="field"><label>Escrow Officers</label><div class="tc-officers">' + (o.officers && o.officers.length ? o.officers : [{}]).map(officerRow).join('') + '</div>'
             + '<button type="button" class="tc-add-row" data-add-officer>+ Add Escrow Officer</button></div></div>';
-        const officesSection = c => section('Offices', 'Each office’s address, phone and email, and its escrow officers. A Buyer Breakdown’s Offer Settings picks one office and one of its escrow officers for the contract.',
+        const officesSection = c => section('Offices', 'Each office’s address and its escrow officers. A Buyer Breakdown’s Offer Settings picks one office and one of its escrow officers for the contract.',
             '<div data-offices>' + (c.offices || []).map(officeBlock).join('') + '</div><button type="button" class="tc-add-row" data-add-office>+ Add Office</button>');
         // The offices as typed (a line left all blank is dropped, as is an office with nothing typed in)
         function readOffices() {
             const v = (el, k) => el.querySelector('[data-ok="' + k + '"]').value.trim();
             return [...tcBody.querySelectorAll('[data-office]')].map(o => ({
-                id: o.dataset.id, ...Object.fromEntries(OFFICE_PARTS.map(([k]) => [k, k === 'phone' ? v(o.querySelector('.tc-grid'), k).replace(/\D/g, '') : v(o.querySelector('.tc-grid'), k)])),
+                id: o.dataset.id, ...Object.fromEntries(OFFICE_PARTS.map(([k]) => [k, v(o.querySelector('.tc-grid'), k)])),
                 officers: [...o.querySelectorAll('[data-officer]')].map(x => ({ id: x.dataset.id, name: v(x, 'name'), phone: v(x, 'phone').replace(/\D/g, ''), email: v(x, 'email') }))
                     .filter(x => x.name || x.phone || x.email),
             })).filter(o => o.officers.length || OFFICE_PARTS.some(([k]) => o[k]));
@@ -3165,8 +3175,6 @@
                 const blank = OFFICE_PARTS.every(([k]) => !box(k).value.trim()) && ![...o.querySelectorAll('[data-officer] input')].some(i => i.value.trim());
                 if (blank) return;
                 const wrong = ['street', 'city', 'state', 'zip'].filter(k => !box(k).value.trim()).map(box);
-                if (!okPhone(box('phone').value)) wrong.push(box('phone'));
-                if (!okEmail(box('email').value.trim())) wrong.push(box('email'));
                 const lines = [...o.querySelectorAll('[data-officer]')].filter(x => [...x.querySelectorAll('input')].some(i => i.value.trim()));
                 lines.forEach(x => {
                     const f = k => x.querySelector('[data-ok="' + k + '"]');
@@ -3617,7 +3625,7 @@
             invalid_other_fee: 'Each other fee needs a name, an amount and the seller’s share (0 to 100%).',
             invalid_sellerEscrowShare: 'The seller’s share of the escrow fee must be 0 to 100%.',
             invalid_sellerRecordingShare: 'The seller’s share of recording must be 0 to 100%.',
-            invalid_office: 'Each office needs its street, city, state, zip, phone and email, and at least one escrow officer with a name, phone and email (marked in red).',
+            invalid_office: 'Each office needs its street, city, state and zip, and at least one escrow officer with a name, phone and email (marked in red).',
             invalid_officer: 'Each escrow officer needs a name, a 10-digit phone and an email.',
             missing_officer: 'Each office needs at least one escrow officer.',
         };
@@ -3917,6 +3925,78 @@
             splitRow = data.commissionSplit || null;
         }
 
+        // --- Brokerage and Agent: a row each (pasted into contracts). The agent's name, phone and email are Andrew's
+        // profile's (the API sends them), shown with a lock. The address: Google's search, then editable boxes. ---
+        let splitAgent = {};
+        const LOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+        const BROKERAGE_ADDRESS = [['STREET', 'street'], ['SUITE', 'suite'], ['CITY', 'city'], ['STATE', 'state'], ['ZIP', 'zip']];
+        const DETAILS = {
+            brokerage: [
+                { key: 'bname', col: 'BROKERAGE NAME', label: 'Brokerage Name', max: 100 },
+                { key: 'bmls', col: 'BROKERAGE MLS CODE', label: 'Brokerage MLS Code', max: 40 },
+                { key: 'baddr', label: 'Brokerage Address', address: true },
+                { key: 'blic', col: 'BROKERAGE LICENSE NUMBER', label: 'Brokerage License Number', max: 40 },
+            ],
+            agent: [
+                { key: 'aname', label: 'Agent Name', locked: a => a.name },
+                { key: 'amls', col: 'AGENT MLS CODE', label: 'Agent MLS Code', max: 40 },
+                { key: 'alic', col: 'AGENT LICENSE NUMBER', label: 'Agent License Number', max: 40 },
+                { key: 'aphone', label: 'Agent Phone Number', locked: a => (a.phone ? formatPhone(a.phone) : '') },
+                { key: 'aemail', label: 'Email', locked: a => a.email },
+            ],
+        };
+        const splitSaved = col => (splitRow && splitRow[col] !== undefined && splitRow[col] !== null ? String(splitRow[col]).trim() : '');
+        function brokerDetailText(d) {
+            if (d.locked) return d.locked(splitAgent) || '';
+            if (!d.address) return splitSaved(d.col);
+            const v = k => splitSaved('BROKERAGE ' + k);
+            const place = [v('CITY'), [v('STATE'), v('ZIP')].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+            return [[v('STREET'), v('SUITE')].filter(Boolean).join(' '), place].filter(Boolean).join(', ');
+        }
+        function drawDetails() {
+            Object.entries(DETAILS).forEach(([group, rows]) => {
+                document.getElementById('split-' + group).innerHTML = rows.map(d => {
+                    const v = brokerDetailText(d);
+                    return '<li class="split-row"><div class="split-row-text"><span class="split-row-label">' + escapeHtml(d.label) + '</span>'
+                        + (d.locked ? '<small>From your profile</small>' : '') + '</div>'
+                        + '<span class="split-row-value is-text' + (v ? '' : ' is-empty') + '">' + escapeHtml(v || 'Not set') + '</span>'
+                        + (d.locked ? '<span class="edit-btn is-lock" role="img" aria-label="' + escapeHtml(d.label) + ' is locked: it comes from your profile" title="From your profile">' + LOCK_ICON + '</span>'
+                            : '<button type="button" class="edit-btn" data-detail="' + d.key + '" aria-label="Edit ' + escapeHtml(d.label) + '" title="Edit">' + PENCIL_ICON + '</button>') + '</li>';
+                }).join('');
+            });
+        }
+        function openBrokerDetail(d) {
+            const menu = editMenu({
+                title: d.label,
+                body: d.address
+                    ? '<div data-office><div class="field"><label>Find It</label><input type="text" data-office-search placeholder="The brokerage or its address" autocomplete="off" autocapitalize="words" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-label="Find the brokerage">'
+                        + '<div class="addr-suggestions" role="listbox"></div><p class="tc-help" data-office-note hidden>Google search isn’t available right now. Type the address in the boxes below.</p></div>'
+                        + '<div class="tc-grid">' + OFFICE_PARTS.map(([k, label, max]) => tcField(label, officeInput(k, 'Brokerage ' + label.toLowerCase(), max, splitSaved('BROKERAGE ' + k.toUpperCase())))).join('') + '</div></div>'
+                    : '<div class="field"><input class="cf-input" type="text" autocomplete="off" maxlength="' + d.max + '" aria-label="' + esc(d.label) + '" value="' + esc(splitSaved(d.col)) + '"></div>',
+                read(m, fail) {
+                    if (!d.address) return { [d.col]: m.querySelector('.cf-input').value.trim() };
+                    const box = k => m.querySelector('[data-ok="' + k + '"]');
+                    const values = Object.fromEntries(BROKERAGE_ADDRESS.map(([c, k]) => ['BROKERAGE ' + c, box(k).value.trim()]));
+                    // (all blank clears it)
+                    if (Object.values(values).every(v => !v)) return values;
+                    const missing = ['street', 'city', 'state', 'zip'].find(k => !box(k).value.trim());
+                    return missing ? fail(box(missing), 'Please fill in the street, city, state and zip.') : values;
+                },
+                async save(values) { await saveSplit(values); drawDetails(); },
+                errors: { invalid_value: 'That’s too long. Please shorten it.' },
+            });
+            if (!d.address) return;
+            // (the address suggestions' look)
+            menu.classList.add('property-dialog');
+            const search = menu.querySelector('[data-office-search]');
+            search.addEventListener('input', () => officeSearchFor(search).typed());
+            search.focus();
+        }
+        ['brokerage', 'agent'].forEach(group => document.getElementById('split-' + group).addEventListener('click', e => {
+            const edit = e.target.closest('[data-detail]');
+            if (edit) openBrokerDetail(DETAILS[group].find(d => d.key === edit.dataset.detail));
+        }));
+
         // --- The settings: a row each ---
         function settingText(s) {
             if (!has(splitRow, s.col)) return 'Not set';
@@ -4062,6 +4142,8 @@
                 const data = await callApi(user, { action: 'commissionSplit' });
                 if (!data.ok) throw new Error(data.error);
                 splitRow = data.commissionSplit || null;
+                splitAgent = data.agent || {};
+                drawDetails();
                 drawSettings();
                 drawTxns();
                 drawYear();

@@ -7103,6 +7103,7 @@
             const grid = document.getElementById('offer-fields');
             grid.innerHTML = '';
             sellerNamesField(grid);
+            radioBoxField(grid, 'Seller Type', 'OFFER SELLER TYPE', ['Individual(s)', 'LLC', 'Trust'], { when: ['LLC', 'Trust'], column: 'OFFER SELLER ENTITY NAME', label: 'Entity Name' });
             groupField(grid, 'Earnest Money Form', [
                 { label: 'Form', column: 'EARNEST MONEY FORM', kind: 'choice', icon: 'cash', options: ['Personal Check', 'Wire Transfer', 'Other'] },
                 { label: 'Details', column: 'EARNEST MONEY OTHER', kind: 'text', show: () => current('EARNEST MONEY FORM') === 'Other' },
@@ -7116,6 +7117,55 @@
             solar.body.append(segToggle([['Yes', 'Yes'], ['No', 'No']], current('SOLAR'), v => setDraft('SOLAR', v), 'Solar'));
             grid.append(solar.wrap);
             titleOfficeField(grid);
+            radioBoxField(grid, 'Inspection Period', 'INSPECTION PERIOD', ['Default', 'Other'], { when: ['Other'], column: 'INSPECTION DAYS', label: 'Days', days: true });
+        }
+        // Portal radios for one choice: items [{ id, main, sub? }]
+        function pickRadios(name, label, items, picked, onPick) {
+            const group = el('div', 'purchase-pick');
+            group.setAttribute('role', 'radiogroup');
+            group.setAttribute('aria-label', label);
+            items.forEach(it => {
+                const row = el('label', 'purchase-pick-row');
+                const input = el('input');
+                input.type = 'radio';
+                input.name = name;
+                input.value = it.id;
+                input.checked = it.id === picked;
+                input.addEventListener('change', () => { if (input.checked) onPick(it.id); });
+                row.append(input, el('span', '', '<b>' + escapeHtml(it.main) + '</b>' + (it.sub ? '<small>' + escapeHtml(it.sub) + '</small>' : '')));
+                group.append(row);
+            });
+            return group;
+        }
+        // A choice as radios (blank counts as the first option), with a box under it for the answers in more.when (Seller
+        // Type's entity name; Inspection Period's days: more.days, a whole number 1-365)
+        function radioBoxField(parent, label, column, options, more) {
+            const f = fieldShell(label, { span: true });
+            f.wrap.dataset.display = 'group';
+            const body = el('div');
+            f.body.append(body);
+            parent.append(f.wrap);
+            const picked = () => text(current(column)) || options[0];
+            const name = 'offer-' + column.toLowerCase().replace(/\W+/g, '-');
+            function build() {
+                body.innerHTML = '';
+                body.append(pickRadios(name, label, options.map(o => ({ id: o, main: o })), picked(), v => { setDraft(column, v); build(); }));
+                if (!more.when.includes(picked())) return;
+                const head = el('span', 'sub-label', escapeHtml(more.label));
+                head.style.display = 'block';
+                head.style.marginTop = '18px';
+                const box = textBox({ value: text(current(more.column)), inputmode: more.days ? 'numeric' : 'text', placeholder: more.days ? '10' : '', suffix: more.days ? 'days' : '',
+                    onInput: i => { if (more.days) i.value = digits(i.value).slice(0, 3); setDraft(more.column, i.value.trim()); } });
+                box.input.maxLength = 100;
+                box.input.setAttribute('aria-label', label + ' ' + more.label);
+                body.append(head, box.wrap);
+            }
+            build();
+            f.wrap.groupSync = build;
+            f.wrap.groupDisplay = () => {
+                const extra = more.when.includes(picked()) ? text(current(more.column)) : '';
+                return picked() + (extra ? ' · ' + extra + (more.days ? ' days' : '') : '');
+            };
         }
         // Global Settings (every page type): the county and APN (looked up when the page was made) and the legal description
         function placeFields(parent) {
@@ -7243,23 +7293,7 @@
             const box = el('div');
             f.body.append(box);
             parent.append(f.wrap);
-            const radios = (name, label, items, picked, onPick) => {
-                const group = el('div', 'purchase-pick');
-                group.setAttribute('role', 'radiogroup');
-                group.setAttribute('aria-label', label);
-                items.forEach(it => {
-                    const row = el('label', 'purchase-pick-row');
-                    const input = el('input');
-                    input.type = 'radio';
-                    input.name = name;
-                    input.value = it.id;
-                    input.checked = it.id === picked;
-                    input.addEventListener('change', () => { if (input.checked) onPick(it.id); });
-                    row.append(input, el('span', '', '<b>' + escapeHtml(it.main) + '</b>' + (it.sub ? '<small>' + escapeHtml(it.sub) + '</small>' : '')));
-                    group.append(row);
-                });
-                return group;
-            };
+            const radios = pickRadios;
             const contact = x => [formatPhone(x.phone), x.email].filter(Boolean).join(' · ');
             function build() {
                 box.innerHTML = '';
@@ -7268,7 +7302,7 @@
                 const offices = company.offices || [];
                 if (!offices.length) { box.append(el('p', 'field-help', escapeHtml(company.name) + ' has no offices yet. Add them in Settings, under Title Companies.')); return; }
                 const officeId = text(current('TITLE OFFICE'));
-                box.append(radios('offer-office', 'Office', offices.map(o => ({ id: o.id, main: officeLine(o), sub: contact(o) })), officeId, id => {
+                box.append(radios('offer-office', 'Office', offices.map(o => ({ id: o.id, main: officeLine(o) })), officeId, id => {
                     draft['ESCROW OFFICER'] = '';
                     setDraft('TITLE OFFICE', id);
                     build();
@@ -7304,11 +7338,28 @@
             const cents = n => Math.round(n * 100) / 100;
             const values = {}, answers = {};
             ['STREET ADDRESS', 'CITY', 'ZIP', 'COUNTY', 'APN', 'LEGAL DESCRIPTION'].forEach(c => { values[c] = t(c); });
-            values['SELLER NAMES'] = jsonList(t('SELLER NAMES')).map(text).filter(Boolean).join(', ');
+            // (Seller Type LLC or Trust: its name)
+            values['SELLER NAMES'] = ['LLC', 'Trust'].includes(t('OFFER SELLER TYPE')) ? t('OFFER SELLER ENTITY NAME')
+                : jsonList(t('SELLER NAMES')).map(text).filter(Boolean).join(', ');
+            // The buyers' legal names, or their LLC or trust's; each signer's name, with their title in the LLC or trust
+            const entityType = t('BUYER ENTITY TYPE'), entityName = t('BUYER ENTITY NAME');
+            const entity = ['LLC', 'Trust'].includes(entityType) && entityName;
+            const buyers = purchasers();
+            values['BUYER NAMES'] = entity ? entityName : buyers.map(c => c.name).filter(Boolean).join(', ');
+            buyers.slice(0, 4).forEach((c, i) => {
+                const titles = ((data.accounts || []).find(a => a.id === c.id) || {})[entityType === 'LLC' ? 'llcTitles' : 'trustTitles'] || {};
+                const title = entity ? text(Object.entries(titles).find(([n]) => n.toLowerCase() === entityName.toLowerCase())?.[1]) : '';
+                if (c.name) values['SIGNER NAME ' + (i + 1)] = c.name + (title ? ', ' + title : '');
+            });
+            if (t('INSPECTION PERIOD') === 'Other') values['INSPECTION PERIOD OVERRIDE'] = t('INSPECTION DAYS');
             // The title company and its escrow officer ("First American Title - Jane Doe"), and the picked office's address
             const { company, office, officer } = pickedOffice(c => col(page, c));
             values['TITLE COMPANY'] = company && officer ? company.name + ' - ' + officer.name : '';
-            [['STREET', 'street'], ['SUITE', 'suite'], ['CITY', 'city'], ['STATE', 'state'], ['ZIP', 'zip']].forEach(([c, k]) => { values['TITLE COMPANY ' + c] = office ? office[k] : ''; });
+            // (the street with its suite: "8605 E Raintree Dr Suite 130"; the phone and email are the escrow officer's)
+            values['TITLE COMPANY STREET'] = office ? [office.street, office.suite].map(text).filter(Boolean).join(' ') : '';
+            [['CITY', 'city'], ['STATE', 'state'], ['ZIP', 'zip']].forEach(([c, k]) => { values['TITLE COMPANY ' + c] = office ? office[k] : ''; });
+            values['TITLE COMPANY PHONE'] = officer ? formatPhone(officer.phone) : '';
+            values['TITLE COMPANY EMAIL'] = officer ? officer.email : '';
             if (t('EARNEST MONEY FORM') === 'Other') values['EARNEST MONEY OTHER'] = t('EARNEST MONEY OTHER');
             if (t('POSSESSION') === 'Other') values['POSSESSION DATE'] = toInputDate(t('POSSESSION DATE'));
             if (t('SELLER CREDIT') !== '') values['SELLER CREDIT'] = Number(decimalToPercent(t('SELLER CREDIT')));
@@ -7318,8 +7369,11 @@
                 // (a Hard Money loan includes its holdbacks, which don't go toward the price)
                 const sized = result.hm ? result.hm.sized : { holdback: 0, reserve: 0, drawFeeHoldback: 0 };
                 const { price, baseLoan, secondLoan } = result.math;
-                Object.assign(values, { 'PURCHASE PRICE': cents(price), 'LOAN AMOUNT': cents(baseLoan), 'CONSTRUCTION HOLDBACK': cents(sized.holdback),
-                    'INTEREST RESERVE': cents(sized.reserve), 'DRAW FEE HOLDBACK': cents(sized.drawFeeHoldback), 'DOWN PAYMENT ASSISTANCE': cents(secondLoan) });
+                Object.assign(values, { 'PURCHASE PRICE': cents(price), 'LOAN AMOUNT': cents(baseLoan), 'DOWN PAYMENT ASSISTANCE': cents(secondLoan) });
+                // Each holdback and its label only above $0 (at $0 both are left empty)
+                [['CONSTRUCTION HOLDBACK', sized.holdback], ['INTEREST RESERVE', sized.reserve], ['DRAW FEE HOLDBACK', sized.drawFeeHoldback]].forEach(([c, n]) => {
+                    if (cents(n) > 0) Object.assign(values, { [c]: cents(n), [c + ' LABEL']: c.toLowerCase().replace(/\b\w/g, x => x.toUpperCase()) });
+                });
                 if ('EARNEST MONEY' in values) {
                     const down = cents(price - baseLoan + sized.holdback + sized.reserve + sized.drawFeeHoldback - result.earnestMoney - secondLoan);
                     Object.assign(values, { 'DOWN PAYMENT': down, 'DOWN PAYMENT LABEL': down < 0 ? 'Refund To Buyer' : 'Down Payment' });
@@ -7332,12 +7386,16 @@
                 if (x) values[item] = item.startsWith('OTHER') ? text(x.NAME) + ' - ' + text(x.DESCRIPTION) : text(x.DESCRIPTION);
             });
             const type = result.isCash ? 'Cash' : text(col(product, 'PRODUCT TYPE')).replace(/^Hard Money Loan$/, 'Hard Money');
+            if (type !== 'Cash' && type) values['LOAN LABEL'] = type + ' Loan';
             const yesNo = v => ({ Yes: 'True', No: 'False' })[v] || '';
+            const built = t('YEAR BUILT');
             Object.assign(answers, {
                 'LOAN TYPE': ['Cash', 'Conventional', 'FHA', 'VA', 'Hard Money', 'Jumbo', 'Non-Conforming'].includes(type) ? type : '',
                 'EARNEST MONEY FORM': t('EARNEST MONEY FORM'), 'POSSESSION': t('POSSESSION'), 'SOLAR': yesNo(t('SOLAR')), 'HOA': yesNo(t('HAS HOA')),
                 'SELLER PAID COMMISSION': num(col(page, 'SELLER PAID BUYER COMMISSION %')) > 0 || num(col(page, 'SELLER PAID BUYER COMMISSION $')) > 0 ? 'True' : 'False',
                 'SEWER': SEWER_SYSTEMS.includes(t('SEWER SYSTEM')) ? t('SEWER SYSTEM') : '',
+                'SHORT SALE': t('SALE TYPE') === 'Short Sale' ? 'True' : 'False',
+                'BUILT PRIOR TO 1978': built === '' ? '' : Number(built) < 1978 ? 'True' : 'False',
             });
             return { values, answers };
         }
