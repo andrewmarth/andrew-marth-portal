@@ -4328,6 +4328,7 @@ async function generateContract_(account, body) {
   if (!main) return { ok: false, error: 'no_purchase_contract' };
   const snap = await withAgentValues_(cleanSnapshot(body));
   if (!snap) return { ok: false, error: 'bad_values' };
+  snap.values['GENERATE DATE'] = phoenixToday_();
   const boxesOf = Object.fromEntries(all.map(r => [r._id, parseJson_(r['BOXES'], [])]));
   const set = contractSet(boxesOf, main._id, snap.answers).map(id => all.find(r => r._id === id));
   // (Include Seller No, but a template still pastes Seller Names: its box needs an Include Seller condition)
@@ -4429,7 +4430,8 @@ async function signGeneratedContract_(id, account, body) {
     const boxes = parseJson_(t['BOXES'], []);
     const was = parseJson_(r['SNAPSHOT'], { values: {}, answers: {} });
     const now = usedSnapshot(boxes, snap);
-    changedValues(was.values, now.values).concat(changedValues(was.answers, now.answers)).forEach(k => changed.add(labelOf(k)));
+    // (Generate Date is the day it was made: a later day isn't a change)
+    changedValues(was.values, now.values).filter(k => k !== 'GENERATE DATE').concat(changedValues(was.answers, now.answers)).forEach(k => changed.add(labelOf(k)));
     set.push({ r, t, boxes, was });
   }
   if (changed.size) return { ok: false, error: 'changed', changed: [...changed].sort() };

@@ -27,7 +27,9 @@ export const FILL_VALUES = {
   'PURCHASE PRICE': 'money', 'LOAN LABEL': 'text', 'LOAN AMOUNT': 'money',
   'CONSTRUCTION HOLDBACK LABEL': 'text', 'CONSTRUCTION HOLDBACK': 'money', 'INTEREST RESERVE LABEL': 'text', 'INTEREST RESERVE': 'money',
   'DRAW FEE HOLDBACK LABEL': 'text', 'DRAW FEE HOLDBACK': 'money', 'DOWN PAYMENT': 'money', 'EARNEST MONEY': 'money', 'DOWN PAYMENT ASSISTANCE': 'money',
-  'DOWN PAYMENT LABEL': 'text', 'CLOSE OF ESCROW DATE': 'date', 'POSSESSION DATE': 'date', 'SELLER CREDIT': 'percent',
+  'DOWN PAYMENT LABEL': 'text', 'CLOSE OF ESCROW DATE': 'date', 'POSSESSION DATE': 'date',
+  // GENERATE DATE: the day Generate runs, Arizona time (the API sets it; the page's is ignored)
+  'GENERATE DATE': 'date', 'SELLER CREDIT': 'percent',
   'INSPECTION PERIOD OVERRIDE': 'text',
   'TITLE COMPANY': 'text', 'TITLE COMPANY STREET': 'text', 'TITLE COMPANY CITY': 'text',
   'TITLE COMPANY STATE': 'text', 'TITLE COMPANY ZIP': 'text', 'TITLE COMPANY PHONE': 'text', 'TITLE COMPANY EMAIL': 'text',
