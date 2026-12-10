@@ -121,6 +121,12 @@ const MORTGAGE_INSURANCE = [
   pick('MI PAID UPFRONT', 'Conventional Mortgage Insurance', [['FALSE', 'Monthly'], ['TRUE', 'Upfront']], { optional: true }),
   pick('PREPAID MI APPLIED', 'Upfront Mortgage Insurance', [['TRUE', 'Financed'], ['FALSE', 'Paid At Closing']], { start: 'TRUE' }),
 ];
+// Water Well (a Global Setting: Redfin's water source when it says, otherwise this) and the Well Transfer Fee, which is
+// filled in on every new page, well or not, in case Water Well is switched to Yes
+const WATER_WELL = pick('WATER WELL', 'Water Well', ANSWER, { start: 'No' });
+const WELL_FEE = [field('WELL TRANSFER FEE', 'Well Transfer Fee', 'money', { start: '30' }),
+  pick('WELL TRANSFER FEE STATUS', 'Well Transfer Fee Is', STATUS, { start: 'Estimated' }),
+  pick('WHO PAYS WELL TRANSFER FEE', 'Well Transfer Fee Paid By', PAYER, { start: 'Seller' })];
 const OWNERS_POLICY = pick('WHO PAYS OWNERS POLICY', 'Owner’s Policy Paid By', PAYER, { optional: true });
 // A fee, with whether it's Estimated or Final once there's an amount
 const fee = (key, label, start) => [field(key, label, 'money', { start }),
@@ -168,11 +174,11 @@ const SALE_CREDIT = field('SELLER CREDIT', 'Seller Credit To Buyer', 'rate', { s
 
 export const PAGE_DEFAULTS = {
   BUYER: [
-    { name: 'Purchase', fields: [offer(1), ESCROW, SALE_TYPE, INSURANCE, MORTGAGE_INSURANCE[1]] },
+    { name: 'Purchase', fields: [offer(1), ESCROW, SALE_TYPE, INSURANCE, MORTGAGE_INSURANCE[1], WATER_WELL, ...WELL_FEE] },
     { name: 'HOA', fields: hoa('Buyer', false, false) },
   ],
   SELLER: [
-    { name: 'Sale', fields: [SALE_CREDIT, LIST_DATE, DAYS_ON_MARKET, ESCROW, SALE_TYPE, ...SALE_COSTS, pick('1031 EXCHANGE', '1031 Exchange', YES_NO, { start: 'FALSE' })] },
+    { name: 'Sale', fields: [SALE_CREDIT, LIST_DATE, DAYS_ON_MARKET, ESCROW, SALE_TYPE, ...SALE_COSTS, pick('1031 EXCHANGE', '1031 Exchange', YES_NO, { start: 'FALSE' }), WATER_WELL, ...WELL_FEE] },
     { name: 'HOA', fields: hoa('Seller', true) },
     { name: 'Expected Buyer', fields: EXPECTED_BUYER },
   ],
@@ -180,9 +186,9 @@ export const PAGE_DEFAULTS = {
     // (the loan amount and points: for a loan that isn't hard money)
     { name: 'Purchase', fields: [offer(1), EARNEST, SALE_TYPE, INSURANCE, LOAN_AMOUNT, ...MORTGAGE_INSURANCE,
       pick('MONTHLY PAYMENT TYPE', 'Monthly Payments', [['Full Payment', 'Full Payment'], ['Principal, Interest & MI', 'Principal, Interest & MI Only']], { when: mortgage, start: 'Full Payment' }),
-      OWNERS_POLICY, ...INSPECTORS] },
+      OWNERS_POLICY, ...INSPECTORS, WATER_WELL, ...WELL_FEE] },
     { name: 'HOA', fields: hoa('Buyer') },
-    { name: 'Sale', fields: sale([SALE_CREDIT, offer(60), ESCROW, SALE_TYPE, ...SALE_COSTS, ...payers('Seller')]) },
+    { name: 'Sale', fields: sale([SALE_CREDIT, offer(60), ESCROW, SALE_TYPE, ...SALE_COSTS, ...payers('Seller'), ...WELL_FEE]) },
     { name: 'Expected Buyer', fields: sale(EXPECTED_BUYER) },
   ],
 };

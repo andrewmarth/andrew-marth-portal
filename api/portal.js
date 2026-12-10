@@ -82,6 +82,9 @@ const PAGE_SETTING_FIELDS = {
   // and HAS SEPTIC are Global Settings; HOLDBACK AMOUNT is dollars held back in escrow (0: none)
   // SEWER SYSTEM (a Global Setting) replaces HAS SEPTIC, still read on a page without it: anything but Sewer gets the septic fee
   'SEWER SYSTEM': ['Sewer', 'Septic', 'Alternate System'],
+  // WATER WELL (a Global Setting, from Redfin's water source when it says): with Yes, each version's WELL TRANSFER FEE,
+  // its STATUS and who pays it (a Flip's sale: SALE WELL TRANSFER FEE ...)
+  'WATER WELL': ['Yes', 'No'], 'WELL TRANSFER FEE': 'money', 'WELL TRANSFER FEE STATUS': ['Estimated', 'Final'], 'WHO PAYS WELL TRANSFER FEE': 'payer',
   'FOREIGN SELLER': 'bool', 'HAS SEPTIC': 'bool', '1031 EXCHANGE': 'bool', 'HOLDBACK AMOUNT': 'money', 'ELECTRONIC SERVICE': 'bool',
   // Seller Net: what the sellers also qualify as, for the title company's discounts (they replace CLIENT QUALIFIES AS
   // there, still read while they're blank): SELLER NON PROFIT (a Global Setting) and CORPORATE RELOCATION
@@ -1204,7 +1207,7 @@ async function copyFlipPurchase_(fromDocId, docIds) {
 // FEES keep each version's own PAYER). The sale's Additions (SALE BEDS, ...) are each version's own.
 // The purchase is each version's own while Searching or Under Contract For Purchase; from Building on, it's shared too.
 const FLIP_GLOBAL_FIELDS = ['BUYER ENTITY TYPE', 'BUYER ENTITY NAME', 'LISTING STATUS', 'LIST PRICE', 'LIST DATE', 'REHAB FINISHED DATE', 'LISTING DESCRIPTION',
-  'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'SEWER SYSTEM', 'CENSUS DESIGNATION',
+  'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'SEWER SYSTEM', 'WATER WELL', 'CENSUS DESIGNATION',
   'COUNTY', 'APN', 'LEGAL DESCRIPTION', 'HAS HOA', 'HAS MASTER ASSOCIATION', 'HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA OTHER FEE', 'HAS HOA OTHER FEES', 'HOA OTHER FEES',
   'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES', 'HOA PRIMARY DUES INTERVAL', 'HOA MASTER DUES INTERVAL', 'HOA PREPAID DUES MONTHS',
   'HOA TRANSFER FEE STATUS', 'HOA CAP FEE STATUS', 'HOA DISCLOSURE FEE STATUS', 'HOA PRIMARY MONTHLY DUES STATUS', 'HOA MASTER MONTHLY DUES STATUS'];
@@ -1215,7 +1218,7 @@ const FLIP_ADDITIONS = ['PROPERTY TYPE', 'BEDS', 'BATHS', 'SQFT', 'SEWER SYSTEM'
 // the sale (SALE ..., step 4c: each version's own)
 const flipVersionOnly_ = c => ['VERSION TITLE', 'VERSION DATE', PAGE_MORE_COLLABORATORS, PAGE_LENDER_COLUMN, 'ORIGINAL PROJECTIONS', 'REHAB PROJECTIONS', 'FINANCING PROJECTIONS'].includes(c) || c.startsWith('SALE ')
   || PAGE_PEOPLE_COLUMNS.includes(c) || PAGE_ROLE_COLUMNS.includes(c) || PAGE_SIGNER_COLUMNS.includes(c);
-const SELLER_NET_GLOBAL_FIELDS = () => ['SELLER TYPE', 'LLC NAME', 'TRUST NAME', 'FOREIGN SELLER', 'SELLER NON PROFIT', 'HAS SEPTIC', 'SEWER SYSTEM', 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION', 'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'LIST DATE',
+const SELLER_NET_GLOBAL_FIELDS = () => ['SELLER TYPE', 'LLC NAME', 'TRUST NAME', 'FOREIGN SELLER', 'SELLER NON PROFIT', 'HAS SEPTIC', 'SEWER SYSTEM', 'WATER WELL', 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION', 'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'LIST DATE',
   'COUNTY', 'APN', 'LEGAL DESCRIPTION', 'ORIGINAL LOAN AMOUNT', 'ORIGINAL LOAN DATE', 'LOAN TERM MONTHS', 'LOAN TYPE', 'DAILY INTEREST BASIS', 'CLIENT ANSWERED'].concat(CLIENT_INPUT_FIELDS);
 
 // The page's sellers (everyone on it who isn't a collaborator), sorted, as one string
@@ -4877,6 +4880,8 @@ async function createProperty_(account, body) {
   const home = {
     'CENSUS DESIGNATION': census, 'PROPERTY TYPE': facts.propertyType, 'SQFT': facts.sqft, 'YEAR BUILT': facts.yearBuilt, 'YEARLY TAXES': facts.taxes,
     'BEDS': facts.beds, 'BATHS': facts.baths, 'SEWER SYSTEM': facts.sewer,
+    // (Redfin's water source when it says; otherwise the Default Values' Water Well)
+    ...(facts.waterWell ? { 'WATER WELL': facts.waterWell } : {}),
     'HAS POOL': facts.pool ?? '', ...placeOf_(givenCounty, facts),
     ...(role === 'SELLER' ? answered : { 'HAS HOA': facts.hasHoa, ...(facts.hasHoa === 'Yes' ? { 'HOA PRIMARY MONTHLY DUES': facts.hoaDues, 'HOA PRIMARY DUES INTERVAL': facts.hoaInterval,
       'HAS MASTER ASSOCIATION': facts.hasMaster, 'HOA MASTER MONTHLY DUES': facts.masterDues, 'HOA MASTER DUES INTERVAL': facts.masterInterval } : {}) }),

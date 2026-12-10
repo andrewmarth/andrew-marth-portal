@@ -2591,6 +2591,7 @@
                 return { section, cost: true, label: name, amount: buyerPays ? -amount : 0, note: !buyerPays && amount > 0 ? 'Paid by ' + (payer || 'seller').toLowerCase() : withEstimate('', amount > 0 && isEstimated(status)),
                     how: !amount ? 'None entered' : buyerPays ? moneyText(amount) + ', entered in Settings; the buyer pays it' : moneyText(amount) + ', paid by the ' + (payer || 'seller').toLowerCase() + ', so $0 here' };
             };
+            const wellFee = text(col(page, 'WATER WELL')) === 'Yes' ? num(col(page, 'WELL TRANSFER FEE')) : 0;
             const hoaFee = (section, name, key) => hoaLine(section, name, noHoaHere ? 0 : num(col(page, 'HOA ' + key + ' FEE')), text(col(page, 'WHO PAYS ' + key + ' FEE')), col(page, 'HOA ' + key + ' FEE STATUS'));
             // (HOA Other Fees: one line each)
             const hoaOtherLines = section => (noHoaHere ? [] : hoaOtherFees(c => col(page, c))).map(f => hoaLine(section, f.name, f.amount, f.payer, f.status));
@@ -2739,6 +2740,9 @@
                 { section: 'Miscellaneous', cost: true, label: 'Homeowners Insurance Premium', amount: -hoPremium,
                     how: $(price) + ' × ' + ratePct(num(col(page, 'HOMEOWNERS INSURANCE RATE'))) + ' homeowners insurance rate: the first year, paid at closing' },
                 hoaFee('Miscellaneous', 'HOA Transfer Fee', 'TRANSFER'),
+                // (only with a well, when the buyer pays it)
+                ...(wellFee && /^buyer$/i.test(text(col(page, 'WHO PAYS WELL TRANSFER FEE'))) ? [{ section: 'Miscellaneous', cost: true, label: 'Well Transfer Fee', amount: -wellFee,
+                    note: withEstimate('', isEstimated(col(page, 'WELL TRANSFER FEE STATUS'))), how: moneyText(wellFee) + ', entered in Settings; the buyer pays it' }] : []),
                 hoaFee('Miscellaneous', 'HOA Capital Improvement Fee', 'CAP'),
                 hoaFee('Miscellaneous', 'HOA Disclosure Fee', 'DISCLOSURE'),
                 ...hoaOtherLines('Miscellaneous'),
@@ -3018,6 +3022,9 @@
                 hoaFee('HOA Transfer Fee', 'TRANSFER'),
                 hoaFee('HOA Capital Improvement Fee', 'CAP'),
                 hoaFee('HOA Disclosure Fee', 'DISCLOSURE'),
+                // (only with a well, when the seller pays it)
+                ...(text(col(page, 'WATER WELL')) === 'Yes' && /^seller$/i.test(text(col(page, 'WHO PAYS WELL TRANSFER FEE'))) && num(col(page, 'WELL TRANSFER FEE')) > 0
+                    ? [{ section: 'Miscellaneous', label: 'Well Transfer Fee', amount: -num(col(page, 'WELL TRANSFER FEE')), note: withEstimate('', isEstimated(col(page, 'WELL TRANSFER FEE STATUS'))) }] : []),
                 ...hoaOtherLines(),
                 // HOA Prepaid Dues: months of dues collected ahead, when the seller pays them
                 (pre => hoaLine('HOA Prepaid Dues', noHoaHere ? 0 : pre.amount, pre.payer, duesEstimated() ? 'Estimated' : 'Final'))(hoaPrepaid(c => col(page, c))),
@@ -3609,6 +3616,10 @@
                 fee('HOA Primary Dues', 'HOA PRIMARY MONTHLY DUES');
                 fee('HOA Master Dues', 'HOA MASTER MONTHLY DUES');
             }
+            if (get('WATER WELL') === 'Yes') {
+                need('Well Transfer Fee', 'WELL TRANSFER FEE', 'WHO PAYS WELL TRANSFER FEE');
+                need('Well Transfer Fee (Estimated / Final)', 'WELL TRANSFER FEE STATUS');
+            }
             need('Buyers Agent Commission %', 'SELLER PAID BUYER COMMISSION %');
             need('Buyers Agent Commission $', 'SELLER PAID BUYER COMMISSION $');
             need('Listing Agent Commission %', 'LISTING AGENT COMMISSION %');
@@ -3634,6 +3645,11 @@
         function purchaseMissing(page, get = c => text(col(page, c))) {
             const agent = [], rows = new Set();
             if (get('HAS HOA') === 'Yes') HOA_STATUS_FIELDS.forEach(([label, column]) => { if (get(column + ' STATUS') === '') { agent.push(label + ' (Estimated / Final)'); rows.add(label); } });
+            // (Water Well Yes: the Well Transfer Fee, Estimated or Final, and who pays it)
+            if (get('WATER WELL') === 'Yes') {
+                if (get('WELL TRANSFER FEE') === '' || get('WHO PAYS WELL TRANSFER FEE') === '') { agent.push('Well Transfer Fee'); rows.add('Well Transfer Fee'); }
+                if (get('WELL TRANSFER FEE STATUS') === '') { agent.push('Well Transfer Fee (Estimated / Final)'); rows.add('Well Transfer Fee'); }
+            }
             return { agent, rows };
         }
         // A Seller Net's sale, worked out from its settings (at Closed: its saved lines). → the result, with missing (what the agent
@@ -4033,7 +4049,7 @@
             'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'LENDER ACCOUNT ID', 'MORE COLLABORATORS',
             'HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA OTHER FEE', 'HAS HOA OTHER FEES', 'HOA OTHER FEES',
             'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES', 'HOA PRIMARY DUES INTERVAL', 'HOA MASTER DUES INTERVAL', 'HOA PREPAID DUES MONTHS',
-            ...HOA_STATUS_FIELDS.map(([, c]) => c + ' STATUS'), 'SEWER SYSTEM', 'HAS SEPTIC', 'CENSUS DESIGNATION'].concat(SALE_SHARED);
+            ...HOA_STATUS_FIELDS.map(([, c]) => c + ' STATUS'), 'SEWER SYSTEM', 'HAS SEPTIC', 'WATER WELL', 'CENSUS DESIGNATION'].concat(SALE_SHARED);
         function saleView(page) {
             const keep = new Set(SALE_KEEP.concat(PEOPLE_COLUMNS, TYPE_COLUMNS, SIGNER_COLUMNS));
             const out = { [SALE_SIDE]: true };
@@ -5484,6 +5500,7 @@
             const sewer = fieldShell('Sewer', { help: 'Septic or an alternate system adds the title company’s septic fee.' });
             sewer.body.append(segToggle(SEWER_SYSTEMS.map(v => [v, v]), sewerSystem(current), v => setDraft('SEWER SYSTEM', v), 'Sewer'));
             home.append(sewer.wrap);
+            waterWellField(home);
             moneyField(home, 'Yearly Taxes', 'YEARLY TAXES');
             wholeField(home, 'Year Built', 'YEAR BUILT', { key: 'YEAR BUILT' });
             toggleField(home, 'Pool', 'HAS POOL', [['TRUE', 'Yes'], ['FALSE', 'No']]);
@@ -7079,6 +7096,7 @@
             percentField(misc, 'ALTA Loan Policy Fee', 'ALTA TITLE RATE');
             titleRateFields.push(...[...misc.children].slice(titleStart).map(w => ({ w, sale: saleMode })));
             percentField(misc, 'Homeowners Insurance', 'HOMEOWNERS INSURANCE RATE');
+            wellFeeField(misc);
             percentAndDollars(misc, 'Buyer Paid Commission', 'BUYERS AGENT COMMISSION %', 'BUYERS AGENT COMMISSION $', 'A percent of the price, a flat amount, or both. Both are optional.');
             percentAndDollars(misc, 'Seller Paid Commission', 'SELLER PAID BUYER COMMISSION %', 'SELLER PAID BUYER COMMISSION $', 'A percent of the price, a flat amount, or both. Both are optional.');
             commissionCreditField(null, misc);
@@ -7466,7 +7484,7 @@
             const built = t('YEAR BUILT');
             Object.assign(answers, {
                 'LOAN TYPE': ['Cash', 'Conventional', 'FHA', 'VA', 'Hard Money', 'Jumbo', 'Non-Conforming'].includes(type) ? type : '',
-                'INCLUDE SELLER': yesNo(t('INCLUDE SELLER')),
+                'INCLUDE SELLER': yesNo(t('INCLUDE SELLER')), 'WATER WELL': yesNo(t('WATER WELL')),
                 'EARNEST MONEY FORM': t('EARNEST MONEY FORM'), 'POSSESSION': t('POSSESSION'), 'SOLAR': yesNo(t('SOLAR')), 'HOA': yesNo(t('HAS HOA')),
                 'SELLER PAID COMMISSION': num(col(page, 'SELLER PAID BUYER COMMISSION %')) > 0 || num(col(page, 'SELLER PAID BUYER COMMISSION $')) > 0 ? 'True' : 'False',
                 'SEWER': SEWER_SYSTEMS.includes(t('SEWER SYSTEM')) ? t('SEWER SYSTEM') : '',
@@ -7936,6 +7954,17 @@
             delete heldHoa.master;
         }
         // The HOA fee and dues settings, hidden when there's no HOA (blank shows them, for pages from before)
+        // Water Well (Global Settings: Yes / No) and, with Yes, each version's Well Transfer Fee (Miscellaneous: the amount,
+        // Estimated or Final, and who pays; a Flip has one for its purchase and one for its sale)
+        function waterWellField(parent) {
+            toggleField(parent, 'Water Well', 'WATER WELL', [['Yes', 'Yes'], ['No', 'No']], { help: 'A domestic water well (private or shared). Yes adds the Well Transfer Fee to the Miscellaneous settings.', isOn: () => current('WATER WELL') === 'Yes' });
+        }
+        const wellFields = [];   // [{ w, sale }]
+        function wellFeeField(parent) {
+            feeWithPayer(parent, 'Well Transfer Fee', 'WELL TRANSFER FEE', 'WHO PAYS WELL TRANSFER FEE', { status: 'WELL TRANSFER FEE STATUS', required: true });
+            wellFields.push({ w: parent.lastElementChild, sale: saleMode });
+        }
+        const showWellFields = () => wellFields.forEach(({ w, sale }) => inScope(sale, () => { w.style.display = current('WATER WELL') === 'Yes' ? '' : 'none'; }));
         const hoaFields = [];   // [{ w, sale }]
         const showHoaFields = () => hoaFields.forEach(({ w, sale }) => inScope(sale, () => { w.style.display = current('HAS HOA') === 'No' ? 'none' : ''; }));
         // The settings card's HOA yes / no, first in the HOA section: No hides the rest and sets the dues to $0 (final);
@@ -8233,6 +8262,7 @@
             const sewer = fieldShell('Sewer', { help: 'Septic or an alternate system adds the title company’s septic fee.' });
             sewer.body.append(segToggle(['Sewer', 'Septic', 'Alternate System'].map(v => [v, v]), sewerSystem(current), v => setDraft('SEWER SYSTEM', v), 'Sewer'));
             home.append(sewer.wrap);
+            waterWellField(home);
             toggleField(home, 'Pool', 'HAS POOL', [['TRUE', 'Yes'], ['FALSE', 'No']]);
             placeFields(home);
 
@@ -8313,6 +8343,7 @@
             // What the title company's other fees follow (a fee with no setting of its own is picked in Other Fees That Apply)
             toggleField(misc, '1031 Exchange', '1031 EXCHANGE', YES_NO, { help: 'The seller is doing a 1031 exchange.' });
             moneyField(misc, 'Holdback', 'HOLDBACK AMOUNT', { help: 'Money held back in escrow at closing (for repairs, say). $0 for none.' });
+            wellFeeField(misc);
             toggleField(misc, 'Title Company Electronic Service', 'ELECTRONIC SERVICE', YES_NO, { help: 'The title company’s electronic (e-commerce) service.' });
             const titleStart = misc.children.length;
             percentField(misc, 'Escrow Fee', 'ESCROW FEE RATE');
@@ -8618,6 +8649,7 @@
             // Closed settings show what's in the draft (Client HOA Input can change the HOA dues)
             editableFields.forEach(({ field, sale }) => { if (field.syncInputs && !field.classList.contains('is-editing')) inScope(sale, field.syncInputs); });
             showHoaFields();
+            showWellFields();
             showLoanFeeFields();
             showTitleRateFields();
             showMiFields();
@@ -8968,6 +9000,7 @@
             titleRateFields.length = 0;
             loanFeeFields.length = 0;
             hoaFields.length = 0;
+            wellFields.length = 0;
             fieldErrors = {};
             settingsBlocks.length = 0;
             editableFields.length = 0;

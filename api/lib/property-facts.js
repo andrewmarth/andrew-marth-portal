@@ -19,7 +19,7 @@ export class OutOfRequestsError extends Error {}
 
 /**
  * { beds, baths, sqft, taxes, propertyType, yearBuilt, hasHoa (Yes / No), hoaDues, hoaInterval, hasMaster (Yes / No), masterDues,
- * masterInterval, pool (true / false), sewer (Sewer / Septic / Alternate System), county ("Maricopa": no " County"), apn (as Redfin
+ * masterInterval, pool (true / false), sewer (Sewer / Septic / Alternate System), waterWell (Yes / No: a private or shared well), county ("Maricopa": no " County"), apn (as Redfin
  * gives it: formatApn adds Maricopa's dashes) }: '' for anything not found.
  * address: { street, city, state, zip } (a unit may be in street as "#12"). Never throws for a lookup problem.
  */
@@ -27,7 +27,7 @@ export async function lookupPropertyFacts(address) {
   const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
   const m = clean(address.street).match(/^(.*?)[\s,]*(?:#|\b(?:unit|apt|apartment|ste|suite)\b\.?)\s*#?\s*([\w-]*\d[\w-]*|[a-z])$/i);
   const a = { street: m ? clean(m[1]) : clean(address.street), unit: m ? m[2] : '', city: clean(address.city), state: clean(address.state), zip: clean(address.zip).slice(0, 5) };
-  const empty = { beds: '', baths: '', sqft: '', taxes: '', propertyType: '', yearBuilt: '', hasHoa: '', hoaDues: '', hoaInterval: '', hasMaster: '', masterDues: '', masterInterval: '', pool: '', sewer: '', county: '', apn: '' };
+  const empty = { beds: '', baths: '', sqft: '', taxes: '', propertyType: '', yearBuilt: '', hasHoa: '', hoaDues: '', hoaInterval: '', hasMaster: '', masterDues: '', masterInterval: '', pool: '', sewer: '', waterWell: '', county: '', apn: '' };
   if (!process.env.RAPIDAPI_KEY || !a.street || !a.zip) return empty;
 
   let found = null;
@@ -64,6 +64,8 @@ function listingFacts_(entries) {
     hasMaster: master !== '' ? 'Yes' : dues !== '' ? 'No' : '',
     masterDues: often(said.ASSOCIATIONFEE2FREQUENCY) ? master : '', masterInterval: often(said.ASSOCIATIONFEE2FREQUENCY),
     sewer: sewerSystem_(said.SEWER || ''),
+    // (a private or shared well: Yes; any other water source the listing names, City Water say: No; '' when it doesn't say)
+    waterWell: /\bwell\b/i.test(said.WATERSOURCE || '') ? 'Yes' : said.WATERSOURCE ? 'No' : '',
   };
 }
 
