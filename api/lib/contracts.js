@@ -54,7 +54,7 @@ const YES_NO = ['True', 'False'];
 export const CONDITIONS = {
   'LOAN TYPE': ['Cash', 'Conventional', 'FHA', 'VA', 'Hard Money', 'Jumbo', 'Non-Conforming'],
   'EARNEST MONEY FORM': ['Personal Check', 'Wire Transfer', 'Other'],
-  'INCLUDE SELLER': YES_NO, 'WATER WELL': YES_NO, 'SOLAR': YES_NO, 'HOA': YES_NO, 'SELLER PAID COMMISSION': YES_NO, 'SELLER PAID COMMISSION TYPE': ['%', '$'], 'SHORT SALE': YES_NO, 'BUILT PRIOR TO 1978': YES_NO,
+  'INCLUDE SELLER': YES_NO, 'WATER WELL': YES_NO, 'WATER WELL PAID BY': ['Buyer', 'Seller'], 'SOLAR': YES_NO, 'HOA': YES_NO, 'SELLER PAID COMMISSION': YES_NO, 'SELLER PAID COMMISSION TYPE': ['%', '$'], 'SHORT SALE': YES_NO, 'BUILT PRIOR TO 1978': YES_NO,
   'SEWER': ['Sewer', 'Septic', 'Alternate System'],
   'POSSESSION': ['Close Of Escrow', 'Other'],
   'REFRIGERATOR': YES_NO, 'WASHER': YES_NO, 'DRYER': YES_NO, 'SPA': YES_NO, 'OTHER 1': YES_NO, 'OTHER 2': YES_NO,

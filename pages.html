@@ -7529,6 +7529,8 @@
             Object.assign(answers, {
                 'LOAN TYPE': ['Cash', 'Conventional', 'FHA', 'VA', 'Hard Money', 'Jumbo', 'Non-Conforming'].includes(type) ? type : '',
                 'INCLUDE SELLER': yesNo(t('INCLUDE SELLER')), 'WATER WELL': yesNo(t('WATER WELL')),
+                // (who pays the Well Transfer Fee)
+                'WATER WELL PAID BY': ({ buyer: 'Buyer', seller: 'Seller' })[t('WHO PAYS WELL TRANSFER FEE').toLowerCase()] || '',
                 'EARNEST MONEY FORM': t('EARNEST MONEY FORM'), 'POSSESSION': t('POSSESSION'), 'SOLAR': yesNo(t('SOLAR')), 'HOA': yesNo(t('HAS HOA')),
                 'SELLER PAID COMMISSION': spcAmount(t, 1) > 0 ? 'True' : 'False',
                 'SEWER': SEWER_SYSTEMS.includes(t('SEWER SYSTEM')) ? t('SEWER SYSTEM') : '',
