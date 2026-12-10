@@ -20,7 +20,8 @@
 // CONDITIONS, o: one of its options; not: "is not"). No groups: always.
 
 export const FILL_VALUES = {
-  'STREET ADDRESS': 'text', 'CITY': 'text', 'ZIP': 'text', 'COUNTY': 'text', 'APN': 'text', 'LEGAL DESCRIPTION': 'text',
+  // FULL ADDRESS: "123 E Main St #5, Mesa, AZ 85201" (the unit is part of the street address)
+  'FULL ADDRESS': 'text', 'STREET ADDRESS': 'text', 'CITY': 'text', 'ZIP': 'text', 'COUNTY': 'text', 'APN': 'text', 'LEGAL DESCRIPTION': 'text',
   'BUYER NAMES': 'text', 'SIGNER NAME 1': 'text', 'SIGNER NAME 2': 'text', 'SIGNER NAME 3': 'text', 'SIGNER NAME 4': 'text',
   'SELLER NAMES': 'text',
   'PURCHASE PRICE': 'money', 'LOAN LABEL': 'text', 'LOAN AMOUNT': 'money',

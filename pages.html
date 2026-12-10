@@ -7430,6 +7430,8 @@
             const cents = n => Math.round(n * 100) / 100;
             const values = {}, answers = {};
             ['STREET ADDRESS', 'CITY', 'ZIP', 'COUNTY', 'APN', 'LEGAL DESCRIPTION'].forEach(c => { values[c] = t(c); });
+            // (blank, so it's listed as missing, until the street, city, state and zip are all there)
+            values['FULL ADDRESS'] = ['STREET ADDRESS', 'CITY', 'STATE', 'ZIP'].every(c => t(c)) ? t('STREET ADDRESS') + ', ' + t('CITY') + ', ' + t('STATE') + ' ' + t('ZIP') : '';
             // (Seller Type LLC or Trust: its name)
             // (Include Seller No: none)
             values['SELLER NAMES'] = t('INCLUDE SELLER') === 'No' ? '' : ['LLC', 'Trust'].includes(t('OFFER SELLER TYPE')) ? t('OFFER SELLER ENTITY NAME')
