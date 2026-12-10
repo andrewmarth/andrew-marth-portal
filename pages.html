@@ -1997,6 +1997,7 @@
         import { isHardMoney, hardMoneyTerms, sizeHardMoney, monthlyInterest, borrowerChecks, experienceCount, financingSchedule } from '/hard-money.js';
         import { formatPhone } from '/client-menu.js';
         import { contractSet, usesOf, OFFER_SETTINGS } from '/api/lib/contracts.js';
+        import { eitherType } from '/api/lib/page-setup.js';
 
         const params = new URLSearchParams(location.search);
         // Switching versions changes which page this is (and the ?page= in the link)
@@ -2164,9 +2165,14 @@
         // both from the Commission Split card; no agentSplit: the whole commission. COMMISSION CREDIT TYPE % (COMMISSION
         // CREDIT %, a share of that: 100% credits all of it; blank is %: a client preference of None is saved blank) or $ (COMMISSION CREDIT $).
         // → { asked, max, amount (credited) }
+        // The Seller Paid Commission: a percent of the price or a dollar amount, never both (SELLER PAID BUYER COMMISSION TYPE;
+        // a page from before: the amount it has). → its dollars
+        const SPC = 'SELLER PAID BUYER COMMISSION';
+        const spcType = get => eitherType(get, SPC);
+        const spcAmount = (get, price) => (spcType(get) === '%' ? price * num(get(SPC + ' %')) : spcType(get) === '$' ? num(get(SPC + ' $')) : 0);
         function commissionCredit(get, price, agentSplit, flatFee, purchase = false) {
             const commission = c => price * num(get(c + ' %')) + num(get(c + ' $'));
-            const gross = purchase ? commission('SELLER PAID BUYER COMMISSION') + commission('BUYERS AGENT COMMISSION') : commission('LISTING AGENT COMMISSION');
+            const gross = purchase ? spcAmount(get, price) + commission('BUYERS AGENT COMMISSION') : commission('LISTING AGENT COMMISSION');
             const max = Math.max(0, (agentSplit === null || agentSplit === undefined ? gross : gross * agentSplit) - (num(flatFee) || 0));
             const asked = text(get('COMMISSION CREDIT TYPE')) === '$' ? num(get('COMMISSION CREDIT $')) : max * num(get('COMMISSION CREDIT %'));
             return { asked, max, amount: Math.max(0, Math.min(asked, max)) };
@@ -3028,7 +3034,7 @@
                 ...hoaOtherLines(),
                 // HOA Prepaid Dues: months of dues collected ahead, when the seller pays them
                 (pre => hoaLine('HOA Prepaid Dues', noHoaHere ? 0 : pre.amount, pre.payer, duesEstimated() ? 'Estimated' : 'Final'))(hoaPrepaid(c => col(page, c))),
-                { section: 'Miscellaneous', label: 'Buyers Agent Commission', amount: -percentPlus('SELLER PAID BUYER COMMISSION %', 'SELLER PAID BUYER COMMISSION $', price) },
+                { section: 'Miscellaneous', label: 'Buyers Agent Commission', amount: -spcAmount(c => col(page, c), price) },
                 { section: 'Miscellaneous', label: 'Listing Agent Commission', amount: -percentPlus('LISTING AGENT COMMISSION %', 'LISTING AGENT COMMISSION $', price) },
                 // Credited back to the seller out of the listing agent's split
                 { section: 'Miscellaneous', label: 'Commission Credit To Client', amount: commissionCredit(c => col(page, c), price, data.agentSplit, data.brokerageFlatFee).amount },
@@ -3620,8 +3626,8 @@
                 need('Well Transfer Fee', 'WELL TRANSFER FEE', 'WHO PAYS WELL TRANSFER FEE');
                 need('Well Transfer Fee (Estimated / Final)', 'WELL TRANSFER FEE STATUS');
             }
-            need('Buyers Agent Commission %', 'SELLER PAID BUYER COMMISSION %');
-            need('Buyers Agent Commission $', 'SELLER PAID BUYER COMMISSION $');
+            // (% or $, and that one's amount)
+            need('Buyers Agent Commission', SPC + ' ' + (spcType(get) || 'TYPE'));
             need('Listing Agent Commission %', 'LISTING AGENT COMMISSION %');
             need('Listing Agent Commission $', 'LISTING AGENT COMMISSION $');
             return { client, agent, rows };
@@ -6894,6 +6900,38 @@
             parent.append(f.wrap);
             return f;
         }
+        // The Seller Paid Commission: a % / $ toggle and its one box. Switching clears the other amount (only one is ever saved).
+        function percentOrDollars(parent, label, help) {
+            const f = fieldShell(label, { span: true, help, key: SPC + ' %' });
+            const mount = el('div');
+            // (typing before a type is picked: the box's own, Percent until Dollar Amount is picked)
+            const typed = t => { if (current(SPC + ' TYPE') !== t) { setDraft(SPC + ' TYPE', t); setSeg(seg, t); } };
+            const draw = () => {
+                mount.innerHTML = '';
+                const box = spcType(current) === '$'
+                    ? textBox({ value: withCommas(wholeDollars(current(SPC + ' $'))), prefix: '$', placeholder: '0',
+                        onInput: i => { typed('$'); setDraft(SPC + ' $', digits(i.value)); }, onBlur: i => { i.value = withCommas(digits(i.value)); } })
+                    : textBox({ value: decimalToPercent(current(SPC + ' %')), suffix: '%', placeholder: '0', inputmode: 'decimal',
+                        onInput: i => { typed('%'); const d = percentToDecimal(i.value); fieldBad(SPC + ' %', d === null ? 'Please enter a number.' : ''); if (d !== null) setDraft(SPC + ' %', d); else settingsEdited(); } });
+                box.input.setAttribute('aria-label', label);
+                mount.append(box.wrap);
+            };
+            const seg = segToggle([['%', 'Percent'], ['$', 'Dollar Amount']], spcType(current), v => {
+                fieldBad(SPC + ' %', '');
+                setDraft(SPC + ' TYPE', v);
+                setDraft(SPC + (v === '%' ? ' $' : ' %'), '');
+                draw();
+            }, label + ' in');
+            draw();
+            f.body.append(seg, mount);
+            f.wrap.dataset.display = 'group';
+            f.wrap.groupDisplay = () => {
+                const t = spcType(current), v = current(SPC + ' ' + t);
+                return !t || v === '' ? '' : t === '%' ? decimalToPercent(v) + '%' : wholeMoney.format(num(v));
+            };
+            f.wrap.syncInputs = () => { setSeg(seg, spcType(current)); draw(); };
+            parent.append(f.wrap);
+        }
         // Commission Credit To Client, a % (of the agent's split: 100% credits all of it) / $ toggle and its box: on a sale inside
         // Listing Agent Commission (f), on a purchase a setting of its own (in parent). It can't be more than the agent's split
         // of the commission (validateSettings checks it).
@@ -7098,7 +7136,7 @@
             percentField(misc, 'Homeowners Insurance', 'HOMEOWNERS INSURANCE RATE');
             wellFeeField(misc);
             percentAndDollars(misc, 'Buyer Paid Commission', 'BUYERS AGENT COMMISSION %', 'BUYERS AGENT COMMISSION $', 'A percent of the price, a flat amount, or both. Both are optional.');
-            percentAndDollars(misc, 'Seller Paid Commission', 'SELLER PAID BUYER COMMISSION %', 'SELLER PAID BUYER COMMISSION $', 'A percent of the price, a flat amount, or both. Both are optional.');
+            percentOrDollars(misc, 'Seller Paid Commission', 'A percent of the price or a dollar amount (not both). Optional.');
             commissionCreditField(null, misc);
 
             const insp = document.getElementById('inspection-fields');
@@ -7458,6 +7496,10 @@
             if (t('EARNEST MONEY FORM') === 'Other') values['EARNEST MONEY OTHER'] = t('EARNEST MONEY OTHER');
             if (t('POSSESSION') === 'Other') values['POSSESSION DATE'] = toInputDate(t('POSSESSION DATE'));
             if (t('SELLER CREDIT') !== '') values['SELLER CREDIT'] = Number(decimalToPercent(t('SELLER CREDIT')));
+            // (the Seller Paid Commission: the type's amount; the other is blank)
+            answers['SELLER PAID COMMISSION TYPE'] = spcType(t);
+            values['SELLER PAID COMMISSION %'] = spcType(t) === '%' && t(SPC + ' %') !== '' ? Number(decimalToPercent(t(SPC + ' %'))) : '';
+            values['SELLER PAID COMMISSION $'] = spcType(t) === '$' && t(SPC + ' $') !== '' ? num(t(SPC + ' $')) : '';
             if (t('OFFER ACCEPTANCE DATE') !== '' && t('ESCROW DURATION') !== '' && result.closing) values['CLOSE OF ESCROW DATE'] = toInputDate(result.closing);
             if (t('EARNEST MONEY DEPOSIT') !== '') values['EARNEST MONEY'] = cents(result.earnestMoney);
             if (t('PURCHASE PRICE') !== '') {
@@ -7488,7 +7530,7 @@
                 'LOAN TYPE': ['Cash', 'Conventional', 'FHA', 'VA', 'Hard Money', 'Jumbo', 'Non-Conforming'].includes(type) ? type : '',
                 'INCLUDE SELLER': yesNo(t('INCLUDE SELLER')), 'WATER WELL': yesNo(t('WATER WELL')),
                 'EARNEST MONEY FORM': t('EARNEST MONEY FORM'), 'POSSESSION': t('POSSESSION'), 'SOLAR': yesNo(t('SOLAR')), 'HOA': yesNo(t('HAS HOA')),
-                'SELLER PAID COMMISSION': num(col(page, 'SELLER PAID BUYER COMMISSION %')) > 0 || num(col(page, 'SELLER PAID BUYER COMMISSION $')) > 0 ? 'True' : 'False',
+                'SELLER PAID COMMISSION': spcAmount(t, 1) > 0 ? 'True' : 'False',
                 'SEWER': SEWER_SYSTEMS.includes(t('SEWER SYSTEM')) ? t('SEWER SYSTEM') : '',
                 'SHORT SALE': t('SALE TYPE') === 'Short Sale' ? 'True' : 'False',
                 'BUILT PRIOR TO 1978': built === '' ? '' : Number(built) < 1978 ? 'True' : 'False',
@@ -8351,7 +8393,7 @@
             percentField(misc, 'Escrow Fee', 'ESCROW FEE RATE');
             percentField(misc, 'Owners Title Insurance', 'OWNERS TITLE RATE');
             titleRateFields.push(...[...misc.children].slice(titleStart).map(w => ({ w, sale: saleMode })));
-            percentAndDollars(misc, 'Buyers Agent Commission', 'SELLER PAID BUYER COMMISSION %', 'SELLER PAID BUYER COMMISSION $', 'Paid by the seller. A percent of the price and a flat amount. Enter 0 for none.');
+            percentOrDollars(misc, 'Buyers Agent Commission', 'Paid by the seller. A percent of the price or a dollar amount (not both). Enter 0 for none.');
             commissionCreditField(percentAndDollars(misc, 'Listing Agent Commission', 'LISTING AGENT COMMISSION %', 'LISTING AGENT COMMISSION $',
                 'A percent of the price and a flat amount. Enter 0 for none. The commission credit to client is credited back to the seller out of the agent’s split: as a percent of that split (100% credits all of it), or a dollar amount.'));
             // The seller's own other costs, one line each

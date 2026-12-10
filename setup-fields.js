@@ -2,7 +2,7 @@
 // Default Values card. mountSetupFields draws them in root and shows each one only while the answers so far call for it.
 //   required: every answer is needed (a client's preferences); otherwise any can be left blank
 // → { check() → { values, errors }, showErrors(errors) }
-import { limitOf, optionsOf, checkFields } from '/api/lib/page-setup.js';
+import { limitOf, optionsOf, checkFields, eitherType } from '/api/lib/page-setup.js';
 import { openChoices } from '/inputs.js';
 import { formatPhone } from '/client-menu.js';
 
@@ -40,6 +40,8 @@ export function mountSetupFields(root, fields, saved, lists, required) {
     const control = (f, i) => {
         const value = savedOf(f.key);
         if (f.kind === 'both') return '<div class="ps-pair">' + box('%', percentOf(savedOf(f.key + ' %')), { after: '%', label: f.label + ' percent' }) + box('$', savedOf(f.key + ' $'), { before: '$', label: f.label + ' dollars' }) + '</div>';
+        // (a percent or a dollar amount: its type and one box)
+        if (f.kind === 'either') { const t = eitherType(savedOf, f.key) || '%'; return '<div class="ps-pair">' + radios(i, 'unit', [['%', 'Percent'], ['$', 'Dollars']], t) + box('n', t === '%' ? percentOf(savedOf(f.key + ' %')) : savedOf(f.key + ' $'), { label: f.label }) + '</div>'; }
         if (f.kind === 'amount') return '<div class="ps-pair">' + radios(i, 'unit', [['%', 'Percent'], ['$', 'Dollars']], value && !value.endsWith('%') ? '$' : '%') + box('n', value.replace('%', ''), { label: f.label }) + '</div>';
         if (f.kind === 'people') return '<button type="button" class="client-picker-btn' + (value ? '' : ' is-placeholder') + '" data-people aria-haspopup="dialog">' + esc(peopleText(f, value)) + '</button><input type="hidden" data-part="v" value="' + esc(value) + '">';
         if (f.kind === 'lines') { let list = []; try { list = JSON.parse(value || '[]'); } catch (e) { /* none */ } return '<div data-lines>' + list.map(x => line(x, f)).join('') + '</div><button type="button" class="slot-add" data-add>+ Add Fee</button>'; }
@@ -57,6 +59,7 @@ export function mountSetupFields(root, fields, saved, lists, required) {
     const answerOf = (f, el) => {
         const part = p => [...el.querySelectorAll('[data-part="' + p + '"]')].find(x => x.type !== 'radio' || x.checked);
         if (f.kind === 'both') return { [f.key + ' %']: decimalOf(typed(part('%'))), [f.key + ' $']: typed(part('$')) };
+        if (f.kind === 'either') { const t = part('unit') ? part('unit').value : '%', n = typed(part('n')); return { [f.key + ' TYPE']: t, [f.key + ' %']: t === '%' ? decimalOf(n) : '', [f.key + ' $']: t === '$' ? n : '' }; }
         if (f.kind === 'amount') { const n = typed(part('n')); return { [f.key]: n && part('unit') && part('unit').value === '%' ? n + '%' : n }; }
         if (f.kind === 'lines') return { [f.key]: JSON.stringify([...el.querySelectorAll('.ps-line')].map(l => { const at = k => (l.querySelector('[data-line="' + k + '"]') || {}).value; return { NAME: at('name'), AMOUNT: String(at('amount')).replace(/[$,\s]/g, '') || 0, PAYER: at('payer') }; })) };
         if (['choice', 'entity', 'people'].includes(f.kind)) return { [f.key]: (part('v') || {}).value || '' };

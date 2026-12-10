@@ -8,7 +8,7 @@ import { db } from './lib/store.js';
 import { putGithubFile } from './lib/github.js';
 import { lookupPropertyFacts, phoenixStamp, countyName, formatApn } from './lib/property-facts.js';
 import { censusDesignation, TRACT_LIST_YEAR } from './lib/census.js';
-import { PREFERENCES, PREFERENCE_COLUMN, MOVED_FROM, PAGE_DEFAULTS, SELLER_QUESTIONS, genericFields, defaultFields, withStarts, columnsOf, checkFields, blankFields, limitOf } from './lib/page-setup.js';
+import { PREFERENCES, PREFERENCE_COLUMN, MOVED_FROM, PAGE_DEFAULTS, SELLER_QUESTIONS, genericFields, defaultFields, withStarts, columnsOf, checkFields, blankFields, limitOf, eitherType } from './lib/page-setup.js';
 import { firebaseUsage, neonUsage } from './lib/usage.js';
 import { roadhouseShows, saveRoadhouseShows, completeRoadhouseStep, undoRoadhouseStep } from './lib/roadhouse-shows.js';
 import { roadhouseSchedule, saveRoadhouseShowtime, saveRoadhouseSchedule, roadhouseAssignments, completeRoadhouseAssignment, undoRoadhouseAssignment } from './lib/roadhouse-schedule.js';
@@ -144,7 +144,8 @@ const PAGE_SETTING_FIELDS = {
   'HOA PRIMARY DUES INTERVAL': HOA_DUES_INTERVALS, 'HOA MASTER DUES INTERVAL': HOA_DUES_INTERVALS,
   'HOA PREPAID DUES MONTHS': 'int', 'WHO PAYS PREPAID DUES': 'payer',
   'BUYERS AGENT COMMISSION %': 'rate', 'BUYERS AGENT COMMISSION $': 'money',
-  'SELLER PAID BUYER COMMISSION %': 'rate', 'SELLER PAID BUYER COMMISSION $': 'money',
+  // (a percent or a dollar amount, never both: SELLER PAID BUYER COMMISSION TYPE says which)
+  'SELLER PAID BUYER COMMISSION TYPE': ['%', '$'], 'SELLER PAID BUYER COMMISSION %': 'rate', 'SELLER PAID BUYER COMMISSION $': 'money',
   'HOME INSPECTOR': 'text', 'HOME INSPECTOR POOL': 'bool', 'HOME INSPECTOR SEWER': 'bool', 'HOME INSPECTOR TERMITE': 'bool',
   'SEWER INSPECTOR': 'text', 'TERMITE INSPECTOR': 'text',
   // Seller Net pages: the seller's loan payoff and the listing agent's commission
@@ -4911,6 +4912,8 @@ async function createProperty_(account, body) {
     let v = ['None', 'Usual'].includes(answers[c]) ? '' : answers[c] ?? '';
     // (one of a percent and a dollar amount: the other is 0)
     if (f.kind === 'both' && v === '' && columnsOf(f).some(x => answers[x])) v = '0';
+    // (a percent or a dollar amount: only the type's)
+    if (f.kind === 'either') { const type = eitherType(x => answers[x], f.key); v = c.endsWith(' TYPE') ? type : c.endsWith(' ' + type) ? v : ''; }
     // (a Flip has no sale price yet)
     if (f.kind === 'amount') v = dollars(v, c.startsWith('SALE ') ? 0 : price);
     values[c] = f.kind === 'days' && v !== '' ? on(Number(v)) : cleanSetting_(kind, v) ?? '';

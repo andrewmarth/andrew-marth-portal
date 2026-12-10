@@ -77,7 +77,7 @@ export const PREFERENCES = {
     // (Usual: the title company's own split, the seller in Arizona)
     pick('WHO PAYS OWNERS POLICY', 'Owner’s Policy Paid By', [['Buyer', 'Buyer'], ['Seller', 'Seller'], ['Usual', 'Title Company’s Usual']], { start: 'Usual' }),
     field('BUYERS AGENT COMMISSION', 'Buyer Paid Commission', 'both', { start: ['0', '0'] }),
-    field('SELLER PAID BUYER COMMISSION', 'Seller Paid Commission', 'both', { start: ['0.03', ''] }),
+    field('SELLER PAID BUYER COMMISSION', 'Seller Paid Commission', 'either', { start: ['%', '0.03', ''] }),
     ...commissionCredit({ start: 'None' }),
     pick('WHO PAYS TRANSFER FEE', 'HOA Transfer Fee Paid By', PAYER, { start: 'Buyer' }),
     pick('WHO PAYS CAP FEE', 'HOA Cap Fee Paid By', PAYER, { start: 'Buyer' }),
@@ -98,7 +98,7 @@ export const PREFERENCES = {
     TITLE('Title Company (Purchase And Sale)'),
     pick('SALE 1031 EXCHANGE', '1031 Exchange', YES_NO, { start: 'FALSE' }),
     field('BUYERS AGENT COMMISSION', 'Buyer Paid Commission (Purchase)', 'both', { start: ['0', '0'] }),
-    field('SELLER PAID BUYER COMMISSION', 'Seller Paid Commission (Purchase)', 'both', { start: ['0.03', ''] }),
+    field('SELLER PAID BUYER COMMISSION', 'Seller Paid Commission (Purchase)', 'either', { start: ['%', '0.03', ''] }),
     ...commissionCredit({ start: 'None' }).map(f => ({ ...f, label: f.label + ' (Purchase)' })),
     field('SALE LISTING AGENT COMMISSION', 'Listing Agent Commission (Sale)', 'both', { start: ['0.01', '0'] }),
     ...sale(commissionCredit()).map(f => ({ ...f, label: f.label + ' (Sale)' })),
@@ -150,7 +150,7 @@ const hoa = (who, statuses, payersToo = true) => [
 const SALE_COSTS = [
   ...fee('RECORDING FEE', 'Recording Fee', '0'), ...fee('PAYOFF STATEMENT FEE', 'Payoff Statement Fee', '0'),
   ...lines('HAS OTHER LOAN PAYOFF FEES', 'OTHER LOAN PAYOFF FEES', 'Other Loan Payoff Fees', { start: 'No' }),
-  field('SELLER PAID BUYER COMMISSION', 'Buyers Agent Commission', 'both', { start: ['0.025', '0'] }),
+  field('SELLER PAID BUYER COMMISSION', 'Buyers Agent Commission', 'either', { start: ['%', '0.025', ''] }),
   OWNERS_POLICY,
   pick('CORPORATE RELOCATION', 'Corporate Relocation', YES_NO, { start: 'FALSE' }),
   field('HOLDBACK AMOUNT', 'Holdback', 'money', { start: '0' }),
@@ -195,12 +195,23 @@ export const PAGE_DEFAULTS = {
 export const defaultFields = type => PAGE_DEFAULTS[type].flatMap(s => s.fields);
 
 // --- Reading and checking them ---
-export const columnsOf = f => (f.kind === 'both' ? [f.key + ' %', f.key + ' $'] : [f.key]);
+// 'both': a percent and a dollar amount, either or both. 'either': a percent or a dollar amount, never both (KEY TYPE % or $,
+// and only that one's amount)
+export const columnsOf = f => (f.kind === 'both' ? [f.key + ' %', f.key + ' $'] : f.kind === 'either' ? [f.key + ' TYPE', f.key + ' %', f.key + ' $'] : [f.key]);
+// An 'either' field's type: its KEY TYPE, or (saved before there was one) the amount it has; '' when there's neither
+export function eitherType(get, key) {
+  const t = String(get(key + ' TYPE') ?? '').trim(), p = String(get(key + ' %') ?? '').trim(), d = String(get(key + ' $') ?? '').trim();
+  if (t === '%' || t === '$') return t;
+  return Number(d) > 0 && !(Number(p) > 0) ? '$' : p !== '' ? '%' : d !== '' ? '$' : '';
+}
 const starts = (f, lists) => [].concat(typeof f.start === 'function' ? f.start(lists) : f.start);
 // The saved values ({ column: text }), with each field's start where nothing has been saved
 export function withStarts(fields, saved, lists) {
   const out = {};
   fields.forEach(f => columnsOf(f).forEach((c, i) => { out[c] = saved && c in saved ? String(saved[c]) : starts(f, lists)[i] || ''; }));
+  // (an 'either' saved before it had a type: the amount saved says which, not the start)
+  fields.filter(f => f.kind === 'either' && saved && !(f.key + ' TYPE' in saved) && [' %', ' $'].some(x => f.key + x in saved))
+    .forEach(f => { out[f.key + ' TYPE'] = eitherType(c => saved[c], f.key); });
   return out;
 }
 // The fields asked (their columns are in values) that have no answer
@@ -218,6 +229,7 @@ function clean(f, column, value, lists) {
   const raw = String(value === undefined || value === null ? '' : value).trim();
   if (raw === '') return '';
   if (f.kind === 'both') return column.endsWith('%') ? rate(raw) : whole(raw);
+  if (f.kind === 'either') return column.endsWith('TYPE') ? (['%', '$'].includes(raw) ? raw : null) : column.endsWith('%') ? rate(raw) : whole(raw);
   if (f.kind === 'rate') return rate(raw);
   if (f.kind === 'amount') return raw.endsWith('%') ? (/^\d*\.?\d+%$/.test(raw) && parseFloat(raw) <= 100 ? parseFloat(raw) + '%' : null) : whole(raw);
   if (f.kind === 'people') {
@@ -260,6 +272,12 @@ export function checkFields(fields, given, lists, required) {
     const columns = columnsOf(f);
     if (f.when && !f.when(get, lists)) { columns.forEach(c => { delete values[c]; }); return; }
     const read = columns.map(c => clean(f, c, values[c], lists));
+    // (either: the type picked, and only its amount)
+    if (f.kind === 'either' && !read.includes(null)) {
+      read[0] = eitherType(c => read[columns.indexOf(c)], f.key);
+      if (read[0] === '%') read[2] = ''; else if (read[0] === '$') read[1] = '';
+      if (required && read[0] && read[read[0] === '%' ? 1 : 2] === '') { errors[f.key] = 'Please answer this one.'; columns.forEach((c, i) => { values[c] = read[i]; }); return; }
+    }
     if (read.includes(null)) errors[f.key] = f.kind === 'lines' ? 'Please name each fee and enter its amount.' : 'Please check this one.';
     else if (required && read.every(v => v === '')) errors[f.key] = 'Please answer this one.';
     else { const limit = limitOf(f, get, lists); if (limit && limit.broken(read[0])) errors[f.key] = limit.text; }
