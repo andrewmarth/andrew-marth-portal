@@ -867,10 +867,10 @@
         .picker-secondary { font-size: 0.85rem; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .picker-btn .picker-main.is-placeholder { font-weight: normal; opacity: 0.55; }
 
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, .offer-pack) .field + .field { margin-top: 22px; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, .offer-pack) .field + .field { margin-top: 22px; }
         /* Settings: each value on its own row with an edit (pencil) button */
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, .offer-pack) .field.editable { margin-top: 0; padding: 12px 2px; border-bottom: 1px solid rgba(78, 81, 62, 0.15); }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, .offer-pack) .settings-section .field.editable:last-child { border-bottom: none; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, .offer-pack) .field.editable { margin-top: 0; padding: 12px 2px; border-bottom: 1px solid rgba(78, 81, 62, 0.15); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, .offer-pack) .settings-section .field.editable:last-child { border-bottom: none; }
         .view-row { display: flex; align-items: center; gap: 14px; }
         .view-row .vk { font-weight: bold; flex: 0 1 auto; }
         .view-row .vv { flex: 1; min-width: 0; text-align: right; overflow-wrap: anywhere; }
@@ -907,7 +907,7 @@
         .settings-section .money-section-title { margin-bottom: 4px; }
         .settings-grid { display: grid; grid-template-columns: 1fr; gap: 0; margin-top: 0; }
         .settings-section > .money-section-title + .settings-grid { margin-top: 0; }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, .offer-pack) .settings-grid .field + .field { margin-top: 0; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, .offer-pack) .settings-grid .field + .field { margin-top: 0; }
         .settings-grid .span-2 { grid-column: 1 / -1; }
         .input-wrap { position: relative; }
         .set-input {
@@ -1056,15 +1056,15 @@
         .problem-card .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
 
         /* Settings card (and the admin-only cards): brown with soft gold and rust glows (same as the home page's My Buyers card) */
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card), #math-card, #buyer-card, #photos-card, #delete-card { position: relative; overflow: hidden; overflow: clip; background: var(--brown); color: var(--cream); }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before,
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before { width: 420px; height: 420px; top: -220px; right: -120px; background: radial-gradient(circle, rgba(192, 144, 80, 0.35), transparent 70%); }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { width: 360px; height: 360px; bottom: -200px; left: -100px; background: radial-gradient(circle, rgba(154, 93, 64, 0.4), transparent 70%); }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) > *, #math-card > *, #buyer-card > *, #photos-card > *, #delete-card > * { position: relative; z-index: 1; }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .card-eyebrow, #math-card .card-eyebrow, #buyer-card .card-eyebrow, #photos-card .card-eyebrow, #delete-card .card-eyebrow { color: var(--gold); }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) h2, #math-card h2, #buyer-card h2, #photos-card h2, #delete-card h2 { color: var(--cream); }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .money-section-title, #math-card .money-section-title, #buyer-card .money-section-title { color: var(--gold); border-bottom-color: rgba(233, 226, 216, 0.35); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card), #math-card, #buyer-card, #photos-card, #delete-card { position: relative; overflow: hidden; overflow: clip; background: var(--brown); color: var(--cream); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before,
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before { width: 420px; height: 420px; top: -220px; right: -120px; background: radial-gradient(circle, rgba(192, 144, 80, 0.35), transparent 70%); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { width: 360px; height: 360px; bottom: -200px; left: -100px; background: radial-gradient(circle, rgba(154, 93, 64, 0.4), transparent 70%); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) > *, #math-card > *, #buyer-card > *, #photos-card > *, #delete-card > * { position: relative; z-index: 1; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) .card-eyebrow, #math-card .card-eyebrow, #buyer-card .card-eyebrow, #photos-card .card-eyebrow, #delete-card .card-eyebrow { color: var(--gold); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) h2, #math-card h2, #buyer-card h2, #photos-card h2, #delete-card h2 { color: var(--cream); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) .money-section-title, #math-card .money-section-title, #buyer-card .money-section-title { color: var(--gold); border-bottom-color: rgba(233, 226, 216, 0.35); }
         /* Seller Net's Buyer Side, on the same brown: lighter green and red, and the buyer's cash in a darker panel */
         #buyer-card .money-list li { border-bottom-color: rgba(233, 226, 216, 0.15); }
         /* Delete This Page: a red button (on the card and in its confirmation) */
@@ -1175,7 +1175,7 @@
         /* Buyer Breakdown: each part folds open (its key number on the right) */
         #math-card .math-group-v { margin-left: auto; font-size: 0.92rem; letter-spacing: 0; text-transform: none; color: var(--cream); font-variant-numeric: tabular-nums; white-space: nowrap; }
         #math-card .math-group > .math-intro { margin: 10px 0 4px 0; }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .field.editable { border-bottom-color: rgba(233, 226, 216, 0.15); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) .field.editable { border-bottom-color: rgba(233, 226, 216, 0.15); }
         /* Missing (Seller Net): the same look as Edited, in red */
         .missing-tag { display: none; flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; background: rgba(224, 96, 79, 0.25); color: #f2b8a8; font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
         .field.editable.is-missing .missing-tag { display: inline-block; }
@@ -1183,19 +1183,19 @@
         .client-tag { display: none; flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; background: rgba(233, 226, 216, 0.18); color: var(--cream); font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
         .field.editable.is-client-locked .client-tag { display: inline-flex; }
         .field.editable.is-client-locked > .view-row .edit-btn { opacity: 0.35; cursor: not-allowed; }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .field.editable.is-missing { box-shadow: inset 4px 0 0 #e0604f; padding-left: 16px; background: linear-gradient(90deg, rgba(224, 96, 79, 0.18), transparent 60%); }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .field.editable.is-missing .view-row .vv { color: #f2b8a8; font-weight: bold; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) .field.editable.is-missing { box-shadow: inset 4px 0 0 #e0604f; padding-left: 16px; background: linear-gradient(90deg, rgba(224, 96, 79, 0.18), transparent 60%); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) .field.editable.is-missing .view-row .vv { color: #f2b8a8; font-weight: bold; }
         /* The open editor stays light, so its inputs read the same as before */
-        /* (the :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) row padding would otherwise win over the editor's own padding) */
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .field.editable.is-editing { color: var(--brown); background: #fbf9f6; padding: 18px 18px; margin: 8px -6px; }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .access-message.is-error { color: #f2b8a8; }
+        /* (the :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) row padding would otherwise win over the editor's own padding) */
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) .field.editable.is-editing { color: var(--brown); background: #fbf9f6; padding: 18px 18px; margin: 8px -6px; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) .access-message.is-error { color: #f2b8a8; }
         /* The Offer Package pop-up: its rows as on the card */
         .offer-pack { padding: 0 4px; }
         /* (Generate sits in the Offer Package row, before its pencil) */
-        #generate-btn.btn-small { flex: none; min-height: 40px; padding: 8px 18px; font-size: 0.95rem; }
-        @media (max-width: 600px) { #offer-package .view-row { grid-template-columns: 1fr auto auto; } #offer-package #generate-btn { grid-column: 2; grid-row: 1 / span 2; } #offer-package .edit-btn { grid-column: 3; } }
+        .generate-btn.btn-small { flex: none; min-height: 40px; padding: 8px 18px; font-size: 0.95rem; }
+        @media (max-width: 600px) { .package-row > .view-row { grid-template-columns: 1fr auto auto; } .package-row > .view-row .generate-btn { grid-column: 2; grid-row: 1 / span 2; } .package-row > .view-row .edit-btn { grid-column: 3; } }
         .offer-pack .settings-grid { display: block; }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card) .access-message.is-success { color: var(--gold); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) .access-message.is-success { color: var(--gold); }
         button.btn { font-family: inherit; font-size: 1rem; cursor: pointer; gap: 8px; }
         button.btn:disabled { opacity: 0.55; cursor: default; transform: none; }
         .btn .btn-spinner { display: none; width: 16px; height: 16px; border-radius: 50%; border: 3px solid rgba(233, 226, 216, 0.35); border-top-color: var(--cream); animation: spin 0.8s linear infinite; }
@@ -1290,16 +1290,16 @@
         body.soft-ui .seg button.is-on { background: var(--nm-bg); color: var(--rust); box-shadow: var(--nm-raise-xs); animation: nm-pop 0.42s var(--nm-spring); }
 
         /* Settings rows and the cards' edit forms: open ones lift out of the card, so their fields read as pressed in */
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, .offer-pack) .field.editable { border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, .offer-pack) .field.editable.is-editing,
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, .offer-pack) .field.editable { border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, .offer-pack) .field.editable.is-editing,
         body.soft-ui .flip-card .flip-form { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); border-radius: 24px; }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-section-title { color: var(--rust); border-bottom-color: var(--nm-line); }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list li, body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable { border-bottom-color: var(--nm-line); }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-credit, body.soft-ui #math-card .math-list li .v.is-credit { color: #2f7d4a; }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-debit, body.soft-ui #math-card .math-list li .v.is-debit { color: #b3392f; }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable.is-missing .view-row .vv { color: #b3392f; }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-error { color: #b3392f; }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-success { color: var(--olive); }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-section-title { color: var(--rust); border-bottom-color: var(--nm-line); }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list li, body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable { border-bottom-color: var(--nm-line); }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-credit, body.soft-ui #math-card .math-list li .v.is-credit { color: #2f7d4a; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-debit, body.soft-ui #math-card .math-list li .v.is-debit { color: #b3392f; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable.is-missing .view-row .vv { color: #b3392f; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-error { color: #b3392f; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-success { color: var(--olive); }
         body.soft-ui #buyer-card .total-box { background: var(--nm-bg); border: none; box-shadow: var(--nm-raise-sm); }
         body.soft-ui #buyer-card .total-box .label, body.soft-ui #buyer-card .cash-list li.is-total .v { color: var(--navy); }
         body.soft-ui #buyer-card .dual-empty { color: var(--brown); }
@@ -1327,6 +1327,7 @@
         body.soft-ui #sale-card { order: 10; }
         body.soft-ui #photos-card { order: 20; margin-top: 28px; }
         body.soft-ui :is(#loan-card, #offer-card) { order: 21; }
+        body.soft-ui #listing-contracts-card { order: 23; }
         body.soft-ui #sale-settings-card { order: 22; }
         body.soft-ui #buyer-settings-card { order: 23; }
         body.soft-ui #buyer-card { order: 24; }
@@ -1522,7 +1523,7 @@
 
         /* Edit forms and open settings unfold from their row */
         body.soft-ui .flip-card .flip-form,
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, .offer-pack) .field.editable.is-editing > :not(.view-row) { animation: nm-open 0.38s var(--nm-settle) both; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, .offer-pack) .field.editable.is-editing > :not(.view-row) { animation: nm-open 0.38s var(--nm-settle) both; }
         /* Offer Settings: an Additional Property item's boxes under its checkbox, and the generated contracts (each with
            its date, status and buttons) */
         .offer-item + .offer-item { margin-top: 12px; }
@@ -1530,7 +1531,7 @@
         .offer-item .sub-grid[hidden] { display: none; }
         .contract-message { margin: 14px 0 0 0; font-weight: bold; line-height: 1.5; }
         .contract-message:empty { display: none; }
-        #offer-card .contract-message.is-error { color: #f2b8a8; }
+        :is(#offer-card, #listing-contracts-card) .contract-message.is-error { color: #f2b8a8; }
         .contract-list { list-style: none; margin: 18px 0 0 0; padding: 0; display: grid; gap: 12px; }
         .contract-list[hidden] { display: none; }
         .contract-row { display: grid; gap: 10px; padding: 14px 16px; border-radius: 18px; background: rgba(233, 226, 216, 0.08); }
@@ -1539,7 +1540,7 @@
         .contract-actions { display: flex; flex-wrap: wrap; gap: 8px; }
         .contract-actions .btn { min-height: 44px; padding: 6px 20px; font-size: 0.9rem; }
         body.soft-ui .contract-row { background: var(--nm-bg); box-shadow: var(--nm-raise-xs); }
-        body.soft-ui #offer-card .contract-message.is-error { color: #b3392f; }
+        body.soft-ui :is(#offer-card, #listing-contracts-card) .contract-message.is-error { color: #b3392f; }
         /* View: the PDF's pages, one under the other */
         .pdf-view .dialog-scroll { display: grid; gap: 14px; background: #e6dfd5; }
         .pdf-view canvas { display: block; width: 100%; height: auto; box-shadow: 0 2px 10px rgba(14, 42, 59, 0.18); background: #fff; }
@@ -1879,9 +1880,9 @@
             <span class="card-eyebrow">The Offer</span>
             <h2>Contracts</h2>
             <div class="settings-section">
-                <div class="field editable" id="offer-package">
+                <div class="field editable package-row" id="offer-package">
                     <div class="view-row"><span class="vk">Offer Package</span><span class="vv" id="offer-package-count"></span>
-                        <button type="button" class="btn btn-small" id="generate-btn"><span class="btn-spinner" aria-hidden="true"></span>Generate</button>
+                        <button type="button" class="btn btn-small generate-btn" id="generate-btn"><span class="btn-spinner" aria-hidden="true"></span>Generate</button>
                         <button type="button" class="edit-btn" id="offer-package-edit" title="Edit" aria-label="Edit Offer Package"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg></button></div>
                 </div>
                 <!-- (its settings, each with its own pencil; moved into the Offer Package pop-up while it's open) -->
@@ -1932,6 +1933,26 @@
             <h2>Expected Buyer Settings</h2>
             <p class="field-help buyer-inputs-help">What you expect the buyer to bring: these price the buyer’s side of the selling escrow breakdown. The loan product’s type and the buyer’s professions, groups and qualifications also price the seller’s title fees and discounts.</p>
             <div class="settings-grid" id="eb-fields"></div>
+        </section>
+
+        <!-- 5c. Seller Net and a Flip's sale, admins only: the Listing Package (what the listing agreement and the contracts it
+             brings in need, saved per version; a Flip's are SALE ...), then Generate and this version's generated contracts -->
+        <section class="main-card admin-card reveal flip-chain" id="listing-contracts-card" data-scope="sale" hidden>
+            <span class="card-eyebrow">The Listing</span>
+            <h2>Contracts</h2>
+            <div class="settings-section">
+                <div class="field editable package-row" id="listing-package">
+                    <div class="view-row"><span class="vk">Listing Package</span><span class="vv" id="listing-package-count"></span>
+                        <button type="button" class="btn btn-small generate-btn" id="listing-generate-btn"><span class="btn-spinner" aria-hidden="true"></span>Generate</button>
+                        <button type="button" class="edit-btn" id="listing-package-edit" title="Edit" aria-label="Edit Listing Package"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg></button></div>
+                </div>
+                <div class="offer-pack" id="listing-pack" data-scope="sale" hidden><div class="settings-grid" id="listing-pack-fields"></div></div>
+            </div>
+            <div class="settings-section">
+                <h3 class="money-section-title">Generated Contracts</h3>
+                <p class="contract-message" id="listing-contract-message" role="status"></p>
+                <ul class="contract-list" id="listing-contract-list" aria-label="Generated contracts" hidden></ul>
+            </div>
         </section>
 
         <!-- 5b. Flip: Original Projections (admins) -->
@@ -1996,7 +2017,7 @@
         import { productLenderCredits, creditCheck, creditAmount, creditTerms, conditionText } from '/lender-credits.js';
         import { isHardMoney, hardMoneyTerms, sizeHardMoney, monthlyInterest, borrowerChecks, experienceCount, financingSchedule } from '/hard-money.js';
         import { formatPhone } from '/client-menu.js';
-        import { contractSet, usesOf, OFFER_SETTINGS } from '/api/lib/contracts.js';
+        import { contractSet, usesOf, OFFER_SETTINGS, LISTING_SETTINGS } from '/api/lib/contracts.js';
         import { eitherType } from '/api/lib/page-setup.js';
 
         const params = new URLSearchParams(location.search);
@@ -2027,6 +2048,8 @@
         const buyerSettingsTemplate = buyerSettingsCard.innerHTML;
         // (Buyer Breakdown)
         const offerCard = document.getElementById('offer-card');
+        // (Seller Net, Flip)
+        const listingContractsCard = document.getElementById('listing-contracts-card');
 
         const FALLBACK_CREDIT_SCORE = 720;
         // A product with quoted rates marks the rate up by the buyer's debt-to-income ratio; until every purchaser's income
@@ -2167,12 +2190,17 @@
         // → { asked, max, amount (credited) }
         // The Seller Paid Commission: a percent of the price or a dollar amount, never both (SELLER PAID BUYER COMMISSION TYPE;
         // a page from before: the amount it has). → its dollars
-        const SPC = 'SELLER PAID BUYER COMMISSION';
+        // A sale's expected buyer with no agent of their own (BUYER UNREPRESENTED Yes) gets no Seller Paid Commission, and the
+        // listing commission has the Unrepresented Buyer Commission Addon added (it's a percent or a dollar amount too)
+        const SPC = 'SELLER PAID BUYER COMMISSION', LAC = 'LISTING AGENT COMMISSION', ADDON = 'UNREPRESENTED BUYER COMMISSION ADDON';
+        const eitherAmount = (get, key, price) => (eitherType(get, key) === '%' ? price * num(get(key + ' %')) : eitherType(get, key) === '$' ? num(get(key + ' $')) : 0);
+        const unrepresented = get => text(get('BUYER UNREPRESENTED')) === 'Yes';
         const spcType = get => eitherType(get, SPC);
-        const spcAmount = (get, price) => (spcType(get) === '%' ? price * num(get(SPC + ' %')) : spcType(get) === '$' ? num(get(SPC + ' $')) : 0);
+        const spcAmount = (get, price) => (unrepresented(get) ? 0 : eitherAmount(get, SPC, price));
+        const listingCommission = (get, price) => eitherAmount(get, LAC, price) + (unrepresented(get) ? eitherAmount(get, ADDON, price) : 0);
         function commissionCredit(get, price, agentSplit, flatFee, purchase = false) {
             const commission = c => price * num(get(c + ' %')) + num(get(c + ' $'));
-            const gross = purchase ? spcAmount(get, price) + commission('BUYERS AGENT COMMISSION') : commission('LISTING AGENT COMMISSION');
+            const gross = purchase ? spcAmount(get, price) + commission('BUYERS AGENT COMMISSION') : listingCommission(get, price);
             const max = Math.max(0, (agentSplit === null || agentSplit === undefined ? gross : gross * agentSplit) - (num(flatFee) || 0));
             const asked = text(get('COMMISSION CREDIT TYPE')) === '$' ? num(get('COMMISSION CREDIT $')) : max * num(get('COMMISSION CREDIT %'));
             return { asked, max, amount: Math.max(0, Math.min(asked, max)) };
@@ -3035,7 +3063,8 @@
                 // HOA Prepaid Dues: months of dues collected ahead, when the seller pays them
                 (pre => hoaLine('HOA Prepaid Dues', noHoaHere ? 0 : pre.amount, pre.payer, duesEstimated() ? 'Estimated' : 'Final'))(hoaPrepaid(c => col(page, c))),
                 { section: 'Miscellaneous', label: 'Buyers Agent Commission', amount: -spcAmount(c => col(page, c), price) },
-                { section: 'Miscellaneous', label: 'Listing Agent Commission', amount: -percentPlus('LISTING AGENT COMMISSION %', 'LISTING AGENT COMMISSION $', price) },
+                // (with the Unrepresented Buyer Commission Addon when the buyer is unrepresented)
+                { section: 'Miscellaneous', label: 'Listing Agent Commission', amount: -listingCommission(c => col(page, c), price) },
                 // Credited back to the seller out of the listing agent's split
                 { section: 'Miscellaneous', label: 'Commission Credit To Client', amount: commissionCredit(c => col(page, c), price, data.agentSplit, data.brokerageFlatFee).amount },
                 // The seller's Other Fees, one line each
@@ -3627,9 +3656,9 @@
                 need('Well Transfer Fee (Estimated / Final)', 'WELL TRANSFER FEE STATUS');
             }
             // (% or $, and that one's amount)
-            need('Buyers Agent Commission', SPC + ' ' + (spcType(get) || 'TYPE'));
-            need('Listing Agent Commission %', 'LISTING AGENT COMMISSION %');
-            need('Listing Agent Commission $', 'LISTING AGENT COMMISSION $');
+            if (!unrepresented(get)) need('Buyers Agent Commission', SPC + ' ' + (spcType(get) || 'TYPE'));
+            need('Listing Agent Commission', LAC + ' ' + (eitherType(get, LAC) || 'TYPE'));
+            if (unrepresented(get)) need('Unrepresented Buyer Commission Addon', ADDON + ' ' + (eitherType(get, ADDON) || 'TYPE'));
             return { client, agent, rows };
         }
         // The sale's card: a Flip's Selling Escrow Breakdown, a Seller Net's Escrow Breakdown. waiting: what shows instead of the
@@ -5486,14 +5515,17 @@
             document.getElementById('lender-field').append(el('p', 'field-help', 'This version’s own: the lender sees only the versions they’re on.'));
             savedLinesFields(document.getElementById('saved-lines-fields'), ['Financial', 'Prorations', 'Loan', 'Title', 'Miscellaneous'], isFlip() ? 'purchase' : 'sale');
             setupSettingsFields();
-            if (isBuyer()) { setupOfferFields(); [listingCard, offerCard, document.getElementById('offer-fields')].forEach(makeEditable); offerPackageSync(); return; }
+            if (isBuyer()) { setupOfferFields(); [listingCard, offerCard, document.getElementById('offer-fields')].forEach(makeEditable); packagesSync(); return; }
+            setupOfferFields();
             inScope(true, () => {
                 savedLinesFields(document.getElementById('sale-saved-lines-fields'), SALE_LINE_SECTIONS, 'sale');
                 sellerVersionFields(true);
                 flipAdditions(document.getElementById('sale-additions-fields'));
+                setupListingPackage();
             });
             validateSettings();
-            [listingCard, saleSettingsCard, buyerSettingsCard].forEach(makeEditable);
+            [listingCard, saleSettingsCard, buyerSettingsCard, offerCard, document.getElementById('offer-fields'), listingContractsCard, document.getElementById('listing-pack-fields')].forEach(makeEditable);
+            packagesSync();
         }
         // Global Settings: the property at purchase (a change the rehab makes is an Addition in Sale Settings) and the HOA's
         // facts (who pays each fee is in the Purchase and Sale Settings)
@@ -5648,7 +5680,7 @@
                 renderHouse(page, [houseStat(text(col(page, 'BEDS')), 'Bed', 'Beds'), houseStat(text(col(page, 'BATHS')), 'Bath', 'Baths'), houseSqft(page)],
                     ['Proceeds From The Sale', flipSale.net], ['Sale Price', flipSale.price], !flipSale.missing.length);
                 renderSellerSale(flipSale);
-                if (data.isAdmin) renderMath(page, flipSale.worked, saleFinal(flipSale));
+                if (data.isAdmin) { renderMath(page, flipSale.worked, saleFinal(flipSale)); packagesSync(); }
                 setupPhotosCard();
                 return;
             }
@@ -5680,7 +5712,7 @@
             result.inspections = inspections(page, lists);
             renderEscrow(result);
             flipPurchase = { result, page, product: flipProduct };
-            if (isBuyer() && data.isAdmin) offerPackageSync();
+            if ((isBuyer() || isFlip()) && data.isAdmin) packagesSync();
             if (isFlip()) { renderFlipHouse(page); renderFlipSale(); renderFlipCards(); }
             else {
                 renderHouse(page, [houseStat(text(col(page, 'BEDS')), 'Bed', 'Beds'), houseStat(text(col(page, 'BATHS')), 'Bath', 'Baths'), houseSqft(page)],
@@ -6900,37 +6932,39 @@
             parent.append(f.wrap);
             return f;
         }
-        // The Seller Paid Commission: a % / $ toggle and its one box. Switching clears the other amount (only one is ever saved).
-        function percentOrDollars(parent, label, help) {
-            const f = fieldShell(label, { span: true, help, key: SPC + ' %' });
+        // A percent or a dollar amount, never both (key: the Seller Paid Commission, the Listing Agent Commission, the Unrepresented
+        // Buyer Commission Addon): a % / $ toggle and its one box. Switching clears the other amount (only one is ever saved).
+        function percentOrDollars(parent, label, help, key = SPC) {
+            const f = fieldShell(label, { span: true, help, key: key + ' %' });
             const mount = el('div');
             // (typing before a type is picked: the box's own, Percent until Dollar Amount is picked)
-            const typed = t => { if (current(SPC + ' TYPE') !== t) { setDraft(SPC + ' TYPE', t); setSeg(seg, t); } };
+            const typed = t => { if (current(key + ' TYPE') !== t) { setDraft(key + ' TYPE', t); setSeg(seg, t); } };
             const draw = () => {
                 mount.innerHTML = '';
-                const box = spcType(current) === '$'
-                    ? textBox({ value: withCommas(wholeDollars(current(SPC + ' $'))), prefix: '$', placeholder: '0',
-                        onInput: i => { typed('$'); setDraft(SPC + ' $', digits(i.value)); }, onBlur: i => { i.value = withCommas(digits(i.value)); } })
-                    : textBox({ value: decimalToPercent(current(SPC + ' %')), suffix: '%', placeholder: '0', inputmode: 'decimal',
-                        onInput: i => { typed('%'); const d = percentToDecimal(i.value); fieldBad(SPC + ' %', d === null ? 'Please enter a number.' : ''); if (d !== null) setDraft(SPC + ' %', d); else settingsEdited(); } });
+                const box = eitherType(current, key) === '$'
+                    ? textBox({ value: withCommas(wholeDollars(current(key + ' $'))), prefix: '$', placeholder: '0',
+                        onInput: i => { typed('$'); setDraft(key + ' $', digits(i.value)); }, onBlur: i => { i.value = withCommas(digits(i.value)); } })
+                    : textBox({ value: decimalToPercent(current(key + ' %')), suffix: '%', placeholder: '0', inputmode: 'decimal',
+                        onInput: i => { typed('%'); const d = percentToDecimal(i.value); fieldBad(key + ' %', d === null ? 'Please enter a number.' : ''); if (d !== null) setDraft(key + ' %', d); else settingsEdited(); } });
                 box.input.setAttribute('aria-label', label);
                 mount.append(box.wrap);
             };
-            const seg = segToggle([['%', 'Percent'], ['$', 'Dollar Amount']], spcType(current), v => {
-                fieldBad(SPC + ' %', '');
-                setDraft(SPC + ' TYPE', v);
-                setDraft(SPC + (v === '%' ? ' $' : ' %'), '');
+            const seg = segToggle([['%', 'Percent'], ['$', 'Dollar Amount']], eitherType(current, key), v => {
+                fieldBad(key + ' %', '');
+                setDraft(key + ' TYPE', v);
+                setDraft(key + (v === '%' ? ' $' : ' %'), '');
                 draw();
             }, label + ' in');
             draw();
             f.body.append(seg, mount);
             f.wrap.dataset.display = 'group';
             f.wrap.groupDisplay = () => {
-                const t = spcType(current), v = current(SPC + ' ' + t);
+                const t = eitherType(current, key), v = current(key + ' ' + t);
                 return !t || v === '' ? '' : t === '%' ? decimalToPercent(v) + '%' : wholeMoney.format(num(v));
             };
-            f.wrap.syncInputs = () => { setSeg(seg, spcType(current)); draw(); };
+            f.wrap.syncInputs = () => { setSeg(seg, eitherType(current, key)); draw(); };
             parent.append(f.wrap);
+            return f;
         }
         // Commission Credit To Client, a % (of the agent's split: 100% credits all of it) / $ toggle and its box: on a sale inside
         // Listing Agent Commission (f), on a purchase a setting of its own (in parent). It can't be more than the agent's split
@@ -6966,8 +7000,8 @@
             f.wrap.dataset.display = 'group';
             f.wrap.groupDisplay = () => {
                 const parts = [];
-                if (!own && current('LISTING AGENT COMMISSION %') !== '') parts.push(decimalToPercent(current('LISTING AGENT COMMISSION %')) + '%');
-                if (!own && current('LISTING AGENT COMMISSION $') !== '') parts.push(wholeMoney.format(num(current('LISTING AGENT COMMISSION $'))));
+                const lac = eitherType(current, LAC), lacValue = current(LAC + ' ' + lac);
+                if (!own && lac && lacValue !== '') parts.push(lac === '%' ? decimalToPercent(lacValue) + '%' : wholeMoney.format(num(lacValue)));
                 const v = typeOf() === '%' ? current('COMMISSION CREDIT %') : current('COMMISSION CREDIT $');
                 if (num(v) > 0) parts.push(typeOf() === '%' ? decimalToPercent(v) + '% of agent split credited to client' : wholeMoney.format(num(v)) + ' credit to client');
                 return parts.join(' · ') || (own ? 'None' : '');
@@ -7203,38 +7237,74 @@
             radioBoxField(grid, 'Inspection Period', 'INSPECTION PERIOD', ['Default', 'Other'], { when: ['Other'], column: 'INSPECTION DAYS', label: 'Days', days: true });
             tag('INSPECTION PERIOD');
         }
-        // --- The Offer Package: which settings show, and how many are set ---
-        // The templates' boxes (values, conditions, Dependent On: contractTemplates' links) and the purchase contract's ID,
-        // loaded with the generated contracts. A setting shows when the purchase contract, or a contract it brings in with
-        // the version's answers now, uses what it supplies; with no purchase contract marked, every setting shows.
-        let contractLinks = null, purchaseTemplate = null;
-        function offerSettingsShown() {
-            if (!contractLinks || !purchaseTemplate || !flipPurchase) return null;
-            const used = new Set(contractSet(contractLinks, purchaseTemplate, offerSnapshot().answers).flatMap(id => [...usesOf(contractLinks[id] || [])]));
-            return new Set(Object.keys(OFFER_SETTINGS).filter(key => OFFER_SETTINGS[key].some(v => used.has(v))));
-        }
+        // --- The Packages (each Contracts card's): which settings show, and how many are set ---
+        // contractTemplates' answer (loaded once, with the generated contracts): each side's templates' boxes (values, conditions,
+        // Dependent On: links) and which templates are the Purchase Contract and the Listing Agreement. A setting shows when the
+        // side's main contract, or a contract it brings in with the version's answers now, uses what it supplies; with no main
+        // contract marked, every setting shows.
+        let contractTemplatesInfo = null, templatesLoading = null;
+        const loadContractTemplates = () => templatesLoading || (templatesLoading = api({ action: 'contractTemplates' }).then(tpl => {
+            if (tpl && tpl.ok) { contractTemplatesInfo = tpl; packagesSync(); } else templatesLoading = null;
+        }).catch(() => { templatesLoading = null; }));
         // A setting has an answer (Title Company Office: its escrow officer too)
         const offerSettingSet = key => (key === 'TITLE OFFICE' ? text(current('TITLE OFFICE')) !== '' && text(current('ESCROW OFFICER')) !== ''
             : key === 'SELLER NAMES' ? jsonList(current('SELLER NAMES')).map(text).some(Boolean) : text(current(key)) !== '');
-        function offerPackageSync() {
-            const shown = offerSettingsShown();
-            const rows = [...document.querySelectorAll('.field[data-offer]')];
-            // (Include Seller No: no seller names or type)
-            const noSeller = current('INCLUDE SELLER') === 'No';
-            rows.forEach(r => { r.hidden = (Boolean(shown) && !shown.has(r.dataset.offer)) || (noSeller && ['SELLER NAMES', 'OFFER SELLER TYPE'].includes(r.dataset.offer)); });
-            const visible = rows.filter(r => !r.hidden).map(r => r.dataset.offer);
-            document.getElementById('offer-package-count').textContent = visible.filter(offerSettingSet).length + ' of ' + visible.length + ' set';
+        // (the Listing Package: a Yes asks its follow-ups; Additional Property, Leased Items and Fixtures Not Included left
+        // empty are None)
+        const LISTING_COLUMNS = { 'ALLOWED TO DISCLOSE OFFERS TO OTHERS': 'DISCLOSE OFFERS', 'ALLOWED TO ACCEPT BACKUP OFFERS': 'BACKUP OFFERS' };
+        const listingSettingSet = key => {
+            const has = c => text(current(c)) !== '';
+            const withYes = (c, ...more) => has(c) && (current(c) !== 'Yes' || more.every(has));
+            if (key === 'LIVE DATE') return has('LIVE DATE') && (current('LIVE DATE') !== 'Future Date' || has('LIVE DATE FUTURE'));
+            if (key === 'AGENCY') return has('BROKER MAY REPRESENT BUYERS');
+            if (key === 'RETAINER') return withYes('RETAINER', 'RETAINER AMOUNT', 'RETAINER CREDITED');
+            if (key === 'SOLAR') return withYes('SOLAR', 'SOLAR OWNERSHIP');
+            if (['ADDITIONAL PROPERTY', 'LEASED ITEMS', 'FIXTURES NOT INCLUDED'].includes(key)) return true;
+            return has(LISTING_COLUMNS[key] || key);
+        };
+        // The Offer Package (a Buyer Breakdown's, a Flip's purchase) and the Listing Package (a Seller Net's, a Flip's sale:
+        // its SALE ... columns). ids: the card's elements; main: which switch marks the side's main contract
+        const PACKAGES = {
+            offer: { key: 'offer', name: 'Offer Package', settings: OFFER_SETTINGS, main: 'purchase', side: () => (isFlip() ? 'flipPurchase' : 'buyer'), sale: false,
+                ids: { grid: 'offer-fields', count: 'offer-package-count', edit: 'offer-package-edit', pack: 'offer-pack' },
+                snapshot: () => (flipPurchase ? offerSnapshot() : null), isSet: offerSettingSet,
+                // (Include Seller No: no seller names or type)
+                hidden: key => current('INCLUDE SELLER') === 'No' && ['SELLER NAMES', 'OFFER SELLER TYPE'].includes(key) },
+            listing: { key: 'listing', name: 'Listing Package', settings: LISTING_SETTINGS, main: 'listing', side: () => (isFlip() ? 'flipSale' : 'seller'), get sale() { return isFlip(); },
+                ids: { grid: 'listing-pack-fields', count: 'listing-package-count', edit: 'listing-package-edit', pack: 'listing-pack' },
+                snapshot: () => listingSnapshot(), isSet: listingSettingSet, hidden: () => false },
+        };
+        function packageShown(pkg) {
+            const info = contractTemplatesInfo;
+            const links = info && info.links[pkg.side()];
+            const main = links && (info.templates.find(t => t[pkg.main]) || {}).id;
+            const snap = main && pkg.snapshot();
+            if (!snap) return null;
+            const used = new Set(contractSet(links, main, snap.answers).flatMap(id => [...usesOf(links[id] || [])]));
+            return new Set(Object.keys(pkg.settings).filter(key => pkg.settings[key].some(v => used.has(v))));
         }
+        function packageSync(pkg) {
+            const shown = packageShown(pkg);
+            const rows = [...document.querySelectorAll('#' + pkg.ids.grid + ' .field[data-offer]')];
+            inScope(pkg.sale, () => {
+                rows.forEach(r => { r.hidden = (Boolean(shown) && !shown.has(r.dataset.offer)) || pkg.hidden(r.dataset.offer); });
+                const visible = rows.filter(r => !r.hidden).map(r => r.dataset.offer);
+                document.getElementById(pkg.ids.count).textContent = visible.filter(pkg.isSet).length + ' of ' + visible.length + ' set';
+            });
+        }
+        // (the cards this page type has)
+        const pagePackages = () => [].concat(isBuyer() || isFlip() ? [PACKAGES.offer] : [], isSellerNet() || isFlip() ? [PACKAGES.listing] : []);
+        const packagesSync = () => { if (data && data.isAdmin) pagePackages().forEach(packageSync); };
         // The pencil: the settings in a pop-up, each row with its own pencil (its own pop-up opens on top, as on the card)
-        document.getElementById('offer-package-edit').addEventListener('click', () => {
+        Object.values(PACKAGES).forEach(pkg => document.getElementById(pkg.ids.edit).addEventListener('click', () => {
             ensureDialogStyles();
-            const pack = document.getElementById('offer-pack');
-            const spot = document.createComment('offer package');
+            const pack = document.getElementById(pkg.ids.pack);
+            const spot = document.createComment(pkg.name);
             pack.before(spot);
             const dialog = document.createElement('dialog');
             dialog.className = 'income-dialog edit-dialog flip-card setting-dialog offer-package-dialog';
-            dialog.setAttribute('aria-labelledby', 'offer-package-title');
-            dialog.innerHTML = '<div class="income-form"><div class="dialog-head"><h2 id="offer-package-title">Offer Package</h2><button type="button" class="close-btn" data-close aria-label="Close">' + CLOSE_ICON + '</button></div>'
+            dialog.setAttribute('aria-labelledby', pkg.key + '-package-title');
+            dialog.innerHTML = '<div class="income-form"><div class="dialog-head"><h2 id="' + pkg.key + '-package-title">' + pkg.name + '</h2><button type="button" class="close-btn" data-close aria-label="Close">' + CLOSE_ICON + '</button></div>'
                 + '<div class="flip-form">' + menuForm('', '<button type="button" class="btn" data-close>Done</button>') + '</div></div>';
             dialog.querySelector('.dialog-scroll').append(pack);
             pack.hidden = false;
@@ -7243,12 +7313,101 @@
                 pack.hidden = true;
                 spot.replaceWith(pack);
                 dialog.remove();
-                document.getElementById('offer-package-edit').focus({ preventScroll: true });
+                document.getElementById(pkg.ids.edit).focus({ preventScroll: true });
             });
             document.body.append(dialog);
             dialog.showModal();
             lockPageScroll(dialog);
-        });
+        }));
+        // The Listing Package's settings (a Flip's: run in its sale scope), each row tagged with its LISTING_SETTINGS key
+        function setupListingPackage() {
+            const grid = document.getElementById('listing-pack-fields');
+            grid.innerHTML = '';
+            const tag = key => { grid.lastElementChild.dataset.offer = key; };
+            const YES_NO = ['Yes', 'No'];
+            const yesNo = (label, column, key) => {
+                const f = fieldShell(label);
+                f.body.append(segToggle(YES_NO.map(v => [v, v]), current(column), v => setDraft(column, v), label));
+                grid.append(f.wrap);
+                tag(key || column);
+            };
+            groupField(grid, 'Live Date', [
+                { label: 'Live Date', column: 'LIVE DATE', kind: 'seg', items: [{ value: 'Today', main: 'Today (Generation Date)' }, { value: 'TBD', main: 'TBD' }, { value: 'Future Date', main: 'Future Date' }] },
+                { label: 'Future Date', column: 'LIVE DATE FUTURE', kind: 'date', show: () => current('LIVE DATE') === 'Future Date' },
+            ], { lines: true });
+            tag('LIVE DATE');
+            agencyField(grid);
+            tag('AGENCY');
+            groupField(grid, 'Retainer', [
+                { label: 'Retainer', column: 'RETAINER', kind: 'seg', options: YES_NO },
+                { label: 'Amount', column: 'RETAINER AMOUNT', kind: 'money', show: () => current('RETAINER') === 'Yes' },
+                { label: 'Credited Against Commission', column: 'RETAINER CREDITED', kind: 'seg', options: YES_NO, show: () => current('RETAINER') === 'Yes' },
+            ], { lines: true });
+            tag('RETAINER');
+            yesNo('Consent To Communicate Compensation', 'CONSENT TO COMMUNICATE COMPENSATION');
+            propertyItemsField(grid);
+            tag('ADDITIONAL PROPERTY');
+            groupField(grid, 'Solar', [
+                { label: 'Solar', column: 'SOLAR', kind: 'seg', options: YES_NO },
+                { label: 'Leased Or Owned', column: 'SOLAR OWNERSHIP', kind: 'seg', options: ['Leased', 'Owned'], show: () => current('SOLAR') === 'Yes' },
+            ], { lines: true });
+            tag('SOLAR');
+            leasedItemsField(grid);
+            tag('LEASED ITEMS');
+            namesField(grid, 'Fixtures Not Included', 'FIXTURES NOT INCLUDED', { max: 20, noun: 'Item', placeholder: 'Fixture', none: 'None' });
+            tag('FIXTURES NOT INCLUDED');
+            yesNo('Signs Allowed', 'SIGNS ALLOWED');
+            yesNo('Photos Allowed', 'PHOTOS ALLOWED');
+            yesNo('Lockbox Allowed', 'LOCKBOX ALLOWED');
+            yesNo('Allowed To Disclose Offers To Others', 'DISCLOSE OFFERS', 'ALLOWED TO DISCLOSE OFFERS TO OTHERS');
+            yesNo('Allowed To Accept Backup Offers', 'BACKUP OFFERS', 'ALLOWED TO ACCEPT BACKUP OFFERS');
+        }
+        // Agency: Broker May Represent Buyers (Yes / No), and Broker Represents Seller, always Yes (shown, can't be changed)
+        function agencyField(parent) {
+            const f = fieldShell('Agency', { span: true });
+            f.wrap.dataset.display = 'group';
+            const may = segToggle([['Yes', 'Yes'], ['No', 'No']], current('BROKER MAY REPRESENT BUYERS'), v => setDraft('BROKER MAY REPRESENT BUYERS', v), 'Broker may represent buyers');
+            const fixed = segToggle([['Yes', 'Yes'], ['No', 'No']], 'Yes', () => {}, 'Broker represents seller');
+            fixed.querySelectorAll('button').forEach(b => { b.disabled = true; });
+            [['Broker May Represent Buyers', may], ['Broker Represents Seller', fixed]].forEach(([label, seg]) => {
+                const cell = el('div', 'sub-field');
+                cell.append(el('span', 'sub-label', label), seg);
+                f.body.append(cell);
+            });
+            parent.append(f.wrap);
+            f.wrap.groupSync = () => setSeg(may, current('BROKER MAY REPRESENT BUYERS'));
+            f.wrap.groupDisplay = () => (current('BROKER MAY REPRESENT BUYERS') ? 'May represent buyers: ' + current('BROKER MAY REPRESENT BUYERS') + ' · Represents seller: Yes' : '');
+        }
+        // Leased Items: a checkbox each (saved as LEASED ITEMS, " | "), then up to 10 others (LEASED ITEMS OTHER, a JSON list)
+        const LEASED_ITEMS = ['Alarm System', 'Propane Tank', 'Water Softener'];
+        function leasedItemsField(parent) {
+            const f = fieldShell('Leased Items', { span: true });
+            f.wrap.dataset.display = 'group';
+            const checks = el('div');
+            const others = el('div', 'fee-lines');
+            const head = el('span', 'sub-label', 'Others');
+            head.style.display = 'block';
+            head.style.marginTop = '18px';
+            f.body.append(checks, head, others);
+            parent.append(f.wrap);
+            const picked = () => listOf(current('LEASED ITEMS')).filter(v => LEASED_ITEMS.includes(v));
+            const build = () => {
+                checks.innerHTML = '';
+                LEASED_ITEMS.forEach(item => {
+                    const check = el('label', 'check-line');
+                    const input = el('input');
+                    input.type = 'checkbox';
+                    input.checked = picked().includes(item);
+                    input.addEventListener('change', () => setDraft('LEASED ITEMS', LEASED_ITEMS.filter(x => (x === item ? input.checked : picked().includes(x))).join(' | ')));
+                    check.append(input, el('span', '', escapeHtml(item)));
+                    checks.append(check);
+                });
+            };
+            const otherLines = nameLines(others, 'LEASED ITEMS OTHER', { max: 10, noun: 'Other', placeholder: 'Item' });
+            f.wrap.groupSync = () => { build(); otherLines.sync(); };
+            f.wrap.groupSync();
+            f.wrap.groupDisplay = () => picked().concat(otherLines.saved()).join(', ') || 'None';
+        }
         // Portal radios for one choice: items [{ id, main, sub? }]
         function pickRadios(name, label, items, picked, onPick) {
             const group = el('div', 'purchase-pick');
@@ -7312,43 +7471,50 @@
             f.body.append(box.wrap);
             parent.append(f.wrap);
         }
-        // Seller Names: a line per seller (+ Add Seller, up to 10), saved as a JSON list (blank lines left out)
-        function sellerNamesField(parent) {
-            const f = fieldShell('Seller Names', { span: true });
-            f.wrap.dataset.display = 'group';
-            const list = el('div', 'fee-lines');
-            f.body.append(list);
-            parent.append(f.wrap);
-            const saved = () => jsonList(current('SELLER NAMES')).map(text).filter(Boolean);
+        // A list of names, a line each (+ Add, up to max), saved in column as a JSON list (blank lines left out): Seller Names,
+        // and the Listing Package's Fixtures Not Included and other Leased Items. → { sync, saved }
+        function nameLines(list, column, { max, noun, placeholder }) {
+            const saved = () => jsonList(current(column)).map(text).filter(Boolean);
             const boxes = () => [...list.querySelectorAll('.set-input')];
-            const write = () => { const names = boxes().map(i => i.value.trim()).filter(Boolean); setDraft('SELLER NAMES', names.length ? JSON.stringify(names) : ''); };
+            const write = () => { const names = boxes().map(i => i.value.trim()).filter(Boolean); setDraft(column, names.length ? JSON.stringify(names) : ''); };
             function build(names, focus) {
                 list.innerHTML = '';
                 names.forEach((name, i) => {
                     const line = el('div', 'fee-line no-payer');
-                    const box = textBox({ value: name, inputmode: 'text', placeholder: 'Full name', onInput: write });
+                    const box = textBox({ value: name, inputmode: 'text', placeholder, onInput: write });
                     box.input.maxLength = 100;
-                    box.input.setAttribute('aria-label', 'Seller ' + (i + 1));
+                    box.input.setAttribute('aria-label', noun + ' ' + (i + 1));
                     const remove = el('button', 'slot-remove', CLOSE_ICON);
                     remove.type = 'button';
-                    remove.title = 'Remove seller ' + (i + 1);
+                    remove.title = 'Remove ' + noun.toLowerCase() + ' ' + (i + 1);
                     remove.setAttribute('aria-label', remove.title);
                     remove.addEventListener('click', () => { const left = boxes().map(x => x.value); left.splice(i, 1); build(left.length ? left : [''], Math.max(0, i - 1)); write(); });
-                    line.append(el('span', 'sub-label', 'Seller ' + (i + 1)), box.wrap, remove);
+                    line.append(el('span', 'sub-label', noun + ' ' + (i + 1)), box.wrap, remove);
                     list.append(line);
                     if (focus === i) setTimeout(() => box.input.focus({ preventScroll: true }));
                 });
-                if (names.length < 10) {
-                    const add = el('button', 'slot-add', '+ Add Seller');
+                if (names.length < max) {
+                    const add = el('button', 'slot-add', '+ Add ' + noun);
                     add.type = 'button';
                     add.addEventListener('click', () => { const now = boxes().map(x => x.value); build(now.concat(''), now.length); });
                     list.append(add);
                 }
             }
-            f.wrap.groupSync = () => build(saved().length ? saved() : ['']);
-            f.wrap.groupSync();
-            f.wrap.groupDisplay = () => saved().join(', ');
+            return { sync: () => build(saved().length ? saved() : ['']), saved };
         }
+        function namesField(parent, label, column, opts) {
+            const f = fieldShell(label, { span: true });
+            f.wrap.dataset.display = 'group';
+            const list = el('div', 'fee-lines');
+            f.body.append(list);
+            parent.append(f.wrap);
+            const lines = nameLines(list, column, opts);
+            f.wrap.groupSync = lines.sync;
+            f.wrap.groupSync();
+            f.wrap.groupDisplay = () => lines.saved().join(', ') || opts.none || '';
+        }
+        // Seller Names: a line per seller (+ Add Seller, up to 10)
+        const sellerNamesField = parent => namesField(parent, 'Seller Names', 'SELLER NAMES', { max: 10, noun: 'Seller', placeholder: 'Full name' });
         // Additional Property: a checkbox per item; a checked one asks for its description (an Other item its name too).
         // Saved as JSON [{ ITEM, NAME (Other items), DESCRIPTION }], the checked items in order.
         function propertyItemsField(parent) {
@@ -7453,13 +7619,6 @@
             };
         }
 
-        // --- Offer Settings: Generate Contract, and this version's generated contracts (each with what can be done to it) ---
-        const contractList = document.getElementById('contract-list');
-        const contractMsg = document.getElementById('contract-message');
-        const generateBtn = document.getElementById('generate-btn');
-        let contracts = [];
-        let contractsBusy = false;
-        const sayContract = (message, error) => { contractMsg.textContent = message; contractMsg.classList.toggle('is-error', Boolean(error)); };
         // What a contract made now pastes in (values) and its conditions (answers), from the version's settings and the
         // numbers the breakdown shows. A blank one is left out, so Generate lists it as missing. (lib/contracts.js cleanSnapshot)
         function offerSnapshot() {
@@ -7539,113 +7698,171 @@
             });
             return { values, answers };
         }
+        // The Listing Package's snapshot (a Seller Net's, a Flip's sale): the property, the sellers (a Flip's: the flippers, or
+        // their LLC or trust), the list price, the listing commission and the Listing Package. A follow-up (Solar Leased Or
+        // Owned, Retainer Credited Against Commission) is only sent after a Yes.
+        function listingSnapshot() {
+            const raw = { ...data.page, ...rawDraft() };
+            const sale = isFlip() ? saleView(raw) : raw;
+            const g = c => text(col(raw, c)), t = c => text(col(sale, c));
+            const yesNo = v => ({ Yes: 'True', No: 'False' })[v] || '';
+            const values = {}, answers = {};
+            ['STREET ADDRESS', 'CITY', 'ZIP', 'COUNTY', 'APN', 'LEGAL DESCRIPTION'].forEach(c => { values[c] = g(c); });
+            values['FULL ADDRESS'] = ['STREET ADDRESS', 'CITY', 'STATE', 'ZIP'].every(c => g(c)) ? g('STREET ADDRESS') + ', ' + g('CITY') + ', ' + g('STATE') + ' ' + g('ZIP') : '';
+            const nameOf = id => ((data.accounts || []).find(a => a.id === id) || {}).name || '';
+            const [type, entity] = isFlip() ? [g('BUYER ENTITY TYPE'), g('BUYER ENTITY NAME')] : [g('SELLER TYPE'), g(g('SELLER TYPE') === 'LLC' ? 'LLC NAME' : 'TRUST NAME')];
+            const people = isFlip() ? purchasers().map(c => c.name) : (data.sellers || []).map(x => nameOf(x.id));
+            values['SELLER NAMES'] = ['LLC', 'Trust'].includes(type) && entity ? entity : people.filter(Boolean).join(', ');
+            if (g('LIST PRICE') !== '') values['LIST PRICE'] = num(g('LIST PRICE'));
+            // (the listing commission and the addon: only the type's amount)
+            [[LAC, 'LISTING COMMISSION'], [ADDON, ADDON]].forEach(([column, name]) => {
+                const type = eitherType(t, column), v = t(column + ' ' + type);
+                answers[name + ' TYPE'] = type;
+                values[name + ' %'] = type === '%' && v !== '' ? Number(decimalToPercent(v)) : '';
+                values[name + ' $'] = type === '$' && v !== '' ? num(v) : '';
+            });
+            answers['LIVE DATE'] = t('LIVE DATE');
+            if (t('LIVE DATE') === 'Future Date') values['FUTURE LISTING DATE'] = toInputDate(t('LIVE DATE FUTURE'));
+            Object.assign(answers, { 'BROKER MAY REPRESENT BUYERS': yesNo(t('BROKER MAY REPRESENT BUYERS')), 'BROKER REPRESENTS SELLER': 'True',
+                'RETAINER': yesNo(t('RETAINER')), 'CONSENT TO COMMUNICATE COMPENSATION': yesNo(t('CONSENT TO COMMUNICATE COMPENSATION')), 'SOLAR': yesNo(t('SOLAR')),
+                'SIGNS ALLOWED': yesNo(t('SIGNS ALLOWED')), 'PHOTOS ALLOWED': yesNo(t('PHOTOS ALLOWED')), 'LOCKBOX ALLOWED': yesNo(t('LOCKBOX ALLOWED')),
+                'ALLOWED TO DISCLOSE OFFERS TO OTHERS': yesNo(t('DISCLOSE OFFERS')), 'ALLOWED TO ACCEPT BACKUP OFFERS': yesNo(t('BACKUP OFFERS')) });
+            if (t('RETAINER') === 'Yes') {
+                if (t('RETAINER AMOUNT') !== '') values['RETAINER AMOUNT'] = num(t('RETAINER AMOUNT'));
+                answers['RETAINER CREDITED AGAINST COMMISSION'] = yesNo(t('RETAINER CREDITED'));
+            }
+            if (t('SOLAR') === 'Yes') answers['SOLAR LEASED OR OWNED'] = t('SOLAR OWNERSHIP');
+            const items = jsonList(t('ADDITIONAL PROPERTY'));
+            PROPERTY_ITEMS.forEach(([item]) => {
+                const x = items.find(i => i && i.ITEM === item);
+                answers[item] = x ? 'True' : 'False';
+                if (x) values[item] = item.startsWith('OTHER') ? text(x.NAME) + ' - ' + text(x.DESCRIPTION) : text(x.DESCRIPTION);
+            });
+            const leased = listOf(t('LEASED ITEMS')), others = jsonList(t('LEASED ITEMS OTHER')).map(text).filter(Boolean);
+            LEASED_ITEMS.forEach(item => { answers['LEASED ' + item.toUpperCase()] = leased.includes(item) ? 'True' : 'False'; });
+            answers['LEASED OTHER'] = others.length ? 'True' : 'False';
+            values['LEASED ITEMS OTHER'] = others.join(', ');
+            const fixtures = jsonList(t('FIXTURES NOT INCLUDED')).map(text).filter(Boolean);
+            answers['FIXTURES NOT INCLUDED'] = fixtures.length ? 'True' : 'False';
+            values['FIXTURES NOT INCLUDED'] = fixtures.join(', ');
+            return { values, answers };
+        }
         const CONTRACT_ERRORS = {
             locked: 'It’s been sent for signature. Void it first.',
             template_not_found: 'Its template has been deleted.',
             no_purchase_contract: 'No template is marked as the purchase contract. Mark one on the Contract Templates page (Settings, E-Signatures).',
-            part_of: 'This one goes with its purchase contract: sign, void or delete that one.',
+            no_listing_agreement: 'No template is marked as the listing agreement. Mark one on the Contract Templates page (Settings, E-Signatures).',
+            part_of: 'This one goes with its main contract: sign, void or delete that one.',
             template_changed: 'The template was saved since this was generated. Generate it again first.',
-            no_signers: 'The template has no signing boxes for this version’s purchasers or you.',
             not_filed: 'The signed copy isn’t filed in Drive yet. Please try again in a few minutes.',
             already_signed: 'Everyone has signed it, so it can’t be voided.',
             not_sent: 'It isn’t waiting for signatures anymore.',
         };
-        const contractError = json => (json.error === 'missing' ? 'Missing: ' + listText(json.missing) + '. Fill ' + (json.missing.length === 1 ? 'it' : 'them') + ' in, then generate it again.'
+        const contractError = (json, pkg) => (json.error === 'missing' ? 'Missing: ' + listText(json.missing) + '. Fill ' + (json.missing.length === 1 ? 'it' : 'them') + ' in, then generate it again.'
             : json.error === 'changed' ? 'The page has changed since this was generated: ' + listText(json.changed) + '. Generate it again first.'
             : json.error === 'seller_box' ? 'Include Seller is No, but ' + listText(json.names) + ' still ' + (json.names.length === 1 ? 'pastes' : 'paste') + ' Seller Names. Give that box an Include Seller condition on the Contract Templates page, then generate again.'
             : json.error === 'needs_signature' ? listText(json.names) + (json.names.length === 1 ? ' has' : ' have') + ' no signature or initials box on the template.'
+            : json.error === 'no_signers' ? 'The template has no signing boxes for this version’s ' + (pkg.main === 'listing' ? 'sellers' : 'purchasers') + ' or you.'
             : CONTRACT_ERRORS[json.error] || 'Something went wrong. Please try again.');
-        // One request at a time; its button spins, and the others wait. A new list of contracts is shown.
-        async function contractCall(payload, btn) {
-            if (contractsBusy) return null;
-            contractsBusy = true;
-            [generateBtn, ...contractList.querySelectorAll('button')].forEach(b => { b.disabled = true; });
-            if (btn) btn.classList.add('is-loading');
-            sayContract('');
-            try {
-                const json = await api(payload);
-                if (!json.ok) sayContract(contractError(json), true);
-                else if (json.contracts) { contracts = json.contracts; renderContracts(); }
-                return json;
-            } catch (err) {
-                console.error(err);
-                sayContract('Something went wrong. Please try again.', true);
-                return null;
-            } finally {
-                contractsBusy = false;
-                if (btn) btn.classList.remove('is-loading');
-                [generateBtn, ...contractList.querySelectorAll('button')].forEach(b => { b.disabled = false; });
-            }
-        }
-        // This version's generated contracts (Buyer Breakdown, admins)
-        async function loadContracts() {
-            const forPage = pageId;
-            contracts = [];
-            renderContracts();
-            sayContract('');
-            const [json, tpl] = await Promise.all([api({ action: 'generatedContracts', pageId }).catch(() => null), contractLinks ? null : api({ action: 'contractTemplates' }).catch(() => null)]);
-            if (tpl && tpl.ok) {
-                contractLinks = tpl.links;
-                purchaseTemplate = (tpl.templates.find(t => t.purchase) || {}).id || null;
-                offerPackageSync();
-            }
-            if (forPage !== pageId) return;
-            if (json && json.ok) { contracts = json.contracts; renderContracts(); } else sayContract('The generated contracts couldn’t be loaded. Please refresh the page.', true);
-        }
         const CONTRACT_PILLS = { Generated: 'is-pending', 'Waiting For Signatures': 'is-pending', Declined: 'is-fail', Signed: 'is-pass' };
-        function renderContracts() {
-            contractList.hidden = !contracts.length;
-            contractList.innerHTML = '';
-            // (the API's order: each purchase contract, then the contracts it brought in, which are View only: the rest is
-            // done on the purchase contract, for all of them)
-            contracts.forEach(c => {
-                const row = el('li', 'contract-row' + (c.partOf ? ' is-part' : ''));
-                const day = parseDate(c.created);
-                const main = c.partOf && contracts.find(x => x.id === c.partOf);
-                row.append(el('span', 'contract-name', escapeHtml(c.name)),
-                    el('span', 'contract-meta', '<span>' + (main ? 'With ' + escapeHtml(main.name) : 'Generated ' + escapeHtml(day ? fmtDate(day) : text(c.created))) + '</span><span class="status-pill ' + CONTRACT_PILLS[c.status] + '">' + escapeHtml(c.status) + '</span>'));
-                const actions = el('div', 'contract-actions');
-                (c.partOf ? ['View'] : c.status === 'Generated' ? ['View', 'Sign', 'Delete'] : c.status === 'Signed' ? ['View'] : ['View', 'Void']).forEach(name => {
-                    const b = el('button', 'btn' + (name === 'Sign' ? '' : ' btn-secondary'), '<span class="btn-spinner" aria-hidden="true"></span>' + name);
-                    b.type = 'button';
-                    b.setAttribute('aria-label', name + ' ' + c.name);
-                    b.addEventListener('click', () => CONTRACT_ACTIONS[name](c, b));
-                    actions.append(b);
+        // A Contracts card (ids start with prefix): Generate, and this version's generated contracts on its side, each with
+        // what can be done to it. One request at a time; its button spins, and the others wait.
+        function contractsCard(pkg, prefix) {
+            const contractList = document.getElementById(prefix + 'contract-list');
+            const contractMsg = document.getElementById(prefix + 'contract-message');
+            const generateBtn = document.getElementById(prefix + 'generate-btn');
+            let contracts = [];
+            let busy = false;
+            const say = (message, error) => { contractMsg.textContent = message; contractMsg.classList.toggle('is-error', Boolean(error)); };
+            async function call(payload, btn) {
+                if (busy) return null;
+                busy = true;
+                [generateBtn, ...contractList.querySelectorAll('button')].forEach(b => { b.disabled = true; });
+                if (btn) btn.classList.add('is-loading');
+                say('');
+                try {
+                    const json = await api(payload);
+                    if (!json.ok) say(contractError(json, pkg), true);
+                    else if (json.contracts) { contracts = json.contracts; render(); }
+                    return json;
+                } catch (err) {
+                    console.error(err);
+                    say('Something went wrong. Please try again.', true);
+                    return null;
+                } finally {
+                    busy = false;
+                    if (btn) btn.classList.remove('is-loading');
+                    [generateBtn, ...contractList.querySelectorAll('button')].forEach(b => { b.disabled = false; });
+                }
+            }
+            async function load() {
+                const forPage = pageId;
+                contracts = [];
+                render();
+                say('');
+                const [json] = await Promise.all([api({ action: 'generatedContracts', pageId, side: pkg.side() }).catch(() => null), loadContractTemplates()]);
+                if (forPage !== pageId) return;
+                if (json && json.ok) { contracts = json.contracts; render(); } else say('The generated contracts couldn’t be loaded. Please refresh the page.', true);
+            }
+            function render() {
+                contractList.hidden = !contracts.length;
+                contractList.innerHTML = '';
+                // (the API's order: each main contract, then the contracts it brought in, which are View only: the rest is
+                // done on the main contract, for all of them)
+                contracts.forEach(c => {
+                    const row = el('li', 'contract-row' + (c.partOf ? ' is-part' : ''));
+                    const day = parseDate(c.created);
+                    const main = c.partOf && contracts.find(x => x.id === c.partOf);
+                    row.append(el('span', 'contract-name', escapeHtml(c.name)),
+                        el('span', 'contract-meta', '<span>' + (main ? 'With ' + escapeHtml(main.name) : 'Generated ' + escapeHtml(day ? fmtDate(day) : text(c.created))) + '</span><span class="status-pill ' + CONTRACT_PILLS[c.status] + '">' + escapeHtml(c.status) + '</span>'));
+                    const actions = el('div', 'contract-actions');
+                    (c.partOf ? ['View'] : c.status === 'Generated' ? ['View', 'Sign', 'Delete'] : c.status === 'Signed' ? ['View'] : ['View', 'Void']).forEach(name => {
+                        const b = el('button', 'btn' + (name === 'Sign' ? '' : ' btn-secondary'), '<span class="btn-spinner" aria-hidden="true"></span>' + name);
+                        b.type = 'button';
+                        b.setAttribute('aria-label', name + ' ' + c.name);
+                        b.addEventListener('click', () => ACTIONS[name](c, b));
+                        actions.append(b);
+                    });
+                    row.append(actions);
+                    contractList.append(row);
                 });
-                row.append(actions);
-                contractList.append(row);
+            }
+            // Generate: the side's main contract and the contracts it brings in (each replaces the one made before)
+            generateBtn.addEventListener('click', async () => {
+                const snap = pkg.snapshot();
+                if (!snap) return;
+                const done = await call({ action: 'generateContract', pageId, side: pkg.side(), ...snap }, generateBtn);
+                if (done && done.ok) say('Generated and saved in Drive.');
             });
+            const ACTIONS = {
+                View: (c, b) => viewContract(c, b, call),
+                // (the checks run first: the page hasn't changed since, and who it goes to)
+                Sign: async (c, b) => {
+                    const check = await call({ action: 'signGeneratedContract', id: c.id, ...pkg.snapshot(), check: true }, b);
+                    if (!check || !check.ok) return;
+                    const parts = contracts.filter(x => x.partOf === c.id).map(x => x.name);
+                    if (!await askConfirm('Send It For Signature?', 'MarthSign sends ' + listText([c.name].concat(parts)) + ' to ' + listText(check.signers) + ', all at once' + (parts.length ? ' in one envelope' : '') + '. Each gets a Signature task.', 'Send It', true)) return;
+                    const json = await call({ action: 'signGeneratedContract', id: c.id, ...pkg.snapshot() }, b);
+                    if (json && json.ok) say('Sent for signature.');
+                },
+                Delete: async (c, b) => {
+                    const names = [c.name].concat(contracts.filter(x => x.partOf === c.id).map(x => x.name));
+                    if (!await askConfirm('Delete This Contract?', listText(names) + (names.length > 1 ? ' are' : ' is') + ' removed from this version, and ' + (names.length > 1 ? 'their PDFs go' : 'its PDF goes') + ' to the Drive trash.', 'Delete')) return;
+                    const json = await call({ action: 'deleteGeneratedContract', id: c.id }, b);
+                    if (json && json.ok) say('Deleted.');
+                },
+                Void: async (c, b) => {
+                    const withIt = contracts.filter(x => x.partOf === c.id).map(x => x.name);
+                    if (!await askConfirm('Void This Contract?', 'MarthSign cancels it' + (withIt.length ? ' (with ' + listText(withIt) + ')' : '') + ', so it’s gone for the signers, and their Signature tasks go too. It goes back to Generated.', 'Void It')) return;
+                    const json = await call({ action: 'voidGeneratedContract', id: c.id }, b);
+                    if (json && json.ok) say('Voided.');
+                },
+            };
+            return { load };
         }
-        // Generate: the purchase contract and the contracts it brings in (each replaces the one made before)
-        generateBtn.addEventListener('click', async () => {
-            if (!flipPurchase) return;
-            const done = await contractCall({ action: 'generateContract', pageId, ...offerSnapshot() }, generateBtn);
-            if (done && done.ok) sayContract('Generated and saved in Drive.');
-        });
-        const CONTRACT_ACTIONS = {
-            View: viewContract,
-            // (the checks run first: the page hasn't changed since, and who it goes to)
-            Sign: async (c, b) => {
-                const check = await contractCall({ action: 'signGeneratedContract', id: c.id, ...offerSnapshot(), check: true }, b);
-                if (!check || !check.ok) return;
-                const parts = contracts.filter(x => x.partOf === c.id).map(x => x.name);
-                if (!await askConfirm('Send It For Signature?', 'MarthSign sends ' + listText([c.name].concat(parts)) + ' to ' + listText(check.signers) + ', all at once' + (parts.length ? ' in one envelope' : '') + '. Each gets a Signature task.', 'Send It', true)) return;
-                const json = await contractCall({ action: 'signGeneratedContract', id: c.id, ...offerSnapshot() }, b);
-                if (json && json.ok) sayContract('Sent for signature.');
-            },
-            Delete: async (c, b) => {
-                const names = [c.name].concat(contracts.filter(x => x.partOf === c.id).map(x => x.name));
-                if (!await askConfirm('Delete This Contract?', listText(names) + (names.length > 1 ? ' are' : ' is') + ' removed from this version, and ' + (names.length > 1 ? 'their PDFs go' : 'its PDF goes') + ' to the Drive trash.', 'Delete')) return;
-                const json = await contractCall({ action: 'deleteGeneratedContract', id: c.id }, b);
-                if (json && json.ok) sayContract('Deleted.');
-            },
-            Void: async (c, b) => {
-                const withIt = contracts.filter(x => x.partOf === c.id).map(x => x.name);
-                if (!await askConfirm('Void This Contract?', 'MarthSign cancels it' + (withIt.length ? ' (with ' + listText(withIt) + ')' : '') + ', so it’s gone for the signers, and their Signature tasks go too. It goes back to Generated.', 'Void It')) return;
-                const json = await contractCall({ action: 'voidGeneratedContract', id: c.id }, b);
-                if (json && json.ok) sayContract('Voided.');
-            },
-        };
+        const CONTRACT_CARDS = { offer: contractsCard(PACKAGES.offer, ''), listing: contractsCard(PACKAGES.listing, 'listing-') };
+        // This version's generated contracts, on each card this page type has (admins)
+        const loadContracts = () => pagePackages().forEach(pkg => CONTRACT_CARDS[pkg.key].load());
         // View: the PDF's pages in a pop-up (pdf.js, loaded the first time)
         let pdfJs = null;
         const loadPdfJs = () => pdfJs || (pdfJs = new Promise((resolve, reject) => {
@@ -7655,8 +7872,8 @@
             s.onerror = () => { pdfJs = null; s.remove(); reject(new Error('pdf.js didn’t load')); };
             document.head.append(s);
         }));
-        async function viewContract(c, b) {
-            const json = await contractCall({ action: 'viewGeneratedContract', id: c.id }, b);
+        async function viewContract(c, b, call) {
+            const json = await call({ action: 'viewGeneratedContract', id: c.id }, b);
             if (!json || !json.ok) return;
             ensureDialogStyles();
             const dialog = document.createElement('dialog');
@@ -8011,6 +8228,10 @@
             wellFields.push({ w: parent.lastElementChild, sale: saleMode });
         }
         const showWellFields = () => wellFields.forEach(({ w, sale }) => inScope(sale, () => { w.style.display = current('WATER WELL') === 'Yes' ? '' : 'none'; }));
+        // Other settings that show only when show() (read on their side)
+        const shownFields = [];   // [{ w, sale, show }]
+        const shownWhen = (w, show) => { shownFields.push({ w, sale: saleMode, show }); };
+        const showShownFields = () => shownFields.forEach(({ w, sale, show }) => inScope(sale, () => { w.style.display = show() ? '' : 'none'; }));
         const hoaFields = [];   // [{ w, sale }]
         const showHoaFields = () => hoaFields.forEach(({ w, sale }) => inScope(sale, () => { w.style.display = current('HAS HOA') === 'No' ? 'none' : ''; }));
         // The settings card's HOA yes / no, first in the HOA section: No hides the rest and sets the dues to $0 (final);
@@ -8313,8 +8534,10 @@
             placeFields(home);
 
             sellerVersionFields(false);
+            setupListingPackage();
             validateSettings();
-            [listingCard, loanCard, buyerSettingsCard].forEach(makeEditable);
+            [listingCard, loanCard, buyerSettingsCard, listingContractsCard, document.getElementById('listing-pack-fields')].forEach(makeEditable);
+            packagesSync();
         }
         // A Seller Net's Version Settings: the sale, the payoff fees, the HOA, the seller's other costs and the expected buyer.
         // flip: a Flip page's sale (no seller's loan questions: its payoff is worked out; the HOA's fees are the purchase's,
@@ -8396,14 +8619,19 @@
             percentField(misc, 'Owners Title Insurance', 'OWNERS TITLE RATE');
             titleRateFields.push(...[...misc.children].slice(titleStart).map(w => ({ w, sale: saleMode })));
             percentOrDollars(misc, 'Buyers Agent Commission', 'Paid by the seller. A percent of the price or a dollar amount (not both). Enter 0 for none.');
-            commissionCreditField(percentAndDollars(misc, 'Listing Agent Commission', 'LISTING AGENT COMMISSION %', 'LISTING AGENT COMMISSION $',
-                'A percent of the price and a flat amount. Enter 0 for none. The commission credit to client is credited back to the seller out of the agent’s split: as a percent of that split (100% credits all of it), or a dollar amount.'));
+            // (none when the expected buyer is unrepresented)
+            shownWhen(misc.lastElementChild, () => current('BUYER UNREPRESENTED') !== 'Yes');
+            commissionCreditField(percentOrDollars(misc, 'Listing Agent Commission',
+                'A percent of the price or a dollar amount (not both). Enter 0 for none. The commission credit to client is credited back to the seller out of the agent’s split: as a percent of that split (100% credits all of it), or a dollar amount.', LAC));
+            percentOrDollars(misc, 'Unrepresented Buyer Commission Addon', 'Added to the listing agent commission when the buyer is unrepresented (Buyer Is Unrepresented, in the buyer’s settings). A percent of the price or a dollar amount (not both).', ADDON);
             // The seller's own other costs, one line each
             feeLinesField(misc, { label: 'Other Fees', question: 'Any other fees?', listColumn: 'SELLER OTHER FEES', answerColumn: 'HAS SELLER OTHER FEES',
                 rowsOf: sellerOtherFeeRows, answerOf: sellerOtherAnswer, payers: false, statuses: true, help: 'Any other costs the seller pays at closing.' });
 
             // Buyer Inputs: the buyer's side of the escrow breakdown
             const buyerIn = document.getElementById('eb-fields');
+            toggleField(buyerIn, 'Buyer Is Unrepresented', 'BUYER UNREPRESENTED', [['Yes', 'Yes'], ['No', 'No']], { isOn: () => current('BUYER UNREPRESENTED') === 'Yes',
+                help: 'The buyer has no agent: no buyers agent commission, and the Unrepresented Buyer Commission Addon is added to the listing agent commission.' });
             // Loan Product, or Cash (BUYER FINANCING Cash; the product stays picked for switching back). The product's type
             // (fixed, adjustable or VA) also decides the title fees: there's no Buyer's Financing to pick anymore.
             const CASH_CHOICE = '__cash__';
@@ -8696,6 +8924,7 @@
             editableFields.forEach(({ field, sale }) => { if (field.syncInputs && !field.classList.contains('is-editing')) inScope(sale, field.syncInputs); });
             showHoaFields();
             showWellFields();
+            showShownFields();
             showLoanFeeFields();
             showTitleRateFields();
             showMiFields();
@@ -9030,7 +9259,7 @@
             if (!isSellerNet()) readLoan();
             update();
             if (data.isAdmin) rebuildSettings();
-            if (data.isAdmin && isBuyer()) loadContracts();
+            if (data.isAdmin) loadContracts();
         }
         // A fresh Settings card for the version now showing
         function rebuildSettings() {
@@ -9047,6 +9276,7 @@
             loanFeeFields.length = 0;
             hoaFields.length = 0;
             wellFields.length = 0;
+            shownFields.length = 0;
             fieldErrors = {};
             settingsBlocks.length = 0;
             editableFields.length = 0;
@@ -9095,6 +9325,10 @@
             if (!openPurchase()) return;
             saleSettingsCard.hidden = !data.isAdmin;
             buyerSettingsCard.hidden = !data.isAdmin;
+            // (the purchase's contracts and the sale's)
+            offerCard.hidden = !data.isAdmin;
+            listingContractsCard.hidden = !data.isAdmin;
+            if (data.isAdmin) loadContracts();
             if (data.isAdmin) (async () => {
                 if (!flipBefore() && !frozenOriginals(data.page)) { await freezeOriginals(); update(); }
                 await settleNumbers();
@@ -9107,6 +9341,8 @@
             document.body.classList.add('seller-net', 'house-view');
             // (its expected buyer is its own settings, not SALE ... ones)
             buyerSettingsCard.removeAttribute('data-scope');
+            listingContractsCard.removeAttribute('data-scope');
+            document.getElementById('listing-pack').removeAttribute('data-scope');
             document.querySelector('#sale-card h2').textContent = 'Escrow Breakdown';
             document.getElementById('sale-note').textContent = 'These are estimates. The loan payoff is the projected principal balance on the closing date; the lender’s payoff statement will also include interest owed through the payoff date. '
                 + 'HOA dues are credited from the closing date through the end of that month. The property tax line is the seller’s share of this year’s taxes (January 1 through the day before closing), minus the first-half payment once it comes due on October 1.';
@@ -9116,10 +9352,10 @@
             statusCard.hidden = true;
             // The home card takes the hero's place
             document.getElementById('house-card').hidden = false;
-            [loanCard, buyerSettingsCard, document.getElementById('math-card')].forEach(c => { c.hidden = !data.isAdmin; });
+            [loanCard, buyerSettingsCard, listingContractsCard, document.getElementById('math-card')].forEach(c => { c.hidden = !data.isAdmin; });
             setupDeleteCard();
             initReveal();
-            if (data.isAdmin) settleNumbers();
+            if (data.isAdmin) { settleNumbers(); loadContracts(); }
         }
 
         // --- Listing Settings (Seller Net, admins). Its Listing Pages and Listing Photos, and General Settings, show once

@@ -86,7 +86,7 @@ export const PREFERENCES = {
   ],
   SELLER: [
     TITLE('Title Company'),
-    field('LISTING AGENT COMMISSION', 'Listing Agent Commission', 'both', { start: ['0.025', '0'] }),
+    field('LISTING AGENT COMMISSION', 'Listing Agent Commission', 'either', { start: ['%', '0.025', ''] }),
     ...commissionCredit(),
   ],
   FLIPPER: [
@@ -100,7 +100,7 @@ export const PREFERENCES = {
     field('BUYERS AGENT COMMISSION', 'Buyer Paid Commission (Purchase)', 'both', { start: ['0', '0'] }),
     field('SELLER PAID BUYER COMMISSION', 'Seller Paid Commission (Purchase)', 'either', { start: ['%', '0.03', ''] }),
     ...commissionCredit({ start: 'None' }).map(f => ({ ...f, label: f.label + ' (Purchase)' })),
-    field('SALE LISTING AGENT COMMISSION', 'Listing Agent Commission (Sale)', 'both', { start: ['0.01', '0'] }),
+    field('SALE LISTING AGENT COMMISSION', 'Listing Agent Commission (Sale)', 'either', { start: ['%', '0.01', ''] }),
     ...sale(commissionCredit()).map(f => ({ ...f, label: f.label + ' (Sale)' })),
   ],
 };
@@ -171,6 +171,20 @@ const EXPECTED_BUYER = [
   field('BUYERS AGENT COMMISSION', 'Buyer Paid Commission', 'both', { start: ['0', '0'] }),
 ];
 const SALE_CREDIT = field('SELLER CREDIT', 'Seller Credit To Buyer', 'rate', { start: '0', limit: 'maxCredit', loan: SALE_PRODUCT });
+// A sale's Listing Package (for the listing agreement). Its Additional Property, Leased Items and Fixtures Not Included start
+// with none (blank); a retainer's amount and a future live date are asked on each page.
+const LISTING_PACKAGE = [
+  pick('LIVE DATE', 'Live Date', same(['Today', 'TBD', 'Future Date']), { start: 'TBD' }),
+  pick('BROKER MAY REPRESENT BUYERS', 'Broker May Represent Buyers', ANSWER, { start: 'Yes' }),
+  pick('RETAINER', 'Retainer', ANSWER, { start: 'No' }),
+  pick('CONSENT TO COMMUNICATE COMPENSATION', 'Consent To Communicate Compensation', ANSWER, { start: 'Yes' }),
+  pick('SOLAR', 'Solar', ANSWER, { start: 'No' }),
+  ...[['SIGNS ALLOWED', 'Signs Allowed'], ['PHOTOS ALLOWED', 'Photos Allowed'], ['LOCKBOX ALLOWED', 'Lockbox Allowed'],
+    ['DISCLOSE OFFERS', 'Allowed To Disclose Offers To Others'], ['BACKUP OFFERS', 'Allowed To Accept Backup Offers']].map(([key, label]) => pick(key, label, ANSWER, { start: 'Yes' })),
+];
+// Added to the listing commission when the expected buyer is unrepresented
+const ADDON = field('UNREPRESENTED BUYER COMMISSION ADDON', 'Unrepresented Buyer Commission Addon', 'either', { start: ['%', '0.01', ''] });
+const UNREPRESENTED = pick('BUYER UNREPRESENTED', 'Buyer Is Unrepresented', ANSWER, { start: 'No' });
 
 export const PAGE_DEFAULTS = {
   BUYER: [
@@ -178,9 +192,10 @@ export const PAGE_DEFAULTS = {
     { name: 'HOA', fields: hoa('Buyer', false, false) },
   ],
   SELLER: [
-    { name: 'Sale', fields: [SALE_CREDIT, LIST_DATE, DAYS_ON_MARKET, ESCROW, SALE_TYPE, ...SALE_COSTS, pick('1031 EXCHANGE', '1031 Exchange', YES_NO, { start: 'FALSE' }), WATER_WELL, ...WELL_FEE] },
+    { name: 'Sale', fields: [SALE_CREDIT, LIST_DATE, DAYS_ON_MARKET, ESCROW, SALE_TYPE, ...SALE_COSTS, ADDON, pick('1031 EXCHANGE', '1031 Exchange', YES_NO, { start: 'FALSE' }), WATER_WELL, ...WELL_FEE] },
     { name: 'HOA', fields: hoa('Seller', true) },
-    { name: 'Expected Buyer', fields: EXPECTED_BUYER },
+    { name: 'Expected Buyer', fields: [UNREPRESENTED, ...EXPECTED_BUYER] },
+    { name: 'Listing Package', fields: LISTING_PACKAGE },
   ],
   FLIP: [
     // (the loan amount and points: for a loan that isn't hard money)
@@ -188,8 +203,9 @@ export const PAGE_DEFAULTS = {
       pick('MONTHLY PAYMENT TYPE', 'Monthly Payments', [['Full Payment', 'Full Payment'], ['Principal, Interest & MI', 'Principal, Interest & MI Only']], { when: mortgage, start: 'Full Payment' }),
       OWNERS_POLICY, ...INSPECTORS, WATER_WELL, ...WELL_FEE] },
     { name: 'HOA', fields: hoa('Buyer') },
-    { name: 'Sale', fields: sale([SALE_CREDIT, offer(60), ESCROW, SALE_TYPE, ...SALE_COSTS, ...payers('Seller'), ...WELL_FEE]) },
-    { name: 'Expected Buyer', fields: sale(EXPECTED_BUYER) },
+    { name: 'Sale', fields: sale([SALE_CREDIT, offer(60), ESCROW, SALE_TYPE, ...SALE_COSTS, ADDON, ...payers('Seller'), ...WELL_FEE]) },
+    { name: 'Expected Buyer', fields: sale([UNREPRESENTED, ...EXPECTED_BUYER]) },
+    { name: 'Listing Package', fields: sale(LISTING_PACKAGE) },
   ],
 };
 export const defaultFields = type => PAGE_DEFAULTS[type].flatMap(s => s.fields);

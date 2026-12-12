@@ -552,6 +552,7 @@
         /* Placing fields */
         .placer-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-direction: column; gap: 10px; margin: 0 -8px 14px -8px; padding: 12px 8px; background: var(--white); border-bottom: 1px solid rgba(78, 81, 62, 0.15); }
         .bar-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        #side-chips { margin-bottom: 16px; }
         .bar-label { font-size: 0.8rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.7; margin-right: 4px; }
         .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 14px; border: 2px solid rgba(78, 81, 62, 0.25); border-radius: 999px; background: var(--white); font-family: inherit; font-size: 0.92rem; font-weight: bold; color: var(--brown); cursor: pointer; }
         .chip.is-on { border-color: var(--navy); background: var(--navy); color: var(--white); }
@@ -702,7 +703,7 @@
         <div class="hero-content">
             <span class="hero-eyebrow">Admin</span>
             <h1>Contract Templates</h1>
-            <p class="hero-sub">Contracts and the boxes a Buyer Breakdown's offer fills in and sends for signing.</p>
+            <p class="hero-sub">Contracts and the boxes a Buyer, Seller or Flip page fills in and sends for signing.</p>
         </div>
     </header>
 
@@ -713,7 +714,7 @@
         <section class="main-card admin-card glow-card step-card reveal" id="list-card">
             <span class="card-eyebrow">Contracts</span>
             <h2 id="list-title" tabindex="-1">Templates</h2>
-            <p class="step-lead">Each contract's PDF and the boxes a Buyer Breakdown fills in and sends for signing. Tap one to place its boxes.</p>
+            <p class="step-lead">Each contract's PDF and the boxes a Buyer, Seller or Flip page fills in and sends for signing. Tap one to place its boxes.</p>
             <p class="tpl-empty" id="template-empty"></p>
             <ul class="pdf-list" id="template-list"></ul>
             <label class="pdf-tile is-drop" id="file-drop" for="template-file">
@@ -728,8 +729,12 @@
         <section class="main-card admin-card glow-card step-card" id="editor-card" hidden>
             <span class="card-eyebrow">Template</span>
             <h2 id="editor-title" tabindex="-1"></h2>
-            <!-- The purchase contract: what a Buyer Breakdown's Generate makes (one template at most; saved at once) -->
-            <label class="tpl-purchase"><input type="checkbox" id="purchase-switch"> Purchase Contract <small>Generate makes this one, with the contracts its boxes bring in.</small></label>
+            <!-- The purchase contract and the listing agreement: what Generate makes on a purchase (a Buyer Breakdown, a Flip's
+                 purchase) and on a listing (a Seller Net, a Flip's sale). One template at most each, never both; saved at once -->
+            <label class="tpl-purchase"><input type="checkbox" id="purchase-switch"> Purchase Contract <small>Generate makes this one on a Buyer page and a Flip’s purchase, with the contracts its boxes bring in.</small></label>
+            <label class="tpl-purchase"><input type="checkbox" id="listing-switch"> Listing Agreement <small>Generate makes this one on a Seller page and a Flip’s sale, with the contracts its boxes bring in.</small></label>
+            <!-- Each page side has its own boxes on this PDF -->
+            <div class="bar-row" id="side-chips" role="radiogroup" aria-label="Boxes for"></div>
             <p class="step-lead">Pick a box (and for a signing box, its signer), then click where it goes.</p>
             <div class="placer-bar" id="placer-bar">
                 <div class="bar-row" id="kind-chips"></div>
@@ -783,16 +788,21 @@
         const LINED = ['FILL', 'TEXT'];
         const CAN_BE_OPTIONAL = ['SIGNATURE', 'INITIALS', 'CHECKBOX'];
         const FILL_COLOR = '#117a65';
-        const SIGNER_COLORS = { 'BUYER 1': '#c0392b', 'BUYER 2': '#2471a3', 'BUYER 3': '#1e8449', 'BUYER 4': '#b9770e', 'YOU': '#7d3c98' };
+        const SIGNER_COLORS = { 'BUYER 1': '#c0392b', 'BUYER 2': '#2471a3', 'BUYER 3': '#1e8449', 'BUYER 4': '#b9770e', 'YOU': '#7d3c98',
+            'SELLER 1': '#c0392b', 'SELLER 2': '#2471a3', 'SELLER 3': '#1e8449', 'SELLER 4': '#b9770e' };
         const signerLabel = s => (s === 'YOU' ? 'You' : s.charAt(0) + s.slice(1).toLowerCase());
         const MAX_BYTES = 20 * 1024 * 1024;
         let currentUser = null;
-        let templates = [];        // [{ id, name, pages, updated, purchase }]
-        let values = [];           // what a Fill Text box can paste: [{ key, kind (text, money, percent, date), label }]
-        let conditions = [];       // what a box's conditions can check: [{ key, label, options }]
-        let signers = [];          // ['BUYER 1', ..., 'YOU']
-        let current = null;        // the template being edited: { id, name }
-        let boxes = [];            // its boxes (api/lib/contracts.js), each with doc: 1 for the placer
+        let templates = [];        // [{ id, name, pages, updated, purchase, listing }]
+        let allValues = [];        // every value a Fill Text box can paste: [{ key, kind (text, money, percent, date), label }]
+        let allConditions = [];    // every condition a box can check: [{ key, label, options }]
+        let sides = {};            // each page side's set: { buyer: { label, values, conditions, signers }, seller, flipPurchase, flipSale }
+        let side = 'buyer';        // the set being edited
+        let values = [];           // what this side's Fill Text boxes can paste
+        let conditions = [];       // what this side's boxes can check
+        let signers = [];          // this side's: ['BUYER 1', ..., 'YOU'] or ['SELLER 1', ..., 'YOU']
+        let current = null;        // the template being edited: { id, name, sets: each side's boxes as opened }
+        let boxes = [];            // the side's boxes (api/lib/contracts.js), each with doc: 1 for the placer
         let saved = '';            // its boxes as last saved (to know when there are changes)
         let boxKey = 0;
         let selected = null;       // the highlighted box's key
@@ -869,7 +879,7 @@
             $('#template-empty').textContent = templates.length ? '' : 'No contracts yet.';
             $('#template-list').innerHTML = templates.map(t => '<li class="pdf-tile is-file">'
                 + '<button type="button" class="tpl-open" data-open="' + escapeHtml(t.id) + '"><span class="pdf-icon">' + DOC_ICON + '</span>'
-                + '<span class="pdf-text"><span class="pdf-name">' + escapeHtml(t.name) + '</span><span class="pdf-sub">' + pageWord(t.pages) + (t.purchase ? ' · Purchase Contract' : '') + '</span></span></button>'
+                + '<span class="pdf-text"><span class="pdf-name">' + escapeHtml(t.name) + '</span><span class="pdf-sub">' + pageWord(t.pages) + (t.purchase ? ' · Purchase Contract' : '') + (t.listing ? ' · Listing Agreement' : '') + '</span></span></button>'
                 + '<button type="button" class="pdf-remove" data-rename="' + escapeHtml(t.id) + '" aria-label="Rename ' + escapeHtml(t.name) + '">' + PEN_ICON + '</button>'
                 + '<button type="button" class="pdf-remove" data-delete="' + escapeHtml(t.id) + '" aria-label="Delete ' + escapeHtml(t.name) + '">' + TRASH_ICON + '</button></li>').join('');
         }
@@ -960,15 +970,39 @@
         const isDirty = () => current !== null && JSON.stringify(boxes) !== saved;
         window.addEventListener('beforeunload', e => { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
 
+        // The side's lists, and its boxes as saved (switching with changes asks first)
+        function useSide(next) {
+            side = next;
+            ({ values, conditions, signers } = sides[side]);
+            values = allValues.filter(v => sides[side].values.includes(v.key));
+            conditions = allConditions.filter(c => sides[side].conditions.includes(c.key));
+            if (!signers.includes(activeSigner)) activeSigner = signers[0];
+            boxes = ((current && current.sets && current.sets[side]) || []).map(b => ({ ...b, doc: 1 }));
+            boxKey = boxes.reduce((n, b) => Math.max(n, b.key), 0);
+            saved = JSON.stringify(boxes);
+            selected = null;
+            $('#side-chips').innerHTML = '<span class="bar-label">Boxes For</span>' + Object.entries(sides).map(([k, x]) =>
+                '<button type="button" class="chip' + (k === side ? ' is-on' : '') + '" role="radio" aria-checked="' + (k === side) + '" data-side="' + k + '">' + escapeHtml(x.label) + '</button>').join('');
+            refreshBar();
+        }
+        $('#side-chips').addEventListener('click', async e => {
+            const b = e.target.closest('[data-side]');
+            if (!b || b.dataset.side === side || !current || !current.sets) return;
+            if (isDirty() && !await askSure('Switch Without Saving?', 'The changes to ' + current.name + '’s ' + sides[side].label + ' boxes haven’t been saved.', 'Switch')) return;
+            closeBoxMenu();
+            useSide(b.dataset.side);
+            drawBoxes();
+        });
+
         async function openTemplate(t) {
             current = { id: t.id, name: t.name };
-            boxes = [];
+            useSide('buyer');
             saved = '[]';
-            selected = null;
             $('#list-card').hidden = true;
             $('#editor-card').hidden = false;
             $('#editor-title').textContent = t.name;
             $('#purchase-switch').checked = Boolean(t.purchase);
+            $('#listing-switch').checked = Boolean(t.listing);
             $('#editor-title').focus({ preventScroll: true }); // (not left on the hidden list, where an Enter could open it again)
             $('#pages').innerHTML = '<p class="placer-hint">Opening the PDF…</p>';
             setMessage('#editor-message', '');
@@ -981,9 +1015,8 @@
                 const bytes = Uint8Array.from(atob(json.pdf), c => c.charCodeAt(0));
                 const doc = await pdfjsLib.getDocument({ data: bytes }).promise;
                 // (the boxes first: each page shows its boxes, and takes new ones, as soon as it's placed)
-                boxes = json.template.boxes.map(b => ({ ...b, doc: 1 }));
-                boxKey = boxes.reduce((n, b) => Math.max(n, b.key), 0);
-                saved = JSON.stringify(boxes);
+                current.sets = json.template.sets;
+                useSide('buyer');
                 // (its own section: if Back is pressed meanwhile, the rest of its pages go nowhere)
                 const section = document.createElement('div');
                 section.className = 'doc-pages';
@@ -1033,7 +1066,10 @@
         const colorOf = b => (FILL_KINDS.includes(b.kind) ? FILL_COLOR : SIGNER_COLORS[b.signer] || '#555');
         const whenText = when => (!when || !when.length ? 'Always applies.' : 'Applies if ' + when.map(g => g.map(r =>
             (conditionOf(r.s) || { label: r.s }).label + (r.not ? ' is not ' : ' is ') + r.o).join(' and ')).join(', or ') + '.');
-        const DATE_STYLES = [{ value: 'month', label: 'Month (January)' }, { value: 'day', label: 'Day (15)' }, { value: 'year2', label: 'Year Short (26)' }, { value: 'year4', label: 'Year Full (2026)' }, { value: 'full', label: 'Full Date (01/01/2026)' }];
+        const DATE_STYLES = [{ value: 'month', label: 'Month (January)' }, { value: 'day', label: 'Day (15)' }, { value: 'year2', label: 'Year Short (26)' }, { value: 'year4', label: 'Year Full (2026)' }, { value: 'full', label: 'Full Date (01/01/2026)' },
+            { value: 'term', label: 'Full Term (Listing will be entered into the MLS and published live on January 1, 2026)' }];
+        // (Full Term: the Future Listing Date's only)
+        const dateStyles = head => DATE_STYLES.filter(d => d.value !== 'term' || head.value === 'FUTURE LISTING DATE');
         // What a Fill Text box shows: its value's name ($ in front when the box pastes one)
         function fillText(head) {
             const v = valueOf(head.value);
@@ -1148,7 +1184,7 @@
                     html += '<div class="fm-part"><span class="fm-head">Value</span><button type="button" class="fm-btn fm-value">' + escapeHtml(v ? v.label : 'Pick a value') + '</button></div>';
                     if (v && v.kind === 'money') html += '<div class="fm-part"><label><input type="checkbox" class="fm-switch" data-key="dollar"' + (head.dollar ? ' checked' : '') + '> Show $</label></div>';
                     if (v && v.kind === 'percent') html += '<div class="fm-part"><label><input type="checkbox" class="fm-switch" data-key="percent"' + (head.percent ? ' checked' : '') + '> Show %</label></div>';
-                    if (v && v.kind === 'date') html += '<div class="fm-part"><span class="fm-head">Show As</span><div class="fm-radios">' + DATE_STYLES.map(d =>
+                    if (v && v.kind === 'date') html += '<div class="fm-part"><span class="fm-head">Show As</span><div class="fm-radios">' + dateStyles(head).map(d =>
                         '<label><input type="radio" name="fm-date" value="' + d.value + '"' + (head.date === d.value ? ' checked' : '') + '> ' + d.label + '</label>').join('') + '</div></div>';
                 }
                 if (what) html += '<div class="fm-part"><label><input type="checkbox" class="fm-required"' + (head.required === false ? '' : ' checked') + '> Required</label><span class="fm-note fm-req-note">' + reqText() + '</span></div>';
@@ -1223,22 +1259,24 @@
 
         // What a box brings in (Dependent On), by the templates' names
         const depsText = head => ((head.deps || []).map(id => (templates.find(t => t.id === id) || {}).name).filter(Boolean).join(', ') || 'None');
-        // The Purchase Contract switch, saved at once (turning it on here turns it off on the others)
-        $('#purchase-switch').addEventListener('change', async e => {
+        // The Purchase Contract and Listing Agreement switches, saved at once (turning one on here turns it off on the others,
+        // and the other switch off on this one)
+        [['#purchase-switch', 'purchase', '#listing-switch'], ['#listing-switch', 'listing', '#purchase-switch']].forEach(([id, flag, other]) => $(id).addEventListener('change', async e => {
             const on = e.target.checked;
             e.target.disabled = true;
             setMessage('#editor-message', '');
             try {
-                const json = await api({ action: 'saveContractTemplate', id: current.id, purchase: on });
+                const json = await api({ action: 'saveContractTemplate', id: current.id, [flag]: on });
                 if (!json.ok) throw new Error(json.error || 'failed');
                 templates = json.templates;
+                if (on) $(other).checked = false;
                 renderList();
             } catch (err) {
                 console.error(err);
                 e.target.checked = !on;
                 setMessage('#editor-message', errorText(err, 'We couldn’t change that. Please try again.'));
             } finally { e.target.disabled = false; }
-        });
+        }));
 
         // --- Conditions: groups of rules. A group holds when all its rules do; the box applies when any group holds
         // (no groups: always). → the new groups, or null (Cancel)
@@ -1325,9 +1363,10 @@
             setMessage('#editor-message', '');
             const snapshot = JSON.stringify(boxes);
             try {
-                const json = await api({ action: 'saveContractTemplate', id: current.id, boxes: boxes.map(({ doc, ...b }) => b) });
+                const json = await api({ action: 'saveContractTemplate', id: current.id, side, boxes: boxes.map(({ doc, ...b }) => b) });
                 if (!json.ok) throw new Error(json.error || 'failed');
                 saved = snapshot;
+                current.sets[side] = boxes.map(({ doc, ...b }) => b);
                 templates = json.templates;
                 renderList();
                 setMessage('#editor-message', 'Saved.', true);
@@ -1352,7 +1391,9 @@
                 }
                 const data = await api({ action: 'contractTemplates' });
                 if (!data.ok) throw new Error(data.error || 'failed');
-                ({ templates, values, conditions, signers } = data);
+                ({ templates, sides } = data);
+                allValues = data.values;
+                allConditions = data.conditions;
                 renderList();
             } catch (err) {
                 console.error(err);

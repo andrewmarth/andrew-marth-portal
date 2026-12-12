@@ -1,13 +1,13 @@
-// Contract templates (the Contract Templates page) and the contracts generated from them (a Buyer Breakdown's Offer
-// Settings card). A template is a PDF in Drive and its boxes, placed on its pages like the send page's fields:
+// Contract templates (the Contract Templates page) and the contracts generated from them (the pages' Contracts cards). A
+// template is a PDF in Drive and a set of boxes for each page side (SIDES), placed on its pages like the send page's fields:
 //
 //   { key, kind, page, x, y, w, h, ... }   positions are percentages of the page (x / y from the top-left corner)
 //
 // kind FILL: a value pasted in when the contract is generated (value: one of FILL_VALUES; money: dollar, percent:
 //   percent, true to show the sign; date: date, one of DATE_FORMATS)
 // kind CHECK: an "X" pasted in when the box applies
-// kind SIGNATURE, INITIALS, NAME, DATE, TEXT, CHECKBOX: signing fields for a signer (BUYER 1-4: the version's
-//   purchasers in order; YOU: the admin who sends it), placed when it's sent (required: signatures, initials and
+// kind SIGNATURE, INITIALS, NAME, DATE, TEXT, CHECKBOX: signing fields for a signer (BUYER 1-4 or SELLER 1-4: the
+//   version's people in order; YOU: the admin who sends it), placed when it's sent (required: signatures, initials and
 //   checkboxes the signer must fill, as on the send page)
 //
 // FILL and TEXT boxes can have several lines (the text runs from one to the next): each line is a box of its own with
@@ -37,6 +37,12 @@ export const FILL_VALUES = {
   'TITLE COMPANY STATE': 'text', 'TITLE COMPANY ZIP': 'text', 'TITLE COMPANY PHONE': 'text', 'TITLE COMPANY EMAIL': 'text',
   'EARNEST MONEY OTHER': 'text',
   'REFRIGERATOR': 'text', 'WASHER': 'text', 'DRYER': 'text', 'SPA': 'text', 'OTHER 1': 'text', 'OTHER 2': 'text',
+  // (the Listing Package: Seller and Flip Sale boxes. Listing Commission and the Addon: only the one their type picks)
+  'LIST PRICE': 'money', 'FUTURE LISTING DATE': 'date', 'RETAINER AMOUNT': 'money',
+  'LISTING COMMISSION %': 'percent', 'LISTING COMMISSION $': 'money',
+  'UNREPRESENTED BUYER COMMISSION ADDON %': 'percent', 'UNREPRESENTED BUYER COMMISSION ADDON $': 'money',
+  // (comma separated)
+  'LEASED ITEMS OTHER': 'text', 'FIXTURES NOT INCLUDED': 'text',
   // (from the Brokerage & Commission settings and Andrew's profile, added by the API: see AGENT_VALUES)
   'BROKERAGE NAME': 'text', 'BROKERAGE MLS CODE': 'text', 'BROKERAGE STREET': 'text', 'BROKERAGE CITY': 'text',
   'BROKERAGE STATE': 'text', 'BROKERAGE ZIP': 'text', 'BROKERAGE LICENSE NUMBER': 'text',
@@ -48,8 +54,9 @@ export const AGENT_VALUES = Object.keys(FILL_VALUES).filter(k => /^(BROKERAGE|AG
 // the signers past the first, the inspection period when it's the default)
 export const MAY_BE_EMPTY = ['CONSTRUCTION HOLDBACK', 'CONSTRUCTION HOLDBACK LABEL', 'INTEREST RESERVE', 'INTEREST RESERVE LABEL',
   'DRAW FEE HOLDBACK', 'DRAW FEE HOLDBACK LABEL', 'SIGNER NAME 2', 'SIGNER NAME 3', 'SIGNER NAME 4', 'INSPECTION PERIOD OVERRIDE'];
-// How a date box shows its date
-export const DATE_FORMATS = ['month', 'day', 'year2', 'year4', 'full'];
+// How a date box shows its date (term: the Future Listing Date's "Listing will be entered into the MLS and published live
+// on January 1, 2026", that value only)
+export const DATE_FORMATS = ['month', 'day', 'year2', 'year4', 'full', 'term'];
 const YES_NO = ['True', 'False'];
 export const CONDITIONS = {
   'LOAN TYPE': ['Cash', 'Conventional', 'FHA', 'VA', 'Hard Money', 'Jumbo', 'Non-Conforming'],
@@ -58,8 +65,43 @@ export const CONDITIONS = {
   'SEWER': ['Sewer', 'Septic', 'Alternate System'],
   'POSSESSION': ['Close Of Escrow', 'Other'],
   'REFRIGERATOR': YES_NO, 'WASHER': YES_NO, 'DRYER': YES_NO, 'SPA': YES_NO, 'OTHER 1': YES_NO, 'OTHER 2': YES_NO,
+  // (the Listing Package; Broker Represents Seller is always True)
+  'LIVE DATE': ['Today', 'TBD', 'Future Date'], 'BROKER MAY REPRESENT BUYERS': YES_NO, 'BROKER REPRESENTS SELLER': YES_NO,
+  'RETAINER': YES_NO, 'RETAINER CREDITED AGAINST COMMISSION': YES_NO, 'CONSENT TO COMMUNICATE COMPENSATION': YES_NO,
+  'LISTING COMMISSION TYPE': ['%', '$'], 'UNREPRESENTED BUYER COMMISSION ADDON TYPE': ['%', '$'],
+  'SOLAR LEASED OR OWNED': ['Leased', 'Owned'],
+  'LEASED ALARM SYSTEM': YES_NO, 'LEASED PROPANE TANK': YES_NO, 'LEASED WATER SOFTENER': YES_NO, 'LEASED OTHER': YES_NO,
+  'FIXTURES NOT INCLUDED': YES_NO, 'SIGNS ALLOWED': YES_NO, 'PHOTOS ALLOWED': YES_NO, 'LOCKBOX ALLOWED': YES_NO,
+  'ALLOWED TO DISCLOSE OFFERS TO OTHERS': YES_NO, 'ALLOWED TO ACCEPT BACKUP OFFERS': YES_NO,
 };
-export const SIGNERS = ['BUYER 1', 'BUYER 2', 'BUYER 3', 'BUYER 4', 'YOU'];
+// Follow-up conditions answered only after a Yes (True) to their own: with any other answer they aren't sent, a rule on one
+// is false, and Generate doesn't list it as missing
+export const FOLLOW_UPS = { 'SOLAR LEASED OR OWNED': 'SOLAR', 'RETAINER CREDITED AGAINST COMMISSION': 'RETAINER' };
+const BUYER_SIGNERS = ['BUYER 1', 'BUYER 2', 'BUYER 3', 'BUYER 4', 'YOU'];
+const SELLER_SIGNERS = ['SELLER 1', 'SELLER 2', 'SELLER 3', 'SELLER 4', 'YOU'];
+export const SIGNERS = [...new Set(BUYER_SIGNERS.concat(SELLER_SIGNERS))];
+const ITEMS = ['REFRIGERATOR', 'WASHER', 'DRYER', 'SPA', 'OTHER 1', 'OTHER 2'];
+const LISTING_VALUES = ['LIST PRICE', 'FUTURE LISTING DATE', 'RETAINER AMOUNT', 'LISTING COMMISSION %', 'LISTING COMMISSION $',
+  'UNREPRESENTED BUYER COMMISSION ADDON %', 'UNREPRESENTED BUYER COMMISSION ADDON $', 'LEASED ITEMS OTHER', 'FIXTURES NOT INCLUDED'];
+const LISTING_CONDITIONS = ['LIVE DATE', 'BROKER MAY REPRESENT BUYERS', 'BROKER REPRESENTS SELLER', 'RETAINER', 'RETAINER CREDITED AGAINST COMMISSION',
+  'CONSENT TO COMMUNICATE COMPENSATION', 'LISTING COMMISSION TYPE', 'UNREPRESENTED BUYER COMMISSION ADDON TYPE', 'SOLAR', 'SOLAR LEASED OR OWNED',
+  'LEASED ALARM SYSTEM', 'LEASED PROPANE TANK', 'LEASED WATER SOFTENER', 'LEASED OTHER', 'FIXTURES NOT INCLUDED',
+  'SIGNS ALLOWED', 'PHOTOS ALLOWED', 'LOCKBOX ALLOWED', 'ALLOWED TO DISCLOSE OFFERS TO OTHERS', 'ALLOWED TO ACCEPT BACKUP OFFERS'].concat(ITEMS);
+// What a purchase's boxes can paste and check (everything before the Listing Package), and a listing's
+const BUYER_VALUES = Object.keys(FILL_VALUES).filter(k => !LISTING_VALUES.includes(k));
+const BUYER_CONDITIONS = Object.keys(CONDITIONS).filter(k => !LISTING_CONDITIONS.includes(k) || k === 'SOLAR' || ITEMS.includes(k));
+const SELLER_VALUES = ['FULL ADDRESS', 'STREET ADDRESS', 'CITY', 'ZIP', 'COUNTY', 'APN', 'LEGAL DESCRIPTION', 'SELLER NAMES', 'GENERATE DATE']
+  .concat(ITEMS, LISTING_VALUES, Object.keys(FILL_VALUES).filter(k => /^(BROKERAGE|AGENT) /.test(k)));
+// The page sides a template has boxes for, each its own set: the column it's saved in, the template it starts from (its
+// switch: Purchase Contract or Listing Agreement), its signers and what its boxes can paste and check
+const purchaseSide = { main: 'PURCHASE CONTRACT', signers: BUYER_SIGNERS, values: BUYER_VALUES, conditions: BUYER_CONDITIONS };
+const listingSide = { main: 'LISTING AGREEMENT', signers: SELLER_SIGNERS, values: SELLER_VALUES, conditions: LISTING_CONDITIONS };
+export const SIDES = {
+  buyer: { label: 'Buyer', column: 'BOXES', ...purchaseSide },
+  seller: { label: 'Seller', column: 'SELLER BOXES', ...listingSide },
+  flipPurchase: { label: 'Flip Purchase', column: 'FLIP PURCHASE BOXES', ...purchaseSide },
+  flipSale: { label: 'Flip Sale', column: 'FLIP SALE BOXES', ...listingSide },
+};
 export const SIGNING_KINDS = ['SIGNATURE', 'INITIALS', 'NAME', 'DATE', 'TEXT', 'CHECKBOX'];
 const KINDS = ['FILL', 'CHECK'].concat(SIGNING_KINDS);
 const LINED = ['FILL', 'TEXT'];
@@ -69,8 +111,8 @@ const MAX_BOXES = 1000;
 const round = n => Math.round(n * 10000) / 10000;
 const int = (v, min, max) => (Number.isInteger(v) && v >= min && v <= max ? v : null);
 
-// A box's conditions, tidied (empty groups dropped). → [[{ s, not, o }]] or null when one is wrong
-export function cleanWhen(raw) {
+// A box's conditions, tidied (empty groups dropped; only the side's conditions). → [[{ s, not, o }]] or null when one is wrong
+export function cleanWhen(raw, side = SIDES.buyer) {
   if (raw === undefined || raw === null) return [];
   if (!Array.isArray(raw) || raw.length > 20) return null;
   const out = [];
@@ -78,7 +120,7 @@ export function cleanWhen(raw) {
     if (!Array.isArray(group) || group.length > 20) return null;
     const rules = [];
     for (const r of group) {
-      const options = r && CONDITIONS[r.s];
+      const options = r && side.conditions.includes(r.s) && CONDITIONS[r.s];
       if (!options || !options.includes(r.o)) return null;
       rules.push({ s: r.s, not: r.not === true, o: r.o });
     }
@@ -97,9 +139,9 @@ export function applies(when, answers) {
   }));
 }
 
-// A template's boxes, checked and tidied (pageCount: its PDF's pages; others: the other templates' IDs, for deps).
-// → the boxes, or null when anything is wrong
-export function cleanBoxes(raw, pageCount, others = []) {
+// A template's boxes for one side (SIDES), checked and tidied (pageCount: its PDF's pages; others: the other templates' IDs,
+// for deps). → the boxes, or null when anything is wrong
+export function cleanBoxes(raw, pageCount, others = [], side = SIDES.buyer) {
   if (!Array.isArray(raw) || raw.length > MAX_BOXES) return null;
   const out = [];
   const keys = new Set();
@@ -119,24 +161,24 @@ export function cleanBoxes(raw, pageCount, others = []) {
     }
     // (a signer's text box: every line belongs to the same signer)
     if (SIGNING_KINDS.includes(b.kind)) {
-      if (!SIGNERS.includes(b.signer)) return null;
+      if (!side.signers.includes(b.signer)) return null;
       box.signer = b.signer;
     }
     const head = !LINED.includes(b.kind) || box.line === 1;
     if (head) {
       if (b.kind === 'FILL') {
-        const kind = FILL_VALUES[b.value];
+        const kind = side.values.includes(b.value) && FILL_VALUES[b.value];
         if (!kind) return null;
         box.value = b.value;
         if (kind === 'money') box.dollar = b.dollar === true;
         if (kind === 'percent') box.percent = b.percent === true;
         if (kind === 'date') {
-          if (!DATE_FORMATS.includes(b.date)) return null;
+          if (!DATE_FORMATS.includes(b.date) || (b.date === 'term' && b.value !== 'FUTURE LISTING DATE')) return null;
           box.date = b.date;
         }
       }
       if (CAN_BE_OPTIONAL.includes(b.kind)) box.required = b.required !== false;
-      const when = cleanWhen(b.when);
+      const when = cleanWhen(b.when, side);
       if (when === null) return null;
       box.when = when;
       if (b.deps !== undefined && !(Array.isArray(b.deps) && b.deps.length === new Set(b.deps).size && b.deps.every(d => others.includes(d)))) return null;
@@ -220,7 +262,8 @@ export function formatValue(box, v) {
   if (kind === 'date') {
     const [y, m, d] = v.split('-').map(Number);
     const two = n => String(n).padStart(2, '0');
-    return { month: MONTHS[m - 1], day: String(d), year2: String(y).slice(-2), year4: String(y), full: two(m) + '/' + two(d) + '/' + y }[box.date] || '';
+    return { month: MONTHS[m - 1], day: String(d), year2: String(y).slice(-2), year4: String(y), full: two(m) + '/' + two(d) + '/' + y,
+      term: 'Listing will be entered into the MLS and published live on ' + MONTHS[m - 1] + ' ' + d + ', ' + y }[box.date] || '';
   }
   return v;
 }
@@ -239,15 +282,15 @@ export function usedSnapshot(boxes, snap) {
 }
 
 // The labels of what a template needs that a snapshot doesn't have: each value a FILL box that applies pastes, and each
-// condition any box checks. Sorted, each once.
-export function missingFor(boxes, snap) {
+// condition any box checks (a purchase side's: Include Seller too, while Seller Names is pasted). Sorted, each once.
+export function missingFor(boxes, snap, side = SIDES.buyer) {
   const missing = new Set();
   headsOf(boxes).forEach(b => {
-    (b.when || []).flat().forEach(r => { if (!(r.s in snap.answers)) missing.add(labelOf(r.s)); });
+    (b.when || []).flat().forEach(r => { if (!(r.s in snap.answers) && !(FOLLOW_UPS[r.s] && snap.answers[FOLLOW_UPS[r.s]] !== 'True')) missing.add(labelOf(r.s)); });
     if (b.kind === 'FILL' && applies(b.when, snap.answers) && !(b.value in snap.values) && !MAY_BE_EMPTY.includes(b.value)) missing.add(labelOf(b.value));
   });
   // (pasting Seller Names needs Include Seller picked: Yes or No)
-  if (pastesSeller(boxes, snap.answers) && !('INCLUDE SELLER' in snap.answers)) missing.add(labelOf('INCLUDE SELLER'));
+  if (side.main === 'PURCHASE CONTRACT' && pastesSeller(boxes, snap.answers) && !('INCLUDE SELLER' in snap.answers)) missing.add(labelOf('INCLUDE SELLER'));
   return [...missing].sort();
 }
 // A box that applies pastes Seller Names (with Include Seller No, Generate stops: the template needs an Include Seller condition)
@@ -292,13 +335,23 @@ export function contractSet(boxesById, start, answers) {
 // The values and conditions a template's boxes use (each once)
 export const usesOf = boxes => new Set(headsOf(boxes).flatMap(b => (b.value ? [b.value] : []).concat((b.when || []).flat().map(r => r.s))));
 
-// The Buyer Breakdown's Offer Package settings (by their column) and the template values and conditions each supplies:
-// a setting shows when a contract in the set uses one of them
-const ITEMS = ['REFRIGERATOR', 'WASHER', 'DRYER', 'SPA', 'OTHER 1', 'OTHER 2'];
+// The Offer Package settings (by their column) and the template values and conditions each supplies: a setting shows when
+// a contract in the set uses one of them
 export const OFFER_SETTINGS = {
   'INCLUDE SELLER': ['SELLER NAMES', 'INCLUDE SELLER'], 'SELLER NAMES': ['SELLER NAMES'], 'OFFER SELLER TYPE': ['SELLER NAMES'],
   'EARNEST MONEY FORM': ['EARNEST MONEY FORM', 'EARNEST MONEY OTHER'], 'POSSESSION': ['POSSESSION', 'POSSESSION DATE'],
   'ADDITIONAL PROPERTY': ITEMS, 'SOLAR': ['SOLAR'],
   'TITLE OFFICE': ['TITLE COMPANY', 'TITLE COMPANY STREET', 'TITLE COMPANY CITY', 'TITLE COMPANY STATE', 'TITLE COMPANY ZIP', 'TITLE COMPANY PHONE', 'TITLE COMPANY EMAIL'],
   'INSPECTION PERIOD': ['INSPECTION PERIOD OVERRIDE'],
+};
+// The Listing Package's (Seller page and Flip sale), likewise
+export const LISTING_SETTINGS = {
+  'LIVE DATE': ['LIVE DATE', 'FUTURE LISTING DATE'], 'AGENCY': ['BROKER MAY REPRESENT BUYERS', 'BROKER REPRESENTS SELLER'],
+  'RETAINER': ['RETAINER', 'RETAINER AMOUNT', 'RETAINER CREDITED AGAINST COMMISSION'],
+  'CONSENT TO COMMUNICATE COMPENSATION': ['CONSENT TO COMMUNICATE COMPENSATION'],
+  'ADDITIONAL PROPERTY': ITEMS, 'SOLAR': ['SOLAR', 'SOLAR LEASED OR OWNED'],
+  'LEASED ITEMS': ['LEASED ALARM SYSTEM', 'LEASED PROPANE TANK', 'LEASED WATER SOFTENER', 'LEASED OTHER', 'LEASED ITEMS OTHER'],
+  'FIXTURES NOT INCLUDED': ['FIXTURES NOT INCLUDED'], 'SIGNS ALLOWED': ['SIGNS ALLOWED'], 'PHOTOS ALLOWED': ['PHOTOS ALLOWED'],
+  'LOCKBOX ALLOWED': ['LOCKBOX ALLOWED'], 'ALLOWED TO DISCLOSE OFFERS TO OTHERS': ['ALLOWED TO DISCLOSE OFFERS TO OTHERS'],
+  'ALLOWED TO ACCEPT BACKUP OFFERS': ['ALLOWED TO ACCEPT BACKUP OFFERS'],
 };
