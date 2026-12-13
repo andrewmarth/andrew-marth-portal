@@ -1539,6 +1539,11 @@
         .contract-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.85rem; }
         .contract-actions { display: flex; flex-wrap: wrap; gap: 8px; }
         .contract-actions .btn { min-height: 44px; padding: 6px 20px; font-size: 0.9rem; }
+        .contract-tools { margin-top: 14px; }
+        /* Documents: Unsigned (gray), Only Buyer / Seller Signed (yellow), Executed (green) */
+        .contract-meta .status-pill.is-gray { background: rgba(90, 80, 70, 0.1); color: #5f5750; }
+        .contract-meta .status-pill.is-yellow { background: #f5e6b8; color: #7a5a0c; }
+        .term-locked { display: block; line-height: 1.5; padding: 10px 0; overflow-wrap: anywhere; }
         body.soft-ui .contract-row { background: var(--nm-bg); box-shadow: var(--nm-raise-xs); }
         body.soft-ui :is(#offer-card, #listing-contracts-card) .contract-message.is-error { color: #b3392f; }
         /* View: the PDF's pages, one under the other */
@@ -1889,9 +1894,13 @@
                 <div class="offer-pack" id="offer-pack" hidden><div class="settings-grid" id="offer-fields"></div></div>
             </div>
             <div class="settings-section">
-                <h3 class="money-section-title">Generated Contracts</h3>
+                <h3 class="money-section-title">Documents</h3>
+                <div class="contract-actions contract-tools">
+                    <button type="button" class="btn btn-secondary" id="generate-other-btn"><span class="btn-spinner" aria-hidden="true"></span>Generate Other</button>
+                    <button type="button" class="btn btn-secondary" id="upload-btn"><span class="btn-spinner" aria-hidden="true"></span>Upload</button>
+                </div>
                 <p class="contract-message" id="contract-message" role="status"></p>
-                <ul class="contract-list" id="contract-list" aria-label="Generated contracts" hidden></ul>
+                <ul class="contract-list" id="contract-list" aria-label="Documents" hidden></ul>
             </div>
         </section>
 
@@ -1949,9 +1958,13 @@
                 <div class="offer-pack" id="listing-pack" data-scope="sale" hidden><div class="settings-grid" id="listing-pack-fields"></div></div>
             </div>
             <div class="settings-section">
-                <h3 class="money-section-title">Generated Contracts</h3>
+                <h3 class="money-section-title">Documents</h3>
+                <div class="contract-actions contract-tools">
+                    <button type="button" class="btn btn-secondary" id="listing-generate-other-btn"><span class="btn-spinner" aria-hidden="true"></span>Generate Other</button>
+                    <button type="button" class="btn btn-secondary" id="listing-upload-btn"><span class="btn-spinner" aria-hidden="true"></span>Upload</button>
+                </div>
                 <p class="contract-message" id="listing-contract-message" role="status"></p>
-                <ul class="contract-list" id="listing-contract-list" aria-label="Generated contracts" hidden></ul>
+                <ul class="contract-list" id="listing-contract-list" aria-label="Documents" hidden></ul>
             </div>
         </section>
 
@@ -2017,7 +2030,7 @@
         import { productLenderCredits, creditCheck, creditAmount, creditTerms, conditionText } from '/lender-credits.js';
         import { isHardMoney, hardMoneyTerms, sizeHardMoney, monthlyInterest, borrowerChecks, experienceCount, financingSchedule } from '/hard-money.js';
         import { formatPhone } from '/client-menu.js';
-        import { contractSet, usesOf, OFFER_SETTINGS, LISTING_SETTINGS } from '/api/lib/contracts.js';
+        import { usesOf, futureTerm, OFFER_SETTINGS, LISTING_SETTINGS } from '/api/lib/contracts.js';
         import { eitherType } from '/api/lib/page-setup.js';
 
         const params = new URLSearchParams(location.search);
@@ -4073,7 +4086,7 @@
         // Version Settings edits one or the other (saleMode), so the Seller Net settings work on the sale's view as they are.
         let saleMode = false;
         // (saved under their own names from a sale setting: they're shared, not the sale's)
-        const SALE_SHARED = ['LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION'];
+        const SALE_SHARED = ['LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION', 'LIST DATE'];
         // The sale's Additions: what the rehab changes (SALE + the property's column; blank is Unchanged: the property's counts)
         const FLIP_ADDITIONS = ['PROPERTY TYPE', 'BEDS', 'BATHS', 'SQFT', 'SEWER SYSTEM', 'YEARLY TAXES', 'YEAR BUILT', 'HAS POOL', 'CENSUS DESIGNATION'];
         const PROPERTY_TYPES = ['Single Family', 'Townhome', 'Condo', 'Manufactured'];
@@ -5958,6 +5971,7 @@
         // items: [{ value, main, secondary, icon }]: a button that opens them (/inputs.js). multiple: any number, up to max. add: a last
         // (or first) row that does something else, { text, onClick, first }.
         const ICONS = {
+            calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
             person: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
             bank: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-6 9 6"/><path d="M5 10v9"/><path d="M19 10v9"/><path d="M9 10v9"/><path d="M15 10v9"/><path d="M3 21h18"/></svg>',
             cash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg>',
@@ -7236,30 +7250,32 @@
             tag('TITLE OFFICE');
             radioBoxField(grid, 'Inspection Period', 'INSPECTION PERIOD', ['Default', 'Other'], { when: ['Other'], column: 'INSPECTION DAYS', label: 'Days', days: true });
             tag('INSPECTION PERIOD');
+            termsField(grid, PACKAGES.offer);
+            tag('ADDITIONAL TERMS');
         }
         // --- The Packages (each Contracts card's): which settings show, and how many are set ---
-        // contractTemplates' answer (loaded once, with the generated contracts): each side's templates' boxes (values, conditions,
-        // Dependent On: links) and which templates are the Purchase Contract and the Listing Agreement. A setting shows when the
-        // side's main contract, or a contract it brings in with the version's answers now, uses what it supplies; with no main
-        // contract marked, every setting shows.
+        // contractTemplates' answer (loaded once, with the documents): each side's templates' boxes (values, conditions,
+        // Dependent On: links) and which templates are the Purchase Contract and the Listing Agreement. A setting shows when any
+        // template with boxes for the side uses what it supplies; with no template that has any, every setting shows.
         let contractTemplatesInfo = null, templatesLoading = null;
         const loadContractTemplates = () => templatesLoading || (templatesLoading = api({ action: 'contractTemplates' }).then(tpl => {
             if (tpl && tpl.ok) { contractTemplatesInfo = tpl; packagesSync(); } else templatesLoading = null;
         }).catch(() => { templatesLoading = null; }));
         // A setting has an answer (Title Company Office: its escrow officer too)
-        const offerSettingSet = key => (key === 'TITLE OFFICE' ? text(current('TITLE OFFICE')) !== '' && text(current('ESCROW OFFICER')) !== ''
+        const offerSettingSet = key => (key === 'ADDITIONAL TERMS' ? true : key === 'TITLE OFFICE' ? text(current('TITLE OFFICE')) !== '' && text(current('ESCROW OFFICER')) !== ''
             : key === 'SELLER NAMES' ? jsonList(current('SELLER NAMES')).map(text).some(Boolean) : text(current(key)) !== '');
-        // (the Listing Package: a Yes asks its follow-ups; Additional Property, Leased Items and Fixtures Not Included left
-        // empty are None)
+        // (the Listing Package: a Yes asks its follow-ups; Additional Property, Leased Items, Fixtures Not Included and
+        // Additional Terms left empty are None; Live Date's Future Date is the List Date)
         const LISTING_COLUMNS = { 'ALLOWED TO DISCLOSE OFFERS TO OTHERS': 'DISCLOSE OFFERS', 'ALLOWED TO ACCEPT BACKUP OFFERS': 'BACKUP OFFERS' };
         const listingSettingSet = key => {
             const has = c => text(current(c)) !== '';
             const withYes = (c, ...more) => has(c) && (current(c) !== 'Yes' || more.every(has));
-            if (key === 'LIVE DATE') return has('LIVE DATE') && (current('LIVE DATE') !== 'Future Date' || has('LIVE DATE FUTURE'));
+            if (key === 'LIVE DATE') return has('LIVE DATE') && (current('LIVE DATE') !== 'Future Date' || has('LIST DATE'));
+            if (key === 'LISTING EXPIRATION') return has('LISTING EXPIRATION') && (current('LISTING EXPIRATION') !== 'Other' || has('LISTING EXPIRATION DATE'));
             if (key === 'AGENCY') return has('BROKER MAY REPRESENT BUYERS');
             if (key === 'RETAINER') return withYes('RETAINER', 'RETAINER AMOUNT', 'RETAINER CREDITED');
             if (key === 'SOLAR') return withYes('SOLAR', 'SOLAR OWNERSHIP');
-            if (['ADDITIONAL PROPERTY', 'LEASED ITEMS', 'FIXTURES NOT INCLUDED'].includes(key)) return true;
+            if (['ADDITIONAL PROPERTY', 'LEASED ITEMS', 'FIXTURES NOT INCLUDED', 'ADDITIONAL TERMS'].includes(key)) return true;
             return has(LISTING_COLUMNS[key] || key);
         };
         // The Offer Package (a Buyer Breakdown's, a Flip's purchase) and the Listing Package (a Seller Net's, a Flip's sale:
@@ -7267,22 +7283,24 @@
         const PACKAGES = {
             offer: { key: 'offer', name: 'Offer Package', settings: OFFER_SETTINGS, main: 'purchase', side: () => (isFlip() ? 'flipPurchase' : 'buyer'), sale: false,
                 ids: { grid: 'offer-fields', count: 'offer-package-count', edit: 'offer-package-edit', pack: 'offer-pack' },
-                snapshot: () => (flipPurchase ? offerSnapshot() : null), isSet: offerSettingSet,
+                snapshot: () => (flipPurchase ? offerSnapshot() : null), isSet: offerSettingSet, autoTerms: () => [], usedTerms: [],
                 // (Include Seller No: no seller names or type)
                 hidden: key => current('INCLUDE SELLER') === 'No' && ['SELLER NAMES', 'OFFER SELLER TYPE'].includes(key) },
             listing: { key: 'listing', name: 'Listing Package', settings: LISTING_SETTINGS, main: 'listing', side: () => (isFlip() ? 'flipSale' : 'seller'), get sale() { return isFlip(); },
                 ids: { grid: 'listing-pack-fields', count: 'listing-package-count', edit: 'listing-package-edit', pack: 'listing-pack' },
-                snapshot: () => listingSnapshot(), isSet: listingSettingSet, hidden: () => false },
+                snapshot: () => listingSnapshot(), isSet: listingSettingSet, autoTerms: get => listingTerms(get), usedTerms: [],
+                // (the List Date: only while the Live Date is a Future Date)
+                hidden: key => key === 'LIST DATE' && current('LIVE DATE') !== 'Future Date' },
         };
         function packageShown(pkg) {
-            const info = contractTemplatesInfo;
-            const links = info && info.links[pkg.side()];
-            const main = links && (info.templates.find(t => t[pkg.main]) || {}).id;
-            const snap = main && pkg.snapshot();
-            if (!snap) return null;
-            const used = new Set(contractSet(links, main, snap.answers).flatMap(id => [...usesOf(links[id] || [])]));
+            const links = contractTemplatesInfo && contractTemplatesInfo.links[pkg.side()];
+            const sets = Object.values(links || {}).filter(boxes => boxes.length);
+            if (!sets.length) return null;
+            const used = new Set(sets.flatMap(boxes => [...usesOf(boxes)]));
             return new Set(Object.keys(pkg.settings).filter(key => pkg.settings[key].some(v => used.has(v))));
         }
+        // The Listing Package's automatic Additional Terms (get: a column's value): Future Date's, with the List Date
+        const listingTerms = get => (get('LIVE DATE') === 'Future Date' && toInputDate(get('LIST DATE')) ? [futureTerm(toInputDate(get('LIST DATE')))] : []);
         function packageSync(pkg) {
             const shown = packageShown(pkg);
             const rows = [...document.querySelectorAll('#' + pkg.ids.grid + ' .field[data-offer]')];
@@ -7331,11 +7349,18 @@
                 grid.append(f.wrap);
                 tag(key || column);
             };
+            // (Future Date: the List Date row, under it, is the page's List Date, the same as in Global Settings)
             groupField(grid, 'Live Date', [
-                { label: 'Live Date', column: 'LIVE DATE', kind: 'seg', items: [{ value: 'Today', main: 'Today (Generation Date)' }, { value: 'TBD', main: 'TBD' }, { value: 'Future Date', main: 'Future Date' }] },
-                { label: 'Future Date', column: 'LIVE DATE FUTURE', kind: 'date', show: () => current('LIVE DATE') === 'Future Date' },
+                { label: 'Live Date', column: 'LIVE DATE', kind: 'seg', items: [{ value: 'Today', main: 'Today (Generation Date)' }, { value: 'TBD', main: 'TBD' }, { value: 'Future Date', main: 'Future Date' }], then: () => packagesSync() },
             ], { lines: true });
             tag('LIVE DATE');
+            dateField(grid, 'List Date', 'LIST DATE', { help: 'The same List Date as in Global Settings: changing it here changes it there.' });
+            tag('LIST DATE');
+            groupField(grid, 'Expiration Date', [
+                { label: 'Expiration', column: 'LISTING EXPIRATION', kind: 'choice', icon: 'calendar', options: ['3 Months', '6 Months', '9 Months', '12 Months', 'Other'] },
+                { label: 'Date', column: 'LISTING EXPIRATION DATE', kind: 'date', show: () => current('LISTING EXPIRATION') === 'Other' },
+            ], { lines: true, help: 'The months count from the day it’s generated, to the end of that month.' });
+            tag('LISTING EXPIRATION');
             agencyField(grid);
             tag('AGENCY');
             groupField(grid, 'Retainer', [
@@ -7361,6 +7386,34 @@
             yesNo('Lockbox Allowed', 'LOCKBOX ALLOWED');
             yesNo('Allowed To Disclose Offers To Others', 'DISCLOSE OFFERS', 'ALLOWED TO DISCLOSE OFFERS TO OTHERS');
             yesNo('Allowed To Accept Backup Offers', 'BACKUP OFFERS', 'ALLOWED TO ACCEPT BACKUP OFFERS');
+            termsField(grid, PACKAGES.listing);
+            tag('ADDITIONAL TERMS');
+        }
+        // Additional Terms: the automatic ones first, locked (each is changed through its own setting), then the version's own,
+        // a line each (+ Add Term, up to 20 of 500 characters), saved as a JSON list. Terms already in an Executed document
+        // (pkg.usedTerms, from the Documents) aren't shown: they won't be pasted again.
+        function termsField(parent, pkg) {
+            const f = fieldShell('Additional Terms', { span: true });
+            f.wrap.dataset.display = 'group';
+            const auto = el('div', 'fee-lines');
+            const list = el('div', 'fee-lines');
+            f.body.append(auto, list);
+            parent.append(f.wrap);
+            const fresh = t => !pkg.usedTerms.includes(t);
+            const lines = nameLines(list, 'ADDITIONAL TERMS', { max: 20, length: 500, noun: 'Term', placeholder: 'Term', keep: fresh });
+            const autos = () => pkg.autoTerms(current).filter(fresh);
+            f.wrap.groupSync = bindScope(() => {
+                auto.innerHTML = '';
+                autos().forEach((t, i) => {
+                    const line = el('div', 'fee-line no-payer');
+                    line.append(el('span', 'sub-label', 'Automatic ' + (i + 1)), el('span', 'term-locked', escapeHtml(t)));
+                    auto.append(line);
+                });
+                lines.sync();
+            });
+            f.wrap.groupSync();
+            f.wrap.groupDisplay = bindScope(() => autos().concat(lines.saved()).map((t, i) => (i + 1) + ') ' + t).join(' ') || 'None');
+            pkg.termsRow = f.wrap;
         }
         // Agency: Broker May Represent Buyers (Yes / No), and Broker Represents Seller, always Yes (shown, can't be changed)
         function agencyField(parent) {
@@ -7471,10 +7524,11 @@
             f.body.append(box.wrap);
             parent.append(f.wrap);
         }
-        // A list of names, a line each (+ Add, up to max), saved in column as a JSON list (blank lines left out): Seller Names,
-        // and the Listing Package's Fixtures Not Included and other Leased Items. → { sync, saved }
-        function nameLines(list, column, { max, noun, placeholder }) {
-            const saved = () => jsonList(current(column)).map(text).filter(Boolean);
+        // A list of names, a line each (+ Add, up to max, each up to length characters), saved in column as a JSON list (blank
+        // lines left out): Seller Names, the Listing Package's Fixtures Not Included and other Leased Items, and Additional
+        // Terms (keep: which saved lines show; the others are dropped when it's next changed). → { sync, saved }
+        function nameLines(list, column, { max, noun, placeholder, length = 100, keep = () => true }) {
+            const saved = () => jsonList(current(column)).map(text).filter(Boolean).filter(keep);
             const boxes = () => [...list.querySelectorAll('.set-input')];
             const write = () => { const names = boxes().map(i => i.value.trim()).filter(Boolean); setDraft(column, names.length ? JSON.stringify(names) : ''); };
             function build(names, focus) {
@@ -7482,7 +7536,7 @@
                 names.forEach((name, i) => {
                     const line = el('div', 'fee-line no-payer');
                     const box = textBox({ value: name, inputmode: 'text', placeholder, onInput: write });
-                    box.input.maxLength = 100;
+                    box.input.maxLength = length;
                     box.input.setAttribute('aria-label', noun + ' ' + (i + 1));
                     const remove = el('button', 'slot-remove', CLOSE_ICON);
                     remove.type = 'button';
@@ -7644,6 +7698,8 @@
                 if (c.name) values['SIGNER NAME ' + (i + 1)] = c.name + (title ? ', ' + title : '');
             });
             if (t('INSPECTION PERIOD') === 'Other') values['INSPECTION PERIOD OVERRIDE'] = t('INSPECTION DAYS');
+            // (the API leaves out the ones already in an Executed document, and numbers the rest)
+            values['ADDITIONAL TERMS'] = jsonList(t('ADDITIONAL TERMS')).map(text).filter(Boolean);
             // The title company and its escrow officer ("First American Title - Jane Doe"), and the picked office's address
             const { company, office, officer } = pickedOffice(c => col(page, c));
             values['TITLE COMPANY'] = company && officer ? company.name + ' - ' + officer.name : '';
@@ -7722,7 +7778,11 @@
                 values[name + ' $'] = type === '$' && v !== '' ? num(v) : '';
             });
             answers['LIVE DATE'] = t('LIVE DATE');
-            if (t('LIVE DATE') === 'Future Date') values['FUTURE LISTING DATE'] = toInputDate(t('LIVE DATE FUTURE'));
+            if (t('LIVE DATE') === 'Future Date') values['FUTURE LISTING DATE'] = toInputDate(t('LIST DATE'));
+            // (the API works out the months from the day it's generated)
+            if (t('LISTING EXPIRATION') === 'Other') values['LISTING EXPIRATION DATE'] = toInputDate(t('LISTING EXPIRATION DATE'));
+            // (the automatic terms first; the API leaves out the ones already in an Executed document, and numbers the rest)
+            values['ADDITIONAL TERMS'] = listingTerms(t).concat(jsonList(t('ADDITIONAL TERMS')).map(text).filter(Boolean));
             Object.assign(answers, { 'BROKER MAY REPRESENT BUYERS': yesNo(t('BROKER MAY REPRESENT BUYERS')), 'BROKER REPRESENTS SELLER': 'True',
                 'RETAINER': yesNo(t('RETAINER')), 'CONSENT TO COMMUNICATE COMPENSATION': yesNo(t('CONSENT TO COMMUNICATE COMPENSATION')), 'SOLAR': yesNo(t('SOLAR')),
                 'SIGNS ALLOWED': yesNo(t('SIGNS ALLOWED')), 'PHOTOS ALLOWED': yesNo(t('PHOTOS ALLOWED')), 'LOCKBOX ALLOWED': yesNo(t('LOCKBOX ALLOWED')),
@@ -7745,45 +7805,114 @@
             const fixtures = jsonList(t('FIXTURES NOT INCLUDED')).map(text).filter(Boolean);
             answers['FIXTURES NOT INCLUDED'] = fixtures.length ? 'True' : 'False';
             values['FIXTURES NOT INCLUDED'] = fixtures.join(', ');
-            return { values, answers };
+            return { values, answers, listingExpiration: t('LISTING EXPIRATION') };
         }
         const CONTRACT_ERRORS = {
             locked: 'It’s been sent for signature. Void it first.',
             template_not_found: 'Its template has been deleted.',
             no_purchase_contract: 'No template is marked as the purchase contract. Mark one on the Contract Templates page (Settings, E-Signatures).',
             no_listing_agreement: 'No template is marked as the listing agreement. Mark one on the Contract Templates page (Settings, E-Signatures).',
+            no_boxes: 'That template has no boxes for this side. Add them on the Contract Templates page.',
             part_of: 'This one goes with its main contract: sign, void or delete that one.',
             template_changed: 'The template was saved since this was generated. Generate it again first.',
             not_filed: 'The signed copy isn’t filed in Drive yet. Please try again in a few minutes.',
             already_signed: 'Everyone has signed it, so it can’t be voided.',
             not_sent: 'It isn’t waiting for signatures anymore.',
+            package_out: 'Another signature package is out on this version. Send this one once that one is signed, declined or voided.',
+            executed: 'It’s already executed.',
+            pages_differ: 'The uploaded PDF doesn’t have the same number of pages as its template, so its boxes can’t be placed.',
+            not_half_signed: 'Only a document one side has signed takes an executed copy.',
+            bad_pdf: 'That PDF couldn’t be opened.',
+            pdf_too_large: 'A PDF can be up to 20 MB.',
+            bad_number: 'The addendum number has to be a whole number from 1 to 999.',
+            missing_name: 'Please give it a name.',
+            bad_values: 'Some of the page’s values couldn’t be read. Please check the settings and try again.',
         };
-        const contractError = (json, pkg) => (json.error === 'missing' ? 'Missing: ' + listText(json.missing) + '. Fill ' + (json.missing.length === 1 ? 'it' : 'them') + ' in, then generate it again.'
+        const contractError = (json, pkg) => (json.error === 'missing' ? 'Missing: ' + listText(json.missing) + '. Fill ' + (json.missing.length === 1 ? 'it' : 'them') + ' in, then try again.'
             : json.error === 'changed' ? 'The page has changed since this was generated: ' + listText(json.changed) + '. Generate it again first.'
             : json.error === 'seller_box' ? 'Include Seller is No, but ' + listText(json.names) + ' still ' + (json.names.length === 1 ? 'pastes' : 'paste') + ' Seller Names. Give that box an Include Seller condition on the Contract Templates page, then generate again.'
             : json.error === 'needs_signature' ? listText(json.names) + (json.names.length === 1 ? ' has' : ' have') + ' no signature or initials box on the template.'
             : json.error === 'no_signers' ? 'The template has no signing boxes for this version’s ' + (pkg.main === 'listing' ? 'sellers' : 'purchasers') + ' or you.'
             : CONTRACT_ERRORS[json.error] || 'Something went wrong. Please try again.');
-        const CONTRACT_PILLS = { Generated: 'is-pending', 'Waiting For Signatures': 'is-pending', Declined: 'is-fail', Signed: 'is-pass' };
-        // A Contracts card (ids start with prefix): Generate, and this version's generated contracts on its side, each with
-        // what can be done to it. One request at a time; its button spins, and the others wait.
+        // Unsigned (gray), Only Buyer Signed / Only Seller Signed (yellow), Executed (green)
+        const contractPill = status => ({ Unsigned: 'is-gray', Executed: 'is-pass' })[status] || 'is-yellow';
+        // What can be done to a document: View (an Executed one with both copies: each), Upload Executed once one side has
+        // signed, then, on a main row, Void while it's sent, or Sign and Delete before
+        function contractActions(c) {
+            const half = c.status.startsWith('Only ');
+            // (an executed copy uploaded later: both copies, ours signed through MarthSign or the one uploaded first)
+            const out = !c.executedCopy ? ['View'] : [c.envelope === 'signed' ? 'View Our Signed Copy' : 'View Uploaded Copy', 'View Executed'];
+            if (half) out.push('Upload Executed');
+            if (c.partOf) return out;
+            if (c.envelope === 'waiting' || c.envelope === 'declined') return out.concat('Void');
+            if (!c.envelope) return out.concat(c.status === 'Executed' ? [] : ['Sign'], ['Delete']);
+            return out;
+        }
+        // A pick from a list (/inputs.js) → its value (closed: never settles)
+        const choose = opts => new Promise(resolve => openChoices({ ...opts, onPick: resolve, ...(opts.add ? { add: { ...opts.add, onClick: () => opts.add.onClick(resolve) } } : {}) }));
+        const toBase64 = bytes => new Promise(resolve => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result).split(',')[1]);
+            reader.readAsDataURL(new Blob([bytes], { type: 'application/pdf' }));
+        });
+        // A PDF the admin picks: { name, data (base64), widths (each page's width in points) }, or { error } (cancelled: never
+        // settles)
+        function pickPdf() {
+            return new Promise(resolve => {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = 'application/pdf,.pdf';
+                input.addEventListener('change', async () => {
+                    const file = input.files[0];
+                    if (!file) return;
+                    if (file.size > 20 * 1024 * 1024) { resolve({ error: CONTRACT_ERRORS.pdf_too_large }); return; }
+                    try {
+                        const bytes = new Uint8Array(await file.arrayBuffer());
+                        const doc = await (await loadPdfJs()).getDocument({ data: bytes.slice() }).promise;
+                        const widths = [];
+                        for (let n = 1; n <= doc.numPages; n++) widths.push((await doc.getPage(n)).getViewport({ scale: 1 }).width);
+                        resolve({ name: file.name.replace(/\.pdf$/i, ''), data: await toBase64(bytes), widths });
+                    } catch (err) {
+                        console.error(err);
+                        resolve({ error: CONTRACT_ERRORS.bad_pdf });
+                    }
+                });
+                input.click();
+            });
+        }
+        // A Contracts card (ids start with prefix): Generate, Generate Other, Upload, and this version's documents on its side,
+        // each with what can be done to it. One request at a time; its button spins, and the others wait.
         function contractsCard(pkg, prefix) {
             const contractList = document.getElementById(prefix + 'contract-list');
             const contractMsg = document.getElementById(prefix + 'contract-message');
             const generateBtn = document.getElementById(prefix + 'generate-btn');
-            let contracts = [];
+            const otherBtn = document.getElementById(prefix + 'generate-other-btn');
+            const uploadBtn = document.getElementById(prefix + 'upload-btn');
+            const tools = [generateBtn, otherBtn, uploadBtn];
+            // (whose signatures our envelopes get, and the other side)
+            const [ours, theirs] = pkg.main === 'listing' ? ['Seller', 'Buyer'] : ['Buyer', 'Seller'];
+            let contracts = [], nextAddendum = {};
             let busy = false;
             const say = (message, error) => { contractMsg.textContent = message; contractMsg.classList.toggle('is-error', Boolean(error)); };
+            // (the list, the terms already in an Executed document, and each Addendum template's next number)
+            function take(json) {
+                contracts = json.contracts;
+                nextAddendum = json.nextAddendum || {};
+                pkg.usedTerms = json.usedTerms || [];
+                if (pkg.termsRow) pkg.termsRow.groupSync();
+                render();
+                packagesSync();
+            }
             async function call(payload, btn) {
                 if (busy) return null;
                 busy = true;
-                [generateBtn, ...contractList.querySelectorAll('button')].forEach(b => { b.disabled = true; });
+                [...tools, ...contractList.querySelectorAll('button')].forEach(b => { b.disabled = true; });
                 if (btn) btn.classList.add('is-loading');
                 say('');
                 try {
                     const json = await api(payload);
                     if (!json.ok) say(contractError(json, pkg), true);
-                    else if (json.contracts) { contracts = json.contracts; render(); }
+                    else if (json.contracts) take(json);
                     return json;
                 } catch (err) {
                     console.error(err);
@@ -7792,7 +7921,7 @@
                 } finally {
                     busy = false;
                     if (btn) btn.classList.remove('is-loading');
-                    [generateBtn, ...contractList.querySelectorAll('button')].forEach(b => { b.disabled = false; });
+                    [...tools, ...contractList.querySelectorAll('button')].forEach(b => { b.disabled = false; });
                 }
             }
             async function load() {
@@ -7802,58 +7931,119 @@
                 say('');
                 const [json] = await Promise.all([api({ action: 'generatedContracts', pageId, side: pkg.side() }).catch(() => null), loadContractTemplates()]);
                 if (forPage !== pageId) return;
-                if (json && json.ok) { contracts = json.contracts; render(); } else say('The generated contracts couldn’t be loaded. Please refresh the page.', true);
+                if (json && json.ok) take(json); else say('The documents couldn’t be loaded. Please refresh the page.', true);
             }
             function render() {
                 contractList.hidden = !contracts.length;
                 contractList.innerHTML = '';
-                // (the API's order: each main contract, then the contracts it brought in, which are View only: the rest is
-                // done on the main contract, for all of them)
+                // (the API's order: each contract, then the contracts it brought in, which are View only: Sign, Void and Delete
+                // are done on the contract they came with, for all of them)
                 contracts.forEach(c => {
                     const row = el('li', 'contract-row' + (c.partOf ? ' is-part' : ''));
                     const day = parseDate(c.created);
                     const main = c.partOf && contracts.find(x => x.id === c.partOf);
-                    row.append(el('span', 'contract-name', escapeHtml(c.name)),
-                        el('span', 'contract-meta', '<span>' + (main ? 'With ' + escapeHtml(main.name) : 'Generated ' + escapeHtml(day ? fmtDate(day) : text(c.created))) + '</span><span class="status-pill ' + CONTRACT_PILLS[c.status] + '">' + escapeHtml(c.status) + '</span>'));
+                    const name = c.name + (c.addendum ? ' #' + c.addendum : '');
+                    const when = main ? 'With ' + escapeHtml(main.name) : (c.uploaded ? 'Uploaded ' : 'Generated ') + escapeHtml(day ? fmtDate(day) : text(c.created));
+                    const sent = c.envelope === 'waiting' ? '<span>Out for signature</span>' : c.envelope === 'declined' ? '<span>Declined</span>' : '';
+                    row.append(el('span', 'contract-name', escapeHtml(name)),
+                        el('span', 'contract-meta', '<span>' + when + '</span>' + sent + '<span class="status-pill ' + contractPill(c.status) + '">' + escapeHtml(c.status) + '</span>'));
                     const actions = el('div', 'contract-actions');
-                    (c.partOf ? ['View'] : c.status === 'Generated' ? ['View', 'Sign', 'Delete'] : c.status === 'Signed' ? ['View'] : ['View', 'Void']).forEach(name => {
-                        const b = el('button', 'btn' + (name === 'Sign' ? '' : ' btn-secondary'), '<span class="btn-spinner" aria-hidden="true"></span>' + name);
+                    contractActions(c).forEach(action => {
+                        const b = el('button', 'btn' + (action === 'Sign' ? '' : ' btn-secondary'), '<span class="btn-spinner" aria-hidden="true"></span>' + action);
                         b.type = 'button';
-                        b.setAttribute('aria-label', name + ' ' + c.name);
-                        b.addEventListener('click', () => ACTIONS[name](c, b));
+                        b.setAttribute('aria-label', action + ' ' + name);
+                        b.addEventListener('click', () => ACTIONS[action](c, b));
                         actions.append(b);
                     });
                     row.append(actions);
                     contractList.append(row);
                 });
             }
-            // Generate: the side's main contract and the contracts it brings in (each replaces the one made before)
+            // Generate: the side's main contract and the contracts it brings in (replacing that contract's latest while it's
+            // Unsigned and not sent; otherwise added)
             generateBtn.addEventListener('click', async () => {
                 const snap = pkg.snapshot();
                 if (!snap) return;
                 const done = await call({ action: 'generateContract', pageId, side: pkg.side(), ...snap }, generateBtn);
                 if (done && done.ok) say('Generated and saved in Drive.');
             });
+            // Generate Other: any template with boxes for this side, with what its boxes bring in
+            otherBtn.addEventListener('click', async () => {
+                if (busy) return;
+                await loadContractTemplates();
+                const info = contractTemplatesInfo, links = info && info.links[pkg.side()];
+                const list = info ? info.templates.filter(t => (links[t.id] || []).length) : [];
+                if (!list.length) { say('No template has boxes for this side yet. Add them on the Contract Templates page.', true); return; }
+                const id = await choose({ title: 'Generate Other', from: otherBtn,
+                    items: () => list.map(t => ({ value: t.id, main: t.name, sub: t.addendum ? 'Addendum' : t.purchase ? 'Purchase Contract' : t.listing ? 'Listing Agreement' : '' })) });
+                const snap = pkg.snapshot();
+                if (!snap) return;
+                const done = await call({ action: 'generateContract', pageId, side: pkg.side(), templateId: id, ...snap }, otherBtn);
+                if (done && done.ok) say('Generated and saved in Drive.');
+            });
+            // Upload: a document from the other side, its type (a template, or Other with its name), who has signed it, and an
+            // Addendum's number (the next one to start)
+            uploadBtn.addEventListener('click', async () => {
+                if (busy) return;
+                const pdf = await pickPdf();
+                if (pdf.error) { say(pdf.error, true); return; }
+                await loadContractTemplates();
+                const templates = (contractTemplatesInfo && contractTemplatesInfo.templates) || [];
+                const type = await choose({ title: 'What Is It?', from: uploadBtn,
+                    items: () => templates.map(t => ({ value: { id: t.id }, main: t.name, sub: t.addendum ? 'Addendum' : '' })),
+                    add: { text: 'Other (type its name)', onClick: done => openChoices({ title: 'Its Name', typed: '', items: () => [], onPick: name => done({ name: name.slice(0, 100) }) }) } });
+                const status = await choose({ title: 'Who Has Signed It?', items: () => [
+                    { value: 'Unsigned', main: 'Unsigned', sub: 'No one yet' },
+                    { value: 'Other Signed', main: 'Only ' + theirs + ' Signed', sub: 'The other side' },
+                    { value: 'Executed', main: 'Executed', sub: 'Everyone' }] });
+                const template = type.id && templates.find(t => t.id === type.id);
+                let number = '';
+                if (template && template.addendum) {
+                    const next = String(nextAddendum[template.id] || 1);
+                    number = await choose({ title: 'Addendum Number', typed: next, items: () => [{ value: next, main: next, sub: 'The next number' }] });
+                }
+                const json = await call({ action: 'uploadContract', pageId, side: pkg.side(), pdf: pdf.data, pageWidths: pdf.widths,
+                    ...(type.id ? { templateId: type.id } : { name: type.name }), status, ...(number ? { addendumNumber: Number(number) } : {}) }, uploadBtn);
+                if (json && json.ok) say('Uploaded and saved in Drive.');
+            });
+            const view = copy => (c, b) => viewContract(c, b, call, copy);
             const ACTIONS = {
-                View: (c, b) => viewContract(c, b, call),
-                // (the checks run first: the page hasn't changed since, and who it goes to)
+                View: view(''), 'View Our Signed Copy': view('ours'), 'View Uploaded Copy': view('file'), 'View Executed': view('executed'),
+                // (the checks run first: the page hasn't changed since, and who it goes to). An uploaded document: Other opens
+                // the Send page with it; a template's type asks first whether the other side filled in our side's names.
                 Sign: async (c, b) => {
-                    const check = await call({ action: 'signGeneratedContract', id: c.id, ...pkg.snapshot(), check: true }, b);
+                    if (c.uploaded && !c.templateId) { location.href = '/send?contract=' + encodeURIComponent(c.id); return; }
+                    const names = ours === 'Seller' ? 'seller names' : 'buyer names';
+                    const keys = ours === 'Seller' ? ['SELLER NAMES'] : ['BUYER NAMES', 'SIGNER NAME 1', 'SIGNER NAME 2', 'SIGNER NAME 3', 'SIGNER NAME 4'];
+                    // (asked only when its template pastes them; asked anyway if the templates haven't loaded)
+                    const link = contractTemplatesInfo && ((contractTemplatesInfo.links[pkg.side()] || {})[c.templateId] || []);
+                    const asks = c.uploaded && (!link || link.some(x => keys.includes(x.value)));
+                    const filled = !c.uploaded ? {} : !asks ? { othersFilled: false } : { othersFilled: await choose({ title: 'Did the other side fill in the ' + names + '?', from: b, items: () => [
+                        { value: true, main: 'Yes', sub: 'Leave the ' + names + ' empty' }, { value: false, main: 'No', sub: 'Fill them in from this page' }] }) };
+                    const check = await call({ action: 'signGeneratedContract', id: c.id, ...pkg.snapshot(), ...filled, check: true }, b);
                     if (!check || !check.ok) return;
                     const parts = contracts.filter(x => x.partOf === c.id).map(x => x.name);
                     if (!await askConfirm('Send It For Signature?', 'MarthSign sends ' + listText([c.name].concat(parts)) + ' to ' + listText(check.signers) + ', all at once' + (parts.length ? ' in one envelope' : '') + '. Each gets a Signature task.', 'Send It', true)) return;
-                    const json = await call({ action: 'signGeneratedContract', id: c.id, ...pkg.snapshot() }, b);
+                    const json = await call({ action: 'signGeneratedContract', id: c.id, ...pkg.snapshot(), ...filled }, b);
                     if (json && json.ok) say('Sent for signature.');
+                },
+                // (the other side's signed copy of one our side signed)
+                'Upload Executed': async (c, b) => {
+                    if (busy) return;
+                    const pdf = await pickPdf();
+                    if (pdf.error) { say(pdf.error, true); return; }
+                    const json = await call({ action: 'uploadExecutedContract', id: c.id, pdf: pdf.data }, b);
+                    if (json && json.ok) say('Executed copy saved in Drive.');
                 },
                 Delete: async (c, b) => {
                     const names = [c.name].concat(contracts.filter(x => x.partOf === c.id).map(x => x.name));
-                    if (!await askConfirm('Delete This Contract?', listText(names) + (names.length > 1 ? ' are' : ' is') + ' removed from this version, and ' + (names.length > 1 ? 'their PDFs go' : 'its PDF goes') + ' to the Drive trash.', 'Delete')) return;
+                    if (!await askConfirm('Delete This Document?', listText(names) + (names.length > 1 ? ' are' : ' is') + ' removed from this version, and ' + (names.length > 1 ? 'their PDFs go' : 'its PDF goes') + ' to the Drive trash.', 'Delete')) return;
                     const json = await call({ action: 'deleteGeneratedContract', id: c.id }, b);
                     if (json && json.ok) say('Deleted.');
                 },
                 Void: async (c, b) => {
                     const withIt = contracts.filter(x => x.partOf === c.id).map(x => x.name);
-                    if (!await askConfirm('Void This Contract?', 'MarthSign cancels it' + (withIt.length ? ' (with ' + listText(withIt) + ')' : '') + ', so it’s gone for the signers, and their Signature tasks go too. It goes back to Generated.', 'Void It')) return;
+                    if (!await askConfirm('Void This Document?', 'MarthSign cancels it' + (withIt.length ? ' (with ' + listText(withIt) + ')' : '') + ', so it’s gone for the signers, and their Signature tasks go too. It goes back to not sent.', 'Void It')) return;
                     const json = await call({ action: 'voidGeneratedContract', id: c.id }, b);
                     if (json && json.ok) say('Voided.');
                 },
@@ -7861,7 +8051,7 @@
             return { load };
         }
         const CONTRACT_CARDS = { offer: contractsCard(PACKAGES.offer, ''), listing: contractsCard(PACKAGES.listing, 'listing-') };
-        // This version's generated contracts, on each card this page type has (admins)
+        // This version's documents, on each card this page type has (admins)
         const loadContracts = () => pagePackages().forEach(pkg => CONTRACT_CARDS[pkg.key].load());
         // View: the PDF's pages in a pop-up (pdf.js, loaded the first time)
         let pdfJs = null;
@@ -7872,8 +8062,9 @@
             s.onerror = () => { pdfJs = null; s.remove(); reject(new Error('pdf.js didn’t load')); };
             document.head.append(s);
         }));
-        async function viewContract(c, b, call) {
-            const json = await call({ action: 'viewGeneratedContract', id: c.id }, b);
+        // (copy: ours or executed, an Executed document's two copies; '': the latest it has)
+        async function viewContract(c, b, call, copy) {
+            const json = await call({ action: 'viewGeneratedContract', id: c.id, ...(copy ? { copy } : {}) }, b);
             if (!json || !json.ok) return;
             ensureDialogStyles();
             const dialog = document.createElement('dialog');

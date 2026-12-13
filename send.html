@@ -1369,6 +1369,11 @@
             missing_title: 'Please give the document a title.',
             bad_category: 'Please choose a category.',
             bad_address: 'Please fill in the full property address.',
+            package_out: 'Another signature package is out on this version. It can be sent once that one is signed, declined or voided.',
+            locked: 'That document was already sent.',
+            executed: 'That document is already executed.',
+            not_other: 'That document is signed from its page.',
+            not_found: 'That document is gone. Please go back and refresh.',
         };
         const toBase64 = buf => new Promise(resolve => {
             const reader = new FileReader();
@@ -1391,6 +1396,7 @@
                 const round = n => Math.round(n * 100) / 100;
                 const json = await api({
                     action: 'adminSendForSignature',
+                    ...(CONTRACT_ID ? { contractId: CONTRACT_ID } : {}),
                     title,
                     category,
                     ...address,
@@ -1419,6 +1425,23 @@
             }
         });
 
+        // Opened from a page's Documents (send.html?contract=ID: an uploaded document of no template's type): its PDF, the
+        // property's address and the version's signers (then You) start filled in, and the envelope is tracked on it
+        const CONTRACT_ID = new URLSearchParams(location.search).get('contract') || '';
+        async function loadContract() {
+            const json = await api({ action: 'contractForSend', id: CONTRACT_ID });
+            if (!json.ok) { setMessage(ERRORS[json.error] || 'We couldn’t load that document. Please go back and try again.'); return; }
+            category = 'Property';
+            renderCategory();
+            const a = json.address;
+            [['#doc-street', a.street], ['#doc-city', a.city], ['#doc-state', a.state], ['#doc-zip', a.zip]].forEach(([id, v]) => { $(id).value = v; });
+            $('#doc-title').value = (a.street ? a.street + ' - ' : '') + json.name;
+            const bytes = Uint8Array.from(atob(json.pdf), c => c.charCodeAt(0));
+            await addPdfs([new File([bytes], json.name + '.pdf', { type: 'application/pdf' })]);
+            json.signers.forEach(id => addSigner(clients.find(c => c.id === id) || { id }));
+            fillSignerPicker();
+        }
+
         async function load(user) {
             currentUser = user;
             try {
@@ -1433,6 +1456,7 @@
                 const data = await api({ action: 'adminClients' });
                 clients = data.ok ? data.clients || [] : [];
                 fillSignerPicker();
+                if (CONTRACT_ID) await loadContract();
             } catch (err) {
                 console.error(err);
                 fillSignerPicker('Couldn’t load clients. Please refresh.');

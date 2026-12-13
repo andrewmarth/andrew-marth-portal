@@ -172,9 +172,11 @@ const EXPECTED_BUYER = [
 ];
 const SALE_CREDIT = field('SELLER CREDIT', 'Seller Credit To Buyer', 'rate', { start: '0', limit: 'maxCredit', loan: SALE_PRODUCT });
 // A sale's Listing Package (for the listing agreement). Its Additional Property, Leased Items and Fixtures Not Included start
-// with none (blank); a retainer's amount and a future live date are asked on each page.
+// with none (blank); a retainer's amount and an Other expiration date are asked on each page (a future live date is the
+// page's List Date).
 const LISTING_PACKAGE = [
   pick('LIVE DATE', 'Live Date', same(['Today', 'TBD', 'Future Date']), { start: 'TBD' }),
+  pick('LISTING EXPIRATION', 'Expiration Date', same(['3 Months', '6 Months', '9 Months', '12 Months', 'Other']), { start: '12 Months' }),
   pick('BROKER MAY REPRESENT BUYERS', 'Broker May Represent Buyers', ANSWER, { start: 'Yes' }),
   pick('RETAINER', 'Retainer', ANSWER, { start: 'No' }),
   pick('CONSENT TO COMMUNICATE COMPENSATION', 'Consent To Communicate Compensation', ANSWER, { start: 'Yes' }),

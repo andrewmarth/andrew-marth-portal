@@ -3,7 +3,7 @@
 // The data lives in Firestore (see firestore/LAYOUT.md). Rows come from lib/store.js as { COLUMN: text }.
 import { rows, row as getRow, columns, update, add, remove, withLock, forgetRows } from './lib/store.js';
 import { verifyPhone, folderFiles, driveImage, createDriveFile, updateDriveFile, driveFileBytes, geocode } from './lib/google.js';
-import { FILL_VALUES, CONDITIONS, SIDES, AGENT_VALUES, OFFER_SETTINGS, LISTING_SETTINGS, pastesSeller, labelOf, cleanBoxes, cleanSnapshot, missingFor, stampFills, usedSnapshot, changedValues, signingFields, headsOf, contractSet } from './lib/contracts.js';
+import { FILL_VALUES, CONDITIONS, SIDES, AGENT_VALUES, OFFER_SETTINGS, LISTING_SETTINGS, pastes, pastesSeller, labelOf, cleanBoxes, cleanSnapshot, missingFor, stampFills, usedSnapshot, changedValues, signingFields, headsOf, contractSet, monthsEnd, pendingTerms } from './lib/contracts.js';
 import { db } from './lib/store.js';
 import { putGithubFile } from './lib/github.js';
 import { lookupPropertyFacts, phoenixStamp, countyName, formatApn } from './lib/property-facts.js';
@@ -213,7 +213,7 @@ const PAGE_SETTING_FIELDS = {
   'POSSESSION': ['Close Of Escrow', 'Other'], 'POSSESSION DATE': 'date', 'ADDITIONAL PROPERTY': 'propertyItems', 'SOLAR': ['Yes', 'No'],
   'TITLE OFFICE': 'id', 'ESCROW OFFICER': 'id',
   // Seller Net's and a Flip sale's Listing Package (for the listing agreement made from templates; a Flip's are SALE ...):
-  // when the listing goes live (Future Date: LIVE DATE FUTURE); whether the broker may represent buyers too; a retainer (its
+  // when the listing goes live (Future Date: the page's LIST DATE; LIVE DATE FUTURE is no longer used); whether the broker may represent buyers too; a retainer (its
   // amount, and whether it's credited against the commission); consent to communicate compensation; the Additional Property
   // and SOLAR (Yes: SOLAR OWNERSHIP) as on the Offer Package; LEASED ITEMS (the ones checked, " | ") and LEASED ITEMS OTHER
   // (JSON list, up to 10); FIXTURES NOT INCLUDED (JSON list, up to 20); and what the seller allows
@@ -221,6 +221,11 @@ const PAGE_SETTING_FIELDS = {
   'RETAINER': ['Yes', 'No'], 'RETAINER AMOUNT': 'money', 'RETAINER CREDITED': ['Yes', 'No'], 'CONSENT TO COMMUNICATE COMPENSATION': ['Yes', 'No'],
   'SOLAR OWNERSHIP': ['Leased', 'Owned'], 'LEASED ITEMS': 'list', 'LEASED ITEMS OTHER': 'names', 'FIXTURES NOT INCLUDED': 'names20',
   'SIGNS ALLOWED': ['Yes', 'No'], 'PHOTOS ALLOWED': ['Yes', 'No'], 'LOCKBOX ALLOWED': ['Yes', 'No'], 'DISCLOSE OFFERS': ['Yes', 'No'], 'BACKUP OFFERS': ['Yes', 'No'],
+  // when the listing agreement expires (3 to 12 months from the day it's made, at that month's end; Other: LISTING
+  // EXPIRATION DATE)
+  'LISTING EXPIRATION': ['3 Months', '6 Months', '9 Months', '12 Months', 'Other'], 'LISTING EXPIRATION DATE': 'date',
+  // Every side's custom Additional Terms (JSON list, up to 20 of 500 characters; a Flip's sale: SALE ADDITIONAL TERMS)
+  'ADDITIONAL TERMS': 'terms',
 };
 
 // Each page type's own LISTING STATUS list (a Flip page: looking to buy, buying, rehabbing, then selling). A Buyer Breakdown's
@@ -252,6 +257,13 @@ export function cleanSetting_(kind, value) {
   // A document ID, or a list of names joined by " | "
   if (kind === 'id') return /^[A-Za-z0-9_-]{1,64}$/.test(raw) ? raw : null;
   if (kind === 'list') return cleanText_(raw, 1000);
+  // Additional Terms: JSON [terms] (up to 20, each at most 500 characters, none blank)
+  if (kind === 'terms') {
+    const list = parseJson_(raw, null);
+    if (!Array.isArray(list) || list.length > 20 || list.some(t => typeof t !== 'string' || t.length > 500)) return null;
+    const out = list.map(t => t.replace(/\s+/g, ' ').trim());
+    return out.every(Boolean) ? JSON.stringify(out) : null;
+  }
   // Names: JSON [names] (up to 10, names20: 20, none blank)
   if (kind === 'names' || kind === 'names20') {
     const list = parseJson_(raw, null);
@@ -734,6 +746,10 @@ export async function handle(body, query, meta = {}) {
     if (body.action === 'deleteGeneratedContract') return await deleteGeneratedContract_(account, body);
     if (body.action === 'signGeneratedContract') return await signGeneratedContract_(id, account, body);
     if (body.action === 'voidGeneratedContract') return await voidGeneratedContract_(account, body);
+    // (the other side's documents, and their executed copies; an uploaded Other document's Send page)
+    if (body.action === 'uploadContract') return await uploadContract_(account, body);
+    if (body.action === 'uploadExecutedContract') return await uploadExecutedContract_(account, body);
+    if (body.action === 'contractForSend') return await contractForSend_(id, account, body);
 
     // pages.html: one PAGES row (its PAGE TYPE decides what the page shows) plus what that type needs
     if (body.action === 'page') return await pageData_(id, account, body.pageId);
@@ -3826,7 +3842,8 @@ function signatureFieldMeta_(type, f) {
 }
 
 // Admins: send PDFs for signature, all in one envelope. body: { title, category, street, city, state, zip (Property only),
-//   pdfs: [{ name, data (base64) }], signers: [{ accountId, fields: [{ type, doc, page, x, y, w, h }] }] }
+//   pdfs: [{ name, data (base64) }], signers: [{ accountId, fields: [{ type, doc, page, x, y, w, h }] }], contractId (an
+//   uploaded Other document it's for: see contractForSend_) }
 // doc is the field's PDF (its place in pdfs); positions are percentages of the page (x/y from the top-left corner).
 const MAX_SIGNATURE_PDFS = 5;
 async function adminSendForSignature_(account, body) {
@@ -3853,6 +3870,11 @@ async function adminSendForSignature_(account, body) {
   if (totalBytes > 25 * 1024 * 1024) return { ok: false, error: 'pdf_too_large' };
   const signers = Array.isArray(body.signers) ? body.signers : [];
   if (!signers.length || signers.length > 10) return { ok: false, error: 'bad_signers' };
+  // (opened from a page's uploaded Other document: it's tracked on that document)
+  if (body.contractId) {
+    const problem = await sendableContract_(account, String(body.contractId));
+    if (problem) return { ok: false, error: problem };
+  }
 
   const byId = {};
   (await rows('accounts')).forEach(r => { const aid = phoneToId_(r['ACCOUNT ID']); if (aid) byId[aid] = r; });
@@ -3880,7 +3902,9 @@ async function adminSendForSignature_(account, body) {
     if (!fields.some(f => f.type === 'SIGNATURE' || f.type === 'INITIALS')) return { ok: false, error: 'needs_signature' };
     recipients.push({ accountId, name, phone, fields });
   }
-  return { ok: true, envelopeId: await sendEnvelope_(account, { title, category, address, files, recipients }) };
+  const envelopeId = await sendEnvelope_(account, { title, category, address, files, recipients });
+  if (body.contractId) await update('generatedContracts', String(body.contractId), { 'ENVELOPE ID': envelopeId });
+  return { ok: true, envelopeId };
 }
 
 // A signer's field as MarthSign takes it (f: { type, doc, page, x, y, w, h, ... } as the send page gives it, checked)
@@ -4178,16 +4202,23 @@ const EMAIL_IN_JSON = /[^\s"\\@,;:<>()[\]]+@[^\s"\\@,;:<>()[\]]+\.[a-z]{2,}/gi;
 // A template is a contract PDF and its boxes (lib/contracts.js). contractTemplates documents: NAME, FILE ID (the PDF, unlocked,
 // in the CONTRACT_TEMPLATES_FOLDER_ID Drive folder), PAGE WIDTHS (JSON: each page's width in points), a box set (JSON) per
 // page side (lib/contracts.js SIDES: BOXES for Buyer, SELLER BOXES, FLIP PURCHASE BOXES, FLIP SALE BOXES), UPDATED (when its
-// boxes were last saved, in ms), PURCHASE CONTRACT and LISTING AGREEMENT (each TRUE on one template at most, never both on
-// one: what Generate makes on a purchase side and on a listing side, with the templates that side's boxes bring in).
-// generatedContracts documents, one per template per version and side (ID: PAGE ID-TEMPLATE ID; a Flip's sale PAGE ID-sale-
-// TEMPLATE ID): SIDE (blank: buyer; a Flip's flipPurchase / flipSale, a Seller Net's seller), PAGE ID, TEMPLATE ID,
-// TEMPLATE NAME, FILE ID (the filled-in PDF, in SIGNED_FOLDER_ID), CREATED, TEMPLATE UPDATED (the template's UPDATED it was
-// made from), SNAPSHOT (JSON: what it was made from that the template uses: lib/contracts.js usedSnapshot) and, once it's
-// sent for signature, ENVELOPE ID. Its status comes from that envelope's signatures entries; once signed, their LOGGED is
-// the signed PDF's Drive file (LOGGED FILES: JSON, every file's, in the envelope's order). A contract the purchase
-// contract brought in has PART OF (the purchase contract's generatedContracts ID) and PART ORDER (1, 2, ...: its place
-// in the set and the envelope); it's signed, voided and deleted with it.
+// boxes were last saved, in ms), PURCHASE CONTRACT and LISTING AGREEMENT (each TRUE on one template at most: what Generate
+// makes on a purchase side and on a listing side, with the templates that side's boxes bring in) and ADDENDUM (TRUE: it can
+// be used more than once in a transaction, and its boxes can paste its Addendum Number). At most one of the three on a
+// template.
+// generatedContracts documents (a version's Documents), one per contract made or document uploaded: SIDE (blank: buyer; a
+// Flip's flipPurchase / flipSale, a Seller Net's seller), PAGE ID, TEMPLATE ID (an uploaded Other document: blank),
+// TEMPLATE NAME (an Other document's: the name typed), FILE ID (the PDF made or uploaded, in SIGNED_FOLDER_ID), CREATED,
+// ADDENDUM NUMBER (an Addendum template's), TERMS (JSON: the Additional Terms it pastes; once it's Executed they're not
+// pasted again on that version's side) and, once it's sent for signature, ENVELOPE ID; EXECUTED FILE ID (the executed copy
+// uploaded, once the other side signed ours).
+// A made one: TEMPLATE UPDATED (the template's UPDATED it was made from), SNAPSHOT (JSON: what it was made from that the
+// template uses: lib/contracts.js usedSnapshot, and day: the day it was made). A contract it brought in has PART OF (its
+// generatedContracts ID) and PART ORDER (1, 2, ...: its place in the set and the envelope); it's signed, voided and
+// deleted with it.
+// An uploaded one: SOURCE uploaded, UPLOAD STATUS (Unsigned, Other Signed: only the other side, or Executed), PAGE WIDTHS.
+// Its status (contractStatus_) comes from those and its envelope's signatures entries; once signed, their LOGGED is the
+// signed PDF's Drive file (LOGGED FILES: JSON, every file's, in the envelope's order).
 const CONTRACT_TEMPLATES_FOLDER_ID = '1DfQLHEqmxnnEN730vQop6l9HSYl_5NzW';
 const CONTRACT_TEMPLATE_MAX_BYTES = 20 * 1024 * 1024; // (as base64 in the request, 20 MB stays under Cloud Run's 32 MB limit)
 const parseJson_ = (s, fallback) => { try { return JSON.parse(String(s || '')) ?? fallback; } catch (e) { return fallback; } };
@@ -4209,8 +4240,9 @@ async function marthsignStamp_(pdf, fills) {
 
 const isMain_ = (r, side) => /^true$/i.test(String(r[SIDES[side].main] || ''));
 const boxesOf_ = (r, side) => parseJson_(r[SIDES[side].column], []);
+const isAddendum_ = r => /^true$/i.test(String(r['ADDENDUM'] || ''));
 const templateOut_ = r => ({ id: r._id, name: r['NAME'], pages: parseJson_(r['PAGE WIDTHS'], []).length, updated: Number(r['UPDATED']) || 0,
-  purchase: isMain_(r, 'buyer'), listing: isMain_(r, 'seller') });
+  purchase: isMain_(r, 'buyer'), listing: isMain_(r, 'seller'), addendum: isAddendum_(r) });
 async function templateList_() {
   return (await rows('contractTemplates')).map(templateOut_).sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -4261,9 +4293,10 @@ async function uploadContractTemplate_(account, body) {
   return { ok: true, id, templates: await templateList_() };
 }
 
-// Save Template (body.boxes: the set for body.side, Buyer when not given), renaming (body.name) and the Purchase Contract
-// and Listing Agreement switches (body.purchase / body.listing: true / false; on turns it off on every other template,
-// and turns the other switch off on this one); any of them
+// Save Template (body.boxes: the set for body.side, Buyer when not given), renaming (body.name) and the Purchase Contract,
+// Listing Agreement and Addendum switches (body.purchase / body.listing / body.addendum: true / false; Purchase Contract
+// and Listing Agreement on turn it off on every other template; any one on turns the other two off on this one); any of
+// them
 async function saveContractTemplate_(account, body) {
   if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
   const r = await getRow('contractTemplates', String(body.id || ''));
@@ -4277,17 +4310,24 @@ async function saveContractTemplate_(account, body) {
   if (body.boxes !== undefined) {
     const side = body.side === undefined ? 'buyer' : body.side;
     if (!SIDES[side]) return { ok: false, error: 'bad_boxes' };
-    const boxes = cleanBoxes(body.boxes, parseJson_(r['PAGE WIDTHS'], []).length, all.map(x => x._id).filter(x => x !== r._id), SIDES[side]);
+    const boxes = cleanBoxes(body.boxes, parseJson_(r['PAGE WIDTHS'], []).length, all.map(x => x._id).filter(x => x !== r._id), SIDES[side], isAddendum_(r));
     if (!boxes) return { ok: false, error: 'bad_boxes' };
     Object.assign(changes, { [SIDES[side].column]: JSON.stringify(boxes), 'UPDATED': Date.now() });
   }
-  for (const [flag, side, other] of [['purchase', 'buyer', 'seller'], ['listing', 'seller', 'buyer']]) {
+  // (a box pasting the Addendum Number needs the template to stay an Addendum)
+  if (isAddendum_(r) && (body.addendum === false || body.purchase === true || body.listing === true)
+    && Object.keys(SIDES).some(side => headsOf(boxesOf_(r, side)).some(b => b.value === 'ADDENDUM NUMBER'))) return { ok: false, error: 'addendum_in_use' };
+  // (Purchase Contract and Listing Agreement: one template each; Addendum: any number. One switch on turns this
+  // template's other two off.)
+  const flags = { purchase: SIDES.buyer.main, listing: SIDES.seller.main, addendum: 'ADDENDUM' };
+  for (const [flag, column] of Object.entries(flags)) {
     if (body[flag] === undefined) continue;
-    changes[SIDES[side].main] = body[flag] === true;
+    changes[column] = body[flag] === true;
     if (body[flag] !== true) continue;
-    changes[SIDES[other].main] = false;
-    for (const x of all.filter(x => x._id !== r._id && isMain_(x, side))) await update('contractTemplates', x._id, { [SIDES[side].main]: false });
+    Object.entries(flags).forEach(([f, c]) => { if (f !== flag) changes[c] = false; });
+    if (flag !== 'addendum') for (const x of all.filter(x => x._id !== r._id && /^true$/i.test(String(x[column] || '')))) await update('contractTemplates', x._id, { [column]: false });
   }
+
   if (Object.keys(changes).length) await update('contractTemplates', r._id, changes);
   return { ok: true, templates: await templateList_() };
 }
@@ -4305,11 +4345,23 @@ async function deleteContractTemplate_(account, body) {
   return { ok: true, templates: await templateList_() };
 }
 
-// A generated contract's status: Generated, Waiting For Signatures, Declined (a signer declined) or Signed
-function contractStatus_(rec, sigRows) {
-  if (!rec['ENVELOPE ID']) return 'Generated';
+// Whose signatures the version's envelopes get: the Buyer's on a purchase side, the Seller's on a listing side
+const OUR_SIDE_ = { buyer: 'Buyer', flipPurchase: 'Buyer', seller: 'Seller', flipSale: 'Seller' };
+// A document's envelope: '' (not sent), waiting, declined (a signer declined) or signed (everyone in it signed)
+function envelopeOf_(rec, sigRows) {
+  if (!rec['ENVELOPE ID']) return '';
   const status = (sigRows.find(r => r['ENVELOPE ID'] === rec['ENVELOPE ID']) || {})['DOCUMENT STATUS'];
-  return status === 'COMPLETED' ? 'Signed' : status === 'REJECTED' ? 'Declined' : 'Waiting For Signatures';
+  return status === 'COMPLETED' ? 'signed' : status === 'REJECTED' ? 'declined' : 'waiting';
+}
+// A document's status: Unsigned (until our side has all signed, so while it's out or declined too), Only Buyer Signed or
+// Only Seller Signed, or Executed (an executed copy uploaded, or uploaded as one, or the other side's signed copy signed
+// by ours). An uploaded one starts at its UPLOAD STATUS.
+function contractStatus_(rec, sigRows) {
+  const ours = OUR_SIDE_[sideOf_(rec)], theirs = ours === 'Buyer' ? 'Seller' : 'Buyer';
+  const env = envelopeOf_(rec, sigRows), up = rec['UPLOAD STATUS'] || '';
+  if (rec['EXECUTED FILE ID'] || up === 'Executed' || (env === 'signed' && up === 'Other Signed')) return 'Executed';
+  if (env === 'signed') return 'Only ' + ours + ' Signed';
+  return up === 'Other Signed' ? 'Only ' + theirs + ' Signed' : 'Unsigned';
 }
 
 // A version the admin can make contracts for on that side (buyer: a Buyer Breakdown; seller: a Seller Net; flipPurchase,
@@ -4320,20 +4372,51 @@ async function contractPage_(pageId, side) {
   const found = await findPage_(pageId);
   return found && SIDE_PAGE_TYPES[side] && pageTypeOf_(found.row) === SIDE_PAGE_TYPES[side] && !isTrashed_(found.row) ? found.row : null;
 }
+const docsOf_ = async (pageId, side) => (await rows('generatedContracts')).filter(r => String(r['PAGE ID']) === String(pageId) && sideOf_(r) === side);
+const createdMs_ = r => new Date(r['CREATED']).getTime() || 0;
+// The Additional Terms already in an Executed document of these (matched by their text)
+const usedTerms_ = (recs, sigRows) => [...new Set(recs.filter(r => contractStatus_(r, sigRows) === 'Executed').flatMap(r => parseJson_(r['TERMS'], [])))];
 
-// A version's generated contracts on one side: [{ id, templateId, name, created, status }] (waiting ones brought up to date first)
+// The next number of an Addendum template: one past the highest of its Executed ones (made or uploaded) on that side,
+// across every version of the property
+async function nextAddendum_(page, side, templateId, sigRows) {
+  const ids = (await sellerNetVersions_(page)).map(p => String(p['PAGE ID']));
+  const numbers = (await rows('generatedContracts')).filter(r => ids.includes(String(r['PAGE ID'])) && sideOf_(r) === side && r['TEMPLATE ID'] === templateId
+    && contractStatus_(r, sigRows) === 'Executed').map(r => Number(r['ADDENDUM NUMBER']) || 0);
+  return Math.max(0, ...numbers) + 1;
+}
+
+// Whether a signature package is out on this version, on either side (sent, and its signers haven't all signed nor
+// declined); those still waiting are brought up to date first
+async function packageOut_(pageId, sigRows) {
+  for (const r of (await rows('generatedContracts')).filter(r => String(r['PAGE ID']) === String(pageId) && envelopeOf_(r, sigRows) === 'waiting')) {
+    try { await refreshEnvelope_(sigRows, r['ENVELOPE ID'], true); } catch (err) { console.error(err); }
+    if (envelopeOf_(r, sigRows) === 'waiting') return true;
+  }
+  return false;
+}
+
+// A version's documents on one side, each contract followed by the ones it brought in, oldest first (waiting ones brought
+// up to date first): { contracts: [{ id, templateId, name, created, status, envelope, partOf, uploaded, addendum,
+// executedCopy }], usedTerms, nextAddendum: { templateId: number } (each Addendum template's next) }
 async function contractList_(pageId, side) {
-  const mine = (await rows('generatedContracts')).filter(r => r['PAGE ID'] === String(pageId) && sideOf_(r) === side);
+  const mine = await docsOf_(pageId, side);
   const sigRows = await signatureRows_();
   for (const rec of mine) {
-    if (contractStatus_(rec, sigRows) !== 'Waiting For Signatures') continue;
+    if (envelopeOf_(rec, sigRows) !== 'waiting') continue;
     try { await refreshEnvelope_(sigRows, rec['ENVELOPE ID'], true); } catch (err) { console.error(err); }
   }
-  // (each purchase contract followed by the contracts it brought in)
-  const order = rec => (rec['PART OF'] ? [rec['PART OF'], Number(rec['PART ORDER']) || 0] : [rec._id, 0]);
-  mine.sort((a, b) => { const [x, i] = order(a), [y, j] = order(b); return x < y ? -1 : x > y ? 1 : i - j; });
-  return mine.map(rec => ({ id: rec._id, templateId: rec['TEMPLATE ID'], name: rec['TEMPLATE NAME'], created: rec['CREATED'], status: contractStatus_(rec, sigRows),
-    partOf: rec['PART OF'] || '' }));
+  const byId = Object.fromEntries(mine.map(r => [r._id, r]));
+  const order = rec => (rec['PART OF'] ? [createdMs_(byId[rec['PART OF']] || rec), rec['PART OF'], Number(rec['PART ORDER']) || 0] : [createdMs_(rec), rec._id, 0]);
+  mine.sort((a, b) => { const [t, x, i] = order(a), [u, y, j] = order(b); return t - u || (x < y ? -1 : x > y ? 1 : i - j); });
+  const page = await contractPage_(pageId, side);
+  const nextAddendum = {};
+  for (const t of (await rows('contractTemplates')).filter(isAddendum_)) nextAddendum[t._id] = await nextAddendum_(page, side, t._id, sigRows);
+  return {
+    contracts: mine.map(rec => ({ id: rec._id, templateId: rec['TEMPLATE ID'] || '', name: rec['TEMPLATE NAME'], created: rec['CREATED'], status: contractStatus_(rec, sigRows),
+      envelope: envelopeOf_(rec, sigRows), partOf: rec['PART OF'] || '', uploaded: rec['SOURCE'] === 'uploaded', addendum: rec['ADDENDUM NUMBER'] || '', executedCopy: !!rec['EXECUTED FILE ID'] })),
+    usedTerms: usedTerms_(mine, sigRows), nextAddendum,
+  };
 }
 
 async function generatedContracts_(account, body) {
@@ -4341,14 +4424,30 @@ async function generatedContracts_(account, body) {
   const side = body.side || 'buyer';
   const page = await contractPage_(body.pageId, side);
   if (!page) return { ok: false, error: 'page_not_found' };
-  return { ok: true, contracts: await contractList_(page['PAGE ID'], side) };
+  return { ok: true, ...(await contractList_(page['PAGE ID'], side)) };
 }
 
-// Generate Contract. body: { pageId, side (Buyer when not given), values, answers } (lib/contracts.js cleanSnapshot). Makes
-// the side's main contract (the Purchase Contract or Listing Agreement) and every template its boxes bring in (contractSet),
-// each from that side's boxes. Stops with the list of what's missing (a brought-in contract's as
-// "Name: Value"); otherwise MarthSign fills each in and it's saved to Drive, replacing this version's last ones (to the
-// Drive trash), and a contract the purchase contract no longer brings in is removed. Not while the set is sent, nor
+// The page's snapshot as Generate and Sign use it (lib/contracts.js cleanSnapshot): the agent's values, Generate Date (day:
+// the day it's made), the Listing Expiration Date its months give (body.listingExpiration: 3 Months, ... 12 Months: the
+// end of that month, counted from day; Other: the page sends the date), and the Additional Terms not yet in an Executed
+// document of recs (numbered). → { snap, terms (the terms left) } or null when the page's values are wrong
+async function contractSnapshot_(body, day, recs, sigRows) {
+  const snap = await withAgentValues_(cleanSnapshot(body));
+  if (!snap) return null;
+  snap.values['GENERATE DATE'] = day;
+  const months = { '3 Months': 3, '6 Months': 6, '9 Months': 9, '12 Months': 12 }[body.listingExpiration];
+  if (months) snap.values['LISTING EXPIRATION DATE'] = monthsEnd(day, months);
+  return { snap, terms: pendingTerms(snap, usedTerms_(recs, sigRows)) };
+}
+// The snapshot one template uses: with its Addendum Number when it's an Addendum template
+const withNumber_ = (snap, number) => (number ? { values: { ...snap.values, 'ADDENDUM NUMBER': String(number) }, answers: snap.answers } : snap);
+
+// Generate (and Generate Other). body: { pageId, side (Buyer when not given), templateId (Generate Other: any template with
+// boxes for this side; else the side's main contract: the Purchase Contract or Listing Agreement), values, answers,
+// listingExpiration }. Makes it and every template its boxes bring in (contractSet), each from that side's boxes. Stops
+// with the list of what's missing (a brought-in contract's as "Name: Value"); otherwise MarthSign fills each in and it's
+// saved to Drive. It replaces that contract's latest one (and what it brought in) while that's Unsigned and not sent (the
+// old PDFs to the Drive trash; one no longer brought in is removed); otherwise it's a new row and the old ones stay. Not
 // (seller_box, with their names) when Include Seller is No and a template still pastes Seller Names.
 async function generateContract_(account, body) {
   if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
@@ -4356,57 +4455,64 @@ async function generateContract_(account, body) {
   const page = await contractPage_(body.pageId, side);
   if (!page) return { ok: false, error: 'page_not_found' };
   const all = await rows('contractTemplates');
-  const main = all.find(r => isMain_(r, side));
-  if (!main) return { ok: false, error: SIDES[side].main === 'LISTING AGREEMENT' ? 'no_listing_agreement' : 'no_purchase_contract' };
-  const snap = await withAgentValues_(cleanSnapshot(body));
-  if (!snap) return { ok: false, error: 'bad_values' };
-  snap.values['GENERATE DATE'] = phoenixToday_();
+  const start = body.templateId ? all.find(r => r._id === String(body.templateId)) : all.find(r => isMain_(r, side));
+  if (!start) return { ok: false, error: body.templateId ? 'template_not_found' : SIDES[side].main === 'LISTING AGREEMENT' ? 'no_listing_agreement' : 'no_purchase_contract' };
+  if (!headsOf(boxesOf_(start, side)).length) return { ok: false, error: 'no_boxes' };
+  const pageId = page['PAGE ID'];
+  const mine = await docsOf_(pageId, side);
+  const sigRows = await signatureRows_();
+  const day = phoenixToday_();
+  const made = await contractSnapshot_(body, day, mine, sigRows);
+  if (!made) return { ok: false, error: 'bad_values' };
+  const { snap, terms } = made;
   const boxesOf = Object.fromEntries(all.map(r => [r._id, boxesOf_(r, side)]));
-  const set = contractSet(boxesOf, main._id, snap.answers).map(id => all.find(r => r._id === id));
+  const set = contractSet(boxesOf, start._id, snap.answers).map(id => all.find(r => r._id === id));
+  const numbers = {};
+  for (const t of set.filter(isAddendum_)) numbers[t._id] = await nextAddendum_(page, side, t._id, sigRows);
+  const snapOf = t => withNumber_(snap, numbers[t._id]);
   // (Include Seller No, but a template still pastes Seller Names: its box needs an Include Seller condition)
   const pasting = snap.answers['INCLUDE SELLER'] === 'False' ? set.filter(t => pastesSeller(boxesOf[t._id], snap.answers)).map(t => t['NAME']) : [];
   if (pasting.length) return { ok: false, error: 'seller_box', names: pasting };
   const missing = [];
-  set.forEach((t, i) => missingFor(boxesOf[t._id], snap, SIDES[side]).forEach(m => { const label = i ? t['NAME'] + ': ' + m : m; if (!missing.includes(label)) missing.push(label); }));
+  set.forEach((t, i) => missingFor(boxesOf[t._id], snapOf(t), SIDES[side]).forEach(m => { const label = i ? t['NAME'] + ': ' + m : m; if (!missing.includes(label)) missing.push(label); }));
   if (missing.length) return { ok: false, error: 'missing', missing };
-  const pageId = page['PAGE ID'];
-  // (a Flip's sale and purchase can use the same template)
-  const idOf = t => pageId + (side === 'flipSale' ? '-sale-' : '-') + t._id;
-  const mainId = idOf(main);
-  const mine = (await rows('generatedContracts')).filter(r => r['PAGE ID'] === String(pageId) && sideOf_(r) === side);
-  const ids = set.map(idOf);
-  const old = mine.filter(r => ids.includes(r._id) || r['PART OF'] === mainId);
-  if (old.some(r => r['ENVELOPE ID'])) return { ok: false, error: 'locked' };
 
+  // (this contract's latest, and what it brought in, while it's still Unsigned and not sent)
+  const latest = mine.filter(r => r['SOURCE'] !== 'uploaded' && !r['PART OF'] && r['TEMPLATE ID'] === start._id).sort((a, b) => createdMs_(a) - createdMs_(b)).pop();
+  const old = latest && !latest['ENVELOPE ID'] && contractStatus_(latest, sigRows) === 'Unsigned' ? mine.filter(r => r._id === latest._id || r['PART OF'] === latest._id) : [];
+  let mainId = old.length ? latest._id : '';
   const street = String(page['STREET ADDRESS'] || '').trim() || 'Page ' + pageId;
   for (const [i, t] of set.entries()) {
-    const pdf = await marthsignStamp_(await driveFileBytes(t['FILE ID']), stampFills(boxesOf[t._id], snap));
+    const s = snapOf(t);
+    const pdf = await marthsignStamp_(await driveFileBytes(t['FILE ID']), stampFills(boxesOf[t._id], s));
     if (!pdf) throw new Error('MarthSign could not open template ' + t._id);
     const file = await createDriveFile(SIGNED_FOLDER_ID, (street + ' - ' + t['NAME'] + ' (Unsigned).pdf').replace(/[\\/]+/g, '-'), 'application/pdf', pdf);
     const fields = { 'FILE ID': file.id, 'TEMPLATE NAME': t['NAME'], 'CREATED': new Date(), 'TEMPLATE UPDATED': Number(t['UPDATED']) || 0,
-      'SNAPSHOT': JSON.stringify(usedSnapshot(boxesOf[t._id], snap)), 'PART OF': i ? mainId : '', 'PART ORDER': i };
-    const before = mine.find(r => r._id === ids[i]);
+      'SNAPSHOT': JSON.stringify({ ...usedSnapshot(boxesOf[t._id], s), day }), 'PART OF': i ? mainId : '', 'PART ORDER': i,
+      'TERMS': pastes(boxesOf[t._id], 'ADDITIONAL TERMS', s.answers) && terms.length ? JSON.stringify(terms) : '', 'ADDENDUM NUMBER': numbers[t._id] || '' };
+    const before = old.find(r => r['TEMPLATE ID'] === t._id);
     if (before) {
       await update('generatedContracts', before._id, fields);
       try { await updateDriveFile(before['FILE ID'], { trashed: true }); } catch (err) { console.error(err); }
     } else {
-      await add('generatedContracts', { 'PAGE ID': pageId, 'TEMPLATE ID': t._id, ...(side === 'buyer' ? {} : { 'SIDE': side }), ...fields }, ids[i]);
+      const { id } = await add('generatedContracts', { 'PAGE ID': pageId, 'TEMPLATE ID': t._id, ...(side === 'buyer' ? {} : { 'SIDE': side }), ...fields });
+      if (!i) mainId = id;
     }
   }
-  for (const r of old.filter(r => !ids.includes(r._id))) {
+  for (const r of old.filter(r => !set.some(t => t._id === r['TEMPLATE ID']))) {
     try { await updateDriveFile(r['FILE ID'], { trashed: true }); } catch (err) { console.error(err); }
     await remove('generatedContracts', r._id);
   }
-  return { ok: true, contracts: await contractList_(pageId, side) };
+  return { ok: true, ...(await contractList_(pageId, side)) };
 }
 
-// A purchase contract's set: itself, then the contracts it brought in, in order
+// A contract's set: itself, then the contracts it brought in, in order
 async function contractSetRecords_(rec) {
   const parts = (await rows('generatedContracts')).filter(r => r['PART OF'] === rec._id).sort((a, b) => Number(a['PART ORDER']) - Number(b['PART ORDER']));
   return [rec].concat(parts);
 }
 
-// A generated contract the admin may act on, with its version's row and status → { rec, page, status } or { error }
+// A document the admin may act on, with its version's row and status → { rec, page, status } or { error }
 async function generatedContract_(account, body) {
   if (!isAdmin_(account)) return { error: 'not_admin' };
   const rec = await getRow('generatedContracts', String(body.id || ''));
@@ -4415,69 +4521,157 @@ async function generatedContract_(account, body) {
   return { rec, page, status: contractStatus_(rec, await signatureRows_()) };
 }
 
-// View: the PDF (base64); once it's signed, the signed copy filed in Drive
+// View. body.copy: file (the PDF made or uploaded), ours (the copy our side signed, once it has) or executed (the executed
+// copy uploaded); not given: the latest of those it has. → the PDF (base64)
 async function viewGeneratedContract_(account, body) {
-  const { rec, status, error } = await generatedContract_(account, body);
+  const { rec, error } = await generatedContract_(account, body);
   if (error) return { ok: false, error };
-  let fileId = rec['FILE ID'];
-  if (status === 'Signed') {
+  let ours = '';
+  if (envelopeOf_(rec, await signatureRows_()) === 'signed') {
     // (its own file in the envelope: a brought-in contract's place is its PART ORDER)
     const logged = (await signatureRows_()).find(r => r['ENVELOPE ID'] === rec['ENVELOPE ID'] && r['LOGGED'] && r['LOGGED'] !== 'no files') || {};
     const n = Number(rec['PART ORDER']) || 0;
-    fileId = parseJson_(logged['LOGGED FILES'], [])[n] || (n ? '' : logged['LOGGED']);
-    if (!fileId) return { ok: false, error: 'not_filed' };
+    ours = parseJson_(logged['LOGGED FILES'], [])[n] || (n ? '' : logged['LOGGED']) || 'not_filed';
   }
+  const copies = { file: rec['FILE ID'], ours, executed: rec['EXECUTED FILE ID'] || '' };
+  const fileId = body.copy ? copies[body.copy] : copies.executed || ours || copies.file;
+  if (fileId === 'not_filed') return { ok: false, error: 'not_filed' };
+  if (!fileId) return { ok: false, error: 'not_found' };
   return { ok: true, pdf: (await driveFileBytes(fileId)).toString('base64') };
 }
 
-// Delete (only before it's sent): its PDF goes to the Drive trash
+// Delete (only before it's sent): its PDFs go to the Drive trash (a made contract's with the ones it brought in)
 async function deleteGeneratedContract_(account, body) {
   const { rec, error } = await generatedContract_(account, body);
   if (error) return { ok: false, error };
   if (rec['PART OF']) return { ok: false, error: 'part_of' };
   if (rec['ENVELOPE ID']) return { ok: false, error: 'locked' };
-  // (with the contracts it brought in)
   for (const r of await contractSetRecords_(rec)) {
-    await updateDriveFile(r['FILE ID'], { trashed: true });
+    for (const f of [r['FILE ID'], r['EXECUTED FILE ID']].filter(Boolean)) await updateDriveFile(f, { trashed: true });
     await remove('generatedContracts', r._id);
   }
-  return { ok: true, contracts: await contractList_(rec['PAGE ID'], sideOf_(rec)) };
+  return { ok: true, ...(await contractList_(rec['PAGE ID'], sideOf_(rec))) };
 }
 
-// Sign (on the main contract): sends it and the contracts it brought in for signature in one envelope (a file each),
-// with each template's signing fields that apply, all signers at once. Buyer N or Seller N is the version's Nth person (a
-// Buyer Breakdown's purchasers, a Seller Net's sellers, a Flip's flippers; fields for one it doesn't have are left out);
-// You is the admin sending it.
-// body: { id, values, answers, check }: the page as it is now, which has to match what every contract was made from.
+// The version's people who sign (a Buyer Breakdown's purchasers, a Seller Net's sellers, a Flip's flippers), in order
+const signersOf_ = page => PAGE_PEOPLE_COLUMNS.filter((c, i) => String(page[PAGE_ROLE_COLUMNS[i]] || '').trim().toLowerCase() !== 'collaborator')
+  .map(c => phoneToId_(page[c])).filter(Boolean).slice(0, MAX_BUYERS);
+
+// A PDF from the page (base64, at most CONTRACT_TEMPLATE_MAX_BYTES), unlocked by MarthSign → its bytes, or { error }
+async function uploadedPdf_(data) {
+  const bytes = Buffer.from(String(data || ''), 'base64');
+  if (!bytes.length) return { error: 'bad_pdf' };
+  if (bytes.length > CONTRACT_TEMPLATE_MAX_BYTES) return { error: 'pdf_too_large' };
+  return (await marthsignStamp_(bytes, [])) || { error: 'bad_pdf' };
+}
+
+// Upload (a document from the other side). body: { pageId, side (Buyer when not given), pdf (base64), pageWidths (each
+// page's width in points, from the browser's PDF reader), templateId (its type: one of the templates) or name (Other),
+// status (Unsigned, Other Signed: only the other side signed, or Executed), addendumNumber (an Addendum template's: 1 to
+// 999) }. Saved like a made one (SOURCE uploaded, its own row).
+const UPLOAD_STATUSES = ['Unsigned', 'Other Signed', 'Executed'];
+async function uploadContract_(account, body) {
+  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
+  const side = body.side || 'buyer';
+  const page = await contractPage_(body.pageId, side);
+  if (!page) return { ok: false, error: 'page_not_found' };
+  const widths = Array.isArray(body.pageWidths) ? body.pageWidths.map(Number) : [];
+  if (!widths.length || widths.length > 200 || widths.some(w => !(w >= 50 && w <= 5000))) return { ok: false, error: 'bad_pdf' };
+  let t = null, name;
+  if (body.templateId) {
+    t = await getRow('contractTemplates', String(body.templateId));
+    if (!t) return { ok: false, error: 'template_not_found' };
+    name = t['NAME'];
+  } else {
+    name = cleanText_(body.name, 100);
+    if (!name) return { ok: false, error: 'missing_name' };
+  }
+  if (!UPLOAD_STATUSES.includes(body.status)) return { ok: false, error: 'bad_status' };
+  const number = t && isAddendum_(t) ? Number(body.addendumNumber) : '';
+  if (number !== '' && !(Number.isInteger(number) && number >= 1 && number <= 999)) return { ok: false, error: 'bad_number' };
+  const pdf = await uploadedPdf_(body.pdf);
+  if (pdf.error) return { ok: false, error: pdf.error };
+  const street = String(page['STREET ADDRESS'] || '').trim() || 'Page ' + page['PAGE ID'];
+  const file = await createDriveFile(SIGNED_FOLDER_ID, (street + ' - ' + name + ' (Uploaded).pdf').replace(/[\\/]+/g, '-'), 'application/pdf', pdf);
+  await add('generatedContracts', { 'PAGE ID': page['PAGE ID'], ...(side === 'buyer' ? {} : { 'SIDE': side }), 'SOURCE': 'uploaded', 'TEMPLATE ID': t ? t._id : '',
+    'TEMPLATE NAME': name, 'UPLOAD STATUS': body.status, 'ADDENDUM NUMBER': number, 'FILE ID': file.id, 'PAGE WIDTHS': JSON.stringify(widths.map(w => Math.round(w * 100) / 100)),
+    'CREATED': new Date() });
+  return { ok: true, ...(await contractList_(page['PAGE ID'], side)) };
+}
+
+// Upload Executed (on an Only Buyer Signed / Only Seller Signed document): the executed copy. body: { id, pdf (base64) }
+async function uploadExecutedContract_(account, body) {
+  const { rec, page, status, error } = await generatedContract_(account, body);
+  if (error) return { ok: false, error };
+  if (!status.startsWith('Only ')) return { ok: false, error: 'not_half_signed' };
+  const pdf = await uploadedPdf_(body.pdf);
+  if (pdf.error) return { ok: false, error: pdf.error };
+  const street = String(page['STREET ADDRESS'] || '').trim() || 'Page ' + page['PAGE ID'];
+  const file = await createDriveFile(SIGNED_FOLDER_ID, (street + ' - ' + rec['TEMPLATE NAME'] + ' (Executed).pdf').replace(/[\\/]+/g, '-'), 'application/pdf', pdf);
+  await update('generatedContracts', rec._id, { 'EXECUTED FILE ID': file.id });
+  return { ok: true, ...(await contractList_(rec['PAGE ID'], sideOf_(rec))) };
+}
+
+// Sign: sends a made contract and the contracts it brought in for signature in one envelope (a file each), with each
+// template's signing fields that apply, all signers at once. Buyer N or Seller N is the version's Nth person (signersOf_;
+// fields for one it doesn't have are left out); You is the admin sending it. Not while another package is out on this
+// version (package_out).
+// body: { id, values, answers, listingExpiration, check }: the page as it is now, which has to match what every contract
+// was made from.
+// An uploaded document of a template's type: that template's boxes for this side are filled in from the page and placed
+// on the uploaded PDF (the same number of pages), then it's sent the same way. body.othersFilled: whether the other side
+// already filled in our side's names (true: the Seller Names, or Buyer Names and Signer Names, are left empty). An
+// uploaded Other document is sent from the Send page instead (contractForSend).
 async function signGeneratedContract_(id, account, body) {
-  const { rec, page, error } = await generatedContract_(account, body);
+  const { rec, page, status, error } = await generatedContract_(account, body);
   if (error) return { ok: false, error };
   if (rec['PART OF']) return { ok: false, error: 'part_of' };
   if (rec['ENVELOPE ID']) return { ok: false, error: 'locked' };
-  const snap = await withAgentValues_(cleanSnapshot(body));
-  if (!snap) return { ok: false, error: 'bad_values' };
+  if (status === 'Executed') return { ok: false, error: 'executed' };
+  const side = sideOf_(rec), uploaded = rec['SOURCE'] === 'uploaded';
+  if (uploaded && !rec['TEMPLATE ID']) return { ok: false, error: 'use_send_page' };
+  if (uploaded && typeof body.othersFilled !== 'boolean') return { ok: false, error: 'missing_names_answer' };
+  const sigRows = await signatureRows_();
+  const mine = await docsOf_(rec['PAGE ID'], side);
   const set = [];
-  const changed = new Set();
-  for (const r of await contractSetRecords_(rec)) {
-    const t = await getRow('contractTemplates', r['TEMPLATE ID']);
+  if (uploaded) {
+    const t = await getRow('contractTemplates', rec['TEMPLATE ID']);
     if (!t) return { ok: false, error: 'template_not_found' };
-    if (Number(t['UPDATED']) !== Number(r['TEMPLATE UPDATED'])) return { ok: false, error: 'template_changed' };
-    const boxes = boxesOf_(t, sideOf_(rec));
-    const was = parseJson_(r['SNAPSHOT'], { values: {}, answers: {} });
-    const now = usedSnapshot(boxes, snap);
-    // (Generate Date is the day it was made: a later day isn't a change)
-    changedValues(was.values, now.values).filter(k => k !== 'GENERATE DATE').concat(changedValues(was.answers, now.answers)).forEach(k => changed.add(labelOf(k)));
-    set.push({ r, t, boxes, was });
+    const widths = parseJson_(rec['PAGE WIDTHS'], []);
+    if (widths.length !== parseJson_(t['PAGE WIDTHS'], []).length) return { ok: false, error: 'pages_differ' };
+    const made = await contractSnapshot_(body, phoenixToday_(), mine, sigRows);
+    if (!made) return { ok: false, error: 'bad_values' };
+    const s = withNumber_(made.snap, isAddendum_(t) && rec['ADDENDUM NUMBER']);
+    if (body.othersFilled) (OUR_SIDE_[side] === 'Seller' ? ['SELLER NAMES'] : ['BUYER NAMES', 'SIGNER NAME 1', 'SIGNER NAME 2', 'SIGNER NAME 3', 'SIGNER NAME 4']).forEach(k => { s.values[k] = ''; });
+    const boxes = boxesOf_(t, side);
+    const missing = missingFor(boxes, s, SIDES[side]);
+    if (missing.length) return { ok: false, error: 'missing', missing };
+    set.push({ r: rec, t, boxes, answers: s.answers, widths, stamp: stampFills(boxes, s), terms: pastes(boxes, 'ADDITIONAL TERMS', s.answers) ? made.terms : [] });
+  } else {
+    const changed = new Set();
+    for (const r of await contractSetRecords_(rec)) {
+      const t = await getRow('contractTemplates', r['TEMPLATE ID']);
+      if (!t) return { ok: false, error: 'template_not_found' };
+      if (Number(t['UPDATED']) !== Number(r['TEMPLATE UPDATED'])) return { ok: false, error: 'template_changed' };
+      const boxes = boxesOf_(t, side);
+      const was = parseJson_(r['SNAPSHOT'], { values: {}, answers: {} });
+      // (made on was.day: its Generate Date and Listing Expiration months count from then)
+      const made = await contractSnapshot_(body, was.day || phoenixToday_(), mine, sigRows);
+      if (!made) return { ok: false, error: 'bad_values' };
+      const now = usedSnapshot(boxes, withNumber_(made.snap, isAddendum_(t) && await nextAddendum_(page, side, t._id, sigRows)));
+      changedValues(was.values, now.values).filter(k => k !== 'GENERATE DATE').concat(changedValues(was.answers, now.answers)).forEach(k => changed.add(labelOf(k)));
+      set.push({ r, t, boxes, answers: was.answers, widths: parseJson_(t['PAGE WIDTHS'], []) });
+    }
+    if (changed.size) return { ok: false, error: 'changed', changed: [...changed].sort() };
   }
-  if (changed.size) return { ok: false, error: 'changed', changed: [...changed].sort() };
+  if (await packageOut_(rec['PAGE ID'], sigRows)) return { ok: false, error: 'package_out' };
 
-  const people = PAGE_PEOPLE_COLUMNS.filter((c, i) => String(page[PAGE_ROLE_COLUMNS[i]] || '').trim().toLowerCase() !== 'collaborator')
-    .map(c => phoneToId_(page[c])).filter(Boolean).slice(0, MAX_BUYERS);
+  const people = signersOf_(page);
   const accountOf = signer => (signer === 'YOU' ? id : people[Number(signer.slice(-1)) - 1]);
   const byId = {};
   (await rows('accounts')).forEach(r => { const aid = phoneToId_(r['ACCOUNT ID']); if (aid) byId[aid] = r; });
   const recipients = [];
-  set.forEach(({ t, boxes, was }, doc) => signingFields(boxes, was.answers, parseJson_(t['PAGE WIDTHS'], [])).forEach(f => {
+  set.forEach(({ boxes, answers, widths }, doc) => signingFields(boxes, answers, widths).forEach(f => {
     const accountId = accountOf(f.signer);
     if (!accountId || !byId[accountId]) return;
     let r = recipients.find(x => x.accountId === accountId);
@@ -4493,8 +4687,10 @@ async function signGeneratedContract_(id, account, body) {
   const street = String(page['STREET ADDRESS'] || '').trim();
   const title = (street || 'Page ' + page['PAGE ID']) + ' - ' + rec['TEMPLATE NAME'];
   const files = [];
-  for (const { r } of set) {
-    const pdf = await driveFileBytes(r['FILE ID']);
+  for (const { r, stamp } of set) {
+    let pdf = await driveFileBytes(r['FILE ID']);
+    if (stamp) pdf = await marthsignStamp_(pdf, stamp);
+    if (!pdf) return { ok: false, error: 'bad_pdf' };
     files.push({ name: r['TEMPLATE NAME'].replace(/[^\w .()&,-]+/g, '').trim() + '.pdf', blob: new Blob([pdf], { type: 'application/pdf' }) });
   }
   // (one file: named for the address too, as before)
@@ -4504,12 +4700,36 @@ async function signGeneratedContract_(id, account, body) {
     address: { street, city: String(page['CITY'] || '').trim(), state: String(page['STATE'] || '').trim() || 'AZ', zip: String(page['ZIP'] || '').trim() },
     files, recipients,
   });
-  for (const { r } of set) await update('generatedContracts', r._id, { 'ENVELOPE ID': envelopeId });
-  return { ok: true, contracts: await contractList_(rec['PAGE ID'], sideOf_(rec)) };
+  for (const { r, terms } of set) await update('generatedContracts', r._id, { 'ENVELOPE ID': envelopeId, ...(terms ? { 'TERMS': terms.length ? JSON.stringify(terms) : '' } : {}) });
+  return { ok: true, ...(await contractList_(rec['PAGE ID'], side)) };
+}
+
+// The Send page, opened from an uploaded Other document's Sign (send.html?contract=ID): its PDF (base64), name, the
+// property's address, and who signs (the version's people, then You)
+async function contractForSend_(id, account, body) {
+  const { rec, page, status, error } = await generatedContract_(account, body);
+  if (error) return { ok: false, error };
+  if (rec['SOURCE'] !== 'uploaded' || rec['TEMPLATE ID']) return { ok: false, error: 'not_other' };
+  if (rec['ENVELOPE ID']) return { ok: false, error: 'locked' };
+  if (status === 'Executed') return { ok: false, error: 'executed' };
+  return {
+    ok: true, name: rec['TEMPLATE NAME'], pdf: (await driveFileBytes(rec['FILE ID'])).toString('base64'),
+    address: { street: String(page['STREET ADDRESS'] || '').trim(), city: String(page['CITY'] || '').trim(), state: String(page['STATE'] || '').trim() || 'AZ', zip: String(page['ZIP'] || '').trim() },
+    signers: [...new Set(signersOf_(page).concat(id))],
+  };
+}
+// The Send page's check before it sends an uploaded Other document (body.contractId) → '' or the error
+async function sendableContract_(account, contractId) {
+  const { rec, status, error } = await generatedContract_(account, { id: contractId });
+  if (error) return error;
+  if (rec['SOURCE'] !== 'uploaded' || rec['TEMPLATE ID']) return 'not_other';
+  if (rec['ENVELOPE ID']) return 'locked';
+  if (status === 'Executed') return 'executed';
+  return (await packageOut_(rec['PAGE ID'], await signatureRows_())) ? 'package_out' : '';
 }
 
 // Void (while it's waiting, or after a signer declined): MarthSign deletes the document, its signatures entries and
-// Signature tasks go, and the contract is back to Generated. A signed one can't be voided.
+// Signature tasks go, and the document is back to not sent. One our side has all signed can't be voided.
 async function voidGeneratedContract_(account, body) {
   const { rec, error } = await generatedContract_(account, body);
   if (error) return { ok: false, error };
@@ -4524,7 +4744,7 @@ async function voidGeneratedContract_(account, body) {
   const link = SIGN_PAGE_URL + encodeURIComponent(envelopeId);
   for (const r of (await taskRows_()).filter(x => String(x['TYPE']).toUpperCase() === 'SIGNATURE' && x['LINK'] === link)) await remove('tasks', r.docId);
   for (const r of await contractSetRecords_(rec)) await update('generatedContracts', r._id, { 'ENVELOPE ID': '' });
-  return { ok: true, contracts: await contractList_(rec['PAGE ID'], sideOf_(rec)) };
+  return { ok: true, ...(await contractList_(rec['PAGE ID'], sideOf_(rec))) };
 }
 
 // --- Tasks (the home page's Current Tasks card) ---
