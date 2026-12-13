@@ -522,6 +522,13 @@
         .main-card + .main-card { margin-top: 0; }
         .step-card h2 { margin-bottom: 6px; }
         .step-lead { margin-bottom: 16px; opacity: 0.8; }
+        /* Change Terms: a line per value (and per condition option), its words in a box saved on leaving it */
+        .term-list { display: grid; gap: 14px; margin-top: 14px; }
+        .term-line label { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; font-weight: bold; margin: 0 0 6px 6px; }
+        .term-line label small { font-weight: normal; opacity: 0.7; }
+        .term-line textarea { width: 100%; min-height: 54px; padding: 12px 18px; border-radius: 22px; resize: vertical; line-height: 1.4; }
+        .term-line .term-state { min-height: 1.2em; margin: 4px 0 0 6px; font-size: 0.85rem; font-weight: bold; }
+        .term-line .term-state.is-bad { color: var(--rust); }
         .tpl-purchase { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: -4px 0 14px; font-weight: bold; cursor: pointer; }
         .tpl-purchase small { flex-basis: 100%; padding-left: 32px; font-weight: normal; opacity: 0.75; }
         .pill-input { width: 100%; min-height: 50px; padding: 10px 20px; border: 2px solid var(--navy); border-radius: 999px; background: #f7f4f0; font-family: inherit; font-size: 1rem; color: var(--brown); }
@@ -725,6 +732,17 @@
             <p class="step-message" id="list-message" role="alert"></p>
         </section>
 
+        <!-- Change Terms: after a contract is Executed, a value it used that changes goes into the next addendum's Additional
+             Terms in these words (Buyer pages and a Flip's purchase use the Buyer side's, Seller Nets and a Flip's sale the Seller's) -->
+        <section class="main-card admin-card glow-card step-card reveal" id="terms-card" hidden>
+            <span class="card-eyebrow">Addenda</span>
+            <h2>Change Terms</h2>
+            <p class="step-lead">After a contract is Executed, its settings lock. A change made from the Contracts card goes into the next addendum's Additional Terms in these words. Write [New Value] where the new value goes. A change with no words here can't be made.</p>
+            <div class="bar-row" id="terms-sides" role="radiogroup" aria-label="Terms for"></div>
+            <div class="term-list" id="term-list"></div>
+            <p class="step-message" id="terms-message" role="alert"></p>
+        </section>
+
         <!-- One template's boxes, placed like the send page's fields -->
         <section class="main-card admin-card glow-card step-card" id="editor-card" hidden>
             <span class="card-eyebrow">Template</span>
@@ -798,7 +816,7 @@
         let templates = [];        // [{ id, name, pages, updated, purchase, listing, addendum }]
         let allValues = [];        // every value a Fill Text box can paste: [{ key, kind (text, money, percent, date), label }]
         let allConditions = [];    // every condition a box can check: [{ key, label, options }]
-        let sides = {};            // each page side's set: { buyer: { label, values, conditions, signers }, seller, flipPurchase, flipSale }
+        let sides = {};            // each box set: { buyer: { label, values, conditions, signers }, seller } (a Flip's sides use them)
         let side = 'buyer';        // the set being edited
         let values = [];           // what this side's Fill Text boxes can paste
         let conditions = [];       // what this side's boxes can check
@@ -828,6 +846,7 @@
             bad_pdf: 'That PDF couldn’t be opened.',
             pdf_too_large: 'A contract’s PDF can be up to 20 MB.',
             bad_boxes: 'The boxes couldn’t be saved. Please check them and try again.',
+            bad_words: 'A value’s words need [New Value] where the new value goes (up to 500 characters).',
         };
         const errorText = (err, fallback) => ERRORS[err.message] || fallback;
         const setMessage = (sel, text, ok) => { $(sel).textContent = text; $(sel).classList.toggle('is-ok', Boolean(ok)); };
@@ -1404,11 +1423,56 @@
                 allValues = data.values;
                 allConditions = data.conditions;
                 renderList();
+                links = data.links || {};
+                const terms = await api({ action: 'changeTerms' });
+                if (terms.ok) { changeTerms = terms.changeTerms; renderTerms(); }
             } catch (err) {
                 console.error(err);
                 setMessage('#list-message', 'We couldn’t load the templates. Please refresh.');
             }
         }
+
+        // --- Change Terms: each side's values and condition options, the ones a template uses first, each with its words ---
+        let links = {};             // each side's templates' boxes ({ value, when }), to know what's used
+        let changeTerms = null;     // { buyer: { keys: [{ key, label, value }], words: { key: text } }, seller }
+        let termSide = 'buyer';
+        function renderTerms() {
+            $('#terms-card').hidden = false;
+            $('#terms-sides').innerHTML = '<span class="bar-label">Terms For</span>' + ['buyer', 'seller'].map(k =>
+                '<button type="button" class="chip' + (k === termSide ? ' is-on' : '') + '" role="radio" aria-checked="' + (k === termSide) + '" data-term-side="' + k + '">' + (k === 'buyer' ? 'Buyer' : 'Seller') + '</button>').join('');
+            const used = new Set();
+            Object.values(links[termSide] || {}).forEach(list => list.forEach(b => { if (b.value) used.add(b.value); (b.when || []).flat().forEach(r => used.add(r.s)); }));
+            const { keys, words } = changeTerms[termSide];
+            const isUsed = k => used.has(k.key.split('=')[0]);
+            const list = keys.filter(isUsed).concat(keys.filter(k => !isUsed(k)));
+            $('#term-list').innerHTML = list.map((k, i) => '<div class="term-line"><label for="term-' + i + '">' + escapeHtml(k.label)
+                + (isUsed(k) ? ' <small>Used in a template</small>' : '') + '</label><textarea id="term-' + i + '" class="pill-input" rows="1" maxlength="500" data-key="' + escapeHtml(k.key) + '" placeholder="'
+                + (k.value ? 'e.g. The ' + escapeHtml(k.label) + ' shall be [New Value].' : 'The term when it changes to this') + '">' + escapeHtml(words[k.key] || '') + '</textarea><p class="term-state" aria-live="polite"></p></div>').join('');
+        }
+        $('#terms-sides').addEventListener('click', e => {
+            const b = e.target.closest('[data-term-side]');
+            if (!b || b.dataset.termSide === termSide) return;
+            termSide = b.dataset.termSide;
+            renderTerms();
+        });
+        // (saved on leaving the box, when it changed)
+        $('#term-list').addEventListener('change', async e => {
+            const box = e.target.closest('textarea');
+            if (!box) return;
+            const state = box.parentElement.querySelector('.term-state'), side = termSide, key = box.dataset.key;
+            state.className = 'term-state';
+            state.textContent = 'Saving…';
+            try {
+                const json = await api({ action: 'saveChangeTerms', side, words: { [key]: box.value } });
+                if (!json.ok) { state.classList.add('is-bad'); state.textContent = ERRORS[json.error] || 'It couldn’t be saved. Please try again.'; return; }
+                changeTerms = json.changeTerms;
+                state.textContent = box.value.trim() ? 'Saved.' : 'Removed.';
+            } catch (err) {
+                console.error(err);
+                state.classList.add('is-bad');
+                state.textContent = 'It couldn’t be saved. Please try again.';
+            }
+        });
 
         function initReveal() {
             const items = document.querySelectorAll('.reveal');

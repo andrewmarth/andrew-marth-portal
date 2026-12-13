@@ -182,7 +182,8 @@ const LISTING_PACKAGE = [
   pick('CONSENT TO COMMUNICATE COMPENSATION', 'Consent To Communicate Compensation', ANSWER, { start: 'Yes' }),
   pick('SOLAR', 'Solar', ANSWER, { start: 'No' }),
   ...[['SIGNS ALLOWED', 'Signs Allowed'], ['PHOTOS ALLOWED', 'Photos Allowed'], ['LOCKBOX ALLOWED', 'Lockbox Allowed'],
-    ['DISCLOSE OFFERS', 'Allowed To Disclose Offers To Others'], ['BACKUP OFFERS', 'Allowed To Accept Backup Offers']].map(([key, label]) => pick(key, label, ANSWER, { start: 'Yes' })),
+    ['DISCLOSE OFFERS', 'Allowed To Disclose Offers To Others'], ['BACKUP OFFERS', 'Allowed To Accept Backup Offers'],
+    ['ALLOWED TO WITHHOLD VERBAL OFFERS', 'Allowed To Withhold Verbal Offers']].map(([key, label]) => pick(key, label, ANSWER, { start: 'Yes' })),
 ];
 // Added to the listing commission when the expected buyer is unrepresented
 const ADDON = field('UNREPRESENTED BUYER COMMISSION ADDON', 'Unrepresented Buyer Commission Addon', 'either', { start: ['%', '0.01', ''] });

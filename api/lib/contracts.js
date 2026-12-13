@@ -19,6 +19,12 @@
 // Additional Terms: the version's terms not yet in an Executed contract, numbered "1) ... 2) ..." (each new contract starts
 // at 1). Addendum Number: only on Addendum templates (the API works it out).
 //
+// The Buyer and Seller sets (BOX_SIDES) are the only ones a template has: a Flip's purchase uses its Buyer boxes and a Flip's
+// sale its Seller boxes.
+//
+// Change terms: after a contract is Executed, a value or condition it used that's different now goes first in the next
+// contract's Additional Terms, in Andrew's words for that value (Contract Templates page, Change Terms): see changeTerms.
+//
 // when: the box applies if any group is true; a group is true when all its rules are: [[{ s, not, o }]] (s: one of
 // CONDITIONS, o: one of its options; not: "is not"). No groups: always.
 
@@ -27,6 +33,8 @@ export const FILL_VALUES = {
   'FULL ADDRESS': 'text', 'STREET ADDRESS': 'text', 'CITY': 'text', 'ZIP': 'text', 'COUNTY': 'text', 'APN': 'text', 'LEGAL DESCRIPTION': 'text',
   'BUYER NAMES': 'text', 'SIGNER NAME 1': 'text', 'SIGNER NAME 2': 'text', 'SIGNER NAME 3': 'text', 'SIGNER NAME 4': 'text',
   'SELLER NAMES': 'text',
+  // (Seller sides: each seller who signs, "Name, Title" with their title in the LLC or trust)
+  'SELLER SIGNER NAME 1': 'text', 'SELLER SIGNER NAME 2': 'text', 'SELLER SIGNER NAME 3': 'text', 'SELLER SIGNER NAME 4': 'text',
   'PURCHASE PRICE': 'money', 'LOAN LABEL': 'text', 'LOAN AMOUNT': 'money',
   'CONSTRUCTION HOLDBACK LABEL': 'text', 'CONSTRUCTION HOLDBACK': 'money', 'INTEREST RESERVE LABEL': 'text', 'INTEREST RESERVE': 'money',
   'DRAW FEE HOLDBACK LABEL': 'text', 'DRAW FEE HOLDBACK': 'money', 'DOWN PAYMENT': 'money', 'EARNEST MONEY': 'money', 'DOWN PAYMENT ASSISTANCE': 'money',
@@ -60,7 +68,8 @@ export const AGENT_VALUES = Object.keys(FILL_VALUES).filter(k => /^(BROKERAGE|AG
 // Values that may be empty: a box with none pastes nothing and Generate doesn't list it (a $0 holdback and its label,
 // the signers past the first, the inspection period when it's the default)
 export const MAY_BE_EMPTY = ['CONSTRUCTION HOLDBACK', 'CONSTRUCTION HOLDBACK LABEL', 'INTEREST RESERVE', 'INTEREST RESERVE LABEL',
-  'DRAW FEE HOLDBACK', 'DRAW FEE HOLDBACK LABEL', 'SIGNER NAME 2', 'SIGNER NAME 3', 'SIGNER NAME 4', 'INSPECTION PERIOD OVERRIDE', 'ADDITIONAL TERMS'];
+  'DRAW FEE HOLDBACK', 'DRAW FEE HOLDBACK LABEL', 'SIGNER NAME 2', 'SIGNER NAME 3', 'SIGNER NAME 4', 'INSPECTION PERIOD OVERRIDE', 'ADDITIONAL TERMS',
+  'SELLER SIGNER NAME 2', 'SELLER SIGNER NAME 3', 'SELLER SIGNER NAME 4'];
 // How a date box shows its date (term: the Future Listing Date's "Listing will be entered into the MLS and published live
 // on January 1, 2026", that value only)
 export const DATE_FORMATS = ['month', 'day', 'year2', 'year4', 'full', 'term'];
@@ -79,7 +88,11 @@ export const CONDITIONS = {
   'SOLAR LEASED OR OWNED': ['Leased', 'Owned'],
   'LEASED ALARM SYSTEM': YES_NO, 'LEASED PROPANE TANK': YES_NO, 'LEASED WATER SOFTENER': YES_NO, 'LEASED OTHER': YES_NO,
   'FIXTURES NOT INCLUDED': YES_NO, 'SIGNS ALLOWED': YES_NO, 'PHOTOS ALLOWED': YES_NO, 'LOCKBOX ALLOWED': YES_NO,
-  'ALLOWED TO DISCLOSE OFFERS TO OTHERS': YES_NO, 'ALLOWED TO ACCEPT BACKUP OFFERS': YES_NO,
+  'ALLOWED TO DISCLOSE OFFERS TO OTHERS': YES_NO, 'ALLOWED TO ACCEPT BACKUP OFFERS': YES_NO, 'ALLOWED TO WITHHOLD VERBAL OFFERS': YES_NO,
+  // (True: the Unrepresented Buyer Commission Addon, % or $ as its type says, is above 0)
+  'UNREPRESENTED BUYER COMMISSION ADDON': YES_NO,
+  // (every side; the API sets it: True when the contract pastes at least one Additional Term)
+  'ADDITIONAL TERMS': YES_NO,
 };
 // Follow-up conditions answered only after a Yes (True) to their own: with any other answer they aren't sent, a rule on one
 // is false, and Generate doesn't list it as missing
@@ -89,26 +102,26 @@ const SELLER_SIGNERS = ['SELLER 1', 'SELLER 2', 'SELLER 3', 'SELLER 4', 'YOU'];
 export const SIGNERS = [...new Set(BUYER_SIGNERS.concat(SELLER_SIGNERS))];
 const ITEMS = ['REFRIGERATOR', 'WASHER', 'DRYER', 'SPA', 'OTHER 1', 'OTHER 2'];
 const LISTING_VALUES = ['LIST PRICE', 'FUTURE LISTING DATE', 'RETAINER AMOUNT', 'LISTING COMMISSION %', 'LISTING COMMISSION $',
-  'UNREPRESENTED BUYER COMMISSION ADDON %', 'UNREPRESENTED BUYER COMMISSION ADDON $', 'LEASED ITEMS OTHER', 'FIXTURES NOT INCLUDED', 'LISTING EXPIRATION DATE'];
+  'UNREPRESENTED BUYER COMMISSION ADDON %', 'UNREPRESENTED BUYER COMMISSION ADDON $', 'LEASED ITEMS OTHER', 'FIXTURES NOT INCLUDED', 'LISTING EXPIRATION DATE',
+  'SELLER SIGNER NAME 1', 'SELLER SIGNER NAME 2', 'SELLER SIGNER NAME 3', 'SELLER SIGNER NAME 4'];
 const LISTING_CONDITIONS = ['LIVE DATE', 'BROKER MAY REPRESENT BUYERS', 'BROKER REPRESENTS SELLER', 'RETAINER', 'RETAINER CREDITED AGAINST COMMISSION',
   'CONSENT TO COMMUNICATE COMPENSATION', 'LISTING COMMISSION TYPE', 'UNREPRESENTED BUYER COMMISSION ADDON TYPE', 'SOLAR', 'SOLAR LEASED OR OWNED',
   'LEASED ALARM SYSTEM', 'LEASED PROPANE TANK', 'LEASED WATER SOFTENER', 'LEASED OTHER', 'FIXTURES NOT INCLUDED',
-  'SIGNS ALLOWED', 'PHOTOS ALLOWED', 'LOCKBOX ALLOWED', 'ALLOWED TO DISCLOSE OFFERS TO OTHERS', 'ALLOWED TO ACCEPT BACKUP OFFERS'].concat(ITEMS);
+  'SIGNS ALLOWED', 'PHOTOS ALLOWED', 'LOCKBOX ALLOWED', 'ALLOWED TO DISCLOSE OFFERS TO OTHERS', 'ALLOWED TO ACCEPT BACKUP OFFERS',
+  'ALLOWED TO WITHHOLD VERBAL OFFERS', 'UNREPRESENTED BUYER COMMISSION ADDON', 'ADDITIONAL TERMS'].concat(ITEMS);
 // What a purchase's boxes can paste and check (everything before the Listing Package), and a listing's
 const BUYER_VALUES = Object.keys(FILL_VALUES).filter(k => !LISTING_VALUES.includes(k));
-const BUYER_CONDITIONS = Object.keys(CONDITIONS).filter(k => !LISTING_CONDITIONS.includes(k) || k === 'SOLAR' || ITEMS.includes(k));
+const BUYER_CONDITIONS = Object.keys(CONDITIONS).filter(k => !LISTING_CONDITIONS.includes(k) || ['SOLAR', 'ADDITIONAL TERMS'].includes(k) || ITEMS.includes(k));
 const SELLER_VALUES = ['FULL ADDRESS', 'STREET ADDRESS', 'CITY', 'ZIP', 'COUNTY', 'APN', 'LEGAL DESCRIPTION', 'SELLER NAMES', 'GENERATE DATE', 'ADDITIONAL TERMS', 'ADDENDUM NUMBER']
   .concat(ITEMS, LISTING_VALUES, Object.keys(FILL_VALUES).filter(k => /^(BROKERAGE|AGENT) /.test(k)));
-// The page sides a template has boxes for, each its own set: the column it's saved in, the template it starts from (its
-// switch: Purchase Contract or Listing Agreement), its signers and what its boxes can paste and check
-const purchaseSide = { main: 'PURCHASE CONTRACT', signers: BUYER_SIGNERS, values: BUYER_VALUES, conditions: BUYER_CONDITIONS };
-const listingSide = { main: 'LISTING AGREEMENT', signers: SELLER_SIGNERS, values: SELLER_VALUES, conditions: LISTING_CONDITIONS };
-export const SIDES = {
-  buyer: { label: 'Buyer', column: 'BOXES', ...purchaseSide },
-  seller: { label: 'Seller', column: 'SELLER BOXES', ...listingSide },
-  flipPurchase: { label: 'Flip Purchase', column: 'FLIP PURCHASE BOXES', ...purchaseSide },
-  flipSale: { label: 'Flip Sale', column: 'FLIP SALE BOXES', ...listingSide },
-};
+// The page sides: the box set each uses (column; a Flip's follow the Buyer and Seller sets), the template it starts from
+// (its switch: Purchase Contract or Listing Agreement), its signers and what its boxes can paste and check. terms: whose
+// change terms it uses.
+const purchaseSide = { label: 'Buyer', column: 'BOXES', terms: 'buyer', main: 'PURCHASE CONTRACT', signers: BUYER_SIGNERS, values: BUYER_VALUES, conditions: BUYER_CONDITIONS };
+const listingSide = { label: 'Seller', column: 'SELLER BOXES', terms: 'seller', main: 'LISTING AGREEMENT', signers: SELLER_SIGNERS, values: SELLER_VALUES, conditions: LISTING_CONDITIONS };
+export const SIDES = { buyer: purchaseSide, seller: listingSide, flipPurchase: purchaseSide, flipSale: listingSide };
+// The box sets a template has (the Contract Templates page's side buttons)
+export const BOX_SIDES = ['buyer', 'seller'];
 export const SIGNING_KINDS = ['SIGNATURE', 'INITIALS', 'NAME', 'DATE', 'TEXT', 'CHECKBOX'];
 const KINDS = ['FILL', 'CHECK'].concat(SIGNING_KINDS);
 const LINED = ['FILL', 'TEXT'];
@@ -223,6 +236,7 @@ const LABELS = {
   'SPA': 'Above Ground Spa', 'OTHER 1': 'Other Item 1', 'OTHER 2': 'Other Item 2', 'HOA': 'HOA',
   'BROKERAGE MLS CODE': 'Brokerage MLS Code', 'AGENT MLS CODE': 'Agent MLS Code', 'AGENT EMAIL': 'Agent Email',
   'SIGNER NAME 1': 'Signer Name 1 (Buyer)', 'SIGNER NAME 2': 'Signer Name 2 (Buyer)', 'SIGNER NAME 3': 'Signer Name 3 (Buyer)', 'SIGNER NAME 4': 'Signer Name 4 (Buyer)',
+  'UNREPRESENTED BUYER COMMISSION ADDON': 'Unrepresented Buyer Commission Addon Above 0',
 };
 export const labelOf = key => LABELS[key] || key.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
 
@@ -271,12 +285,74 @@ const plainDay = v => { const [y, m, d] = v.split('-').map(Number); return MONTH
 export const futureTerm = day => 'Listing will be entered into the MLS and published live on ' + plainDay(day);
 // Additional Terms as a contract pastes them: "1) First 2) Second"
 export const numberTerms = terms => terms.map((t, i) => (i + 1) + ') ' + t).join(' ');
-// A snapshot's Additional Terms without the ones already in an Executed contract (used), numbered in its place (none: left
-// out). → the terms left, as a list
-export function pendingTerms(snap, used) {
-  const list = (snap.values['ADDITIONAL TERMS'] || []).filter(t => !used.includes(t));
+// A snapshot's Additional Terms: the change terms first, then its own without the ones already in an Executed contract
+// (used), numbered in its place (none: left out), and the Additional Terms condition (True when there are any). → the
+// terms, as a list
+export function pendingTerms(snap, used, changes = []) {
+  const list = changes.concat((snap.values['ADDITIONAL TERMS'] || []).filter(t => !used.includes(t)));
   if (list.length) snap.values['ADDITIONAL TERMS'] = numberTerms(list); else delete snap.values['ADDITIONAL TERMS'];
+  snap.answers['ADDITIONAL TERMS'] = list.length ? 'True' : 'False';
   return list;
+}
+
+// Change terms. What isn't the page's to change (so never a change): the day it's generated, the addendum number, the
+// terms themselves, and the brokerage and agent values
+export const NOT_CHANGES = ['GENERATE DATE', 'ADDENDUM NUMBER', 'ADDITIONAL TERMS'].concat(AGENT_VALUES);
+// The change terms a side's words can be written for: each value it can paste ('KEY') and each option of each condition
+// it can check ('KEY=Option'). → [{ key, label }]
+export function changeKeys(side) {
+  const s = SIDES[side];
+  return s.values.filter(k => !NOT_CHANGES.includes(k)).map(k => ({ key: k, label: labelOf(k), value: true }))
+    .concat(s.conditions.filter(k => !NOT_CHANGES.includes(k)).flatMap(k => CONDITIONS[k].map(o => ({ key: k + '=' + o, label: labelOf(k) + ': ' + o }))));
+}
+// A side's words, checked: { key: text } (a value's must say where the new value goes, [New Value]; blank ones dropped).
+// → the words, or null when one is wrong
+export const NEW_VALUE = '[New Value]';
+export function cleanChangeWords(raw, side) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const keys = new Map(changeKeys(side).map(k => [k.key, k]));
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (!keys.has(k) || typeof v !== 'string' || v.length > 500) return null;
+    const text = v.replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    if (keys.get(k).value && !text.includes(NEW_VALUE)) return null;
+    out[k] = text;
+  }
+  return out;
+}
+// A value as a change term shows it: money "$440,000", a percent "2.5%", a day "January 15, 2027"; nothing: "None"
+function changeText(k, v) {
+  if (v === undefined || v === '') return 'None';
+  const kind = FILL_VALUES[k];
+  if (kind === 'money') return formatValue({ value: k, dollar: true }, v);
+  if (kind === 'percent') return formatValue({ value: k, percent: true }, v);
+  if (kind === 'date') return plainDay(v);
+  return String(v);
+}
+// The change terms between what Executed contracts said (base: { values, answers }) and the page now (now), in one side's
+// words, the keys in order first (the order they were changed). A follow-up (Solar Leased Or Owned) after its own is no
+// longer Yes isn't a change. → { terms, changes: { values, answers } (the new ones), missing: labels with no words }
+export function changeTerms(base, now, words, order = []) {
+  const found = [];
+  for (const [k, v] of Object.entries(base.values || {})) {
+    if (NOT_CHANGES.includes(k) || String(now.values[k] ?? '') === String(v ?? '')) continue;
+    found.push({ k, kind: 'values', v: now.values[k] ?? '', word: words[k], label: labelOf(k) });
+  }
+  for (const [k, v] of Object.entries(base.answers || {})) {
+    if (NOT_CHANGES.includes(k) || (now.answers[k] ?? '') === v) continue;
+    if (FOLLOW_UPS[k] && now.answers[FOLLOW_UPS[k]] !== 'True') continue;
+    const o = now.answers[k] ?? '';
+    found.push({ k, kind: 'answers', v: o, word: words[k + '=' + o], label: labelOf(k) + ': ' + (o || 'None') });
+  }
+  const at = k => { const i = order.indexOf(k); return i < 0 ? order.length : i; };
+  found.sort((a, b) => at(a.k) - at(b.k));
+  const changes = { values: {}, answers: {} };
+  found.forEach(f => { changes[f.kind][f.k] = f.v; });
+  return {
+    terms: found.filter(f => f.word).map(f => (f.kind === 'values' ? f.word.split(NEW_VALUE).join(changeText(f.k, f.v)) : f.word)),
+    changes, missing: found.filter(f => !f.word).map(f => f.label),
+  };
 }
 // The last day of the month n months after a day ('YYYY-MM-DD'): 2026-12-12 and 3 → 2027-03-31
 export function monthsEnd(day, n) {
@@ -309,9 +385,10 @@ const rectOf = b => ({ page: b.page, x: b.x, y: b.y, w: b.w, h: b.h });
 // these with the ones the contract was generated from.
 export function usedSnapshot(boxes, snap) {
   const out = { values: {}, answers: {} };
+  // (one it uses that the snapshot doesn't have: blank, so a value it gets later is a change)
   headsOf(boxes).forEach(b => {
-    if (b.kind === 'FILL' && b.value in snap.values) out.values[b.value] = snap.values[b.value];
-    (b.when || []).flat().forEach(r => { if (r.s in snap.answers) out.answers[r.s] = snap.answers[r.s]; });
+    if (b.kind === 'FILL') out.values[b.value] = b.value in snap.values ? snap.values[b.value] : out.values[b.value] ?? '';
+    (b.when || []).flat().forEach(r => { out.answers[r.s] = r.s in snap.answers ? snap.answers[r.s] : out.answers[r.s] ?? ''; });
   });
   return out;
 }
@@ -391,6 +468,6 @@ export const LISTING_SETTINGS = {
   'LEASED ITEMS': ['LEASED ALARM SYSTEM', 'LEASED PROPANE TANK', 'LEASED WATER SOFTENER', 'LEASED OTHER', 'LEASED ITEMS OTHER'],
   'FIXTURES NOT INCLUDED': ['FIXTURES NOT INCLUDED'], 'SIGNS ALLOWED': ['SIGNS ALLOWED'], 'PHOTOS ALLOWED': ['PHOTOS ALLOWED'],
   'LOCKBOX ALLOWED': ['LOCKBOX ALLOWED'], 'ALLOWED TO DISCLOSE OFFERS TO OTHERS': ['ALLOWED TO DISCLOSE OFFERS TO OTHERS'],
-  'ALLOWED TO ACCEPT BACKUP OFFERS': ['ALLOWED TO ACCEPT BACKUP OFFERS'],
+  'ALLOWED TO ACCEPT BACKUP OFFERS': ['ALLOWED TO ACCEPT BACKUP OFFERS'], 'ALLOWED TO WITHHOLD VERBAL OFFERS': ['ALLOWED TO WITHHOLD VERBAL OFFERS'],
   'LISTING EXPIRATION': ['LISTING EXPIRATION DATE'], 'ADDITIONAL TERMS': ['ADDITIONAL TERMS'],
 };

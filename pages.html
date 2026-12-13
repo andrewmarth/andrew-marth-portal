@@ -1492,6 +1492,11 @@
 
         /* From Building on, the purchase's lines are locked (and the sale's at Closed): a small padlock at the right of each
            amount, so they line up, and a note above */
+        /* A setting an Executed contract used: locked (no pencil) but in its Contracts card's Executed Settings */
+        .field.is-executed > .view-row .edit-btn { display: none; }
+        .executed-pack .field.is-executed > .view-row .edit-btn { display: inline-flex; }
+        body.soft-ui .executed-pack .view-row .set-lock { display: inline-flex; }
+        .executed-pack .settings-grid { margin-top: 4px; }
         .line-lock { display: inline-flex; vertical-align: -2px; margin-left: 8px; color: var(--olive); opacity: 0.7; }
         .line-lock svg { width: 14px; height: 14px; }
         body.soft-ui .locked-note { display: flex; align-items: center; gap: 10px; margin: 0 0 14px 0; padding: 10px 16px; border-radius: 999px; box-shadow: var(--nm-raise-xs); font-size: 0.88rem; font-weight: bold; color: var(--olive); }
@@ -1891,6 +1896,10 @@
                         <button type="button" class="edit-btn" id="offer-package-edit" title="Edit" aria-label="Edit Offer Package"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg></button></div>
                 </div>
                 <!-- (its settings, each with its own pencil; moved into the Offer Package pop-up while it's open) -->
+                <div class="field editable package-row" id="offer-executed" hidden>
+                    <div class="view-row"><span class="vk">Executed Settings</span><span class="vv" id="offer-executed-count"></span>
+                        <button type="button" class="edit-btn" id="offer-executed-edit" title="Edit" aria-label="Edit Executed Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg></button></div>
+                </div>
                 <div class="offer-pack" id="offer-pack" hidden><div class="settings-grid" id="offer-fields"></div></div>
             </div>
             <div class="settings-section">
@@ -1954,6 +1963,10 @@
                     <div class="view-row"><span class="vk">Listing Package</span><span class="vv" id="listing-package-count"></span>
                         <button type="button" class="btn btn-small generate-btn" id="listing-generate-btn"><span class="btn-spinner" aria-hidden="true"></span>Generate</button>
                         <button type="button" class="edit-btn" id="listing-package-edit" title="Edit" aria-label="Edit Listing Package"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg></button></div>
+                </div>
+                <div class="field editable package-row" id="listing-executed" hidden>
+                    <div class="view-row"><span class="vk">Executed Settings</span><span class="vv" id="listing-executed-count"></span>
+                        <button type="button" class="edit-btn" id="listing-executed-edit" title="Edit" aria-label="Edit Executed Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg></button></div>
                 </div>
                 <div class="offer-pack" id="listing-pack" data-scope="sale" hidden><div class="settings-grid" id="listing-pack-fields"></div></div>
             </div>
@@ -2030,7 +2043,7 @@
         import { productLenderCredits, creditCheck, creditAmount, creditTerms, conditionText } from '/lender-credits.js';
         import { isHardMoney, hardMoneyTerms, sizeHardMoney, monthlyInterest, borrowerChecks, experienceCount, financingSchedule } from '/hard-money.js';
         import { formatPhone } from '/client-menu.js';
-        import { usesOf, futureTerm, OFFER_SETTINGS, LISTING_SETTINGS } from '/api/lib/contracts.js';
+        import { usesOf, futureTerm, OFFER_SETTINGS, LISTING_SETTINGS, changeTerms, labelOf, NOT_CHANGES, monthsEnd } from '/api/lib/contracts.js';
         import { eitherType } from '/api/lib/page-setup.js';
 
         const params = new URLSearchParams(location.search);
@@ -5686,6 +5699,7 @@
             return result;
         }
         function update() {
+            shellReads = null;
             // Seller Net: the numbers with any unsaved settings edits
             if (isSellerNet()) {
                 const page = { ...data.page, ...rawDraft() };
@@ -5698,22 +5712,7 @@
                 return;
             }
             const product = data.loanProducts[loanIndex] || {};
-            const credit = purchaserCreditScore();
-            // The Loan Product picker's "Cash" choice decides whether this is a cash purchase
-            // (Flip: the rehab and After Repair Value come from their own sources, never typed)
-            const sources = isFlip() ? flipSources({ ...data.page, ...rawDraft() }) : null;
-            const page = { ...data.page, ...rawDraft(), 'CASH PURCHASE': cashSelected ? 'TRUE' : 'FALSE',
-                ...(sources ? { 'HM REHAB BUDGET': sources.rehab ?? '', 'HM AFTER REPAIR VALUE': sources.arv ?? '' } : {}) };
-            // (Flip: the draw fee setting and the draws it holds the fees back for)
-            const flipProduct = isFlip() ? { ...product, 'DRAW FEE': String(flipDrawFee(page, product)) } : product;
-            if (isFlip()) page['HM EXPECTED DRAWS'] = String(flipExpectedDraws(page));
-            const result = workOut(page, flipProduct);
-            // (a Flip bought with a mortgage: its Estimated Approval checks the product's credit score and DTI limits)
-            result.product = flipProduct;
-            if (sources && result.hm) result.tbd = flipTbd(page, flipProduct, credit, { vaUse: purchaserVaUse(), dpaBuyers: dpaBuyers() }, sources);
-            if (sources) result.flipArv = sources.arv;
-            // (its saved lines, once the purchase has gone through)
-            useSavedPurchase(result, page);
+            const { result, page, product: flipProduct, credit } = purchaseWorked({ ...data.page, ...rawDraft() });
             result.missing = result.savedLines ? [] : purchaseMissing(page).agent;
             result.hasScore = !credit.missing;
             result.scoreCount = credit.count;
@@ -6249,6 +6248,8 @@
 
             // Saves every edit. → true, what went wrong, or nothing (one of its questions was called off)
             saveSettings = async saveBtn => {
+                const blocked = executedSaveCheck();
+                if (blocked) return blocked;
                 // Flip: moving the status past Under Contract For Purchase shares the purchase, so with other versions, ask
                 // whose purchase every version gets
                 let purchaseFrom = '';
@@ -6312,6 +6313,7 @@
                     await freezeNumbers();
                     update();
                     setupVersionPicker();
+                    refreshExecutedLocks();
                     return true;
                 } catch (err) {
                     console.error(err);
@@ -6361,7 +6363,10 @@
         const settingsSource = () => (isFlip() && saleMode ? saleView({ ...data.page, ...rawDraft() }) : data.page);
         const draftPage = () => (isFlip() && saleMode ? saleView({ ...data.page, ...rawDraft() }) : { ...data.page, ...rawDraft() });
         // (a SALE ... column asked for by name is read as it is: the sale's Additions, blank for Unchanged)
+        // (the columns a setting reads, as it's built and while its value is shown: what an Executed contract can lock)
+        let shellReads = null;
         const current = column => {
+            if (shellReads && typeof column === 'string') shellReads.add(keyOf(column));
             if (typeof column === 'string' && column.startsWith('SALE ')) return column in rawDraft() ? rawDraft()[column] : text(col(data.page, column));
             return column in draft ? draft[column] : text(col(settingsSource(), column));
         };
@@ -6409,6 +6414,7 @@
         function fieldShell(label, { span, help, key } = {}) {
             const id = 'set-' + (++fieldCount);
             const wrap = el('div', 'field' + (span ? ' span-2' : ''));
+            shellReads = wrap.reads = new Set();
             const lab = el('span', 'field-label');
             lab.id = id + '-label';
             lab.textContent = label;
@@ -7386,6 +7392,7 @@
             yesNo('Lockbox Allowed', 'LOCKBOX ALLOWED');
             yesNo('Allowed To Disclose Offers To Others', 'DISCLOSE OFFERS', 'ALLOWED TO DISCLOSE OFFERS TO OTHERS');
             yesNo('Allowed To Accept Backup Offers', 'BACKUP OFFERS', 'ALLOWED TO ACCEPT BACKUP OFFERS');
+            yesNo('Allowed To Withhold Verbal Offers', 'ALLOWED TO WITHHOLD VERBAL OFFERS');
             termsField(grid, PACKAGES.listing);
             tag('ADDITIONAL TERMS');
         }
@@ -7395,13 +7402,15 @@
         function termsField(parent, pkg) {
             const f = fieldShell('Additional Terms', { span: true });
             f.wrap.dataset.display = 'group';
+            // (its own terms are added to, never locked; the automatic ones follow their settings)
+            f.wrap.neverExecuted = true;
             const auto = el('div', 'fee-lines');
             const list = el('div', 'fee-lines');
             f.body.append(auto, list);
             parent.append(f.wrap);
             const fresh = t => !pkg.usedTerms.includes(t);
             const lines = nameLines(list, 'ADDITIONAL TERMS', { max: 20, length: 500, noun: 'Term', placeholder: 'Term', keep: fresh });
-            const autos = () => pkg.autoTerms(current).filter(fresh);
+            const autos = () => changeTermsNow(pkg).concat(pkg.autoTerms(current)).filter(fresh);
             f.wrap.groupSync = bindScope(() => {
                 auto.innerHTML = '';
                 autos().forEach((t, i) => {
@@ -7483,6 +7492,7 @@
         // Type's entity name; Inspection Period's days: more.days, a whole number 1-365)
         function radioBoxField(parent, label, column, options, more) {
             const f = fieldShell(label, { span: true });
+            f.wrap.reads.add(keyOf(more.column));
             f.wrap.dataset.display = 'group';
             const body = el('div');
             f.body.append(body);
@@ -7673,10 +7683,34 @@
             };
         }
 
+        // The purchase worked out from a page's columns (raw: the saved page and its edits) and a loan product (the Loan
+        // Product picker's: index, or cash) → { result, page, product, credit }
+        function purchaseWorked(raw, index = loanIndex, cash = cashSelected) {
+            const product = data.loanProducts[index] || {};
+            const credit = purchaserCreditScore();
+            // The Loan Product picker's "Cash" choice decides whether this is a cash purchase
+            // (Flip: the rehab and After Repair Value come from their own sources, never typed)
+            const sources = isFlip() ? flipSources(raw) : null;
+            const page = { ...raw, 'CASH PURCHASE': cash ? 'TRUE' : 'FALSE',
+                ...(sources ? { 'HM REHAB BUDGET': sources.rehab ?? '', 'HM AFTER REPAIR VALUE': sources.arv ?? '' } : {}) };
+            // (Flip: the draw fee setting and the draws it holds the fees back for)
+            const flipProduct = isFlip() ? { ...product, 'DRAW FEE': String(flipDrawFee(page, product)) } : product;
+            if (isFlip()) page['HM EXPECTED DRAWS'] = String(flipExpectedDraws(page));
+            const result = workOut(page, flipProduct);
+            // (a Flip bought with a mortgage: its Estimated Approval checks the product's credit score and DTI limits)
+            result.product = flipProduct;
+            if (sources && result.hm) result.tbd = flipTbd(page, flipProduct, credit, { vaUse: purchaserVaUse(), dpaBuyers: dpaBuyers() }, sources);
+            if (sources) result.flipArv = sources.arv;
+            // (its saved lines, once the purchase has gone through)
+            useSavedPurchase(result, page);
+            return { result, page, product: flipProduct, credit };
+        }
+
         // What a contract made now pastes in (values) and its conditions (answers), from the version's settings and the
-        // numbers the breakdown shows. A blank one is left out, so Generate lists it as missing. (lib/contracts.js cleanSnapshot)
-        function offerSnapshot() {
-            const { result, page, product } = flipPurchase;
+        // numbers the breakdown shows (worked: purchaseWorked's; the page as it shows now when not given). A blank one is
+        // left out, so Generate lists it as missing. (lib/contracts.js cleanSnapshot)
+        function offerSnapshot(worked = flipPurchase) {
+            const { result, page, product } = worked;
             const t = c => text(col(page, c));
             const cents = n => Math.round(n * 100) / 100;
             const values = {}, answers = {};
@@ -7752,13 +7786,12 @@
                 'SHORT SALE': t('SALE TYPE') === 'Short Sale' ? 'True' : 'False',
                 'BUILT PRIOR TO 1978': built === '' ? '' : Number(built) < 1978 ? 'True' : 'False',
             });
-            return { values, answers };
+            return { values, answers, changeOrder: listOf(t('CHANGE ORDER')) };
         }
         // The Listing Package's snapshot (a Seller Net's, a Flip's sale): the property, the sellers (a Flip's: the flippers, or
         // their LLC or trust), the list price, the listing commission and the Listing Package. A follow-up (Solar Leased Or
         // Owned, Retainer Credited Against Commission) is only sent after a Yes.
-        function listingSnapshot() {
-            const raw = { ...data.page, ...rawDraft() };
+        function listingSnapshot(raw = { ...data.page, ...rawDraft() }) {
             const sale = isFlip() ? saleView(raw) : raw;
             const g = c => text(col(raw, c)), t = c => text(col(sale, c));
             const yesNo = v => ({ Yes: 'True', No: 'False' })[v] || '';
@@ -7767,8 +7800,16 @@
             values['FULL ADDRESS'] = ['STREET ADDRESS', 'CITY', 'STATE', 'ZIP'].every(c => g(c)) ? g('STREET ADDRESS') + ', ' + g('CITY') + ', ' + g('STATE') + ' ' + g('ZIP') : '';
             const nameOf = id => ((data.accounts || []).find(a => a.id === id) || {}).name || '';
             const [type, entity] = isFlip() ? [g('BUYER ENTITY TYPE'), g('BUYER ENTITY NAME')] : [g('SELLER TYPE'), g(g('SELLER TYPE') === 'LLC' ? 'LLC NAME' : 'TRUST NAME')];
-            const people = isFlip() ? purchasers().map(c => c.name) : (data.sellers || []).map(x => nameOf(x.id));
+            const signers = isFlip() ? purchasers().map(c => ({ id: c.id, name: c.name })) : (data.sellers || []).map(x => ({ id: x.id, name: nameOf(x.id) }));
+            const people = signers.map(x => x.name);
             values['SELLER NAMES'] = ['LLC', 'Trust'].includes(type) && entity ? entity : people.filter(Boolean).join(', ');
+            // Each signer's name, with their title in the LLC or trust (their profile's; a Seller Net's saved one otherwise)
+            const saved = isFlip() ? {} : savedSignerTitles();
+            signers.slice(0, 4).forEach((x, i) => {
+                const titles = ((data.accounts || []).find(a => a.id === x.id) || {})[type === 'LLC' ? 'llcTitles' : 'trustTitles'] || {};
+                const title = ['LLC', 'Trust'].includes(type) && entity ? text(Object.entries(titles).find(([n]) => n.toLowerCase() === entity.toLowerCase())?.[1]) || text(saved[x.id]) : '';
+                if (x.name) values['SELLER SIGNER NAME ' + (i + 1)] = x.name + (title ? ', ' + title : '');
+            });
             if (g('LIST PRICE') !== '') values['LIST PRICE'] = num(g('LIST PRICE'));
             // (the listing commission and the addon: only the type's amount)
             [[LAC, 'LISTING COMMISSION'], [ADDON, ADDON]].forEach(([column, name]) => {
@@ -7776,17 +7817,22 @@
                 answers[name + ' TYPE'] = type;
                 values[name + ' %'] = type === '%' && v !== '' ? Number(decimalToPercent(v)) : '';
                 values[name + ' $'] = type === '$' && v !== '' ? num(v) : '';
+                if (name === ADDON) answers[ADDON] = Number(v) > 0 ? 'True' : 'False';
             });
             answers['LIVE DATE'] = t('LIVE DATE');
             if (t('LIVE DATE') === 'Future Date') values['FUTURE LISTING DATE'] = toInputDate(t('LIST DATE'));
-            // (the API works out the months from the day it's generated)
-            if (t('LISTING EXPIRATION') === 'Other') values['LISTING EXPIRATION DATE'] = toInputDate(t('LISTING EXPIRATION DATE'));
+            // (the API works out the months from the day it's generated; months changed after an Executed contract said a
+            // date: the date they came to that day, saved by Executed Settings)
+            if (t('LISTING EXPIRATION') === 'Other' || (t('LISTING EXPIRATION DATE') && executedKeys(PACKAGES.listing).includes('v:LISTING EXPIRATION DATE'))) {
+                values['LISTING EXPIRATION DATE'] = toInputDate(t('LISTING EXPIRATION DATE'));
+            }
             // (the automatic terms first; the API leaves out the ones already in an Executed document, and numbers the rest)
             values['ADDITIONAL TERMS'] = listingTerms(t).concat(jsonList(t('ADDITIONAL TERMS')).map(text).filter(Boolean));
             Object.assign(answers, { 'BROKER MAY REPRESENT BUYERS': yesNo(t('BROKER MAY REPRESENT BUYERS')), 'BROKER REPRESENTS SELLER': 'True',
                 'RETAINER': yesNo(t('RETAINER')), 'CONSENT TO COMMUNICATE COMPENSATION': yesNo(t('CONSENT TO COMMUNICATE COMPENSATION')), 'SOLAR': yesNo(t('SOLAR')),
                 'SIGNS ALLOWED': yesNo(t('SIGNS ALLOWED')), 'PHOTOS ALLOWED': yesNo(t('PHOTOS ALLOWED')), 'LOCKBOX ALLOWED': yesNo(t('LOCKBOX ALLOWED')),
-                'ALLOWED TO DISCLOSE OFFERS TO OTHERS': yesNo(t('DISCLOSE OFFERS')), 'ALLOWED TO ACCEPT BACKUP OFFERS': yesNo(t('BACKUP OFFERS')) });
+                'ALLOWED TO DISCLOSE OFFERS TO OTHERS': yesNo(t('DISCLOSE OFFERS')), 'ALLOWED TO ACCEPT BACKUP OFFERS': yesNo(t('BACKUP OFFERS')),
+                'ALLOWED TO WITHHOLD VERBAL OFFERS': yesNo(t('ALLOWED TO WITHHOLD VERBAL OFFERS')) });
             if (t('RETAINER') === 'Yes') {
                 if (t('RETAINER AMOUNT') !== '') values['RETAINER AMOUNT'] = num(t('RETAINER AMOUNT'));
                 answers['RETAINER CREDITED AGAINST COMMISSION'] = yesNo(t('RETAINER CREDITED'));
@@ -7805,7 +7851,7 @@
             const fixtures = jsonList(t('FIXTURES NOT INCLUDED')).map(text).filter(Boolean);
             answers['FIXTURES NOT INCLUDED'] = fixtures.length ? 'True' : 'False';
             values['FIXTURES NOT INCLUDED'] = fixtures.join(', ');
-            return { values, answers, listingExpiration: t('LISTING EXPIRATION') };
+            return { values, answers, listingExpiration: t('LISTING EXPIRATION'), changeOrder: listOf(t('CHANGE ORDER')) };
         }
         const CONTRACT_ERRORS = {
             locked: 'It’s been sent for signature. Void it first.',
@@ -7830,6 +7876,7 @@
         };
         const contractError = (json, pkg) => (json.error === 'missing' ? 'Missing: ' + listText(json.missing) + '. Fill ' + (json.missing.length === 1 ? 'it' : 'them') + ' in, then try again.'
             : json.error === 'changed' ? 'The page has changed since this was generated: ' + listText(json.changed) + '. Generate it again first.'
+            : json.error === 'term_missing' ? 'An Executed contract said otherwise: ' + listText(json.missing) + '. Write ' + (json.missing.length === 1 ? 'its change term' : 'their change terms') + ' on the Contract Templates page (Settings, E-Signatures) first.'
             : json.error === 'seller_box' ? 'Include Seller is No, but ' + listText(json.names) + ' still ' + (json.names.length === 1 ? 'pastes' : 'paste') + ' Seller Names. Give that box an Include Seller condition on the Contract Templates page, then generate again.'
             : json.error === 'needs_signature' ? listText(json.names) + (json.names.length === 1 ? ' has' : ' have') + ' no signature or initials box on the template.'
             : json.error === 'no_signers' ? 'The template has no signing boxes for this version’s ' + (pkg.main === 'listing' ? 'sellers' : 'purchasers') + ' or you.'
@@ -7899,9 +7946,11 @@
                 contracts = json.contracts;
                 nextAddendum = json.nextAddendum || {};
                 pkg.usedTerms = json.usedTerms || [];
+                pkg.executed = { base: json.baseline || { values: {}, answers: {} }, globalKeys: json.globalKeys || [], words: json.changeWords || {} };
                 if (pkg.termsRow) pkg.termsRow.groupSync();
                 render();
                 packagesSync();
+                refreshExecutedLocks();
             }
             async function call(payload, btn) {
                 if (busy) return null;
@@ -7927,6 +7976,7 @@
             async function load() {
                 const forPage = pageId;
                 contracts = [];
+                pkg.executed = null;
                 render();
                 say('');
                 const [json] = await Promise.all([api({ action: 'generatedContracts', pageId, side: pkg.side() }).catch(() => null), loadContractTemplates()]);
@@ -8002,8 +8052,11 @@
                     const next = String(nextAddendum[template.id] || 1);
                     number = await choose({ title: 'Addendum Number', typed: next, items: () => [{ value: next, main: next, sub: 'The next number' }] });
                 }
+                // (Executed: what it says, for what its template's boxes use)
+                const said = template && status === 'Executed' ? await askUploadValues(pkg, template.id) : {};
+                if (!said) return;
                 const json = await call({ action: 'uploadContract', pageId, side: pkg.side(), pdf: pdf.data, pageWidths: pdf.widths,
-                    ...(type.id ? { templateId: type.id } : { name: type.name }), status, ...(number ? { addendumNumber: Number(number) } : {}) }, uploadBtn);
+                    ...(type.id ? { templateId: type.id } : { name: type.name }), status, ...(number ? { addendumNumber: Number(number) } : {}), ...said }, uploadBtn);
                 if (json && json.ok) say('Uploaded and saved in Drive.');
             });
             const view = copy => (c, b) => viewContract(c, b, call, copy);
@@ -8032,7 +8085,10 @@
                     if (busy) return;
                     const pdf = await pickPdf();
                     if (pdf.error) { say(pdf.error, true); return; }
-                    const json = await call({ action: 'uploadExecutedContract', id: c.id, pdf: pdf.data }, b);
+                    // (an uploaded one of a template's type: what it says, unless it was given already)
+                    const said = c.uploaded && c.templateId && !c.values ? await askUploadValues(pkg, c.templateId) : {};
+                    if (!said) return;
+                    const json = await call({ action: 'uploadExecutedContract', id: c.id, pdf: pdf.data, ...said }, b);
                     if (json && json.ok) say('Executed copy saved in Drive.');
                 },
                 Delete: async (c, b) => {
@@ -8053,6 +8109,206 @@
         const CONTRACT_CARDS = { offer: contractsCard(PACKAGES.offer, ''), listing: contractsCard(PACKAGES.listing, 'listing-') };
         // This version's documents, on each card this page type has (admins)
         const loadContracts = () => pagePackages().forEach(pkg => CONTRACT_CARDS[pkg.key].load());
+        // What an Executed document of a template's type says, asked as it's uploaded: each value and condition the template's
+        // boxes on this side use, filled in from the page and changeable → { values, answers } (closed: null)
+        async function askUploadValues(pkg, templateId) {
+            await loadContractTemplates();
+            const info = contractTemplatesInfo;
+            if (!info) return null;
+            const boxes = (info.links[pkg.side()] || {})[templateId] || [];
+            const asked = list => [...new Set(list)].filter(k => k && !NOT_CHANGES.includes(k));
+            const values = asked(boxes.map(b => b.value)).map(k => info.values.find(v => v.key === k)).filter(Boolean);
+            const conditions = asked(boxes.flatMap(b => (b.when || []).flat().map(r => r.s))).map(k => info.conditions.find(v => v.key === k)).filter(Boolean);
+            let snap = { values: {}, answers: {} };
+            try { snap = pkg.snapshot() || snap; } catch (err) { console.error(err); }
+            ensureDialogStyles();
+            const dialog = document.createElement('dialog');
+            dialog.className = 'income-dialog edit-dialog flip-card setting-dialog';
+            dialog.setAttribute('aria-labelledby', 'upload-values-title');
+            const row = (label, input) => '<div class="field"><span class="field-label">' + escapeHtml(label) + '</span>' + input + '</div>';
+            dialog.innerHTML = '<div class="income-form"><div class="dialog-head"><h2 id="upload-values-title">What Does It Say?</h2><button type="button" class="close-btn" data-cancel aria-label="Close">' + CLOSE_ICON + '</button></div>'
+                + '<div class="flip-form">' + menuForm('<p class="setting-note">What this Executed document says, from this page. Change any it says differently. Once it’s saved, these settings lock.</p>'
+                + values.map(v => row(v.label + (v.kind === 'money' ? ' ($)' : v.kind === 'percent' ? ' (%)' : ''), '<input type="' + (v.kind === 'date' ? 'date' : 'text') + '" data-v="' + escapeHtml(v.key) + '" maxlength="500"'
+                    + (['money', 'percent'].includes(v.kind) ? ' inputmode="decimal"' : '') + ' value="' + escapeHtml(snap.values[v.key] ?? '') + '" aria-label="' + escapeHtml(v.label) + '">')).join('')
+                + conditions.map(c => row(c.label, '<select data-a="' + escapeHtml(c.key) + '" aria-label="' + escapeHtml(c.label) + '"><option value="">Choose...</option>'
+                    + c.options.map(o => '<option value="' + escapeHtml(o) + '"' + (snap.answers[c.key] === o ? ' selected' : '') + '>' + escapeHtml({ True: 'Yes', False: 'No' }[o] || o) + '</option>').join('') + '</select>')).join(''),
+                '<button type="button" class="btn btn-secondary" data-cancel>Cancel</button><button type="button" class="btn" data-save>Save</button>') + '</div></div>';
+            document.body.append(dialog);
+            const msg = dialog.querySelector('.flip-msg');
+            return new Promise(resolve => {
+                let result = null;
+                dialog.addEventListener('click', e => {
+                    if (e.target.closest('[data-cancel]') || e.target === dialog) { dialog.close(); return; }
+                    if (!e.target.closest('[data-save]')) return;
+                    const out = { values: {}, answers: {} };
+                    let bad = '';
+                    dialog.querySelectorAll('[data-v]').forEach(i => {
+                        const v = values.find(x => x.key === i.dataset.v), raw = i.value.trim();
+                        if (raw === '') return;
+                        if (['money', 'percent'].includes(v.kind)) {
+                            const n = Number(raw.replace(/[$,%\s]/g, ''));
+                            if (!isFinite(n)) { bad = bad || v.label; return; }
+                            out.values[v.key] = n;
+                        } else out.values[v.key] = raw;
+                    });
+                    dialog.querySelectorAll('[data-a]').forEach(i => { if (i.value) out.answers[i.dataset.a] = i.value; });
+                    if (bad) { msg.textContent = bad + ' needs a number.'; return; }
+                    result = out;
+                    dialog.close();
+                });
+                dialog.addEventListener('close', () => { dialog.remove(); resolve(result); });
+                dialog.showModal();
+                lockPageScroll(dialog);
+            });
+        }
+
+        // --- Executed Settings. Once a contract on a side is Executed, every setting behind a value or condition it used is
+        // locked: it shows with a lock and no pencil, and is changed from that Contracts card's Executed Settings, each change
+        // going first into the next contract's Additional Terms in the side's change terms (written on the Contract Templates
+        // page). pkg.executed (from the Documents): base (what this version's Executed documents on the side say), globalKeys
+        // (what any version's say, either side: a Global Setting behind one is locked on every version) and words.
+        // (a key: 'v:' and a value's name, or 'a:' and a condition's; what the page doesn't set isn't locked)
+        const keysOf = snap => Object.keys(snap.values || {}).map(k => 'v:' + k).concat(Object.keys(snap.answers || {}).map(k => 'a:' + k)).filter(k => !NOT_CHANGES.includes(k.slice(2)));
+        const executedKeys = pkg => (pkg.executed ? keysOf(pkg.executed.base) : []);
+        const sideSnap = (pkg, raw, loan = []) => (pkg.key === 'offer' ? offerSnapshot(purchaseWorked(raw, ...loan)) : listingSnapshot(raw));
+        // (a Listing Expiration in months is worked out by the API: its months stand in for the date)
+        const keyValue = (snap, key) => (key[0] === 'a' ? String(snap.answers[key.slice(2)] ?? '')
+            : String(snap.values[key.slice(2)] ?? (key === 'v:LISTING EXPIRATION DATE' ? snap.listingExpiration || '' : '')));
+        // (the people: whose names the contracts paste)
+        const NAME_KEYS = { offer: ['v:BUYER NAMES', 'v:SIGNER NAME 1', 'v:SIGNER NAME 2', 'v:SIGNER NAME 3', 'v:SIGNER NAME 4'],
+            listing: ['v:SELLER NAMES', 'v:SELLER SIGNER NAME 1', 'v:SELLER SIGNER NAME 2', 'v:SELLER SIGNER NAME 3', 'v:SELLER SIGNER NAME 4'] };
+        const isGlobalField = field => document.getElementById('photos-card').contains(field);
+        // Which Contracts cards lock each setting (field.executedBy): one of the columns it reads, changed, changes what an
+        // Executed contract says (tried with a few stand-in values), and the people when a contract pastes their names.
+        // shortcut: a column read only through col(data.page, ...) isn't found; the save's check (executedSaveCheck) still
+        // stops the change.
+        const PROBES = ['', '1', 'Yes', 'No', 'Other', 'TRUE', 'LLC'];
+        let executedTimer = 0;
+        function refreshExecutedLocks() {
+            clearTimeout(executedTimer);
+            if (!data || !data.isAdmin) return;
+            const raw = { ...data.page };
+            // (and again with every blank setting filled in: a choice whose value is another setting, Other and its days)
+            const filled = { ...raw };
+            editableFields.forEach(({ field }) => (field.reads || []).forEach(c => { if (text(col(raw, c)) === '') filled[c] = '7'; }));
+            const snapOr = (pkg, page) => { try { return sideSnap(pkg, page); } catch (err) { return null; } };
+            const sides = pagePackages().map(pkg => ({ pkg, own: executedKeys(pkg), all: [...new Set(executedKeys(pkg).concat(pkg.executed ? pkg.executed.globalKeys : []))] }))
+                .filter(x => x.all.length).map(x => ({ ...x, was: sideSnap(x.pkg, raw), wasFilled: snapOr(x.pkg, filled) }));
+            const people = document.getElementById('people-picker').closest('.field');
+            editableFields.forEach(({ field }) => {
+                const by = new Set();
+                if (sides.length && !field.neverExecuted) {
+                    const global = isGlobalField(field);
+                    const tryIt = (page, loan, base = 'was') => sides.forEach(x => {
+                        if (by.has(x.pkg.key) || !x[base]) return;
+                        const keys = global ? x.all : x.own;
+                        try {
+                            const now = sideSnap(x.pkg, page, loan);
+                            if (keys.some(k => keyValue(now, k) !== keyValue(x[base], k))) by.add(x.pkg.key);
+                        } catch (err) { /* (a stand-in value the math can't take: not a change) */ }
+                    });
+                    [...(field.reads || [])].forEach(c => PROBES.filter(v => v !== text(col(raw, c))).forEach(v => { if (by.size < sides.length) tryIt({ ...raw, [c]: v }); }));
+                    [...(field.reads || [])].forEach(c => PROBES.filter(v => v !== text(col(filled, c))).forEach(v => { if (by.size < sides.length) tryIt({ ...filled, [c]: v }, [], 'wasFilled'); }));
+                    if (field.id === 'loan-product-field' && data.loanProducts.length) { tryIt(raw, [loanIndex, !cashSelected]); tryIt(raw, [(loanIndex + 1) % data.loanProducts.length, false]); }
+                    if (field === people) sides.forEach(x => { if ((global ? x.all : x.own).some(k => NAME_KEYS[x.pkg.key].includes(k))) by.add(x.pkg.key); });
+                }
+                field.executedBy = [...by];
+            });
+            refreshDisplays();
+            executedRowsSync();
+        }
+        // A side's base without a Listing Expiration Date the page didn't send (months: the API keeps the executed date)
+        const baseFor = (pkg, now) => {
+            const b = pkg.executed.base;
+            if (!('LISTING EXPIRATION DATE' in b.values) || 'LISTING EXPIRATION DATE' in now.values) return b;
+            const values = { ...b.values };
+            delete values['LISTING EXPIRATION DATE'];
+            return { values, answers: b.answers };
+        };
+        // The change terms the next contract on this side gets, from the page with its edits → { terms, changes, missing }
+        function changesNow(pkg) {
+            if (!executedKeys(pkg).length) return { terms: [], changes: { values: {}, answers: {} }, missing: [] };
+            const now = sideSnap(pkg, { ...data.page, ...rawDraft() }, [pickedLoanIndex, pickedCash]);
+            return changeTerms(baseFor(pkg, now), now, pkg.executed.words, now.changeOrder);
+        }
+        const changeTermsNow = pkg => { try { return changesNow(pkg).terms; } catch (err) { console.error(err); return []; } };
+        // Each card's row: how many settings are locked and how many have changed since
+        function executedRowsSync() {
+            pagePackages().forEach(pkg => {
+                const locked = editableFields.filter(({ field }) => (field.executedBy || []).includes(pkg.key));
+                document.getElementById(pkg.key + '-executed').hidden = !locked.length;
+                if (!locked.length) return;
+                const c = changesNow(pkg).changes, changed = Object.keys(c.values).length + Object.keys(c.answers).length;
+                document.getElementById(pkg.key + '-executed-count').textContent = locked.length + ' locked · ' + changed + ' changed';
+            });
+        }
+        // Before any settings save: a change to what an Executed contract says only from Executed Settings, and only once
+        // each change has its words (each card's CHANGE ORDER gets the ones changed now, last). Months picked for a Listing
+        // Expiration an Executed contract said are counted from today. → what's wrong, or nothing
+        let executedOpen = null;
+        function executedSaveCheck() {
+            const todayIso = toInputDate(new Date());
+            for (const pkg of pagePackages()) {
+                const own = executedKeys(pkg);
+                const keys = [...new Set(own.concat(pkg.executed ? pkg.executed.globalKeys : []))];
+                if (!keys.length) continue;
+                inScope(pkg.sale, () => {
+                    const months = { '3 Months': 3, '6 Months': 6, '9 Months': 9, '12 Months': 12 }[current('LISTING EXPIRATION')];
+                    if (executedOpen && pkg.key === 'listing' && months && 'LISTING EXPIRATION' in draft && own.includes('v:LISTING EXPIRATION DATE')) draft['LISTING EXPIRATION DATE'] = toSheetDate(monthsEnd(todayIso, months));
+                });
+                const was = sideSnap(pkg, { ...data.page }), now = sideSnap(pkg, { ...data.page, ...rawDraft() }, [pickedLoanIndex, pickedCash]);
+                const changed = keys.filter(k => keyValue(now, k) !== keyValue(was, k));
+                if (!changed.length) continue;
+                if (!executedOpen) return 'An Executed contract says ' + listText([...new Set(changed.map(k => labelOf(k.slice(2))))]) + '. Change it from Executed Settings in the Contracts card.';
+                if (!own.length) continue;
+                const { changes, missing } = changeTerms(baseFor(pkg, now), now, pkg.executed.words, now.changeOrder);
+                if (missing.length) return 'Write the change term for ' + listText(missing) + ' on the Contract Templates page (Settings, E-Signatures) first.';
+                const still = Object.keys(changes.values).concat(Object.keys(changes.answers));
+                const order = (now.changeOrder || []).filter(k => still.includes(k)).concat(changed.map(k => k.slice(2)).filter(k => still.includes(k)));
+                const list = [...new Set(order)].join(' | ');
+                inScope(pkg.sale, () => { if (list !== current('CHANGE ORDER')) draft['CHANGE ORDER'] = list; });
+            }
+            return '';
+        }
+        // The pencil: the card's locked settings in a pop-up, each with its own pencil
+        Object.values(PACKAGES).forEach(pkg => document.getElementById(pkg.key + '-executed-edit').addEventListener('click', () => {
+            if (openEditable()) return;
+            ensureDialogStyles();
+            const fields = editableFields.map(x => x.field).filter(f => (f.executedBy || []).includes(pkg.key));
+            const dialog = document.createElement('dialog');
+            dialog.className = 'income-dialog edit-dialog flip-card setting-dialog offer-package-dialog';
+            dialog.setAttribute('aria-labelledby', pkg.key + '-executed-title');
+            dialog.innerHTML = '<div class="income-form"><div class="dialog-head"><h2 id="' + pkg.key + '-executed-title">Executed Settings</h2><button type="button" class="close-btn" data-close aria-label="Close">' + CLOSE_ICON + '</button></div>'
+                + '<div class="flip-form">' + menuForm('<p class="setting-note">An Executed contract used these. A change here goes into the next contract’s Additional Terms (an addendum).</p>', '<button type="button" class="btn" data-close>Done</button>') + '</div></div>';
+            const pack = el('div', 'executed-pack');
+            const grid = el('div', 'settings-grid');
+            pack.append(grid);
+            dialog.querySelector('.dialog-scroll').append(pack);
+            // (each back to its place on close; a sale setting stays on the sale's side)
+            const spots = fields.map(f => {
+                const spot = document.createComment('executed');
+                const sale = Boolean(f.closest('[data-scope="sale"]'));
+                f.before(spot);
+                const holder = el('div', f.classList.contains('span-2') ? 'span-2' : '');
+                if (sale) holder.dataset.scope = 'sale';
+                holder.append(f);
+                grid.append(holder);
+                return { f, spot };
+            });
+            executedOpen = pkg;
+            dialog.addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target === dialog) dialog.close(); });
+            dialog.addEventListener('close', () => {
+                executedOpen = null;
+                spots.forEach(({ f, spot }) => spot.replaceWith(f));
+                dialog.remove();
+                refreshDisplays();
+                executedRowsSync();
+                document.getElementById(pkg.key + '-executed-edit').focus({ preventScroll: true });
+            });
+            document.body.append(dialog);
+            dialog.showModal();
+            lockPageScroll(dialog);
+        }));
         // View: the PDF's pages in a pop-up (pdf.js, loaded the first time)
         let pdfJs = null;
         const loadPdfJs = () => pdfJs || (pdfJs = new Promise((resolve, reject) => {
@@ -8127,6 +8383,8 @@
             const io = opts.io || SETTINGS_IO;
             const key = opts.key || label.toUpperCase();
             const f = fieldShell(label, { span: true, key, help: opts.help });
+            // (its parts' columns, shown or not)
+            parts.forEach(p => { if (typeof p.column === 'string') f.wrap.reads.add(keyOf(p.column)); });
             f.wrap.dataset.display = 'group';
             // (opts.lines: one setting per line, except parts marked half, which share one)
             const grid = el('div', 'sub-grid' + (opts.lines ? ' is-lines' : ''));
@@ -8887,6 +9145,7 @@
         const PENCIL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg>';
         const editableFields = [];
         function makeEditable(card) {
+            shellReads = null;
             card.querySelectorAll('.field').forEach(field => {
                 if (field.classList.contains('editable')) return;
                 const label = field.querySelector('.field-label');
@@ -8914,6 +9173,8 @@
                 field.openEditor = async (note, chain) => {
                     // (Seller Net: the client's answer, changed in Client HOA Input)
                     if (field.clientLock && field.clientLock()) return;
+                    // (an Executed contract used it: changed from Executed Settings)
+                    if (!note && field.classList.contains('is-executed') && !field.closest('.executed-pack')) return;
                     if (openEditable()) return;
                     if (lockKind && !note && lockFinal(lockKind) && !await askConfirm(...LOCK_WARNINGS[lockKind](text(col(data.page, 'LISTING STATUS'))), 'Change It')) return;
                     // A group re-reads its values (another group may have changed one they share)
@@ -8930,6 +9191,9 @@
                 editableFields.push({ field, value, sale: Boolean(field.closest('[data-scope="sale"]')) });
             });
             refreshDisplays();
+            // (rows built again: their Executed locks too, once they're all built)
+            clearTimeout(executedTimer);
+            executedTimer = setTimeout(refreshExecutedLocks, 50);
         }
 
         // A setting opened in the edit pop-up. It's moved into the pop-up (with its events) and back to its place when
@@ -9106,10 +9370,17 @@
             saleSettingsCard.querySelectorAll('.settings-section').forEach(sec => { if (sec.id === 'sale-saved-lines-section') sec.hidden = !sale; else sec.classList.toggle('is-swapped', sale); });
             const rehab = document.getElementById('rehab-field');
             if (rehab) { const all = listingStatuses().all; rehab.style.display = all.indexOf(current('LISTING STATUS')) >= all.indexOf('Prelisting') ? '' : 'none'; }
-            editableFields.forEach(({ field }) => field.classList.toggle('is-final', Boolean(field.dataset.lock) && lockFinal(field.dataset.lock)));
-            [loanCard, listingCard, saleSettingsCard].forEach(card => card.classList.toggle('has-final', [...card.querySelectorAll('.field.is-final')].some(f => f.style.display !== 'none' && !f.closest('.settings-section[hidden], .settings-section.is-swapped'))));
+            editableFields.forEach(({ field }) => {
+                const executed = (field.executedBy || []).length > 0;
+                field.classList.toggle('is-executed', executed);
+                field.classList.toggle('is-final', (Boolean(field.dataset.lock) && lockFinal(field.dataset.lock)) || executed);
+                const lock = field.querySelector(':scope > .view-row .set-lock');
+                if (lock) { lock.innerHTML = executed || field.dataset.lock ? LOCK_ICON : ''; lock.title = executed ? 'An Executed contract used it: change it from Executed Settings in the Contracts card' : field.dataset.lock ? 'Locked in' : ''; }
+            });
+            document.querySelectorAll('main .main-card').forEach(card => card.classList.toggle('has-final', [...card.querySelectorAll('.field.is-final')].some(f => f.style.display !== 'none' && !f.closest('.settings-section[hidden], .settings-section.is-swapped'))));
         }
         function refreshDisplays() {
+            shellReads = null;
             if (data.isAdmin) refreshLocks();
             // Closed settings show what's in the draft (Client HOA Input can change the HOA dues)
             editableFields.forEach(({ field, sale }) => { if (field.syncInputs && !field.classList.contains('is-editing')) inScope(sale, field.syncInputs); });
@@ -9121,7 +9392,10 @@
             showMiFields();
             showHmFields();
             editableFields.forEach(({ field, value, sale }) => {
+                if (!field.reads) field.reads = new Set();
+                shellReads = field.reads;
                 const text = inScope(sale, () => displayOf(field));
+                shellReads = null;
                 // (an Addition left blank is Unchanged)
                 value.textContent = text || field.dataset.empty || 'Not set';
                 value.classList.toggle('is-empty', !text || text === field.dataset.empty);
