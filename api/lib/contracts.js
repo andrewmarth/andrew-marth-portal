@@ -119,7 +119,10 @@ const SELLER_VALUES = ['FULL ADDRESS', 'STREET ADDRESS', 'CITY', 'ZIP', 'COUNTY'
 // change terms it uses.
 const purchaseSide = { label: 'Buyer', column: 'BOXES', terms: 'buyer', main: 'PURCHASE CONTRACT', signers: BUYER_SIGNERS, values: BUYER_VALUES, conditions: BUYER_CONDITIONS };
 const listingSide = { label: 'Seller', column: 'SELLER BOXES', terms: 'seller', main: 'LISTING AGREEMENT', signers: SELLER_SIGNERS, values: SELLER_VALUES, conditions: LISTING_CONDITIONS };
-export const SIDES = { buyer: purchaseSide, seller: listingSide, flipPurchase: purchaseSide, flipSale: listingSide };
+// (sellerOffer / flipSaleOffer: a Seller Net version's, or a Flip version's sale's, Offer Received documents: the Seller
+// boxes and words, with no main contract)
+export const SIDES = { buyer: purchaseSide, seller: listingSide, flipPurchase: purchaseSide, flipSale: listingSide, sellerOffer: listingSide, flipSaleOffer: listingSide };
+export const OFFER_SIDES = ['sellerOffer', 'flipSaleOffer'];
 // The box sets a template has (the Contract Templates page's side buttons)
 export const BOX_SIDES = ['buyer', 'seller'];
 export const SIGNING_KINDS = ['SIGNATURE', 'INITIALS', 'NAME', 'DATE', 'TEXT', 'CHECKBOX'];
@@ -321,6 +324,18 @@ export function cleanChangeWords(raw, side) {
   }
   return out;
 }
+// A side's General Addenda for its change terms, checked: { key: [template IDs] } (ids: the General Addendum templates;
+// an empty list drops the key). → the addenda, or null when one is wrong
+export function cleanChangeAddenda(raw, side, ids) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const keys = new Set(changeKeys(side).map(k => k.key));
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (!keys.has(k) || !Array.isArray(v) || v.length > 10 || v.some(id => !ids.includes(id)) || new Set(v).size !== v.length) return null;
+    if (v.length) out[k] = v.slice();
+  }
+  return out;
+}
 // A value as a change term shows it: money "$440,000", a percent "2.5%", a day "January 15, 2027"; nothing: "None"
 function changeText(k, v) {
   if (v === undefined || v === '') return 'None';
@@ -332,27 +347,44 @@ function changeText(k, v) {
 }
 // The change terms between what Executed contracts said (base: { values, answers }) and the page now (now), in one side's
 // words, the keys in order first (the order they were changed). A follow-up (Solar Leased Or Owned) after its own is no
-// longer Yes isn't a change. → { terms, changes: { values, answers } (the new ones), missing: labels with no words }
-export function changeTerms(base, now, words, order = []) {
+// longer Yes isn't a change. gas: { key: [template IDs] }, the General Addenda a change term uses before its words (the
+// same keys as words); used: the ones already Executed here (each is made once). A change with a General Addendum not used
+// yet waits for it instead of being a term. → { terms, changes: { values, answers } (the new ones the terms carry),
+// missing: labels with no words (waiting ones too: the words are always needed), waiting: [{ k, kind, v, label, templates }]
+// (templates: the unused General Addenda it waits for) }
+export function changeTerms(base, now, words, order = [], gas = {}, used = []) {
   const found = [];
   for (const [k, v] of Object.entries(base.values || {})) {
     if (NOT_CHANGES.includes(k) || String(now.values[k] ?? '') === String(v ?? '')) continue;
-    found.push({ k, kind: 'values', v: now.values[k] ?? '', word: words[k], label: labelOf(k) });
+    found.push({ k, kind: 'values', v: now.values[k] ?? '', word: words[k], ga: gas[k], label: labelOf(k) });
   }
   for (const [k, v] of Object.entries(base.answers || {})) {
     if (NOT_CHANGES.includes(k) || (now.answers[k] ?? '') === v) continue;
     if (FOLLOW_UPS[k] && now.answers[FOLLOW_UPS[k]] !== 'True') continue;
     const o = now.answers[k] ?? '';
-    found.push({ k, kind: 'answers', v: o, word: words[k + '=' + o], label: labelOf(k) + ': ' + (o || 'None') });
+    found.push({ k, kind: 'answers', v: o, word: words[k + '=' + o], ga: gas[k + '=' + o], label: labelOf(k) + ': ' + (o || 'None') });
   }
   const at = k => { const i = order.indexOf(k); return i < 0 ? order.length : i; };
   found.sort((a, b) => at(a.k) - at(b.k));
+  found.forEach(f => { f.templates = (Array.isArray(f.ga) ? f.ga : []).filter(id => !used.includes(id)); });
+  const now_ = found.filter(f => !f.templates.length);
   const changes = { values: {}, answers: {} };
-  found.forEach(f => { changes[f.kind][f.k] = f.v; });
+  now_.forEach(f => { changes[f.kind][f.k] = f.v; });
   return {
-    terms: found.filter(f => f.word).map(f => (f.kind === 'values' ? f.word.split(NEW_VALUE).join(changeText(f.k, f.v)) : f.word)),
+    terms: now_.filter(f => f.word).map(f => (f.kind === 'values' ? f.word.split(NEW_VALUE).join(changeText(f.k, f.v)) : f.word)),
     changes, missing: found.filter(f => !f.word).map(f => f.label),
+    waiting: found.filter(f => f.templates.length).map(({ k, kind, v, label, templates }) => ({ k, kind, v, label, templates })),
   };
+}
+// What a General Addendum made now carries (its record's CHANGES): the waiting changes (changeTerms' waiting) that wait
+// for it, each with needs: the General Addenda it waits for (it's settled once every one of them is Executed with it).
+// → { values, answers, needs: { 'values:KEY' or 'answers:KEY': [template IDs] } }, or null when none wait for it
+export function addendumChanges(waiting, templateId) {
+  const mine = waiting.filter(w => w.templates.includes(templateId));
+  if (!mine.length) return null;
+  const out = { values: {}, answers: {}, needs: {} };
+  mine.forEach(w => { out[w.kind][w.k] = w.v; out.needs[w.kind + ':' + w.k] = w.templates.slice(); });
+  return out;
 }
 // The last day of the month n months after a day ('YYYY-MM-DD'): 2026-12-12 and 3 → 2027-03-31
 export function monthsEnd(day, n) {

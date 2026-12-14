@@ -529,6 +529,8 @@
         .term-list .setting-label, .term-list .setting-value { grid-column: 1; text-align: left; }
         .term-list .setting-label small { font-weight: normal; opacity: 0.7; margin-left: 8px; white-space: nowrap; }
         .term-list .setting-value.is-empty { visibility: visible; }
+        .term-list .term-uses { display: block; margin-top: 4px; font-size: 0.85rem; opacity: 0.75; }
+        .ui-item.term-gas { margin-top: 14px; }
         .term-list .edit-btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
         .ui-type textarea { width: 100%; min-height: 120px; padding: 14px 18px; border: none; border-radius: 22px; background: var(--ui-bg); box-shadow: var(--ui-in); font: inherit; line-height: 1.45; resize: vertical; }
         .ui-type textarea:focus { outline: none; box-shadow: var(--ui-in), 0 0 0 3px rgba(192, 144, 80, 0.55); }
@@ -835,6 +837,7 @@
             { key: 'numbered', label: 'Numbered Addendum', note: 'It may be used more than once in a transaction, each with its own number (Addendum Number).' },
             { key: 'general', label: 'General Addendum', note: 'An addendum with no number to keep track of.' },
             { key: 'spds', label: 'SPDS Package', note: 'For the disclosure package.' },
+            { key: 'disclosures', label: 'Disclosures', note: 'A disclosure.' },
             { key: 'other', label: 'Other', note: 'Every other contract.' },
         ];
         let allValues = [];        // every value a Fill Text box can paste: [{ key, kind (text, money, percent, date), label }]
@@ -871,6 +874,7 @@
             bad_boxes: 'The boxes couldn’t be saved. Please check them and try again.',
             bad_type: 'That type couldn’t be saved. Please refresh.',
             bad_words: 'A value’s words need [New Value] where the new value goes (up to 500 characters).',
+            bad_addenda: 'Only General Addendum templates can be picked (up to 10).',
         };
         const errorText = (err, fallback) => ERRORS[err.message] || fallback;
         const setMessage = (sel, text, ok) => { $(sel).textContent = text; $(sel).classList.toggle('is-ok', Boolean(ok)); };
@@ -1479,18 +1483,20 @@
         let links = {};             // each side's templates' boxes ({ value, when }), to know what's used
         let changeTerms = null;     // { buyer: { keys: [{ key, label, value }], words: { key: text } }, seller }
         let termSide = 'buyer';
+        // A change term's General Addenda, by name ('' when none)
+        const gasText = ids => (ids || []).map(id => (templates.find(t => t.id === id) || {}).name).filter(Boolean).join(', ');
         function renderTerms() {
             $('#terms-card').hidden = false;
             $('#terms-sides').innerHTML = '<span class="bar-label">Terms For</span>' + ['buyer', 'seller'].map(k =>
                 '<button type="button" class="chip' + (k === termSide ? ' is-on' : '') + '" role="radio" aria-checked="' + (k === termSide) + '" data-term-side="' + k + '">' + (k === 'buyer' ? 'Buyer' : 'Seller') + '</button>').join('');
             const used = new Set();
             Object.values(links[termSide] || {}).forEach(list => list.forEach(b => { if (b.value) used.add(b.value); (b.when || []).flat().forEach(r => used.add(r.s)); }));
-            const { keys, words } = changeTerms[termSide];
+            const { keys, words, addenda = {} } = changeTerms[termSide];
             const isUsed = k => used.has(k.key.split('=')[0]);
             const list = keys.filter(isUsed).concat(keys.filter(k => !isUsed(k)));
             $('#term-list').innerHTML = list.map(k => '<li class="setting-row"><span class="setting-label">' + escapeHtml(k.label)
                 + (isUsed(k) ? '<small>Used in a template</small>' : '') + '</span><span class="setting-value' + (words[k.key] ? '' : ' is-empty') + '">'
-                + escapeHtml(words[k.key] || 'Not written') + '</span><button type="button" class="edit-btn" data-term="' + escapeHtml(k.key) + '" aria-label="Edit ' + escapeHtml(k.label) + '">' + PEN_ICON + '</button></li>').join('');
+                + escapeHtml(words[k.key] || 'Not written') + (gasText(addenda[k.key]) ? '<small class="term-uses">Uses: ' + escapeHtml(gasText(addenda[k.key])) + '</small>' : '') + '</span><button type="button" class="edit-btn" data-term="' + escapeHtml(k.key) + '" aria-label="Edit ' + escapeHtml(k.label) + '">' + PEN_ICON + '</button></li>').join('');
         }
         $('#terms-sides').addEventListener('click', e => {
             const b = e.target.closest('[data-term-side]');
@@ -1498,7 +1504,7 @@
             termSide = b.dataset.termSide;
             renderTerms();
         });
-        // (a pencil per line: its words in a pop-up, saved by Save; blank removes them)
+        // (a pencil per line: its words and General Addenda in a pop-up, saved by Save; blank words remove them)
         $('#term-list').addEventListener('click', e => {
             const b = e.target.closest('[data-term]');
             if (!b) return;
@@ -1506,10 +1512,22 @@
             const k = changeTerms[side].keys.find(x => x.key === key);
             const hint = k.value ? 'Write [New Value] where the new value goes.' : 'The term when it changes to this.';
             popUp(k.label + ' (' + (side === 'buyer' ? 'Buyer' : 'Seller') + ')', '<div class="ui-type"><textarea maxlength="500" aria-label="Change term" placeholder="'
-                + escapeHtml(k.value ? 'e.g. The ' + k.label + ' shall be [New Value].' : 'The term when it changes to this') + '"></textarea><p class="ui-hint" aria-live="polite">' + hint + '</p></div>', 'Save', {
+                + escapeHtml(k.value ? 'e.g. The ' + k.label + ' shall be [New Value].' : 'The term when it changes to this') + '"></textarea><p class="ui-hint" aria-live="polite">' + hint + '</p>'
+                + '<button type="button" class="ui-item term-gas" data-gas><span>General Addenda<small></small></span></button>'
+                + '<p class="ui-hint">Made first, each once. After that, these words go in the Additional Terms.</p></div>', 'Save', {
                 setup: dialog => {
                     const box = dialog.querySelector('textarea');
                     box.value = changeTerms[side].words[key] || '';
+                    // (the General Addendum templates, ticked on and off; saved with Save)
+                    let gas = ((changeTerms[side].addenda || {})[key] || []).slice();
+                    const showGas = () => { dialog.querySelector('[data-gas] small').textContent = gasText(gas) || 'None'; dialog.gas = gas; };
+                    showGas();
+                    dialog.querySelector('[data-gas]').addEventListener('click', e => openChoices({
+                        title: 'General Addenda', multiple: true, from: e.currentTarget,
+                        note: () => (templates.some(t => t.type === 'general') ? '' : 'No template is a General Addendum yet.'),
+                        items: () => templates.filter(t => t.type === 'general').map(t => ({ value: t.id, main: t.name, on: gas.includes(t.id) })),
+                        onPick: id => { gas = gas.includes(id) ? gas.filter(x => x !== id) : gas.concat(id); showGas(); },
+                    }));
                     // (one sentence: Enter saves)
                     box.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); dialog.querySelector('[data-yes]').click(); } });
                     box.focus();
@@ -1521,7 +1539,7 @@
                     box.removeAttribute('aria-invalid');
                     note.textContent = 'Saving…';
                     try {
-                        const json = await api({ action: 'saveChangeTerms', side, words: { [key]: box.value.replace(/\s+/g, ' ').trim() } });
+                        const json = await api({ action: 'saveChangeTerms', side, words: { [key]: box.value.replace(/\s+/g, ' ').trim() }, addenda: { [key]: dialog.gas } });
                         if (!json.ok) { say(ERRORS[json.error] || 'It couldn’t be saved. Please try again.'); return null; }
                         changeTerms = json.changeTerms;
                         return true;

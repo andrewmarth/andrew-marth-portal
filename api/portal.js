@@ -3,7 +3,7 @@
 // The data lives in Firestore (see firestore/LAYOUT.md). Rows come from lib/store.js as { COLUMN: text }.
 import { rows, row as getRow, columns, update, add, remove, withLock, forgetRows } from './lib/store.js';
 import { verifyPhone, folderFiles, driveImage, createDriveFile, updateDriveFile, driveFileBytes, geocode } from './lib/google.js';
-import { FILL_VALUES, CONDITIONS, SIDES, AGENT_VALUES, OFFER_SETTINGS, LISTING_SETTINGS, pastes, pastesSeller, labelOf, cleanBoxes, cleanSnapshot, missingFor, stampFills, usedSnapshot, changedValues, signingFields, headsOf, contractSet, monthsEnd, pendingTerms, BOX_SIDES, changeTerms, changeKeys, cleanChangeWords } from './lib/contracts.js';
+import { FILL_VALUES, CONDITIONS, SIDES, AGENT_VALUES, OFFER_SETTINGS, LISTING_SETTINGS, pastes, pastesSeller, labelOf, cleanBoxes, cleanSnapshot, missingFor, stampFills, usedSnapshot, changedValues, signingFields, headsOf, contractSet, monthsEnd, pendingTerms, BOX_SIDES, changeTerms, changeKeys, cleanChangeWords, addendumChanges, cleanChangeAddenda, OFFER_SIDES } from './lib/contracts.js';
 import { db } from './lib/store.js';
 import { putGithubFile } from './lib/github.js';
 import { lookupPropertyFacts, phoenixStamp, countyName, formatApn } from './lib/property-facts.js';
@@ -229,6 +229,9 @@ const PAGE_SETTING_FIELDS = {
   'LISTING EXPIRATION': ['3 Months', '6 Months', '9 Months', '12 Months', 'Other'], 'LISTING EXPIRATION DATE': 'date',
   // Every side's custom Additional Terms (JSON list, up to 20 of 500 characters; a Flip's sale: SALE ADDITIONAL TERMS)
   'ADDITIONAL TERMS': 'terms',
+  // Offer Received (each version's: a Seller Net's, a Flip's sale's SALE ...): its own custom Additional Terms, and its
+  // CHANGE ORDER
+  'OFFER ADDITIONAL TERMS': 'terms', 'OFFER CHANGE ORDER': 'list',
 };
 
 // Each page type's own LISTING STATUS list (a Flip page: looking to buy, buying, rehabbing, then selling). A Buyer Breakdown's
@@ -1254,8 +1257,16 @@ const FLIP_ADDITIONS = ['PROPERTY TYPE', 'BEDS', 'BATHS', 'SQFT', 'SEWER SYSTEM'
 // the sale (SALE ..., step 4c: each version's own)
 const flipVersionOnly_ = c => ['VERSION TITLE', 'VERSION DATE', PAGE_MORE_COLLABORATORS, PAGE_LENDER_COLUMN, 'ORIGINAL PROJECTIONS', 'REHAB PROJECTIONS', 'FINANCING PROJECTIONS'].includes(c) || c.startsWith('SALE ')
   || PAGE_PEOPLE_COLUMNS.includes(c) || PAGE_ROLE_COLUMNS.includes(c) || PAGE_SIGNER_COLUMNS.includes(c);
+// The listing's (shared by every version of a home: its Listing Package, Listing Agent Commission and Unrepresented Buyer
+// Commission Addon; a Flip's are SALE ...)
+const LISTING_GLOBAL_FIELDS = ['LIVE DATE', 'LISTING EXPIRATION', 'LISTING EXPIRATION DATE', 'BROKER MAY REPRESENT BUYERS', 'RETAINER', 'RETAINER AMOUNT', 'RETAINER CREDITED',
+  'CONSENT TO COMMUNICATE COMPENSATION', 'ADDITIONAL PROPERTY', 'SOLAR', 'SOLAR OWNERSHIP', 'LEASED ITEMS', 'LEASED ITEMS OTHER', 'FIXTURES NOT INCLUDED',
+  'SIGNS ALLOWED', 'PHOTOS ALLOWED', 'LOCKBOX ALLOWED', 'DISCLOSE OFFERS', 'BACKUP OFFERS', 'ALLOWED TO WITHHOLD VERBAL OFFERS', 'ADDITIONAL TERMS', 'CHANGE ORDER',
+  'LISTING AGENT COMMISSION TYPE', 'LISTING AGENT COMMISSION %', 'LISTING AGENT COMMISSION $',
+  'UNREPRESENTED BUYER COMMISSION ADDON TYPE', 'UNREPRESENTED BUYER COMMISSION ADDON %', 'UNREPRESENTED BUYER COMMISSION ADDON $'];
+FLIP_GLOBAL_FIELDS.push(...LISTING_GLOBAL_FIELDS.map(c => 'SALE ' + c));
 const SELLER_NET_GLOBAL_FIELDS = () => ['SELLER TYPE', 'LLC NAME', 'TRUST NAME', 'FOREIGN SELLER', 'SELLER NON PROFIT', 'HAS SEPTIC', 'SEWER SYSTEM', 'WATER WELL', 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION', 'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'LIST DATE',
-  'COUNTY', 'APN', 'LEGAL DESCRIPTION', 'ORIGINAL LOAN AMOUNT', 'ORIGINAL LOAN DATE', 'LOAN TERM MONTHS', 'LOAN TYPE', 'DAILY INTEREST BASIS', 'CLIENT ANSWERED'].concat(CLIENT_INPUT_FIELDS);
+  'COUNTY', 'APN', 'LEGAL DESCRIPTION', 'ORIGINAL LOAN AMOUNT', 'ORIGINAL LOAN DATE', 'LOAN TERM MONTHS', 'LOAN TYPE', 'DAILY INTEREST BASIS', 'CLIENT ANSWERED'].concat(CLIENT_INPUT_FIELDS, LISTING_GLOBAL_FIELDS);
 
 // The page's sellers (everyone on it who isn't a collaborator), sorted, as one string
 function sellerKey_(page) {
@@ -4211,14 +4222,15 @@ const EMAIL_IN_JSON = /[^\s"\\@,;:<>()[\]]+@[^\s"\\@,;:<>()[\]]+\.[a-z]{2,}/gi;
 // boxes were last saved, in ms), PURCHASE CONTRACT and LISTING AGREEMENT (each TRUE on one template at most: what Generate
 // makes on a purchase side and on a listing side, with the templates that side's boxes bring in) and ADDENDUM (TRUE: it can
 // be used more than once in a transaction, and its boxes can paste its Addendum Number: a Numbered Addendum). At most one
-// of the three on a template. CONTRACT TYPE: General Addendum, SPDS Package or Other (blank with any of the three, or none:
+// of the three on a template. CONTRACT TYPE: General Addendum, SPDS Package, Disclosures or Other (blank with any of the three, or none:
 // Uncategorized), the templates page's Type for the rest.
 // generatedContracts documents (a version's Documents), one per contract made or document uploaded: SIDE (blank: buyer; a
-// Flip's flipPurchase / flipSale, a Seller Net's seller), PAGE ID, TEMPLATE ID (an uploaded Other document: blank),
+// Flip's flipPurchase / flipSale, a Seller Net's seller: the listing's, shared by every version of the home; sellerOffer /
+// flipSaleOffer: a version's Offer Received), PAGE ID, TEMPLATE ID (an uploaded Other document: blank),
 // TEMPLATE NAME (an Other document's: the name typed), FILE ID (the PDF made or uploaded, in SIGNED_FOLDER_ID), CREATED,
 // ADDENDUM NUMBER (an Addendum template's), TERMS (JSON: the Additional Terms it pastes; once it's Executed they're not
-// pasted again on that version's side), CHANGES (JSON { values, answers }: the new values its change terms carry; once it's
-// Executed they're what that side's contracts say) and, once it's sent for signature, ENVELOPE ID; EXECUTED FILE ID (the
+// pasted again on that version's side), CHANGES (JSON { values, answers, needs }: the new values its change terms carry, a
+// General Addendum's with needs, the General Addenda each waits for; once it's Executed they're what that side's contracts say) and, once it's sent for signature, ENVELOPE ID; EXECUTED FILE ID (the
 // executed copy uploaded, once the other side signed ours).
 // A made one: TEMPLATE UPDATED (the template's UPDATED it was made from), SNAPSHOT (JSON: what it was made from that the
 // template uses: lib/contracts.js usedSnapshot, and day: the day it was made). A contract it brought in has PART OF (its
@@ -4253,7 +4265,7 @@ const isMain_ = (r, side) => /^true$/i.test(String(r[SIDES[side].main] || ''));
 const boxesOf_ = (r, side) => parseJson_(r[SIDES[side].column], []);
 const isAddendum_ = r => /^true$/i.test(String(r['ADDENDUM'] || ''));
 // (a template's Type: the three switches, or CONTRACT TYPE's)
-const OTHER_TYPES_ = { general: 'General Addendum', spds: 'SPDS Package', other: 'Other' };
+const OTHER_TYPES_ = { general: 'General Addendum', spds: 'SPDS Package', disclosures: 'Disclosures', other: 'Other' };
 const TEMPLATE_TYPES_ = ['purchase', 'listing', 'numbered'].concat(Object.keys(OTHER_TYPES_));
 const typeOf_ = r => (isMain_(r, 'buyer') ? 'purchase' : isMain_(r, 'seller') ? 'listing' : isAddendum_(r) ? 'numbered'
   : Object.keys(OTHER_TYPES_).find(k => OTHER_TYPES_[k] === r['CONTRACT TYPE']) || '');
@@ -4369,7 +4381,7 @@ async function deleteContractTemplate_(account, body) {
 }
 
 // Whose signatures the version's envelopes get: the Buyer's on a purchase side, the Seller's on a listing side
-const OUR_SIDE_ = { buyer: 'Buyer', flipPurchase: 'Buyer', seller: 'Seller', flipSale: 'Seller' };
+const OUR_SIDE_ = { buyer: 'Buyer', flipPurchase: 'Buyer', seller: 'Seller', flipSale: 'Seller', sellerOffer: 'Seller', flipSaleOffer: 'Seller' };
 // A document's envelope: '' (not sent), waiting, declined (a signer declined) or signed (everyone in it signed)
 function envelopeOf_(rec, sigRows) {
   if (!rec['ENVELOPE ID']) return '';
@@ -4389,13 +4401,28 @@ function contractStatus_(rec, sigRows) {
 
 // A version the admin can make contracts for on that side (buyer: a Buyer Breakdown; seller: a Seller Net; flipPurchase,
 // flipSale: a Flip) → its row, or null
-const SIDE_PAGE_TYPES = { buyer: 'buyer breakdown', seller: 'seller net', flipPurchase: 'flip', flipSale: 'flip' };
+const SIDE_PAGE_TYPES = { buyer: 'buyer breakdown', seller: 'seller net', flipPurchase: 'flip', flipSale: 'flip', sellerOffer: 'seller net', flipSaleOffer: 'flip' };
 const sideOf_ = rec => rec['SIDE'] || 'buyer';
 async function contractPage_(pageId, side) {
   const found = await findPage_(pageId);
   return found && SIDE_PAGE_TYPES[side] && pageTypeOf_(found.row) === SIDE_PAGE_TYPES[side] && !isTrashed_(found.row) ? found.row : null;
 }
-const docsOf_ = async (pageId, side) => (await rows('generatedContracts')).filter(r => String(r['PAGE ID']) === String(pageId) && sideOf_(r) === side);
+// A side's documents: the listing's (seller, flipSale) are the home's, every version's together; the rest are the version's
+const SHARED_SIDES_ = ['seller', 'flipSale'];
+async function docsOf_(pageId, side) {
+  let ids = [String(pageId)];
+  if (SHARED_SIDES_.includes(side)) { const found = await findPage_(pageId); if (found) ids = (await sellerNetVersions_(found.row)).map(p => String(p['PAGE ID'])); }
+  return (await rows('generatedContracts')).filter(r => ids.includes(String(r['PAGE ID'])) && sideOf_(r) === side);
+}
+// General Addenda: made once. The General Addendum templates Executed in these documents (a version's; the listing's: the home's)
+const isGeneral_ = r => r['CONTRACT TYPE'] === 'General Addendum';
+const usedGas_ = (recs, sigRows, templates) => [...new Set(recs.filter(r => contractStatus_(r, sigRows) === 'Executed').map(r => r['TEMPLATE ID'])
+  .filter(id => id && templates.some(t => t._id === id && isGeneral_(t))))];
+// Andrew's General Addenda for a side's change terms ({ key: [template IDs] })
+async function changeAddenda_(terms) {
+  const r = (await rows('settings')).find(x => x._id === 'changeTerms') || {};
+  return parseJson_(r[terms.toUpperCase() + ' GA'], {});
+}
 const createdMs_ = r => new Date(r['CREATED']).getTime() || 0;
 // The Additional Terms already in an Executed document of these (matched by their text)
 const usedTerms_ = (recs, sigRows) => [...new Set(recs.filter(r => contractStatus_(r, sigRows) === 'Executed').flatMap(r => parseJson_(r['TERMS'], [])))];
@@ -4404,8 +4431,18 @@ const usedTerms_ = (recs, sigRows) => [...new Set(recs.filter(r => contractStatu
 // newest winning: { values, answers }
 function baseline_(recs, sigRows) {
   const base = { values: {}, answers: {} };
-  recs.filter(r => contractStatus_(r, sigRows) === 'Executed').sort((a, b) => createdMs_(a) - createdMs_(b)).forEach(r => {
-    [parseJson_(r['SNAPSHOT'], {}), parseJson_(r['CHANGES'], {})].forEach(s => { Object.assign(base.values, s.values || {}); Object.assign(base.answers, s.answers || {}); });
+  const done = recs.filter(r => contractStatus_(r, sigRows) === 'Executed').sort((a, b) => createdMs_(a) - createdMs_(b));
+  const says = (r, kind, k, v) => { const c = parseJson_(r['CHANGES'], {}); return !!c[kind] && k in c[kind] && String(c[kind][k]) === String(v); };
+  done.forEach(r => {
+    const snap = parseJson_(r['SNAPSHOT'], {}), c = parseJson_(r['CHANGES'], {}), needs = c.needs || {};
+    Object.assign(base.values, snap.values || {});
+    Object.assign(base.answers, snap.answers || {});
+    // (a change a General Addendum carries: once every General Addendum it waited for is Executed with it)
+    ['values', 'answers'].forEach(kind => Object.entries(c[kind] || {}).forEach(([k, v]) => {
+      const need = needs[kind + ':' + k];
+      if (need && !need.every(id => done.some(x => x['TEMPLATE ID'] === id && says(x, kind, k, v)))) return;
+      base[kind][k] = v;
+    }));
   });
   return base;
 }
@@ -4426,8 +4463,8 @@ async function nextAddendum_(page, side, templateId, sigRows) {
 
 // Whether a signature package is out on this version, on either side (sent, and its signers haven't all signed nor
 // declined); those still waiting are brought up to date first
-async function packageOut_(pageId, sigRows) {
-  for (const r of (await rows('generatedContracts')).filter(r => String(r['PAGE ID']) === String(pageId) && envelopeOf_(r, sigRows) === 'waiting')) {
+async function packageOut_(pageId, sigRows, also = []) {
+  for (const r of (await rows('generatedContracts')).filter(r => String(r['PAGE ID']) === String(pageId) || also.some(x => x._id === r._id)).filter(r => envelopeOf_(r, sigRows) === 'waiting')) {
     try { await refreshEnvelope_(sigRows, r['ENVELOPE ID'], true); } catch (err) { console.error(err); }
     if (envelopeOf_(r, sigRows) === 'waiting') return true;
   }
@@ -4463,7 +4500,8 @@ async function contractList_(pageId, side) {
       envelope: envelopeOf_(rec, sigRows), partOf: rec['PART OF'] || '', uploaded: rec['SOURCE'] === 'uploaded', addendum: rec['ADDENDUM NUMBER'] || '', executedCopy: !!rec['EXECUTED FILE ID'],
       values: rec['SOURCE'] === 'uploaded' && !!rec['SNAPSHOT'] })),
     usedTerms: usedTerms_(mine, sigRows), nextAddendum, baseline: baseline_(mine, sigRows), globalKeys: [...globalKeys].sort(),
-    changeWords: await changeWords_(SIDES[side].terms),
+    changeWords: await changeWords_(SIDES[side].terms), changeAddenda: await changeAddenda_(SIDES[side].terms),
+    usedAddenda: usedGas_(mine, sigRows, await rows('contractTemplates')),
   };
 }
 
@@ -4479,22 +4517,34 @@ async function generatedContracts_(account, body) {
 async function changeTermsOut_(account) {
   if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
   const out = {};
-  for (const side of BOX_SIDES) out[side] = { keys: changeKeys(side), words: await changeWords_(SIDES[side].terms) };
+  for (const side of BOX_SIDES) out[side] = { keys: changeKeys(side), words: await changeWords_(SIDES[side].terms), addenda: await changeAddenda_(SIDES[side].terms) };
   return { ok: true, changeTerms: out };
 }
-// Save some of one side's words. body: { side (buyer or seller), words: { key: text } } (blank: removed). A value's words
-// must say where its new value goes ([New Value]): bad_words otherwise.
+// Save some of one side's words and General Addenda. body: { side (buyer or seller), words: { key: text } (blank:
+// removed), addenda: { key: [template IDs] } (the General Addendum templates it uses first; empty: none) }, either or both.
+// A value's words must say where its new value goes ([New Value]): bad_words otherwise; an addendum that isn't a General
+// Addendum: bad_addenda.
 async function saveChangeTerms_(account, body) {
   if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
-  if (!BOX_SIDES.includes(body.side)) return { ok: false, error: 'bad_words' };
-  const words = cleanChangeWords(body.words, body.side);
-  if (!words) return { ok: false, error: 'bad_words' };
-  const column = body.side.toUpperCase();
-  const all = { ...(await changeWords_(body.side)) };
-  Object.keys(body.words).forEach(k => { delete all[k]; });
-  Object.assign(all, words);
-  if ((await rows('settings')).some(x => x._id === 'changeTerms')) await update('settings', 'changeTerms', { [column]: JSON.stringify(all) });
-  else await add('settings', { [column]: JSON.stringify(all) }, 'changeTerms');
+  if (!BOX_SIDES.includes(body.side) || (body.words === undefined && body.addenda === undefined)) return { ok: false, error: 'bad_words' };
+  const changes = {};
+  if (body.words !== undefined) {
+    const words = cleanChangeWords(body.words, body.side);
+    if (!words) return { ok: false, error: 'bad_words' };
+    const all = { ...(await changeWords_(body.side)) };
+    Object.keys(body.words).forEach(k => { delete all[k]; });
+    changes[body.side.toUpperCase()] = JSON.stringify(Object.assign(all, words));
+  }
+  if (body.addenda !== undefined) {
+    const ids = (await rows('contractTemplates')).filter(isGeneral_).map(t => t._id);
+    const addenda = cleanChangeAddenda(body.addenda, body.side, ids);
+    if (!addenda) return { ok: false, error: 'bad_addenda' };
+    const all = { ...(await changeAddenda_(body.side)) };
+    Object.keys(body.addenda).forEach(k => { delete all[k]; });
+    changes[body.side.toUpperCase() + ' GA'] = JSON.stringify(Object.assign(all, addenda));
+  }
+  if ((await rows('settings')).some(x => x._id === 'changeTerms')) await update('settings', 'changeTerms', changes);
+  else await add('settings', changes, 'changeTerms');
   return changeTermsOut_(account);
 }
 
@@ -4506,7 +4556,7 @@ async function saveChangeTerms_(account, body) {
 // order) first, then the page's not yet in an Executed document (numbered). → { snap, terms (the terms pasted), changes
 // (the new values the change terms carry), missing (labels of changes with no words) } or null when the page's values
 // are wrong
-async function contractSnapshot_(body, day, recs, sigRows, side) {
+async function contractSnapshot_(body, day, recs, sigRows, side, templates) {
   const snap = await withAgentValues_(cleanSnapshot(body));
   if (!snap) return null;
   snap.values['GENERATE DATE'] = day;
@@ -4514,12 +4564,19 @@ async function contractSnapshot_(body, day, recs, sigRows, side) {
   const months = { '3 Months': 3, '6 Months': 6, '9 Months': 9, '12 Months': 12 }[body.listingExpiration];
   if (months && !snap.values['LISTING EXPIRATION DATE']) snap.values['LISTING EXPIRATION DATE'] = base.values['LISTING EXPIRATION DATE'] || monthsEnd(day, months);
   const order = Array.isArray(body.changeOrder) ? body.changeOrder.map(String) : [];
-  const ch = changeTerms(base, snap, await changeWords_(SIDES[side].terms), order);
-  return { snap, terms: pendingTerms(snap, usedTerms_(recs, sigRows), ch.terms), changes: ch.changes, missing: ch.missing };
+  const used = usedGas_(recs, sigRows, templates || await rows('contractTemplates'));
+  const ch = changeTerms(base, snap, await changeWords_(SIDES[side].terms), order, await changeAddenda_(SIDES[side].terms), used);
+  return { snap, terms: pendingTerms(snap, usedTerms_(recs, sigRows), ch.terms), changes: ch.changes, missing: ch.missing, waiting: ch.waiting, used };
 }
 // Whether a template's boxes paste the Additional Terms (where change terms go)
 const takesTerms_ = boxes => headsOf(boxes).some(b => b.value === 'ADDITIONAL TERMS');
-const changesJson_ = c => (Object.keys(c.values).length || Object.keys(c.answers).length ? JSON.stringify(c) : '');
+const changesJson_ = c => (c && (Object.keys(c.values).length || Object.keys(c.answers).length) ? JSON.stringify(c) : '');
+// What a record carries: the changes its Additional Terms paste (takes), and a General Addendum's waiting changes
+function recordChanges_(made, t, takes) {
+  const own = takes ? made.changes : null, ga = isGeneral_(t) ? addendumChanges(made.waiting, t._id) : null;
+  if (!ga) return changesJson_(own);
+  return JSON.stringify({ values: { ...(own ? own.values : {}), ...ga.values }, answers: { ...(own ? own.answers : {}), ...ga.answers }, needs: ga.needs });
+}
 // The snapshot one template uses: with its Addendum Number when it's an Addendum template
 const withNumber_ = (snap, number) => (number ? { values: { ...snap.values, 'ADDENDUM NUMBER': String(number) }, answers: snap.answers } : snap);
 
@@ -4536,6 +4593,8 @@ async function generateContract_(account, body) {
   const page = await contractPage_(body.pageId, side);
   if (!page) return { ok: false, error: 'page_not_found' };
   const all = await rows('contractTemplates');
+  // (Offer Received: no main contract, only Generate Other)
+  if (!body.templateId && OFFER_SIDES.includes(side)) return { ok: false, error: 'template_not_found' };
   const start = body.templateId ? all.find(r => r._id === String(body.templateId)) : all.find(r => isMain_(r, side));
   if (!start) return { ok: false, error: body.templateId ? 'template_not_found' : SIDES[side].main === 'LISTING AGREEMENT' ? 'no_listing_agreement' : 'no_purchase_contract' };
   if (!headsOf(boxesOf_(start, side)).length) return { ok: false, error: 'no_boxes' };
@@ -4543,11 +4602,14 @@ async function generateContract_(account, body) {
   const mine = await docsOf_(pageId, side);
   const sigRows = await signatureRows_();
   const day = phoenixToday_();
-  const made = await contractSnapshot_(body, day, mine, sigRows, side);
+  const made = await contractSnapshot_(body, day, mine, sigRows, side, all);
   if (!made) return { ok: false, error: 'bad_values' };
   const { snap, terms } = made;
   const boxesOf = Object.fromEntries(all.map(r => [r._id, boxesOf_(r, side)]));
   const set = contractSet(boxesOf, start._id, snap.answers).map(id => all.find(r => r._id === id));
+  // (a General Addendum is made once: not again once one is Executed here)
+  const usedUp = set.filter(t => made.used.includes(t._id)).map(t => t['NAME']);
+  if (usedUp.length) return { ok: false, error: 'addendum_used', names: usedUp };
   const numbers = {};
   for (const t of set.filter(isAddendum_)) numbers[t._id] = await nextAddendum_(page, side, t._id, sigRows);
   const snapOf = t => withNumber_(snap, numbers[t._id]);
@@ -4573,7 +4635,7 @@ async function generateContract_(account, body) {
     const fields = { 'FILE ID': file.id, 'TEMPLATE NAME': t['NAME'], 'CREATED': new Date(), 'TEMPLATE UPDATED': Number(t['UPDATED']) || 0,
       'SNAPSHOT': JSON.stringify({ ...usedSnapshot(boxesOf[t._id], s), day }), 'PART OF': i ? mainId : '', 'PART ORDER': i,
       'TERMS': pastes(boxesOf[t._id], 'ADDITIONAL TERMS', s.answers) && terms.length ? JSON.stringify(terms) : '', 'ADDENDUM NUMBER': numbers[t._id] || '',
-      'CHANGES': pastes(boxesOf[t._id], 'ADDITIONAL TERMS', s.answers) ? changesJson_(made.changes) : '' };
+      'CHANGES': recordChanges_(made, t, pastes(boxesOf[t._id], 'ADDITIONAL TERMS', s.answers)) };
     const before = old.find(r => r['TEMPLATE ID'] === t._id);
     if (before) {
       await update('generatedContracts', before._id, fields);
@@ -4672,6 +4734,15 @@ async function uploadContract_(account, body) {
     if (!name) return { ok: false, error: 'missing_name' };
   }
   if (!UPLOAD_STATUSES.includes(body.status)) return { ok: false, error: 'bad_status' };
+  // (a General Addendum is made once; one uploaded carries the changes waiting for it, from the page: body.page)
+  let gaChanges = '';
+  if (t && isGeneral_(t)) {
+    const recs = await docsOf_(page['PAGE ID'], side), sigRows = await signatureRows_();
+    if (usedGas_(recs, sigRows, [t]).length) return { ok: false, error: 'addendum_used', names: [t['NAME']] };
+    const made = body.page && await contractSnapshot_(body.page, phoenixToday_(), recs, sigRows, side);
+    if (body.page && !made) return { ok: false, error: 'bad_values' };
+    gaChanges = made ? recordChanges_(made, t, false) : '';
+  }
   const number = t && isAddendum_(t) ? Number(body.addendumNumber) : '';
   if (number !== '' && !(Number.isInteger(number) && number >= 1 && number <= 999)) return { ok: false, error: 'bad_number' };
   const said = t && body.status === 'Executed' ? uploadedSnapshot_(t, side, body) : '';
@@ -4682,7 +4753,7 @@ async function uploadContract_(account, body) {
   const file = await createDriveFile(SIGNED_FOLDER_ID, (street + ' - ' + name + ' (Uploaded).pdf').replace(/[\\/]+/g, '-'), 'application/pdf', pdf);
   await add('generatedContracts', { 'PAGE ID': page['PAGE ID'], ...(side === 'buyer' ? {} : { 'SIDE': side }), 'SOURCE': 'uploaded', 'TEMPLATE ID': t ? t._id : '',
     'TEMPLATE NAME': name, 'UPLOAD STATUS': body.status, 'ADDENDUM NUMBER': number, 'FILE ID': file.id, 'PAGE WIDTHS': JSON.stringify(widths.map(w => Math.round(w * 100) / 100)),
-    'CREATED': new Date(), ...(said ? { 'SNAPSHOT': said } : {}) });
+    'CREATED': new Date(), ...(said ? { 'SNAPSHOT': said } : {}), ...(gaChanges ? { 'CHANGES': gaChanges } : {}) });
   return { ok: true, ...(await contractList_(page['PAGE ID'], side)) };
 }
 
@@ -4744,6 +4815,7 @@ async function signGeneratedContract_(id, account, body) {
     if (widths.length !== parseJson_(t['PAGE WIDTHS'], []).length) return { ok: false, error: 'pages_differ' };
     const made = await contractSnapshot_(body, phoenixToday_(), mine, sigRows, side);
     if (!made) return { ok: false, error: 'bad_values' };
+    if (made.used.includes(t._id)) return { ok: false, error: 'addendum_used', names: [t['NAME']] };
     if (made.missing.length && takesTerms_(boxesOf_(t, side))) return { ok: false, error: 'term_missing', missing: made.missing };
     const s = withNumber_(made.snap, isAddendum_(t) && rec['ADDENDUM NUMBER']);
     if (body.othersFilled) (OUR_SIDE_[side] === 'Seller' ? ['SELLER NAMES'] : ['BUYER NAMES', 'SIGNER NAME 1', 'SIGNER NAME 2', 'SIGNER NAME 3', 'SIGNER NAME 4']).forEach(k => { s.values[k] = ''; });
@@ -4753,7 +4825,7 @@ async function signGeneratedContract_(id, account, body) {
     const takes = pastes(boxes, 'ADDITIONAL TERMS', s.answers);
     // (once it's Executed, what it says: the page's values as signed, and the changes its terms carry)
     set.push({ r: rec, t, boxes, answers: s.answers, widths, stamp: stampFills(boxes, s), terms: takes ? made.terms : [],
-      saved: { 'SNAPSHOT': JSON.stringify({ ...usedSnapshot(boxes, s), day: phoenixToday_() }), 'CHANGES': takes ? changesJson_(made.changes) : '' } });
+      saved: { 'SNAPSHOT': JSON.stringify({ ...usedSnapshot(boxes, s), day: phoenixToday_() }), 'CHANGES': recordChanges_(made, t, takes) } });
   } else {
     const changed = new Set();
     for (const r of await contractSetRecords_(rec)) {
@@ -4771,7 +4843,7 @@ async function signGeneratedContract_(id, account, body) {
     }
     if (changed.size) return { ok: false, error: 'changed', changed: [...changed].sort() };
   }
-  if (await packageOut_(rec['PAGE ID'], sigRows)) return { ok: false, error: 'package_out' };
+  if (await packageOut_(rec['PAGE ID'], sigRows, SHARED_SIDES_.includes(side) ? mine : [])) return { ok: false, error: 'package_out' };
 
   const people = signersOf_(page);
   const accountOf = signer => (signer === 'YOU' ? id : people[Number(signer.slice(-1)) - 1]);

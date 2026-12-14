@@ -867,10 +867,10 @@
         .picker-secondary { font-size: 0.85rem; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .picker-btn .picker-main.is-placeholder { font-weight: normal; opacity: 0.55; }
 
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, .offer-pack) .field + .field { margin-top: 22px; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card, .offer-pack) .field + .field { margin-top: 22px; }
         /* Settings: each value on its own row with an edit (pencil) button */
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, .offer-pack) .field.editable { margin-top: 0; padding: 12px 2px; border-bottom: 1px solid rgba(78, 81, 62, 0.15); }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, .offer-pack) .settings-section .field.editable:last-child { border-bottom: none; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card, .offer-pack) .field.editable { margin-top: 0; padding: 12px 2px; border-bottom: 1px solid rgba(78, 81, 62, 0.15); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card, .offer-pack) .settings-section .field.editable:last-child { border-bottom: none; }
         .view-row { display: flex; align-items: center; gap: 14px; }
         .view-row .vk { font-weight: bold; flex: 0 1 auto; }
         .view-row .vv { flex: 1; min-width: 0; text-align: right; overflow-wrap: anywhere; }
@@ -907,7 +907,7 @@
         .settings-section .money-section-title { margin-bottom: 4px; }
         .settings-grid { display: grid; grid-template-columns: 1fr; gap: 0; margin-top: 0; }
         .settings-section > .money-section-title + .settings-grid { margin-top: 0; }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, .offer-pack) .settings-grid .field + .field { margin-top: 0; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card, .offer-pack) .settings-grid .field + .field { margin-top: 0; }
         .settings-grid .span-2 { grid-column: 1 / -1; }
         .input-wrap { position: relative; }
         .set-input {
@@ -1056,15 +1056,15 @@
         .problem-card .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
 
         /* Settings card (and the admin-only cards): brown with soft gold and rust glows (same as the home page's My Buyers card) */
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card), #math-card, #buyer-card, #photos-card, #delete-card { position: relative; overflow: hidden; overflow: clip; background: var(--brown); color: var(--cream); }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before,
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before { width: 420px; height: 420px; top: -220px; right: -120px; background: radial-gradient(circle, rgba(192, 144, 80, 0.35), transparent 70%); }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { width: 360px; height: 360px; bottom: -200px; left: -100px; background: radial-gradient(circle, rgba(154, 93, 64, 0.4), transparent 70%); }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) > *, #math-card > *, #buyer-card > *, #photos-card > *, #delete-card > * { position: relative; z-index: 1; }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) .card-eyebrow, #math-card .card-eyebrow, #buyer-card .card-eyebrow, #photos-card .card-eyebrow, #delete-card .card-eyebrow { color: var(--gold); }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) h2, #math-card h2, #buyer-card h2, #photos-card h2, #delete-card h2 { color: var(--cream); }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) .money-section-title, #math-card .money-section-title, #buyer-card .money-section-title { color: var(--gold); border-bottom-color: rgba(233, 226, 216, 0.35); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card), #math-card, #buyer-card, #photos-card, #delete-card { position: relative; overflow: hidden; overflow: clip; background: var(--brown); color: var(--cream); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before,
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card)::before, #math-card::before, #buyer-card::before, #photos-card::before, #delete-card::before { width: 420px; height: 420px; top: -220px; right: -120px; background: radial-gradient(circle, rgba(192, 144, 80, 0.35), transparent 70%); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card)::after, #math-card::after, #buyer-card::after, #photos-card::after, #delete-card::after { width: 360px; height: 360px; bottom: -200px; left: -100px; background: radial-gradient(circle, rgba(154, 93, 64, 0.4), transparent 70%); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card) > *, #math-card > *, #buyer-card > *, #photos-card > *, #delete-card > * { position: relative; z-index: 1; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card) .card-eyebrow, #math-card .card-eyebrow, #buyer-card .card-eyebrow, #photos-card .card-eyebrow, #delete-card .card-eyebrow { color: var(--gold); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card) h2, #math-card h2, #buyer-card h2, #photos-card h2, #delete-card h2 { color: var(--cream); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card) .money-section-title, #math-card .money-section-title, #buyer-card .money-section-title { color: var(--gold); border-bottom-color: rgba(233, 226, 216, 0.35); }
         /* Seller Net's Buyer Side, on the same brown: lighter green and red, and the buyer's cash in a darker panel */
         #buyer-card .money-list li { border-bottom-color: rgba(233, 226, 216, 0.15); }
         /* Delete This Page: a red button (on the card and in its confirmation) */
@@ -1175,7 +1175,7 @@
         /* Buyer Breakdown: each part folds open (its key number on the right) */
         #math-card .math-group-v { margin-left: auto; font-size: 0.92rem; letter-spacing: 0; text-transform: none; color: var(--cream); font-variant-numeric: tabular-nums; white-space: nowrap; }
         #math-card .math-group > .math-intro { margin: 10px 0 4px 0; }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) .field.editable { border-bottom-color: rgba(233, 226, 216, 0.15); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card) .field.editable { border-bottom-color: rgba(233, 226, 216, 0.15); }
         /* Missing (Seller Net): the same look as Edited, in red */
         .missing-tag { display: none; flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; background: rgba(224, 96, 79, 0.25); color: #f2b8a8; font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
         .field.editable.is-missing .missing-tag { display: inline-block; }
@@ -1183,19 +1183,19 @@
         .client-tag { display: none; flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; background: rgba(233, 226, 216, 0.18); color: var(--cream); font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
         .field.editable.is-client-locked .client-tag { display: inline-flex; }
         .field.editable.is-client-locked > .view-row .edit-btn { opacity: 0.35; cursor: not-allowed; }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) .field.editable.is-missing { box-shadow: inset 4px 0 0 #e0604f; padding-left: 16px; background: linear-gradient(90deg, rgba(224, 96, 79, 0.18), transparent 60%); }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) .field.editable.is-missing .view-row .vv { color: #f2b8a8; font-weight: bold; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card) .field.editable.is-missing { box-shadow: inset 4px 0 0 #e0604f; padding-left: 16px; background: linear-gradient(90deg, rgba(224, 96, 79, 0.18), transparent 60%); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card) .field.editable.is-missing .view-row .vv { color: #f2b8a8; font-weight: bold; }
         /* The open editor stays light, so its inputs read the same as before */
-        /* (the :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) row padding would otherwise win over the editor's own padding) */
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) .field.editable.is-editing { color: var(--brown); background: #fbf9f6; padding: 18px 18px; margin: 8px -6px; }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) .access-message.is-error { color: #f2b8a8; }
+        /* (the :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card) row padding would otherwise win over the editor's own padding) */
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card) .field.editable.is-editing { color: var(--brown); background: #fbf9f6; padding: 18px 18px; margin: 8px -6px; }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card) .access-message.is-error { color: #f2b8a8; }
         /* The Offer Package pop-up: its rows as on the card */
         .offer-pack { padding: 0 4px; }
         /* (Generate sits in the Offer Package row, before its pencil) */
         .generate-btn.btn-small { flex: none; min-height: 40px; padding: 8px 18px; font-size: 0.95rem; }
         @media (max-width: 600px) { .package-row > .view-row { grid-template-columns: 1fr auto auto; } .package-row > .view-row .generate-btn { grid-column: 2; grid-row: 1 / span 2; } .package-row > .view-row .edit-btn { grid-column: 3; } }
         .offer-pack .settings-grid { display: block; }
-        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card) .access-message.is-success { color: var(--gold); }
+        :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card) .access-message.is-success { color: var(--gold); }
         button.btn { font-family: inherit; font-size: 1rem; cursor: pointer; gap: 8px; }
         button.btn:disabled { opacity: 0.55; cursor: default; transform: none; }
         .btn .btn-spinner { display: none; width: 16px; height: 16px; border-radius: 50%; border: 3px solid rgba(233, 226, 216, 0.35); border-top-color: var(--cream); animation: spin 0.8s linear infinite; }
@@ -1290,16 +1290,16 @@
         body.soft-ui .seg button.is-on { background: var(--nm-bg); color: var(--rust); box-shadow: var(--nm-raise-xs); animation: nm-pop 0.42s var(--nm-spring); }
 
         /* Settings rows and the cards' edit forms: open ones lift out of the card, so their fields read as pressed in */
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, .offer-pack) .field.editable { border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, .offer-pack) .field.editable.is-editing,
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card, .offer-pack) .field.editable { border-bottom: 1px solid var(--nm-line); box-shadow: var(--nm-groove); }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card, .offer-pack) .field.editable.is-editing,
         body.soft-ui .flip-card .flip-form { border: none; background: var(--nm-bg); box-shadow: var(--nm-raise-sm); border-radius: 24px; }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-section-title { color: var(--rust); border-bottom-color: var(--nm-line); }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list li, body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable { border-bottom-color: var(--nm-line); }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-credit, body.soft-ui #math-card .math-list li .v.is-credit { color: #2f7d4a; }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-debit, body.soft-ui #math-card .math-list li .v.is-debit { color: #b3392f; }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable.is-missing .view-row .vv { color: #b3392f; }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-error { color: #b3392f; }
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-success { color: var(--olive); }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-section-title { color: var(--rust); border-bottom-color: var(--nm-line); }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list li, body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable { border-bottom-color: var(--nm-line); }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-credit, body.soft-ui #math-card .math-list li .v.is-credit { color: #2f7d4a; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card, #math-card, #buyer-card, #delete-card, #orig-card) .money-list .v.is-debit, body.soft-ui #math-card .math-list li .v.is-debit { color: #b3392f; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card, #math-card, #buyer-card, #delete-card, #orig-card) .field.editable.is-missing .view-row .vv { color: #b3392f; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-error { color: #b3392f; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card, #math-card, #buyer-card, #delete-card, #orig-card) .access-message.is-success { color: var(--olive); }
         body.soft-ui #buyer-card .total-box { background: var(--nm-bg); border: none; box-shadow: var(--nm-raise-sm); }
         body.soft-ui #buyer-card .total-box .label, body.soft-ui #buyer-card .cash-list li.is-total .v { color: var(--navy); }
         body.soft-ui #buyer-card .dual-empty { color: var(--brown); }
@@ -1327,7 +1327,7 @@
         body.soft-ui #sale-card { order: 10; }
         body.soft-ui #photos-card { order: 20; margin-top: 28px; }
         body.soft-ui :is(#loan-card, #offer-card) { order: 21; }
-        body.soft-ui #listing-contracts-card { order: 23; }
+        body.soft-ui #listing-contracts-card, body.soft-ui #received-card { order: 23; }
         body.soft-ui #sale-settings-card { order: 22; }
         body.soft-ui #buyer-settings-card { order: 23; }
         body.soft-ui #buyer-card { order: 24; }
@@ -1528,7 +1528,7 @@
 
         /* Edit forms and open settings unfold from their row */
         body.soft-ui .flip-card .flip-form,
-        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, .offer-pack) .field.editable.is-editing > :not(.view-row) { animation: nm-open 0.38s var(--nm-settle) both; }
+        body.soft-ui :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card, .offer-pack) .field.editable.is-editing > :not(.view-row) { animation: nm-open 0.38s var(--nm-settle) both; }
         /* Offer Settings: an Additional Property item's boxes under its checkbox, and the generated contracts (each with
            its date, status and buttons) */
         .offer-item + .offer-item { margin-top: 12px; }
@@ -1536,7 +1536,7 @@
         .offer-item .sub-grid[hidden] { display: none; }
         .contract-message { margin: 14px 0 0 0; font-weight: bold; line-height: 1.5; }
         .contract-message:empty { display: none; }
-        :is(#offer-card, #listing-contracts-card) .contract-message.is-error { color: #f2b8a8; }
+        :is(#offer-card, #listing-contracts-card, #received-card) .contract-message.is-error { color: #f2b8a8; }
         .contract-list { list-style: none; margin: 18px 0 0 0; padding: 0; display: grid; gap: 12px; }
         .contract-list[hidden] { display: none; }
         .contract-row { display: grid; gap: 10px; padding: 14px 16px; border-radius: 18px; background: rgba(233, 226, 216, 0.08); }
@@ -1550,7 +1550,7 @@
         .contract-meta .status-pill.is-yellow { background: #f5e6b8; color: #7a5a0c; }
         .term-locked { display: block; line-height: 1.5; padding: 10px 0; overflow-wrap: anywhere; }
         body.soft-ui .contract-row { background: var(--nm-bg); box-shadow: var(--nm-raise-xs); }
-        body.soft-ui :is(#offer-card, #listing-contracts-card) .contract-message.is-error { color: #b3392f; }
+        body.soft-ui :is(#offer-card, #listing-contracts-card, #received-card) .contract-message.is-error { color: #b3392f; }
         /* View: the PDF's pages, one under the other */
         .pdf-view .dialog-scroll { display: grid; gap: 14px; background: #e6dfd5; }
         .pdf-view canvas { display: block; width: 100%; height: auto; box-shadow: 0 2px 10px rgba(14, 42, 59, 0.18); background: #fff; }
@@ -1954,7 +1954,8 @@
         </section>
 
         <!-- 5c. Seller Net and a Flip's sale, admins only: the Listing Package (what the listing agreement and the contracts it
-             brings in need, saved per version; a Flip's are SALE ...), then Generate and this version's generated contracts -->
+             brings in need, shared by every version of the home; a Flip's are SALE ...), then Generate and the listing's documents
+             (every version's) -->
         <section class="main-card admin-card reveal flip-chain" id="listing-contracts-card" data-scope="sale" hidden>
             <span class="card-eyebrow">The Listing</span>
             <h2>Contracts</h2>
@@ -1978,6 +1979,29 @@
                 </div>
                 <p class="contract-message" id="listing-contract-message" role="status"></p>
                 <ul class="contract-list" id="listing-contract-list" aria-label="Documents" hidden></ul>
+            </div>
+        </section>
+
+        <!-- 5d. Seller Net and a Flip's sale, admins only: Offer Received, this version's own documents (the Seller boxes and
+             words, no main contract), its own Additional Terms (OFFER ADDITIONAL TERMS; a Flip's SALE ...) and Executed Settings -->
+        <section class="main-card admin-card reveal flip-chain" id="received-card" data-scope="sale" hidden>
+            <span class="card-eyebrow">This Version</span>
+            <h2>Offer Received</h2>
+            <div class="settings-section">
+                <div class="settings-grid" id="received-fields"></div>
+                <div class="field editable package-row" id="offerReceived-executed" hidden>
+                    <div class="view-row"><span class="vk">Executed Settings</span><span class="vv" id="offerReceived-executed-count"></span>
+                        <button type="button" class="edit-btn" id="offerReceived-executed-edit" title="Edit" aria-label="Edit Offer Received Executed Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg></button></div>
+                </div>
+            </div>
+            <div class="settings-section">
+                <h3 class="money-section-title">Documents</h3>
+                <div class="contract-actions contract-tools">
+                    <button type="button" class="btn btn-secondary" id="received-generate-other-btn"><span class="btn-spinner" aria-hidden="true"></span>Generate Other</button>
+                    <button type="button" class="btn btn-secondary" id="received-upload-btn"><span class="btn-spinner" aria-hidden="true"></span>Upload</button>
+                </div>
+                <p class="contract-message" id="received-contract-message" role="status"></p>
+                <ul class="contract-list" id="received-contract-list" aria-label="Documents" hidden></ul>
             </div>
         </section>
 
@@ -2076,6 +2100,7 @@
         const offerCard = document.getElementById('offer-card');
         // (Seller Net, Flip)
         const listingContractsCard = document.getElementById('listing-contracts-card');
+        const receivedCard = document.getElementById('received-card');
 
         const FALLBACK_CREDIT_SCORE = 720;
         // A product with quoted rates marks the rate up by the buyer's debt-to-income ratio; until every purchaser's income
@@ -5550,7 +5575,7 @@
                 setupListingPackage();
             });
             validateSettings();
-            [listingCard, saleSettingsCard, buyerSettingsCard, offerCard, document.getElementById('offer-fields'), listingContractsCard, document.getElementById('listing-pack-fields')].forEach(makeEditable);
+            [listingCard, saleSettingsCard, buyerSettingsCard, offerCard, document.getElementById('offer-fields'), listingContractsCard, document.getElementById('listing-pack-fields'), receivedCard].forEach(makeEditable);
             packagesSync();
         }
         // Global Settings: the property at purchase (a change the rehab makes is an Addition in Sale Settings) and the HOA's
@@ -6954,6 +6979,8 @@
         }
         // A percent or a dollar amount, never both (key: the Seller Paid Commission, the Listing Agent Commission, the Unrepresented
         // Buyer Commission Addon): a % / $ toggle and its one box. Switching clears the other amount (only one is ever saved).
+        // (the listing's commission and addon are the home's, like the Listing Package)
+        const globalRow = f => { f.wrap.listingGlobal = true; return f; };
         function percentOrDollars(parent, label, help, key = SPC) {
             const f = fieldShell(label, { span: true, help, key: key + ' %' });
             const mount = el('div');
@@ -7296,7 +7323,11 @@
                 ids: { grid: 'listing-pack-fields', count: 'listing-package-count', edit: 'listing-package-edit', pack: 'listing-pack' },
                 snapshot: () => listingSnapshot(), isSet: listingSettingSet, autoTerms: get => listingTerms(get), usedTerms: [],
                 // (the List Date: only while the Live Date is a Future Date)
-                hidden: key => key === 'LIST DATE' && current('LIVE DATE') !== 'Future Date' },
+                hidden: key => key === 'LIST DATE' && current('LIVE DATE') !== 'Future Date', shared: true },
+            // (Offer Received: this version's documents on the Seller boxes; no package or main contract. terms and order: its
+            // own Additional Terms and CHANGE ORDER columns)
+            offerReceived: { key: 'offerReceived', name: 'Offer Received', main: 'listing', side: () => (isFlip() ? 'flipSaleOffer' : 'sellerOffer'), get sale() { return isFlip(); },
+                terms: 'OFFER ADDITIONAL TERMS', order: 'OFFER CHANGE ORDER', snapshot: () => receivedSnapshot(), autoTerms: () => [], usedTerms: [] },
         };
         function packageShown(pkg) {
             const links = contractTemplatesInfo && contractTemplatesInfo.links[pkg.side()];
@@ -7317,10 +7348,10 @@
             });
         }
         // (the cards this page type has)
-        const pagePackages = () => [].concat(isBuyer() || isFlip() ? [PACKAGES.offer] : [], isSellerNet() || isFlip() ? [PACKAGES.listing] : []);
-        const packagesSync = () => { if (data && data.isAdmin) pagePackages().forEach(packageSync); };
+        const pagePackages = () => [].concat(isBuyer() || isFlip() ? [PACKAGES.offer] : [], isSellerNet() || isFlip() ? [PACKAGES.listing, PACKAGES.offerReceived] : []);
+        const packagesSync = () => { if (data && data.isAdmin) pagePackages().filter(pkg => pkg.ids).forEach(packageSync); };
         // The pencil: the settings in a pop-up, each row with its own pencil (its own pop-up opens on top, as on the card)
-        Object.values(PACKAGES).forEach(pkg => document.getElementById(pkg.ids.edit).addEventListener('click', () => {
+        Object.values(PACKAGES).filter(pkg => pkg.ids).forEach(pkg => document.getElementById(pkg.ids.edit).addEventListener('click', () => {
             ensureDialogStyles();
             const pack = document.getElementById(pkg.ids.pack);
             const spot = document.createComment(pkg.name);
@@ -7395,6 +7426,12 @@
             yesNo('Allowed To Withhold Verbal Offers', 'ALLOWED TO WITHHOLD VERBAL OFFERS');
             termsField(grid, PACKAGES.listing);
             tag('ADDITIONAL TERMS');
+            // (the listing is the home's: its rows are Global Settings)
+            grid.querySelectorAll('.field').forEach(f => { f.listingGlobal = true; });
+            // Offer Received: this version's own Additional Terms
+            const received = document.getElementById('received-fields');
+            received.innerHTML = '';
+            termsField(received, PACKAGES.offerReceived);
         }
         // Additional Terms: the automatic ones first, locked (each is changed through its own setting), then the version's own,
         // a line each (+ Add Term, up to 20 of 500 characters), saved as a JSON list. Terms already in an Executed document
@@ -7409,7 +7446,7 @@
             f.body.append(auto, list);
             parent.append(f.wrap);
             const fresh = t => !pkg.usedTerms.includes(t);
-            const lines = nameLines(list, 'ADDITIONAL TERMS', { max: 20, length: 500, noun: 'Term', placeholder: 'Term', keep: fresh });
+            const lines = nameLines(list, pkg.terms || 'ADDITIONAL TERMS', { max: 20, length: 500, noun: 'Term', placeholder: 'Term', keep: fresh });
             const autos = () => changeTermsNow(pkg).concat(pkg.autoTerms(current)).filter(fresh);
             f.wrap.groupSync = bindScope(() => {
                 auto.innerHTML = '';
@@ -7823,7 +7860,7 @@
             if (t('LIVE DATE') === 'Future Date') values['FUTURE LISTING DATE'] = toInputDate(t('LIST DATE'));
             // (the API works out the months from the day it's generated; months changed after an Executed contract said a
             // date: the date they came to that day, saved by Executed Settings)
-            if (t('LISTING EXPIRATION') === 'Other' || (t('LISTING EXPIRATION DATE') && executedKeys(PACKAGES.listing).includes('v:LISTING EXPIRATION DATE'))) {
+            if (t('LISTING EXPIRATION') === 'Other' || (t('LISTING EXPIRATION DATE') && executedKeys(PACKAGES.listing).concat(executedKeys(PACKAGES.offerReceived)).includes('v:LISTING EXPIRATION DATE'))) {
                 values['LISTING EXPIRATION DATE'] = toInputDate(t('LISTING EXPIRATION DATE'));
             }
             // (the automatic terms first; the API leaves out the ones already in an Executed document, and numbers the rest)
@@ -7853,6 +7890,13 @@
             values['FIXTURES NOT INCLUDED'] = fixtures.join(', ');
             return { values, answers, listingExpiration: t('LISTING EXPIRATION'), changeOrder: listOf(t('CHANGE ORDER')) };
         }
+        // Offer Received's snapshot: the listing's, with its own Additional Terms (no automatic ones) and CHANGE ORDER
+        function receivedSnapshot(raw = { ...data.page, ...rawDraft() }) {
+            const snap = listingSnapshot(raw), sale = isFlip() ? saleView(raw) : raw, t = c => text(col(sale, c));
+            snap.values['ADDITIONAL TERMS'] = jsonList(t('OFFER ADDITIONAL TERMS')).map(text).filter(Boolean);
+            snap.changeOrder = listOf(t('OFFER CHANGE ORDER'));
+            return snap;
+        }
         const CONTRACT_ERRORS = {
             locked: 'It’s been sent for signature. Void it first.',
             template_not_found: 'Its template has been deleted.',
@@ -7878,6 +7922,7 @@
             : json.error === 'changed' ? 'The page has changed since this was generated: ' + listText(json.changed) + '. Generate it again first.'
             : json.error === 'term_missing' ? 'An Executed contract said otherwise: ' + listText(json.missing) + '. Write ' + (json.missing.length === 1 ? 'its change term' : 'their change terms') + ' on the Contract Templates page (Settings, E-Signatures) first.'
             : json.error === 'seller_box' ? 'Include Seller is No, but ' + listText(json.names) + ' still ' + (json.names.length === 1 ? 'pastes' : 'paste') + ' Seller Names. Give that box an Include Seller condition on the Contract Templates page, then generate again.'
+            : json.error === 'addendum_used' ? 'A General Addendum is made once, and ' + listText(json.names || []) + (json.names && json.names.length > 1 ? ' are' : ' is') + ' already Executed here.'
             : json.error === 'needs_signature' ? listText(json.names) + (json.names.length === 1 ? ' has' : ' have') + ' no signature or initials box on the template.'
             : json.error === 'no_signers' ? 'The template has no signing boxes for this version’s ' + (pkg.main === 'listing' ? 'sellers' : 'purchasers') + ' or you.'
             : CONTRACT_ERRORS[json.error] || 'Something went wrong. Please try again.');
@@ -7935,18 +7980,21 @@
             const generateBtn = document.getElementById(prefix + 'generate-btn');
             const otherBtn = document.getElementById(prefix + 'generate-other-btn');
             const uploadBtn = document.getElementById(prefix + 'upload-btn');
-            const tools = [generateBtn, otherBtn, uploadBtn];
+            // (Offer Received has no Generate)
+            const tools = [generateBtn, otherBtn, uploadBtn].filter(Boolean);
             // (whose signatures our envelopes get, and the other side)
             const [ours, theirs] = pkg.main === 'listing' ? ['Seller', 'Buyer'] : ['Buyer', 'Seller'];
             let contracts = [], nextAddendum = {};
             let busy = false;
+            const usedHere = id => Boolean(pkg.executed && pkg.executed.used.includes(id));
             const say = (message, error) => { contractMsg.textContent = message; contractMsg.classList.toggle('is-error', Boolean(error)); };
             // (the list, the terms already in an Executed document, and each Addendum template's next number)
             function take(json) {
                 contracts = json.contracts;
                 nextAddendum = json.nextAddendum || {};
                 pkg.usedTerms = json.usedTerms || [];
-                pkg.executed = { base: json.baseline || { values: {}, answers: {} }, globalKeys: json.globalKeys || [], words: json.changeWords || {} };
+                pkg.executed = { base: json.baseline || { values: {}, answers: {} }, globalKeys: json.globalKeys || [], words: json.changeWords || {},
+                    addenda: json.changeAddenda || {}, used: json.usedAddenda || [] };
                 if (pkg.termsRow) pkg.termsRow.groupSync();
                 render();
                 packagesSync();
@@ -8011,7 +8059,7 @@
             }
             // Generate: the side's main contract and the contracts it brings in (replacing that contract's latest while it's
             // Unsigned and not sent; otherwise added)
-            generateBtn.addEventListener('click', async () => {
+            if (generateBtn) generateBtn.addEventListener('click', async () => {
                 const snap = pkg.snapshot();
                 if (!snap) return;
                 const done = await call({ action: 'generateContract', pageId, side: pkg.side(), ...snap }, generateBtn);
@@ -8022,7 +8070,8 @@
                 if (busy) return;
                 await loadContractTemplates();
                 const info = contractTemplatesInfo, links = info && info.links[pkg.side()];
-                const list = info ? info.templates.filter(t => (links[t.id] || []).length) : [];
+                // (a General Addendum already Executed here isn't made again)
+                const list = info ? info.templates.filter(t => (links[t.id] || []).length && !usedHere(t.id)) : [];
                 if (!list.length) { say('No template has boxes for this side yet. Add them on the Contract Templates page.', true); return; }
                 const id = await choose({ title: 'Generate Other', from: otherBtn,
                     items: () => list.map(t => ({ value: t.id, main: t.name, sub: t.addendum ? 'Addendum' : t.purchase ? 'Purchase Contract' : t.listing ? 'Listing Agreement' : '' })) });
@@ -8040,7 +8089,7 @@
                 await loadContractTemplates();
                 const templates = (contractTemplatesInfo && contractTemplatesInfo.templates) || [];
                 const type = await choose({ title: 'What Is It?', from: uploadBtn,
-                    items: () => templates.map(t => ({ value: { id: t.id }, main: t.name, sub: t.addendum ? 'Addendum' : '' })),
+                    items: () => templates.filter(t => !usedHere(t.id)).map(t => ({ value: { id: t.id }, main: t.name, sub: t.addendum ? 'Addendum' : '' })),
                     add: { text: 'Other (type its name)', onClick: done => openChoices({ title: 'Its Name', typed: '', items: () => [], onPick: name => done({ name: name.slice(0, 100) }) }) } });
                 const status = await choose({ title: 'Who Has Signed It?', items: () => [
                     { value: 'Unsigned', main: 'Unsigned', sub: 'No one yet' },
@@ -8055,8 +8104,10 @@
                 // (Executed: what it says, for what its template's boxes use)
                 const said = template && status === 'Executed' ? await askUploadValues(pkg, template.id) : {};
                 if (!said) return;
+                // (a General Addendum carries the changes waiting for it: the page's, for the API to work out)
+                const page = template && template.type === 'general' ? pkg.snapshot() : null;
                 const json = await call({ action: 'uploadContract', pageId, side: pkg.side(), pdf: pdf.data, pageWidths: pdf.widths,
-                    ...(type.id ? { templateId: type.id } : { name: type.name }), status, ...(number ? { addendumNumber: Number(number) } : {}), ...said }, uploadBtn);
+                    ...(type.id ? { templateId: type.id } : { name: type.name }), status, ...(number ? { addendumNumber: Number(number) } : {}), ...said, ...(page ? { page } : {}) }, uploadBtn);
                 if (json && json.ok) say('Uploaded and saved in Drive.');
             });
             const view = copy => (c, b) => viewContract(c, b, call, copy);
@@ -8093,7 +8144,7 @@
                 },
                 Delete: async (c, b) => {
                     const names = [c.name].concat(contracts.filter(x => x.partOf === c.id).map(x => x.name));
-                    if (!await askConfirm('Delete This Document?', listText(names) + (names.length > 1 ? ' are' : ' is') + ' removed from this version, and ' + (names.length > 1 ? 'their PDFs go' : 'its PDF goes') + ' to the Drive trash.', 'Delete')) return;
+                    if (!await askConfirm('Delete This Document?', listText(names) + (names.length > 1 ? ' are' : ' is') + ' removed from ' + (pkg.shared ? 'every version' : 'this version') + ', and ' + (names.length > 1 ? 'their PDFs go' : 'its PDF goes') + ' to the Drive trash.', 'Delete')) return;
                     const json = await call({ action: 'deleteGeneratedContract', id: c.id }, b);
                     if (json && json.ok) say('Deleted.');
                 },
@@ -8106,7 +8157,7 @@
             };
             return { load };
         }
-        const CONTRACT_CARDS = { offer: contractsCard(PACKAGES.offer, ''), listing: contractsCard(PACKAGES.listing, 'listing-') };
+        const CONTRACT_CARDS = { offer: contractsCard(PACKAGES.offer, ''), listing: contractsCard(PACKAGES.listing, 'listing-'), offerReceived: contractsCard(PACKAGES.offerReceived, 'received-') };
         // This version's documents, on each card this page type has (admins)
         const loadContracts = () => pagePackages().forEach(pkg => CONTRACT_CARDS[pkg.key].load());
         // What an Executed document of a template's type says, asked as it's uploaded: each value and condition the template's
@@ -8170,14 +8221,15 @@
         // (a key: 'v:' and a value's name, or 'a:' and a condition's; what the page doesn't set isn't locked)
         const keysOf = snap => Object.keys(snap.values || {}).map(k => 'v:' + k).concat(Object.keys(snap.answers || {}).map(k => 'a:' + k)).filter(k => !NOT_CHANGES.includes(k.slice(2)));
         const executedKeys = pkg => (pkg.executed ? keysOf(pkg.executed.base) : []);
-        const sideSnap = (pkg, raw, loan = []) => (pkg.key === 'offer' ? offerSnapshot(purchaseWorked(raw, ...loan)) : listingSnapshot(raw));
+        const sideSnap = (pkg, raw, loan = []) => (pkg.key === 'offer' ? offerSnapshot(purchaseWorked(raw, ...loan)) : pkg.key === 'offerReceived' ? receivedSnapshot(raw) : listingSnapshot(raw));
         // (a Listing Expiration in months is worked out by the API: its months stand in for the date)
         const keyValue = (snap, key) => (key[0] === 'a' ? String(snap.answers[key.slice(2)] ?? '')
             : String(snap.values[key.slice(2)] ?? (key === 'v:LISTING EXPIRATION DATE' ? snap.listingExpiration || '' : '')));
         // (the people: whose names the contracts paste)
         const NAME_KEYS = { offer: ['v:BUYER NAMES', 'v:SIGNER NAME 1', 'v:SIGNER NAME 2', 'v:SIGNER NAME 3', 'v:SIGNER NAME 4'],
             listing: ['v:SELLER NAMES', 'v:SELLER SIGNER NAME 1', 'v:SELLER SIGNER NAME 2', 'v:SELLER SIGNER NAME 3', 'v:SELLER SIGNER NAME 4'] };
-        const isGlobalField = field => document.getElementById('photos-card').contains(field);
+        NAME_KEYS.offerReceived = NAME_KEYS.listing;
+        const isGlobalField = field => Boolean(field.listingGlobal) || document.getElementById('photos-card').contains(field);
         // Which Contracts cards lock each setting (field.executedBy): one of the columns it reads, changed, changes what an
         // Executed contract says (tried with a few stand-in values), and the people when a contract pastes their names.
         // shortcut: a column read only through col(data.page, ...) isn't found; the save's check (executedSaveCheck) still
@@ -8225,11 +8277,12 @@
             delete values['LISTING EXPIRATION DATE'];
             return { values, answers: b.answers };
         };
-        // The change terms the next contract on this side gets, from the page with its edits → { terms, changes, missing }
+        // The change terms the next contract on this side gets, from the page with its edits → { terms, changes, missing,
+        // waiting (the changes a General Addendum not yet Executed here makes first) }
         function changesNow(pkg) {
-            if (!executedKeys(pkg).length) return { terms: [], changes: { values: {}, answers: {} }, missing: [] };
+            if (!executedKeys(pkg).length) return { terms: [], changes: { values: {}, answers: {} }, missing: [], waiting: [] };
             const now = sideSnap(pkg, { ...data.page, ...rawDraft() }, [pickedLoanIndex, pickedCash]);
-            return changeTerms(baseFor(pkg, now), now, pkg.executed.words, now.changeOrder);
+            return changeTerms(baseFor(pkg, now), now, pkg.executed.words, now.changeOrder, pkg.executed.addenda, pkg.executed.used);
         }
         const changeTermsNow = pkg => { try { return changesNow(pkg).terms; } catch (err) { console.error(err); return []; } };
         // Each card's row: how many settings are locked and how many have changed since
@@ -8238,8 +8291,9 @@
                 const locked = editableFields.filter(({ field }) => (field.executedBy || []).includes(pkg.key));
                 document.getElementById(pkg.key + '-executed').hidden = !locked.length;
                 if (!locked.length) return;
-                const c = changesNow(pkg).changes, changed = Object.keys(c.values).length + Object.keys(c.answers).length;
-                document.getElementById(pkg.key + '-executed-count').textContent = locked.length + ' locked · ' + changed + ' changed';
+                const now = changesNow(pkg), c = now.changes, changed = Object.keys(c.values).length + Object.keys(c.answers).length;
+                document.getElementById(pkg.key + '-executed-count').textContent = locked.length + ' locked · ' + changed + ' changed'
+                    + (now.waiting.length ? ' · ' + now.waiting.length + ' waiting on a General Addendum' : '');
             });
         }
         // Before any settings save: a change to what an Executed contract says only from Executed Settings, and only once
@@ -8254,19 +8308,21 @@
                 if (!keys.length) continue;
                 inScope(pkg.sale, () => {
                     const months = { '3 Months': 3, '6 Months': 6, '9 Months': 9, '12 Months': 12 }[current('LISTING EXPIRATION')];
-                    if (executedOpen && pkg.key === 'listing' && months && 'LISTING EXPIRATION' in draft && own.includes('v:LISTING EXPIRATION DATE')) draft['LISTING EXPIRATION DATE'] = toSheetDate(monthsEnd(todayIso, months));
+                    if (executedOpen && pkg.main === 'listing' && months && 'LISTING EXPIRATION' in draft && own.includes('v:LISTING EXPIRATION DATE')) draft['LISTING EXPIRATION DATE'] = toSheetDate(monthsEnd(todayIso, months));
                 });
                 const was = sideSnap(pkg, { ...data.page }), now = sideSnap(pkg, { ...data.page, ...rawDraft() }, [pickedLoanIndex, pickedCash]);
                 const changed = keys.filter(k => keyValue(now, k) !== keyValue(was, k));
                 if (!changed.length) continue;
                 if (!executedOpen) return 'An Executed contract says ' + listText([...new Set(changed.map(k => labelOf(k.slice(2))))]) + '. Change it from Executed Settings in the Contracts card.';
                 if (!own.length) continue;
-                const { changes, missing } = changeTerms(baseFor(pkg, now), now, pkg.executed.words, now.changeOrder);
+                const { changes, missing, waiting } = changeTerms(baseFor(pkg, now), now, pkg.executed.words, now.changeOrder, pkg.executed.addenda, pkg.executed.used);
                 if (missing.length) return 'Write the change term for ' + listText(missing) + ' on the Contract Templates page (Settings, E-Signatures) first.';
-                const still = Object.keys(changes.values).concat(Object.keys(changes.answers));
+                // (what's still changed: in the Additional Terms, or waiting on a General Addendum)
+                const still = Object.keys(changes.values).concat(Object.keys(changes.answers), waiting.map(w => w.k));
                 const order = (now.changeOrder || []).filter(k => still.includes(k)).concat(changed.map(k => k.slice(2)).filter(k => still.includes(k)));
                 const list = [...new Set(order)].join(' | ');
-                inScope(pkg.sale, () => { if (list !== current('CHANGE ORDER')) draft['CHANGE ORDER'] = list; });
+                const column = pkg.order || 'CHANGE ORDER';
+                inScope(pkg.sale, () => { if (list !== current(column)) draft[column] = list; });
             }
             return '';
         }
@@ -8985,7 +9041,7 @@
             sellerVersionFields(false);
             setupListingPackage();
             validateSettings();
-            [listingCard, loanCard, buyerSettingsCard, listingContractsCard, document.getElementById('listing-pack-fields')].forEach(makeEditable);
+            [listingCard, loanCard, buyerSettingsCard, listingContractsCard, document.getElementById('listing-pack-fields'), receivedCard].forEach(makeEditable);
             packagesSync();
         }
         // A Seller Net's Version Settings: the sale, the payoff fees, the HOA, the seller's other costs and the expected buyer.
@@ -9070,9 +9126,9 @@
             percentOrDollars(misc, 'Buyers Agent Commission', 'Paid by the seller. A percent of the price or a dollar amount (not both). Enter 0 for none.');
             // (none when the expected buyer is unrepresented)
             shownWhen(misc.lastElementChild, () => current('BUYER UNREPRESENTED') !== 'Yes');
-            commissionCreditField(percentOrDollars(misc, 'Listing Agent Commission',
-                'A percent of the price or a dollar amount (not both). Enter 0 for none. The commission credit to client is credited back to the seller out of the agent’s split: as a percent of that split (100% credits all of it), or a dollar amount.', LAC));
-            percentOrDollars(misc, 'Unrepresented Buyer Commission Addon', 'Added to the listing agent commission when the buyer is unrepresented (Buyer Is Unrepresented, in the buyer’s settings). A percent of the price or a dollar amount (not both).', ADDON);
+            commissionCreditField(globalRow(percentOrDollars(misc, 'Listing Agent Commission',
+                'A percent of the price or a dollar amount (not both). Enter 0 for none. The commission credit to client is credited back to the seller out of the agent’s split: as a percent of that split (100% credits all of it), or a dollar amount.', LAC)));
+            globalRow(percentOrDollars(misc, 'Unrepresented Buyer Commission Addon', 'Added to the listing agent commission when the buyer is unrepresented (Buyer Is Unrepresented, in the buyer’s settings). A percent of the price or a dollar amount (not both).', ADDON));
             // The seller's own other costs, one line each
             feeLinesField(misc, { label: 'Other Fees', question: 'Any other fees?', listColumn: 'SELLER OTHER FEES', answerColumn: 'HAS SELLER OTHER FEES',
                 rowsOf: sellerOtherFeeRows, answerOf: sellerOtherAnswer, payers: false, statuses: true, help: 'Any other costs the seller pays at closing.' });
@@ -9793,6 +9849,7 @@
             // (the purchase's contracts and the sale's)
             offerCard.hidden = !data.isAdmin;
             listingContractsCard.hidden = !data.isAdmin;
+            receivedCard.hidden = !data.isAdmin;
             if (data.isAdmin) loadContracts();
             if (data.isAdmin) (async () => {
                 if (!flipBefore() && !frozenOriginals(data.page)) { await freezeOriginals(); update(); }
@@ -9807,6 +9864,7 @@
             // (its expected buyer is its own settings, not SALE ... ones)
             buyerSettingsCard.removeAttribute('data-scope');
             listingContractsCard.removeAttribute('data-scope');
+            receivedCard.removeAttribute('data-scope');
             document.getElementById('listing-pack').removeAttribute('data-scope');
             document.querySelector('#sale-card h2').textContent = 'Escrow Breakdown';
             document.getElementById('sale-note').textContent = 'These are estimates. The loan payoff is the projected principal balance on the closing date; the lender’s payoff statement will also include interest owed through the payoff date. '
@@ -9817,7 +9875,7 @@
             statusCard.hidden = true;
             // The home card takes the hero's place
             document.getElementById('house-card').hidden = false;
-            [loanCard, buyerSettingsCard, listingContractsCard, document.getElementById('math-card')].forEach(c => { c.hidden = !data.isAdmin; });
+            [loanCard, buyerSettingsCard, listingContractsCard, receivedCard, document.getElementById('math-card')].forEach(c => { c.hidden = !data.isAdmin; });
             setupDeleteCard();
             initReveal();
             if (data.isAdmin) { settleNumbers(); loadContracts(); }
