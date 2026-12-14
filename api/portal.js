@@ -4218,7 +4218,8 @@ const EMAIL_IN_JSON = /[^\s"\\@,;:<>()[\]]+@[^\s"\\@,;:<>()[\]]+\.[a-z]{2,}/gi;
 // A template is a contract PDF and its boxes (lib/contracts.js). contractTemplates documents: NAME, FILE ID (the PDF, unlocked,
 // in the CONTRACT_TEMPLATES_FOLDER_ID Drive folder), PAGE WIDTHS (JSON: each page's width in points), a box set (JSON) per
 // box set (lib/contracts.js BOX_SIDES: BOXES for Buyer pages and a Flip's purchase, SELLER BOXES for Seller Nets and a Flip's
-// sale, SELLER RECEIVED BOXES and BUYER RECEIVED BOXES for documents uploaded on those; FLIP PURCHASE BOXES and FLIP SALE
+// sale, SELLER RECEIVED BOXES and BUYER RECEIVED BOXES for documents uploaded on those, with SELLER / BUYER RECEIVED
+// VERSIONS (JSON, when one has 2 or more Versions: each one's name, and boxes after the first; Sign asks which); FLIP PURCHASE BOXES and FLIP SALE
 // BOXES are no longer used), LAYOUTS (JSON list of BOX_SIDES: the sets it has, the pages it's offered on; blank: the sets
 // with boxes), UPDATED (when its
 // boxes were last saved, in ms), PURCHASE CONTRACT and LISTING AGREEMENT (each TRUE on one template at most: what Generate
@@ -4263,6 +4264,7 @@ async function marthsignStamp_(pdf, fills) {
   throw new Error('MarthSign /stamp failed (' + res.status + '): ' + text.slice(0, 300));
 }
 
+const MAX_VERSIONS_ = 10;
 const isMain_ = (r, side) => /^true$/i.test(String(r[SIDES[side].main] || ''));
 const boxesOf_ = (r, side) => parseJson_(r[SIDES[side].column], []);
 const isAddendum_ = r => /^true$/i.test(String(r['ADDENDUM'] || ''));
@@ -4271,12 +4273,23 @@ const OTHER_TYPES_ = { general: 'General Addendum', spds: 'SPDS Package', disclo
 const TEMPLATE_TYPES_ = ['purchase', 'listing', 'numbered'].concat(Object.keys(OTHER_TYPES_));
 const typeOf_ = r => (isMain_(r, 'buyer') ? 'purchase' : isMain_(r, 'seller') ? 'listing' : isAddendum_(r) ? 'numbered'
   : Object.keys(OTHER_TYPES_).find(k => OTHER_TYPES_[k] === r['CONTRACT TYPE']) || '');
+// A set's Versions → [{ name, boxes }]: one, unnamed, unless a Received set has 2 or more (its VERSIONS column: [{ name },
+// { name, boxes }, …]; the first one's boxes stay in the set's column)
+function versionsOf_(r, side) {
+  const first = boxesOf_(r, side), list = SIDES[side].versions ? parseJson_(r[SIDES[side].versions], []) : [];
+  return Array.isArray(list) && list.length > 1 ? list.map((v, i) => ({ name: String(v.name || ''), boxes: i ? v.boxes || [] : first })) : [{ name: '', boxes: first }];
+}
+const versionsColumn_ = list => (list.length > 1 ? JSON.stringify(list.map((v, i) => (i ? { name: v.name, boxes: v.boxes } : { name: v.name }))) : '');
+// (every Version's boxes together: what the set uses)
+const allBoxesOf_ = (r, side) => versionsOf_(r, side).flatMap(v => v.boxes);
 // (its Layouts: the box sets it has; one with boxes stays)
-const layoutsOf_ = r => { const l = parseJson_(r['LAYOUTS'], null); return Array.isArray(l) ? BOX_SIDES.filter(k => l.includes(k)) : BOX_SIDES.filter(k => boxesOf_(r, k).length); };
-// (a document uploaded on a page side: its Received set's boxes)
-const receivedBoxes_ = (r, side) => boxesOf_(r, SIDES[side].received);
+const layoutsOf_ = r => { const l = parseJson_(r['LAYOUTS'], null); return Array.isArray(l) ? BOX_SIDES.filter(k => l.includes(k)) : BOX_SIDES.filter(k => allBoxesOf_(r, k).length); };
+// (a document uploaded on a page side: its Received set's boxes, every Version's)
+const receivedBoxes_ = (r, side) => allBoxesOf_(r, SIDES[side].received);
+// (a Received set's Version names, when it has 2 or more: Sign asks which)
+const versionNames_ = r => Object.fromEntries(BOX_SIDES.filter(k => SIDES[k].versions).map(k => [k, versionsOf_(r, k).map(v => v.name)]).filter(([, n]) => n.length > 1));
 const templateOut_ = r => ({ id: r._id, name: r['NAME'], pages: parseJson_(r['PAGE WIDTHS'], []).length, updated: Number(r['UPDATED']) || 0,
-  purchase: isMain_(r, 'buyer'), listing: isMain_(r, 'seller'), addendum: isAddendum_(r), type: typeOf_(r), layouts: layoutsOf_(r) });
+  purchase: isMain_(r, 'buyer'), listing: isMain_(r, 'seller'), addendum: isAddendum_(r), type: typeOf_(r), layouts: layoutsOf_(r), versions: versionNames_(r) });
 async function templateList_() {
   return (await rows('contractTemplates')).map(templateOut_).sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -4293,7 +4306,7 @@ async function contractTemplates_(account) {
     // (for the pages' Packages: each side's templates' boxes' values, conditions and Dependent On, and the template values
     // each Package setting supplies)
     links: Object.fromEntries(await Promise.all(Object.keys(SIDES).map(async side => [side, Object.fromEntries((await rows('contractTemplates')).map(r => [r._id,
-      headsOf(boxesOf_(r, side)).map(b => ({ ...(b.value ? { value: b.value } : {}), when: b.when || [], ...(b.deps ? { deps: b.deps } : {}) }))]))]))),
+      headsOf(allBoxesOf_(r, side)).map(b => ({ ...(b.value ? { value: b.value } : {}), when: b.when || [], ...(b.deps ? { deps: b.deps } : {}) }))]))]))),
     offerSettings: OFFER_SETTINGS, listingSettings: LISTING_SETTINGS,
   };
 }
@@ -4304,7 +4317,8 @@ async function contractTemplate_(account, body) {
   const r = await getRow('contractTemplates', String(body.id || ''));
   if (!r) return { ok: false, error: 'not_found' };
   return {
-    ok: true, template: { ...templateOut_(r), sets: Object.fromEntries(BOX_SIDES.map(side => [side, boxesOf_(r, side)])), pageWidths: parseJson_(r['PAGE WIDTHS'], []) },
+    ok: true, template: { ...templateOut_(r), sets: Object.fromEntries(BOX_SIDES.map(side => [side, boxesOf_(r, side)])),
+      setVersions: Object.fromEntries(BOX_SIDES.filter(k => SIDES[k].versions).map(k => [k, versionsOf_(r, k)])), pageWidths: parseJson_(r['PAGE WIDTHS'], []) },
     pdf: (await driveFileBytes(r['FILE ID'])).toString('base64'),
   };
 }
@@ -4352,7 +4366,7 @@ async function saveContractTemplate_(account, body) {
   let layouts = layoutsOf_(r);
   if (body.layouts !== undefined) {
     if (!Array.isArray(body.layouts) || body.layouts.some(k => !BOX_SIDES.includes(k)) || new Set(body.layouts).size !== body.layouts.length) return { ok: false, error: 'bad_layouts' };
-    if (layouts.some(k => !body.layouts.includes(k) && boxesOf_(r, k).length)) return { ok: false, error: 'layout_has_boxes' };
+    if (layouts.some(k => !body.layouts.includes(k) && allBoxesOf_(r, k).length)) return { ok: false, error: 'layout_has_boxes' };
     layouts = BOX_SIDES.filter(k => body.layouts.includes(k));
     changes['LAYOUTS'] = JSON.stringify(layouts);
   }
@@ -4362,11 +4376,34 @@ async function saveContractTemplate_(account, body) {
     if (!layouts.includes(side) && (!Array.isArray(body.boxes) || body.boxes.length)) return { ok: false, error: 'layout_off' };
     const boxes = cleanBoxes(body.boxes, parseJson_(r['PAGE WIDTHS'], []).length, all.map(x => x._id).filter(x => x !== r._id), SIDES[side], isAddendum_(r));
     if (!boxes) return { ok: false, error: 'bad_boxes' };
-    Object.assign(changes, { [SIDES[side].column]: JSON.stringify(boxes), 'UPDATED': Date.now() });
+    // (body.version: which of the set's Versions, from 0)
+    const list = versionsOf_(r, side), at = body.version === undefined ? 0 : body.version;
+    if (!Number.isInteger(at) || !list[at]) return { ok: false, error: 'bad_version' };
+    list[at].boxes = boxes;
+    Object.assign(changes, { [SIDES[side].column]: JSON.stringify(list[0].boxes), 'UPDATED': Date.now() }, at ? { [SIDES[side].versions]: versionsColumn_(list) } : {});
+  }
+  // A Received set's Versions (body.versionEdit: { side, and add: name (with first: the existing one's name, when it's the
+  // only one; the new one starts as a copy of the first), or rename: index and name, or remove: index }). Names: 1-60
+  // characters, each its own; one left goes back to unnamed
+  let edited = null;
+  if (body.versionEdit !== undefined) {
+    const e = body.versionEdit || {}, side = e.side;
+    if (body.boxes !== undefined || !SIDES[side] || !SIDES[side].versions || !layouts.includes(side)) return { ok: false, error: 'bad_version' };
+    const list = versionsOf_(r, side), named = x => cleanText_(x, 60);
+    if (e.add !== undefined) {
+      if (list.length >= MAX_VERSIONS_) return { ok: false, error: 'too_many_versions' };
+      if (list.length === 1) list[0].name = named(e.first);
+      list.push({ name: named(e.add), boxes: list[0].boxes });
+    } else if (e.rename !== undefined && Number.isInteger(e.rename) && list[e.rename] && list.length > 1) list[e.rename].name = named(e.name);
+    else if (e.remove !== undefined && Number.isInteger(e.remove) && list[e.remove] && list.length > 1) list.splice(e.remove, 1);
+    else return { ok: false, error: 'bad_version' };
+    if (list.length > 1 && (list.some(v => !v.name) || new Set(list.map(v => v.name.toLowerCase())).size !== list.length)) return { ok: false, error: 'bad_version_name' };
+    Object.assign(changes, { [SIDES[side].column]: JSON.stringify(list[0].boxes), [SIDES[side].versions]: versionsColumn_(list), 'UPDATED': Date.now() });
+    edited = list.length > 1 ? list : [{ name: '', boxes: list[0].boxes }];
   }
   // (a box pasting the Addendum Number needs the template to stay an Addendum)
   if (isAddendum_(r) && (body.addendum === false || body.purchase === true || body.listing === true)
-    && BOX_SIDES.some(side => headsOf(boxesOf_(r, side)).some(b => b.value === 'ADDENDUM NUMBER'))) return { ok: false, error: 'addendum_in_use' };
+    && BOX_SIDES.some(side => headsOf(allBoxesOf_(r, side)).some(b => b.value === 'ADDENDUM NUMBER'))) return { ok: false, error: 'addendum_in_use' };
   // (Purchase Contract and Listing Agreement: one template each; Addendum: any number. One switch on turns this
   // template's other two off.)
   const flags = { purchase: SIDES.buyer.main, listing: SIDES.seller.main, addendum: 'ADDENDUM' };
@@ -4379,7 +4416,8 @@ async function saveContractTemplate_(account, body) {
   }
 
   if (Object.keys(changes).length) await update('contractTemplates', r._id, changes);
-  return { ok: true, templates: await templateList_() };
+  // (a Versions edit: the set's Versions now)
+  return { ok: true, templates: await templateList_(), ...(edited ? { versions: edited } : {}) };
 }
 
 // Deletes a template (its PDF goes to the Drive trash). Contracts already made from it stay. Not while another template's
@@ -4388,7 +4426,7 @@ async function deleteContractTemplate_(account, body) {
   if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
   const r = await getRow('contractTemplates', String(body.id || ''));
   if (!r) return { ok: false, error: 'not_found' };
-  const users = (await rows('contractTemplates')).filter(x => x._id !== r._id && BOX_SIDES.some(side => headsOf(boxesOf_(x, side)).some(b => (b.deps || []).includes(r._id))));
+  const users = (await rows('contractTemplates')).filter(x => x._id !== r._id && BOX_SIDES.some(side => headsOf(allBoxesOf_(x, side)).some(b => (b.deps || []).includes(r._id))));
   if (users.length) return { ok: false, error: 'in_use', names: users.map(x => x['NAME']) };
   await updateDriveFile(r['FILE ID'], { trashed: true });
   await remove('contractTemplates', r._id);
@@ -4852,7 +4890,10 @@ async function signGeneratedContract_(id, account, body) {
     if (made.missing.length && takesTerms_(receivedBoxes_(t, side))) return { ok: false, error: 'term_missing', missing: made.missing };
     const s = withNumber_(made.snap, isAddendum_(t) && rec['ADDENDUM NUMBER']);
     if (body.othersFilled) (OUR_SIDE_[side] === 'Seller' ? ['SELLER NAMES'] : ['BUYER NAMES', 'SIGNER NAME 1', 'SIGNER NAME 2', 'SIGNER NAME 3', 'SIGNER NAME 4']).forEach(k => { s.values[k] = ''; });
-    const boxes = receivedBoxes_(t, side);
+    // (a Received set with Versions: body.version, the one the admin picked: which lines the other side signed)
+    const versions = versionsOf_(t, SIDES[side].received);
+    if (versions.length > 1 && !(Number.isInteger(body.version) && versions[body.version])) return { ok: false, error: 'pick_version', versions: versions.map(v => v.name) };
+    const boxes = versions[versions.length > 1 ? body.version : 0].boxes;
     const missing = missingFor(boxes, s, SIDES[side]);
     if (missing.length) return { ok: false, error: 'missing', missing };
     const takes = pastes(boxes, 'ADDITIONAL TERMS', s.answers);

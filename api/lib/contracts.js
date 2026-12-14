@@ -124,8 +124,10 @@ const listingSide = { label: 'Seller', column: 'SELLER BOXES', terms: 'seller', 
 // boxes and words, with no main contract)
 export const SIDES = { buyer: purchaseSide, seller: listingSide, flipPurchase: purchaseSide, flipSale: listingSide, sellerOffer: listingSide, flipSaleOffer: listingSide };
 export const OFFER_SIDES = ['sellerOffer', 'flipSaleOffer'];
-SIDES.sellerReceived = { ...listingSide, label: 'Seller (Received from buyer)', column: 'SELLER RECEIVED BOXES' };
-SIDES.buyerReceived = { ...purchaseSide, label: 'Buyer (Received from seller)', column: 'BUYER RECEIVED BOXES' };
+// (a Received set can have Versions: the other side may sign any of the lines, so ours go on the others. versions: the
+// column with their names and boxes)
+SIDES.sellerReceived = { ...listingSide, label: 'Seller (Received from buyer)', column: 'SELLER RECEIVED BOXES', versions: 'SELLER RECEIVED VERSIONS' };
+SIDES.buyerReceived = { ...purchaseSide, label: 'Buyer (Received from seller)', column: 'BUYER RECEIVED BOXES', versions: 'BUYER RECEIVED VERSIONS' };
 // The box sets a template can have (its Layouts, the Contract Templates page's Boxes For buttons), and the change terms' sides
 export const BOX_SIDES = ['seller', 'buyer', 'sellerReceived', 'buyerReceived'];
 export const TERM_SIDES = ['buyer', 'seller'];

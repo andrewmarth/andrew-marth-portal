@@ -577,6 +577,8 @@
         .placer-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-direction: column; gap: 10px; margin: 0 -8px 14px -8px; padding: 12px 8px; background: var(--white); border-bottom: 1px solid rgba(78, 81, 62, 0.15); }
         .bar-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
         #side-chips { margin-bottom: 16px; }
+        #version-chips { margin: -4px 0 16px; }
+        #version-chips[hidden] { display: none; }
         .bar-label { font-size: 0.8rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.7; margin-right: 4px; }
         .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 14px; border: 2px solid rgba(78, 81, 62, 0.25); border-radius: 999px; background: var(--white); font-family: inherit; font-size: 0.92rem; font-weight: bold; color: var(--brown); cursor: pointer; }
         .chip.is-on { border-color: var(--navy); background: var(--navy); color: var(--white); }
@@ -763,6 +765,8 @@
                 <button type="button" class="edit-btn" id="layout-edit" aria-label="Change Layouts"></button></li></ul>
             <!-- Each Layout has its own boxes on this PDF -->
             <div class="bar-row" id="side-chips" role="radiogroup" aria-label="Boxes for"></div>
+            <!-- A Received layout's Versions: the other side may sign any of the lines, so each Version has our boxes on the others -->
+            <div class="bar-row" id="version-chips" aria-label="Version" hidden></div>
             <p class="step-lead">Pick a box (and for a signing box, its signer), then click where it goes.</p>
             <div class="placer-bar" id="placer-bar">
                 <div class="bar-row" id="kind-chips"></div>
@@ -847,6 +851,7 @@
         let allConditions = [];    // every condition a box can check: [{ key, label, options }]
         let sides = {};            // each box set: { buyer: { label, values, conditions, signers }, seller } (a Flip's sides use them)
         let side = 'buyer';        // the set being edited
+        let version = 0;           // which of its Versions (a Received layout's)
         let values = [];           // what this side's Fill Text boxes can paste
         let conditions = [];       // what this side's boxes can check
         let signers = [];          // this side's: ['BUYER 1', ..., 'YOU'] or ['SELLER 1', ..., 'YOU']
@@ -877,6 +882,8 @@
             bad_boxes: 'The boxes couldn’t be saved. Please check them and try again.',
             bad_type: 'That type couldn’t be saved. Please refresh.',
             bad_words: 'A value’s words need [New Value] where the new value goes (up to 500 characters).',
+            bad_version_name: 'Each version needs a name of its own.',
+            too_many_versions: 'A layout can have up to 10 versions.',
             layout_has_boxes: 'A layout with boxes stays checked. Remove its boxes first.',
             layout_off: 'Check this layout under Layouts first.',
             bad_addenda: 'Only General Addendum templates can be picked (up to 10).',
@@ -1037,13 +1044,16 @@
         // What the side's boxes can paste (Addendum Number: only on an Addendum)
         const sideValues = () => { values = allValues.filter(v => sides[side].values.includes(v.key) && (v.key !== 'ADDENDUM NUMBER' || (current && current.addendum))); };
         // The side's lists, and its boxes as saved (switching with changes asks first)
-        function useSide(next) {
+        // (a set's Versions: [{ name, boxes }]; one, unnamed, unless a Received layout has 2 or more)
+        const versionsFor = k => (current && current.setVersions && current.setVersions[k]) || [{ name: '', boxes: (current && current.sets && current.sets[k]) || [] }];
+        function useSide(next, at = 0) {
             side = next;
+            version = at;
             ({ values, conditions, signers } = sides[side]);
             sideValues();
             conditions = allConditions.filter(c => sides[side].conditions.includes(c.key));
             if (!signers.includes(activeSigner)) activeSigner = signers[0];
-            boxes = ((current && current.sets && current.sets[side]) || []).map(b => ({ ...b, doc: 1 }));
+            boxes = ((versionsFor(side)[version] || {}).boxes || []).map(b => ({ ...b, doc: 1 }));
             boxKey = boxes.reduce((n, b) => Math.max(n, b.key), 0);
             saved = JSON.stringify(boxes);
             selected = null;
@@ -1059,7 +1069,70 @@
                 '<button type="button" class="chip' + (k === side ? ' is-on' : '') + '" role="radio" aria-checked="' + (k === side) + '" data-side="' + k + '">' + escapeHtml(x.label) + '</button>').join('')
                 : '<span class="placer-hint">Check a layout under Layouts to place its boxes.</span>');
             $('#placer-bar').hidden = !on.length;
+            drawVersionChips();
         }
+        // Version (a Received layout only): its Versions, a pencil for the one showing (Rename, Remove) and + Add Version.
+        // With one, just + Add Version (the first Add names it too)
+        function drawVersionChips() {
+            const row = $('#version-chips'), list = versionsFor(side), on = !!(current && current.setVersions && current.setVersions[side] && layoutsOf().includes(side));
+            row.hidden = !on;
+            if (!on) { row.innerHTML = ''; return; }
+            row.innerHTML = '<span class="bar-label">Version</span>' + (list.length > 1 ? list.map((v, i) =>
+                '<button type="button" class="chip' + (i === version ? ' is-on' : '') + '" role="radio" aria-checked="' + (i === version) + '" data-version="' + i + '">' + escapeHtml(v.name) + '</button>').join('')
+                + '<button type="button" class="edit-btn" data-version-edit aria-label="Rename or remove ' + escapeHtml(list[version].name) + '">' + PEN_ICON + '</button>' : '')
+                + '<button type="button" class="chip" data-version-add>+ Add Version</button>';
+        }
+        const askText = (title, typed) => new Promise(resolve => openChoices({ title, typed: typed || '', items: () => [], onPick: v => resolve(String(v).trim()) }));
+        async function editVersions(edit, at) {
+            setMessage('#editor-message', '');
+            try {
+                const json = await api({ action: 'saveContractTemplate', id: current.id, versionEdit: { side, ...edit } });
+                if (!json.ok) throw new Error(json.error || 'failed');
+                templates = json.templates;
+                renderList();
+                current.setVersions[side] = json.versions;
+                current.sets[side] = json.versions[0].boxes;
+                closeBoxMenu();
+                useSide(side, Math.min(at, json.versions.length - 1));
+                drawBoxes();
+            } catch (err) {
+                console.error(err);
+                setMessage('#editor-message', errorText(err, 'We couldn’t change that. Please try again.'));
+            }
+        }
+        $('#version-chips').addEventListener('click', async e => {
+            if (!current || !current.sets) return;
+            const pick = e.target.closest('[data-version]'), list = versionsFor(side);
+            if (pick) {
+                const at = Number(pick.dataset.version);
+                if (at === version) return;
+                if (isDirty() && !await askSure('Switch Without Saving?', 'The changes to ' + current.name + '’s ' + list[version].name + ' boxes haven’t been saved.', 'Switch')) return;
+                closeBoxMenu();
+                useSide(side, at);
+                drawBoxes();
+                return;
+            }
+            // (Add and the pencil act on what's saved: unsaved boxes first)
+            const add = e.target.closest('[data-version-add]'), edit = e.target.closest('[data-version-edit]');
+            if ((add || edit) && isDirty()) { setMessage('#editor-message', 'Save or undo the boxes first.'); return; }
+            if (add) {
+                // (a new one starts as a copy of the first)
+                const first = list.length > 1 ? '' : await askText('Name The Boxes So Far');
+                if (list.length === 1 && !first) return;
+                const name = await askText('Name The New Version');
+                if (!name) return;
+                await editVersions(list.length > 1 ? { add: name } : { add: name, first }, list.length);
+            }
+            if (edit) {
+                const what = await new Promise(resolve => openChoices({ title: list[version].name, from: edit,
+                    items: () => [{ value: 'rename', main: 'Rename' }, { value: 'remove', main: 'Remove', sub: 'With its boxes' }], onPick: resolve }));
+                if (what === 'rename') {
+                    const name = await askText('Rename Version', list[version].name);
+                    if (name && name !== list[version].name) await editVersions({ rename: version, name }, version);
+                }
+                if (what === 'remove' && await askSure('Remove Version?', 'Remove ' + list[version].name + ' and its boxes?', 'Remove')) await editVersions({ remove: version }, version);
+            }
+        });
         $('#side-chips').addEventListener('click', async e => {
             const b = e.target.closest('[data-side]');
             if (!b || b.dataset.side === side || !current || !current.sets) return;
@@ -1091,6 +1164,7 @@
                 const doc = await pdfjsLib.getDocument({ data: bytes }).promise;
                 // (the boxes first: each page shows its boxes, and takes new ones, as soon as it's placed)
                 current.sets = json.template.sets;
+                current.setVersions = json.template.setVersions || {};
                 useSide(firstSide());
                 // (its own section: if Back is pressed meanwhile, the rest of its pages go nowhere)
                 const section = document.createElement('div');
@@ -1375,7 +1449,13 @@
             $('#layout-value').classList.toggle('is-empty', !names.length);
         }
         $('#layout-edit').innerHTML = PEN_ICON;
-        let layoutNote = '';
+        let layoutNote = '', layoutSaves = 0;
+        // The open template's Layouts → its row and Boxes For buttons (the set being edited came off: the first one left)
+        function useLayouts(list) {
+            current.layouts = list;
+            showLayouts();
+            if (!list.includes(side) && current.sets) { useSide(firstSide()); drawBoxes(); } else drawSideChips();
+        }
         $('#layout-edit').addEventListener('click', e => { layoutNote = ''; openChoices({
             title: 'Layouts', multiple: true, from: e.currentTarget,
             // (why one can't come off, said in the menu)
@@ -1385,22 +1465,22 @@
                 if (!current) return;
                 const id = current.id, on = layoutsOf().includes(k);
                 setMessage('#editor-message', '');
-                layoutNote = on && ((current.sets && current.sets[k]) || []).length ? ERRORS.layout_has_boxes
+                layoutNote = on && versionsFor(k).some(v => v.boxes.length) ? ERRORS.layout_has_boxes
                     : on && k === side && isDirty() ? 'Save or undo the ' + sides[k].label + ' boxes first.' : '';
                 if (layoutNote) return;
-                const layouts = on ? layoutsOf().filter(x => x !== k) : layoutsOf().concat(k);
+                const before = layoutsOf(), layouts = on ? before.filter(x => x !== k) : before.concat(k), mine = ++layoutSaves;
+                // (shown at once: the menu redraws its ticks as soon as this returns, before the save is back)
+                useLayouts(layouts);
                 try {
                     const json = await api({ action: 'saveContractTemplate', id, layouts });
                     if (!json.ok) throw new Error(json.error || 'failed');
                     templates = json.templates;
                     renderList();
-                    if (!current || current.id !== id) return;
-                    current.layouts = (templates.find(t => t.id === id) || {}).layouts || [];
-                    showLayouts();
-                    // (the set being edited came off: the first one left; otherwise just the buttons)
-                    if (!current.layouts.includes(side) && current.sets) { useSide(firstSide()); drawBoxes(); } else drawSideChips();
+                    // (a later tick's save still out: that one has the last say)
+                    if (mine === layoutSaves && current && current.id === id) useLayouts((templates.find(t => t.id === id) || {}).layouts || []);
                 } catch (err) {
                     console.error(err);
+                    if (mine === layoutSaves && current && current.id === id) useLayouts(before);
                     setMessage('#editor-message', errorText(err, 'We couldn’t change that. Please try again.'));
                 }
             },
@@ -1491,10 +1571,11 @@
             setMessage('#editor-message', '');
             const snapshot = JSON.stringify(boxes);
             try {
-                const json = await api({ action: 'saveContractTemplate', id: current.id, side, boxes: boxes.map(({ doc, ...b }) => b) });
+                const json = await api({ action: 'saveContractTemplate', id: current.id, side, version, boxes: boxes.map(({ doc, ...b }) => b) });
                 if (!json.ok) throw new Error(json.error || 'failed');
                 saved = snapshot;
-                current.sets[side] = boxes.map(({ doc, ...b }) => b);
+                versionsFor(side)[version].boxes = boxes.map(({ doc, ...b }) => b);
+                if (!version) current.sets[side] = boxes.map(({ doc, ...b }) => b);
                 templates = json.templates;
                 renderList();
                 setMessage('#editor-message', 'Saved.', true);

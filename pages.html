@@ -7927,6 +7927,7 @@
             not_sent: 'It isn’t waiting for signatures anymore.',
             package_out: 'Another signature package is out on this version. Send this one once that one is signed, declined or voided.',
             executed: 'It’s already executed.',
+            pick_version: 'Its template has new versions. Please refresh the page, then Sign again.',
             pages_differ: 'The uploaded PDF doesn’t have the same number of pages as its template, so its boxes can’t be placed.',
             not_half_signed: 'Only a document one side has signed takes an executed copy.',
             bad_pdf: 'That PDF couldn’t be opened.',
@@ -8149,7 +8150,11 @@
                     // (asked only when its template pastes them; asked anyway if the templates haven't loaded)
                     const link = contractTemplatesInfo && ((contractTemplatesInfo.links[layoutOf(pkg, true)] || {})[c.templateId] || []);
                     const asks = c.uploaded && (!link || link.some(x => keys.includes(x.value)));
-                    const filled = !c.uploaded ? {} : !asks ? { othersFilled: false } : { othersFilled: await choose({ title: 'Did the other side fill in the ' + names + '?', from: b, items: () => [
+                    // (its template's Received layout with Versions: which one, i.e. which lines the other side signed)
+                    const tpl = c.uploaded && contractTemplatesInfo && contractTemplatesInfo.templates.find(t => t.id === c.templateId);
+                    const versions = ((tpl && tpl.versions) || {})[layoutOf(pkg, true)] || [];
+                    const picked = versions.length > 1 ? { version: await choose({ title: 'Which Version?', from: b, items: () => versions.map((v, i) => ({ value: i, main: v })) }) } : {};
+                    const filled = !c.uploaded ? {} : !asks ? { othersFilled: false, ...picked } : { ...picked, othersFilled: await choose({ title: 'Did the other side fill in the ' + names + '?', from: b, items: () => [
                         { value: true, main: 'Yes', sub: 'Leave the ' + names + ' empty' }, { value: false, main: 'No', sub: 'Fill them in from this page' }] }) };
                     const check = await call({ action: 'signGeneratedContract', id: c.id, ...pkg.snapshot(), ...filled, check: true }, b);
                     if (!check || !check.ok) return;
