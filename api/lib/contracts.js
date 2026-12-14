@@ -10,7 +10,7 @@
 //   version's people in order; YOU: the admin who sends it), placed when it's sent (required: signatures, initials and
 //   checkboxes the signer must fill, as on the send page)
 //
-// FILL and TEXT boxes can have several lines (the text runs from one to the next): each line is a box of its own with
+// FILL and TEXT boxes can have several lines, up to 100 (the text runs from one to the next): each line is a box of its own with
 // the same group (the first line's key) and its line number (1, 2, ...). Only the first line has the box's settings.
 //
 // deps: the IDs of other templates this box brings in when it applies (Dependent On): generated with the purchase
@@ -177,7 +177,7 @@ export function cleanBoxes(raw, pageCount, others = [], side = SIDES.buyer, adde
     const box = { key, kind: b.kind, page, x: round(x), y: round(y), w: round(w), h: round(h) };
     if (LINED.includes(b.kind)) {
       box.group = int(b.group, 1, 1e9);
-      box.line = int(b.line, 1, 30);
+      box.line = int(b.line, 1, 100);
       if (box.group === null || box.line === null) return null;
     }
     // (a signer's text box: every line belongs to the same signer)
