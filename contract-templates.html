@@ -523,14 +523,32 @@
         .step-card h2 { margin-bottom: 6px; }
         .step-lead { margin-bottom: 16px; opacity: 0.8; }
         /* Change Terms: a line per value (and per condition option), its words in a box saved on leaving it */
-        .term-list { display: grid; gap: 14px; margin-top: 14px; }
-        .term-line label { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; font-weight: bold; margin: 0 0 6px 6px; }
-        .term-line label small { font-weight: normal; opacity: 0.7; }
-        .term-line textarea { width: 100%; min-height: 54px; padding: 12px 18px; border-radius: 22px; resize: vertical; line-height: 1.4; }
-        .term-line .term-state { min-height: 1.2em; margin: 4px 0 0 6px; font-size: 0.85rem; font-weight: bold; }
-        .term-line .term-state.is-bad { color: var(--rust); }
-        .tpl-purchase { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: -4px 0 14px; font-weight: bold; cursor: pointer; }
-        .tpl-purchase small { flex-basis: 100%; padding-left: 32px; font-weight: normal; opacity: 0.75; }
+        /* Change Terms: the name over its words, the pencil on the right (words run long, so never side by side) */
+        .term-list { margin-top: 14px; }
+        .term-list .setting-row { display: grid; grid-template-columns: 1fr auto; column-gap: 14px; row-gap: 4px; }
+        .term-list .setting-label, .term-list .setting-value { grid-column: 1; text-align: left; }
+        .term-list .setting-label small { font-weight: normal; opacity: 0.7; margin-left: 8px; white-space: nowrap; }
+        .term-list .setting-value.is-empty { visibility: visible; }
+        .term-list .edit-btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+        .ui-type textarea { width: 100%; min-height: 120px; padding: 14px 18px; border: none; border-radius: 22px; background: var(--ui-bg); box-shadow: var(--ui-in); font: inherit; line-height: 1.45; resize: vertical; }
+        .ui-type textarea:focus { outline: none; box-shadow: var(--ui-in), 0 0 0 3px rgba(192, 144, 80, 0.55); }
+        .ui-type textarea[aria-invalid="true"] { box-shadow: var(--ui-in), 0 0 0 2px #9a5d40; }
+        .ui-hint { margin: 8px 6px 0 6px; font-size: 0.85rem; opacity: 0.75; }
+        .ui-hint.is-bad { color: var(--rust); opacity: 1; font-weight: bold; }
+        /* The Type row: the type on the left, its pencil on the right, what it means underneath */
+        .type-list { margin: 0 0 18px; }
+        .type-list .setting-row { display: grid; grid-template-columns: 1fr auto; column-gap: 14px; row-gap: 4px; }
+        .type-list .setting-label { grid-column: 1; grid-row: 1; }
+        .type-list .setting-value { grid-column: 1; grid-row: 2; text-align: left; }
+        .type-list .setting-value.is-empty { visibility: visible; }
+        .type-list .edit-btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+        .type-note { grid-column: 1 / -1; font-size: 0.9rem; opacity: 0.75; }
+        .type-note:empty { display: none; }
+        /* The list, a section per Type (Uncategorized last, only when a template has none) */
+        .tpl-section { margin: 22px 4px 10px; font-size: 0.78rem; font-weight: bold; letter-spacing: 0.14em; text-transform: uppercase; color: var(--rust); }
+        .tpl-section:first-child { margin-top: 6px; }
+        .tpl-none { margin: 0 4px 10px; font-style: italic; opacity: 0.6; }
+        .pdf-tile .edit-btn + .edit-btn { margin-left: 2px; }
         .pill-input { width: 100%; min-height: 50px; padding: 10px 20px; border: 2px solid var(--navy); border-radius: 999px; background: #f7f4f0; font-family: inherit; font-size: 1rem; color: var(--brown); }
         .pill-input:focus { outline: none; background: var(--white); border-color: var(--tan); box-shadow: 0 0 0 4px rgba(192, 144, 80, 0.22); }
         .field-label { display: block; margin: 0 0 8px 6px; font-weight: bold; font-size: 0.92rem; }
@@ -552,9 +570,6 @@
         .pdf-sub { font-size: 0.85rem; font-weight: normal; opacity: 0.75; }
         .pdf-tile.is-file { background: var(--cream); border-color: var(--cream); color: var(--brown); }
         .pdf-tile.is-file .pdf-icon { background: var(--white); color: var(--rust); }
-        .pdf-remove { flex: 0 0 auto; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: none; border-radius: 50%; background: transparent; color: var(--brown); cursor: pointer; }
-        .pdf-remove:hover { background: #ddd3c5; }
-        .pdf-remove svg { width: 16px; height: 16px; }
 
         /* Placing fields */
         .placer-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-direction: column; gap: 10px; margin: 0 -8px 14px -8px; padding: 12px 8px; background: var(--white); border-bottom: 1px solid rgba(78, 81, 62, 0.15); }
@@ -611,6 +626,10 @@
         /* --- The soft look (soft-ui.css): the steps are admin cards, and what's drawn inside them follows the card's surface:
            boxes pressed in, tiles, chips and menus raised, the chosen chip olive --- */
         body.soft-ui .glow-card { color: var(--brown); }
+        /* (the pencils and trash cans, raised as on the Pages page) */
+        body.soft-ui .edit-btn { border: none; background: var(--nm-bg); color: var(--olive); box-shadow: var(--nm-raise-xs); transition: transform 0.22s var(--nm-spring); }
+        @media (hover: hover) { body.soft-ui .edit-btn:not(:disabled):hover { background: var(--nm-bg); color: var(--rust); transform: translateY(-2px); box-shadow: var(--nm-raise-sm); } }
+        body.soft-ui .edit-btn:active { transform: scale(0.92); box-shadow: var(--nm-inset-sm); transition-duration: 0.08s; }
         body.soft-ui :is(.send-row, .step-nav) .btn { border: none; }
         body.soft-ui .step-nav { border-top-color: var(--nm-line); }
         body.soft-ui .step-nav .btn-back { background: var(--nm-bg); color: var(--olive); }
@@ -634,8 +653,6 @@
         .tpl-open:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; border-radius: 10px; }
         .tpl-open .pdf-name { white-space: normal; overflow-wrap: anywhere; }
         .pdf-tile.is-busy { opacity: 0.6; pointer-events: none; }
-        .tpl-empty { margin-bottom: 10px; opacity: 0.75; }
-        .tpl-empty:empty { display: none; }
         /* Boxes: "if" on a box with conditions; a Fill Text box with no value yet in red */
         .field-if { position: absolute; top: -9px; right: -9px; z-index: 1; padding: 2px 5px; border-radius: 999px; background: var(--signer); color: #fff; font: bold 9px / 1 Inter, Arial, sans-serif; pointer-events: none; }
         .field.is-empty .fp-text { color: #a33a2a; }
@@ -722,8 +739,7 @@
             <span class="card-eyebrow">Contracts</span>
             <h2 id="list-title" tabindex="-1">Templates</h2>
             <p class="step-lead">Each contract's PDF and the boxes a Buyer, Seller or Flip page fills in and sends for signing. Tap one to place its boxes.</p>
-            <p class="tpl-empty" id="template-empty"></p>
-            <ul class="pdf-list" id="template-list"></ul>
+            <div id="template-list"></div>
             <label class="pdf-tile is-drop" id="file-drop" for="template-file">
                 <span class="pdf-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg></span>
                 <span class="pdf-text"><span class="pdf-name">Add Contract</span><span class="pdf-sub" id="file-drop-sub">Choose a PDF or drop it here (up to 20 MB)</span></span>
@@ -732,27 +748,14 @@
             <p class="step-message" id="list-message" role="alert"></p>
         </section>
 
-        <!-- Change Terms: after a contract is Executed, a value it used that changes goes into the next addendum's Additional
-             Terms in these words (Buyer pages and a Flip's purchase use the Buyer side's, Seller Nets and a Flip's sale the Seller's) -->
-        <section class="main-card admin-card glow-card step-card reveal" id="terms-card" hidden>
-            <span class="card-eyebrow">Addenda</span>
-            <h2>Change Terms</h2>
-            <p class="step-lead">After a contract is Executed, its settings lock. A change made from the Contracts card goes into the next addendum's Additional Terms in these words. Write [New Value] where the new value goes. A change with no words here can't be made.</p>
-            <div class="bar-row" id="terms-sides" role="radiogroup" aria-label="Terms for"></div>
-            <div class="term-list" id="term-list"></div>
-            <p class="step-message" id="terms-message" role="alert"></p>
-        </section>
-
         <!-- One template's boxes, placed like the send page's fields -->
         <section class="main-card admin-card glow-card step-card" id="editor-card" hidden>
             <span class="card-eyebrow">Template</span>
             <h2 id="editor-title" tabindex="-1"></h2>
-            <!-- The purchase contract and the listing agreement: what Generate makes on a purchase (a Buyer Breakdown, a Flip's
-                 purchase) and on a listing (a Seller Net, a Flip's sale). One template at most each. An addendum: used more than
-                 once in a transaction, numbered. At most one of the three on a template; saved at once -->
-            <label class="tpl-purchase"><input type="checkbox" id="purchase-switch"> Purchase Contract <small>Generate makes this one on a Buyer page and a Flip’s purchase, with the contracts its boxes bring in.</small></label>
-            <label class="tpl-purchase"><input type="checkbox" id="listing-switch"> Listing Agreement <small>Generate makes this one on a Seller page and a Flip’s sale, with the contracts its boxes bring in.</small></label>
-            <label class="tpl-purchase"><input type="checkbox" id="addendum-switch"> Addendum <small>It may be used more than once in a transaction, each with its own number (Addendum Number).</small></label>
+            <!-- Its Type (one of TYPES), saved at once: the purchase contract and the listing agreement are what Generate makes on a
+                 purchase (a Buyer Breakdown, a Flip's purchase) and on a listing (a Seller Net, a Flip's sale), one template each -->
+            <ul class="setting-list type-list"><li class="setting-row"><span class="setting-label">Type</span><span class="setting-value" id="type-value"></span>
+                <button type="button" class="edit-btn" id="type-edit" aria-label="Change Type"></button><span class="type-note" id="type-note"></span></li></ul>
             <!-- Each page side has its own boxes on this PDF -->
             <div class="bar-row" id="side-chips" role="radiogroup" aria-label="Boxes for"></div>
             <p class="step-lead">Pick a box (and for a signing box, its signer), then click where it goes.</p>
@@ -767,6 +770,17 @@
                 <button type="button" class="btn btn-back" id="editor-back">Back</button>
                 <button type="button" class="btn" id="save-btn"><span class="btn-spinner" aria-hidden="true"></span>Save Template</button>
             </div>
+        </section>
+
+        <!-- Change Terms: after a contract is Executed, a value it used that changes goes into the next addendum's Additional
+             Terms in these words (Buyer pages and a Flip's purchase use the Buyer side's, Seller Nets and a Flip's sale the Seller's) -->
+        <section class="main-card admin-card glow-card step-card reveal" id="terms-card" hidden>
+            <span class="card-eyebrow">Addenda</span>
+            <h2>Change Terms</h2>
+            <p class="step-lead">After a contract is Executed, its settings lock. A change made from the Contracts card goes into the next addendum's Additional Terms in these words. Write [New Value] where the new value goes. A change with no words here can't be made.</p>
+            <div class="bar-row" id="terms-sides" role="radiogroup" aria-label="Terms for"></div>
+            <ul class="setting-list term-list" id="term-list"></ul>
+            <p class="step-message" id="terms-message" role="alert"></p>
         </section>
     </main>
 
@@ -813,7 +827,16 @@
         const signerLabel = s => (s === 'YOU' ? 'You' : s.charAt(0) + s.slice(1).toLowerCase());
         const MAX_BYTES = 20 * 1024 * 1024;
         let currentUser = null;
-        let templates = [];        // [{ id, name, pages, updated, purchase, listing, addendum }]
+        let templates = [];        // [{ id, name, pages, updated, purchase, listing, addendum, type }]
+        // A template's Types (the API's TEMPLATE_TYPES_), in the menu's and the list's order
+        const TYPES = [
+            { key: 'purchase', label: 'Purchase Contract', note: 'Generate makes this one on a Buyer page and a Flip’s purchase, with the contracts its boxes bring in. One template at most.' },
+            { key: 'listing', label: 'Listing Agreement', note: 'Generate makes this one on a Seller page and a Flip’s sale, with the contracts its boxes bring in. One template at most.' },
+            { key: 'numbered', label: 'Numbered Addendum', note: 'It may be used more than once in a transaction, each with its own number (Addendum Number).' },
+            { key: 'general', label: 'General Addendum', note: 'An addendum with no number to keep track of.' },
+            { key: 'spds', label: 'SPDS Package', note: 'For the disclosure package.' },
+            { key: 'other', label: 'Other', note: 'Every other contract.' },
+        ];
         let allValues = [];        // every value a Fill Text box can paste: [{ key, kind (text, money, percent, date), label }]
         let allConditions = [];    // every condition a box can check: [{ key, label, options }]
         let sides = {};            // each box set: { buyer: { label, values, conditions, signers }, seller } (a Flip's sides use them)
@@ -841,18 +864,19 @@
             not_admin: 'Only admins can change contract templates.',
             not_found: 'That template is gone. Please refresh.',
             in_use: 'Another template brings it in (Dependent On). Take it out there first.',
-            addendum_in_use: 'A box pastes the Addendum Number. Take it out first: only an Addendum can paste it.',
+            addendum_in_use: 'A box pastes the Addendum Number. Take it out first: only a Numbered Addendum can paste it.',
             missing_name: 'Please give it a name.',
             bad_pdf: 'That PDF couldn’t be opened.',
             pdf_too_large: 'A contract’s PDF can be up to 20 MB.',
             bad_boxes: 'The boxes couldn’t be saved. Please check them and try again.',
+            bad_type: 'That type couldn’t be saved. Please refresh.',
             bad_words: 'A value’s words need [New Value] where the new value goes (up to 500 characters).',
         };
         const errorText = (err, fallback) => ERRORS[err.message] || fallback;
         const setMessage = (sel, text, ok) => { $(sel).textContent = text; $(sel).classList.toggle('is-ok', Boolean(ok)); };
 
         // --- Pop-ups in /inputs.js's look: a title, what's inside, Cancel and the yes button.
-        // check(dialog): when yes is pressed → what the pop-up resolves to, or nothing to keep it open. Closed: null.
+        // check(dialog): when yes is pressed → what the pop-up resolves to (or a promise of it), or nothing to keep it open. Closed: null.
         function popUp(title, body, yes, { danger, check, setup } = {}) {
             const dialog = document.createElement('dialog');
             dialog.className = 'ui-pop';
@@ -862,10 +886,14 @@
             document.body.append(dialog);
             return new Promise(resolve => {
                 let result = null;
-                dialog.addEventListener('click', e => {
+                dialog.addEventListener('click', async e => {
                     if (e.target.closest('[data-close]')) dialog.close();
                     else if (e.target.closest('[data-yes]')) {
-                        const r = check ? check(dialog) : true;
+                        const yesBtn = e.target.closest('[data-yes]');
+                        if (yesBtn.disabled) return;
+                        yesBtn.disabled = true;
+                        const r = check ? await check(dialog) : true;
+                        yesBtn.disabled = false;
                         if (r) { result = r; dialog.close(); }
                     }
                 });
@@ -898,12 +926,17 @@
         // --- The list ---
         const pageWord = n => n + (n === 1 ? ' page' : ' pages');
         function renderList() {
-            $('#template-empty').textContent = templates.length ? '' : 'No contracts yet.';
-            $('#template-list').innerHTML = templates.map(t => '<li class="pdf-tile is-file">'
+            const tile = t => '<li class="pdf-tile is-file">'
                 + '<button type="button" class="tpl-open" data-open="' + escapeHtml(t.id) + '"><span class="pdf-icon">' + DOC_ICON + '</span>'
-                + '<span class="pdf-text"><span class="pdf-name">' + escapeHtml(t.name) + '</span><span class="pdf-sub">' + pageWord(t.pages) + (t.purchase ? ' · Purchase Contract' : '') + (t.listing ? ' · Listing Agreement' : '') + (t.addendum ? ' · Addendum' : '') + '</span></span></button>'
-                + '<button type="button" class="pdf-remove" data-rename="' + escapeHtml(t.id) + '" aria-label="Rename ' + escapeHtml(t.name) + '">' + PEN_ICON + '</button>'
-                + '<button type="button" class="pdf-remove" data-delete="' + escapeHtml(t.id) + '" aria-label="Delete ' + escapeHtml(t.name) + '">' + TRASH_ICON + '</button></li>').join('');
+                + '<span class="pdf-text"><span class="pdf-name">' + escapeHtml(t.name) + '</span><span class="pdf-sub">' + pageWord(t.pages) + '</span></span></button>'
+                + '<button type="button" class="edit-btn" data-rename="' + escapeHtml(t.id) + '" aria-label="Rename ' + escapeHtml(t.name) + '">' + PEN_ICON + '</button>'
+                + '<button type="button" class="edit-btn" data-delete="' + escapeHtml(t.id) + '" aria-label="Delete ' + escapeHtml(t.name) + '">' + TRASH_ICON + '</button></li>';
+            // (every Type's section, even empty; Uncategorized only for templates with none)
+            const sections = TYPES.concat(templates.some(t => !t.type) ? [{ key: '', label: 'Uncategorized' }] : []);
+            $('#template-list').innerHTML = sections.map(x => {
+                const mine = templates.filter(t => (t.type || '') === x.key);
+                return '<h3 class="tpl-section">' + escapeHtml(x.label) + '</h3>' + (mine.length ? '<ul class="pdf-list">' + mine.map(tile).join('') + '</ul>' : '<p class="tpl-none">None yet.</p>');
+            }).join('');
         }
         $('#template-list').addEventListener('click', async e => {
             const b = e.target.closest('[data-open], [data-rename], [data-delete]');
@@ -1019,15 +1052,13 @@
         });
 
         async function openTemplate(t) {
-            current = { id: t.id, name: t.name };
+            current = { id: t.id, name: t.name, type: t.type, addendum: t.addendum };
             useSide('buyer');
             saved = '[]';
             $('#list-card').hidden = true;
             $('#editor-card').hidden = false;
             $('#editor-title').textContent = t.name;
-            $('#purchase-switch').checked = Boolean(t.purchase);
-            $('#listing-switch').checked = Boolean(t.listing);
-            $('#addendum-switch').checked = Boolean(t.addendum);
+            showType();
             $('#editor-title').focus({ preventScroll: true }); // (not left on the hidden list, where an Enter could open it again)
             $('#pages').innerHTML = '<p class="placer-hint">Opening the PDF…</p>';
             setMessage('#editor-message', '');
@@ -1284,26 +1315,38 @@
 
         // What a box brings in (Dependent On), by the templates' names
         const depsText = head => ((head.deps || []).map(id => (templates.find(t => t.id === id) || {}).name).filter(Boolean).join(', ') || 'None');
-        // The Purchase Contract, Listing Agreement and Addendum switches, saved at once (Purchase Contract and Listing
-        // Agreement on here turn it off on the others; any one on turns the other two off on this one)
-        const SWITCHES = { purchase: '#purchase-switch', listing: '#listing-switch', addendum: '#addendum-switch' };
-        Object.entries(SWITCHES).forEach(([flag, id]) => $(id).addEventListener('change', async e => {
-            const on = e.target.checked;
-            e.target.disabled = true;
-            setMessage('#editor-message', '');
-            try {
-                const json = await api({ action: 'saveContractTemplate', id: current.id, [flag]: on });
-                if (!json.ok) throw new Error(json.error || 'failed');
-                templates = json.templates;
-                Object.assign(current, templates.find(t => t.id === current.id));
-                Object.entries(SWITCHES).forEach(([f, sid]) => { $(sid).checked = Boolean(current[f]); });
-                sideValues();
-                renderList();
-            } catch (err) {
-                console.error(err);
-                e.target.checked = !on;
-                setMessage('#editor-message', errorText(err, 'We couldn’t change that. Please try again.'));
-            } finally { e.target.disabled = false; }
+        // Its Type, from a menu of TYPES, saved at once (Purchase Contract and Listing Agreement picked here come off any other
+        // template; a Numbered Addendum pasting its Addendum Number can't change)
+        function showType() {
+            const x = TYPES.find(y => y.key === current.type);
+            $('#type-value').textContent = x ? x.label : 'Not picked';
+            $('#type-value').classList.toggle('is-empty', !x);
+            $('#type-note').textContent = x ? x.note : '';
+        }
+        $('#type-edit').innerHTML = PEN_ICON;
+        $('#type-edit').addEventListener('click', e => openChoices({
+            title: 'Type',
+            from: e.currentTarget,
+            items: () => TYPES.map(x => ({ value: x.key, main: x.label, sub: x.note, on: x.key === current.type })),
+            onPick: async type => {
+                if (!current || type === current.type) return;
+                const id = current.id;
+                $('#type-edit').disabled = true;
+                setMessage('#editor-message', '');
+                try {
+                    const json = await api({ action: 'saveContractTemplate', id, type });
+                    if (!json.ok) throw new Error(json.error || 'failed');
+                    templates = json.templates;
+                    renderList();
+                    if (!current || current.id !== id) return;
+                    Object.assign(current, templates.find(t => t.id === id));
+                    showType();
+                    sideValues();
+                } catch (err) {
+                    console.error(err);
+                    setMessage('#editor-message', errorText(err, 'We couldn’t change that. Please try again.'));
+                } finally { $('#type-edit').disabled = false; }
+            },
         }));
 
         // --- Conditions: groups of rules. A group holds when all its rules do; the box applies when any group holds
@@ -1445,9 +1488,9 @@
             const { keys, words } = changeTerms[termSide];
             const isUsed = k => used.has(k.key.split('=')[0]);
             const list = keys.filter(isUsed).concat(keys.filter(k => !isUsed(k)));
-            $('#term-list').innerHTML = list.map((k, i) => '<div class="term-line"><label for="term-' + i + '">' + escapeHtml(k.label)
-                + (isUsed(k) ? ' <small>Used in a template</small>' : '') + '</label><textarea id="term-' + i + '" class="pill-input" rows="1" maxlength="500" data-key="' + escapeHtml(k.key) + '" placeholder="'
-                + (k.value ? 'e.g. The ' + escapeHtml(k.label) + ' shall be [New Value].' : 'The term when it changes to this') + '">' + escapeHtml(words[k.key] || '') + '</textarea><p class="term-state" aria-live="polite"></p></div>').join('');
+            $('#term-list').innerHTML = list.map(k => '<li class="setting-row"><span class="setting-label">' + escapeHtml(k.label)
+                + (isUsed(k) ? '<small>Used in a template</small>' : '') + '</span><span class="setting-value' + (words[k.key] ? '' : ' is-empty') + '">'
+                + escapeHtml(words[k.key] || 'Not written') + '</span><button type="button" class="edit-btn" data-term="' + escapeHtml(k.key) + '" aria-label="Edit ' + escapeHtml(k.label) + '">' + PEN_ICON + '</button></li>').join('');
         }
         $('#terms-sides').addEventListener('click', e => {
             const b = e.target.closest('[data-term-side]');
@@ -1455,23 +1498,40 @@
             termSide = b.dataset.termSide;
             renderTerms();
         });
-        // (saved on leaving the box, when it changed)
-        $('#term-list').addEventListener('change', async e => {
-            const box = e.target.closest('textarea');
-            if (!box) return;
-            const state = box.parentElement.querySelector('.term-state'), side = termSide, key = box.dataset.key;
-            state.className = 'term-state';
-            state.textContent = 'Saving…';
-            try {
-                const json = await api({ action: 'saveChangeTerms', side, words: { [key]: box.value } });
-                if (!json.ok) { state.classList.add('is-bad'); state.textContent = ERRORS[json.error] || 'It couldn’t be saved. Please try again.'; return; }
-                changeTerms = json.changeTerms;
-                state.textContent = box.value.trim() ? 'Saved.' : 'Removed.';
-            } catch (err) {
-                console.error(err);
-                state.classList.add('is-bad');
-                state.textContent = 'It couldn’t be saved. Please try again.';
-            }
+        // (a pencil per line: its words in a pop-up, saved by Save; blank removes them)
+        $('#term-list').addEventListener('click', e => {
+            const b = e.target.closest('[data-term]');
+            if (!b) return;
+            const side = termSide, key = b.dataset.term;
+            const k = changeTerms[side].keys.find(x => x.key === key);
+            const hint = k.value ? 'Write [New Value] where the new value goes.' : 'The term when it changes to this.';
+            popUp(k.label + ' (' + (side === 'buyer' ? 'Buyer' : 'Seller') + ')', '<div class="ui-type"><textarea maxlength="500" aria-label="Change term" placeholder="'
+                + escapeHtml(k.value ? 'e.g. The ' + k.label + ' shall be [New Value].' : 'The term when it changes to this') + '"></textarea><p class="ui-hint" aria-live="polite">' + hint + '</p></div>', 'Save', {
+                setup: dialog => {
+                    const box = dialog.querySelector('textarea');
+                    box.value = changeTerms[side].words[key] || '';
+                    // (one sentence: Enter saves)
+                    box.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); dialog.querySelector('[data-yes]').click(); } });
+                    box.focus();
+                },
+                check: async dialog => {
+                    const box = dialog.querySelector('textarea'), note = dialog.querySelector('.ui-hint');
+                    const say = text => { note.textContent = text; note.classList.add('is-bad'); box.setAttribute('aria-invalid', 'true'); };
+                    note.classList.remove('is-bad');
+                    box.removeAttribute('aria-invalid');
+                    note.textContent = 'Saving…';
+                    try {
+                        const json = await api({ action: 'saveChangeTerms', side, words: { [key]: box.value.replace(/\s+/g, ' ').trim() } });
+                        if (!json.ok) { say(ERRORS[json.error] || 'It couldn’t be saved. Please try again.'); return null; }
+                        changeTerms = json.changeTerms;
+                        return true;
+                    } catch (err) {
+                        console.error(err);
+                        say('It couldn’t be saved. Please try again.');
+                        return null;
+                    }
+                },
+            }).then(done => { if (done && side === termSide) renderTerms(); });
         });
 
         function initReveal() {

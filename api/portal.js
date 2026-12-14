@@ -4210,8 +4210,9 @@ const EMAIL_IN_JSON = /[^\s"\\@,;:<>()[\]]+@[^\s"\\@,;:<>()[\]]+\.[a-z]{2,}/gi;
 // sale; FLIP PURCHASE BOXES and FLIP SALE BOXES are no longer used), UPDATED (when its
 // boxes were last saved, in ms), PURCHASE CONTRACT and LISTING AGREEMENT (each TRUE on one template at most: what Generate
 // makes on a purchase side and on a listing side, with the templates that side's boxes bring in) and ADDENDUM (TRUE: it can
-// be used more than once in a transaction, and its boxes can paste its Addendum Number). At most one of the three on a
-// template.
+// be used more than once in a transaction, and its boxes can paste its Addendum Number: a Numbered Addendum). At most one
+// of the three on a template. CONTRACT TYPE: General Addendum, SPDS Package or Other (blank with any of the three, or none:
+// Uncategorized), the templates page's Type for the rest.
 // generatedContracts documents (a version's Documents), one per contract made or document uploaded: SIDE (blank: buyer; a
 // Flip's flipPurchase / flipSale, a Seller Net's seller), PAGE ID, TEMPLATE ID (an uploaded Other document: blank),
 // TEMPLATE NAME (an Other document's: the name typed), FILE ID (the PDF made or uploaded, in SIGNED_FOLDER_ID), CREATED,
@@ -4251,8 +4252,13 @@ async function marthsignStamp_(pdf, fills) {
 const isMain_ = (r, side) => /^true$/i.test(String(r[SIDES[side].main] || ''));
 const boxesOf_ = (r, side) => parseJson_(r[SIDES[side].column], []);
 const isAddendum_ = r => /^true$/i.test(String(r['ADDENDUM'] || ''));
+// (a template's Type: the three switches, or CONTRACT TYPE's)
+const OTHER_TYPES_ = { general: 'General Addendum', spds: 'SPDS Package', other: 'Other' };
+const TEMPLATE_TYPES_ = ['purchase', 'listing', 'numbered'].concat(Object.keys(OTHER_TYPES_));
+const typeOf_ = r => (isMain_(r, 'buyer') ? 'purchase' : isMain_(r, 'seller') ? 'listing' : isAddendum_(r) ? 'numbered'
+  : Object.keys(OTHER_TYPES_).find(k => OTHER_TYPES_[k] === r['CONTRACT TYPE']) || '');
 const templateOut_ = r => ({ id: r._id, name: r['NAME'], pages: parseJson_(r['PAGE WIDTHS'], []).length, updated: Number(r['UPDATED']) || 0,
-  purchase: isMain_(r, 'buyer'), listing: isMain_(r, 'seller'), addendum: isAddendum_(r) });
+  purchase: isMain_(r, 'buyer'), listing: isMain_(r, 'seller'), addendum: isAddendum_(r), type: typeOf_(r) });
 async function templateList_() {
   return (await rows('contractTemplates')).map(templateOut_).sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -4305,13 +4311,20 @@ async function uploadContractTemplate_(account, body) {
 
 // Save Template (body.boxes: the set for body.side, Buyer when not given), renaming (body.name) and the Purchase Contract,
 // Listing Agreement and Addendum switches (body.purchase / body.listing / body.addendum: true / false; Purchase Contract
-// and Listing Agreement on turn it off on every other template; any one on turns the other two off on this one); any of
-// them
+// and Listing Agreement on turn it off on every other template; any one on turns the other two off on this one) or its Type
+// (body.type: TEMPLATE_TYPES_, the switches' and CONTRACT TYPE's together); any of them
 async function saveContractTemplate_(account, body) {
   if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
   const r = await getRow('contractTemplates', String(body.id || ''));
   if (!r) return { ok: false, error: 'not_found' };
   const changes = {};
+  if (body.type !== undefined) {
+    if (!TEMPLATE_TYPES_.includes(body.type)) return { ok: false, error: 'bad_type' };
+    body = { ...body, purchase: body.type === 'purchase', listing: body.type === 'listing', addendum: body.type === 'numbered' };
+    changes['CONTRACT TYPE'] = OTHER_TYPES_[body.type] || '';
+  }
+  // (a switch turned on: no longer one of the other types)
+  if (body.purchase === true || body.listing === true || body.addendum === true) changes['CONTRACT TYPE'] = '';
   if (body.name !== undefined) {
     changes['NAME'] = cleanText_(body.name, 100);
     if (!changes['NAME']) return { ok: false, error: 'missing_name' };
