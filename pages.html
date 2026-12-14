@@ -904,6 +904,7 @@
         /* Settings sections and inputs */
         .settings-section { margin-top: 26px; }
         .settings-section[hidden], .field[hidden] { display: none; }
+        .generate-btn[hidden] { display: none; }
         .settings-section .money-section-title { margin-bottom: 4px; }
         .settings-grid { display: grid; grid-template-columns: 1fr; gap: 0; margin-top: 0; }
         .settings-section > .money-section-title + .settings-grid { margin-top: 0; }
@@ -1397,7 +1398,7 @@
         body.soft-ui #buyer-card .total-box + .fold-toggle { margin-top: 18px; }
 
         /* (room inside the folds, so the raised boxes' shadows aren't cut off at their edges) */
-        body.soft-ui :is(#math-card, #buyer-card) .card-fold > div { padding: 0 14px; margin: 0 -14px; }
+        body.soft-ui .admin-card .card-fold > div { padding: 0 14px; margin: 0 -14px; }
         body.soft-ui :is(#math-list, #buyer-card-list) { padding: 8px 0 18px; }
 
         /* The Timeline: a row per date, the date on the right with its pencil (or a lock when it's not to be changed here) */
@@ -2058,7 +2059,7 @@
         import { firebaseConfig, isConfigured, PORTAL_API_URL, FIREBASE_SDK } from '/firebase-config.js';
         import { monthlyIncome, monthlyDebts, createIncomeEditor, ensureDialogStyles, lockPageScroll } from '/income-editor.js';
         import { ensureStepFormStyles } from '/task-form.js';
-        import { openChoices } from '/inputs.js';
+        import { openChoices, openDate } from '/inputs.js';
         import { saleFees, pickableTitleDiscounts, pickableFees, hasCertifyInvestor, qualifiersOf, PAGE_QUALIFIERS, PICKED_QUALIFIERS, businessDaysAfter } from '/title-fees.js';
         import { lenderFees, productDtiTiers, dtiTierFor, minCreditScore } from '/loan-products.js';
         import { productMarkups, productBuydown, productTodayRate, RATE_BASES } from '/rate-markups.js';
@@ -2069,6 +2070,22 @@
         import { formatPhone } from '/client-menu.js';
         import { usesOf, futureTerm, OFFER_SETTINGS, LISTING_SETTINGS, changeTerms, labelOf, NOT_CHANGES, monthsEnd } from '/api/lib/contracts.js';
         import { eitherType } from '/api/lib/page-setup.js';
+
+        // Every Admin card starts folded, like How The Numbers Work: its title (with an arrow) opens it. The rest of the card
+        // goes in a fold; the title's words in .fold-title (clicks: one listener further down)
+        document.querySelectorAll('section.admin-card').forEach(card => {
+            const h2 = card.querySelector(':scope > h2');
+            if (!h2 || h2.querySelector('.fold-btn')) return;
+            const fold = document.createElement('div'), inner = document.createElement('div');
+            fold.className = 'card-fold';
+            fold.id = card.id + '-fold';
+            fold.inert = true;
+            while (h2.nextSibling) inner.append(h2.nextSibling);
+            fold.append(inner);
+            card.append(fold);
+            h2.innerHTML = '<button type="button" class="fold-btn" aria-expanded="false" aria-controls="' + fold.id + '"><span class="fold-title">' + h2.innerHTML
+                + '</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>';
+        });
 
         const params = new URLSearchParams(location.search);
         // Switching versions changes which page this is (and the ?page= in the link)
@@ -5559,7 +5576,7 @@
         // makes) and Expected Buyer Settings. Each setting saves from its own pop-up, so there are no Save Settings buttons.
         function setupPurchaseSettings() {
             loanCard.querySelector('.card-eyebrow').textContent = 'The Purchase';
-            loanCard.querySelector('h2').textContent = 'Purchase Settings';
+            loanCard.querySelector('h2 .fold-title').textContent = 'Purchase Settings';
             document.getElementById('g-people-fields').append(document.getElementById('people-picker').closest('.field'), document.getElementById('collab-picker').closest('.field'));
             flipGlobalFields();
             setupListingFields();
@@ -7972,6 +7989,9 @@
                 input.click();
             });
         }
+        // A card's Layout (the template box set): Generate's plain one (Seller / Buyer), or an upload's Received one
+        const SET_NAMES = { seller: 'Seller', buyer: 'Buyer' };
+        const layoutOf = (pkg, received) => (pkg.main === 'listing' ? 'seller' : 'buyer') + (received ? 'Received' : '');
         // A Contracts card (ids start with prefix): Generate, Generate Other, Upload, and this version's documents on its side,
         // each with what can be done to it. One request at a time; its button spins, and the others wait.
         function contractsCard(pkg, prefix) {
@@ -8033,15 +8053,18 @@
             }
             function render() {
                 contractList.hidden = !contracts.length;
+                // (Generate: only while no main contract has been generated here; Delete brings it back)
+                const mainT = contractTemplatesInfo && contractTemplatesInfo.templates.find(t => (pkg.main === 'listing' ? t.listing : t.purchase));
+                if (generateBtn) generateBtn.hidden = !!mainT && contracts.some(c => !c.uploaded && !c.partOf && c.templateId === mainT.id);
                 contractList.innerHTML = '';
-                // (the API's order: each contract, then the contracts it brought in, which are View only: Sign, Void and Delete
-                // are done on the contract they came with, for all of them)
+                // (the API's order: newest first by each one's date (Generated / Uploaded, Signed, Executed). The contracts one
+                // brought in are View only: Sign, Void and Delete are done on the contract they came with, for all of them)
                 contracts.forEach(c => {
-                    const row = el('li', 'contract-row' + (c.partOf ? ' is-part' : ''));
-                    const day = parseDate(c.created);
+                    const row = el('li', 'contract-row');
+                    const day = parseDate(c.day);
                     const main = c.partOf && contracts.find(x => x.id === c.partOf);
                     const name = c.name + (c.addendum ? ' #' + c.addendum : '');
-                    const when = main ? 'With ' + escapeHtml(main.name) : (c.uploaded ? 'Uploaded ' : 'Generated ') + escapeHtml(day ? fmtDate(day) : text(c.created));
+                    const when = escapeHtml(c.dated + ' ' + (day ? fmtDate(day) : text(c.day))) + (main ? '</span><span>With ' + escapeHtml(main.name) : '');
                     const sent = c.envelope === 'waiting' ? '<span>Out for signature</span>' : c.envelope === 'declined' ? '<span>Declined</span>' : '';
                     row.append(el('span', 'contract-name', escapeHtml(name)),
                         el('span', 'contract-meta', '<span>' + when + '</span>' + sent + '<span class="status-pill ' + contractPill(c.status) + '">' + escapeHtml(c.status) + '</span>'));
@@ -8069,10 +8092,10 @@
             otherBtn.addEventListener('click', async () => {
                 if (busy) return;
                 await loadContractTemplates();
-                const info = contractTemplatesInfo, links = info && info.links[pkg.side()];
-                // (a General Addendum already Executed here isn't made again)
-                const list = info ? info.templates.filter(t => (links[t.id] || []).length && !usedHere(t.id)) : [];
-                if (!list.length) { say('No template has boxes for this side yet. Add them on the Contract Templates page.', true); return; }
+                const info = contractTemplatesInfo;
+                // (the templates with this card's Layout; a General Addendum already Executed here isn't made again)
+                const list = info ? info.templates.filter(t => (t.layouts || []).includes(layoutOf(pkg)) && !usedHere(t.id)) : [];
+                if (!list.length) { say('No template has the ' + SET_NAMES[layoutOf(pkg)] + ' layout yet. Check it under Layouts on the Contract Templates page.', true); return; }
                 const id = await choose({ title: 'Generate Other', from: otherBtn,
                     items: () => list.map(t => ({ value: t.id, main: t.name, sub: t.addendum ? 'Addendum' : t.purchase ? 'Purchase Contract' : t.listing ? 'Listing Agreement' : '' })) });
                 const snap = pkg.snapshot();
@@ -8089,12 +8112,16 @@
                 await loadContractTemplates();
                 const templates = (contractTemplatesInfo && contractTemplatesInfo.templates) || [];
                 const type = await choose({ title: 'What Is It?', from: uploadBtn,
-                    items: () => templates.filter(t => !usedHere(t.id)).map(t => ({ value: { id: t.id }, main: t.name, sub: t.addendum ? 'Addendum' : '' })),
+                    items: () => templates.filter(t => (t.layouts || []).includes(layoutOf(pkg, true)) && !usedHere(t.id)).map(t => ({ value: { id: t.id }, main: t.name, sub: t.addendum ? 'Addendum' : '' })),
                     add: { text: 'Other (type its name)', onClick: done => openChoices({ title: 'Its Name', typed: '', items: () => [], onPick: name => done({ name: name.slice(0, 100) }) }) } });
                 const status = await choose({ title: 'Who Has Signed It?', items: () => [
                     { value: 'Unsigned', main: 'Unsigned', sub: 'No one yet' },
                     { value: 'Other Signed', main: 'Only ' + theirs + ' Signed', sub: 'The other side' },
                     { value: 'Executed', main: 'Executed', sub: 'Everyone' }] });
+                // (signed by anyone: the day it was)
+                const dateSigned = status === 'Unsigned' ? '' : await new Promise(resolve => openDate({ title: status === 'Executed' ? 'Date Executed' : 'Date Signed',
+                    value: todayIso(), max: todayIso(), onPick: resolve }));
+                if (status !== 'Unsigned' && !dateSigned) return;
                 const template = type.id && templates.find(t => t.id === type.id);
                 let number = '';
                 if (template && template.addendum) {
@@ -8107,7 +8134,7 @@
                 // (a General Addendum carries the changes waiting for it: the page's, for the API to work out)
                 const page = template && template.type === 'general' ? pkg.snapshot() : null;
                 const json = await call({ action: 'uploadContract', pageId, side: pkg.side(), pdf: pdf.data, pageWidths: pdf.widths,
-                    ...(type.id ? { templateId: type.id } : { name: type.name }), status, ...(number ? { addendumNumber: Number(number) } : {}), ...said, ...(page ? { page } : {}) }, uploadBtn);
+                    ...(type.id ? { templateId: type.id } : { name: type.name }), status, ...(dateSigned ? { dateSigned } : {}), ...(number ? { addendumNumber: Number(number) } : {}), ...said, ...(page ? { page } : {}) }, uploadBtn);
                 if (json && json.ok) say('Uploaded and saved in Drive.');
             });
             const view = copy => (c, b) => viewContract(c, b, call, copy);
@@ -8120,7 +8147,7 @@
                     const names = ours === 'Seller' ? 'seller names' : 'buyer names';
                     const keys = ours === 'Seller' ? ['SELLER NAMES'] : ['BUYER NAMES', 'SIGNER NAME 1', 'SIGNER NAME 2', 'SIGNER NAME 3', 'SIGNER NAME 4'];
                     // (asked only when its template pastes them; asked anyway if the templates haven't loaded)
-                    const link = contractTemplatesInfo && ((contractTemplatesInfo.links[pkg.side()] || {})[c.templateId] || []);
+                    const link = contractTemplatesInfo && ((contractTemplatesInfo.links[layoutOf(pkg, true)] || {})[c.templateId] || []);
                     const asks = c.uploaded && (!link || link.some(x => keys.includes(x.value)));
                     const filled = !c.uploaded ? {} : !asks ? { othersFilled: false } : { othersFilled: await choose({ title: 'Did the other side fill in the ' + names + '?', from: b, items: () => [
                         { value: true, main: 'Yes', sub: 'Leave the ' + names + ' empty' }, { value: false, main: 'No', sub: 'Fill them in from this page' }] }) };
@@ -8166,7 +8193,7 @@
             await loadContractTemplates();
             const info = contractTemplatesInfo;
             if (!info) return null;
-            const boxes = (info.links[pkg.side()] || {})[templateId] || [];
+            const boxes = (info.links[layoutOf(pkg, true)] || {})[templateId] || [];
             const asked = list => [...new Set(list)].filter(k => k && !NOT_CHANGES.includes(k));
             const values = asked(boxes.map(b => b.value)).map(k => info.values.find(v => v.key === k)).filter(Boolean);
             const conditions = asked(boxes.flatMap(b => (b.when || []).flat().map(r => r.s))).map(k => info.conditions.find(v => v.key === k)).filter(Boolean);
@@ -9010,7 +9037,7 @@
             document.getElementById('people-help').textContent = 'The owners selling this home. Seller 1 is the primary seller. Up to ' + MAX_BUYERS + ' sellers.';
             document.getElementById('collab-help').textContent = 'Collaborators can view this page but aren’t selling. The same on every version.';
             loanCard.querySelector('.card-eyebrow').textContent = 'The Sale';
-            loanCard.querySelector('h2').textContent = 'Sale Settings';
+            loanCard.querySelector('h2 .fold-title').textContent = 'Sale Settings';
             document.getElementById('lender-field').closest('.settings-section').hidden = true;
             document.getElementById('loan-product-field').hidden = true;
             document.getElementById('inspection-section').hidden = true;
@@ -10045,14 +10072,17 @@
         lp('thumbs').addEventListener('scroll', stripArrows, { passive: true });
         new ResizeObserver(stripArrows).observe(lp('thumbs'));
 
-        // How The Numbers Work and Buyer Side start folded: the title (with its arrow) opens and closes them
-        document.querySelectorAll('.fold-btn').forEach(btn => btn.addEventListener('click', () => {
+        // The Admin cards start folded: the title (with its arrow) opens and closes them (one listener: a version switch
+        // rebuilds the Settings cards, folded again)
+        document.addEventListener('click', e => {
+            const btn = e.target.closest('.fold-btn');
+            if (!btn) return;
             const open = btn.getAttribute('aria-expanded') !== 'true';
             const fold = document.getElementById(btn.getAttribute('aria-controls'));
             btn.setAttribute('aria-expanded', String(open));
             fold.classList.toggle('is-open', open);
             fold.inert = !open;
-        }));
+        });
         // Keeps the current photo's thumbnail in view (without scrolling the page)
         function stripToCurrent() {
             const s = lp('thumbs');

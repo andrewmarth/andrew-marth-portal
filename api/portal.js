@@ -3,7 +3,7 @@
 // The data lives in Firestore (see firestore/LAYOUT.md). Rows come from lib/store.js as { COLUMN: text }.
 import { rows, row as getRow, columns, update, add, remove, withLock, forgetRows } from './lib/store.js';
 import { verifyPhone, folderFiles, driveImage, createDriveFile, updateDriveFile, driveFileBytes, geocode } from './lib/google.js';
-import { FILL_VALUES, CONDITIONS, SIDES, AGENT_VALUES, OFFER_SETTINGS, LISTING_SETTINGS, pastes, pastesSeller, labelOf, cleanBoxes, cleanSnapshot, missingFor, stampFills, usedSnapshot, changedValues, signingFields, headsOf, contractSet, monthsEnd, pendingTerms, BOX_SIDES, changeTerms, changeKeys, cleanChangeWords, addendumChanges, cleanChangeAddenda, OFFER_SIDES } from './lib/contracts.js';
+import { FILL_VALUES, CONDITIONS, SIDES, AGENT_VALUES, OFFER_SETTINGS, LISTING_SETTINGS, pastes, pastesSeller, labelOf, cleanBoxes, cleanSnapshot, missingFor, stampFills, usedSnapshot, changedValues, signingFields, headsOf, contractSet, monthsEnd, pendingTerms, BOX_SIDES, changeTerms, changeKeys, cleanChangeWords, addendumChanges, cleanChangeAddenda, OFFER_SIDES, TERM_SIDES } from './lib/contracts.js';
 import { db } from './lib/store.js';
 import { putGithubFile } from './lib/github.js';
 import { lookupPropertyFacts, phoenixStamp, countyName, formatApn } from './lib/property-facts.js';
@@ -4218,7 +4218,9 @@ const EMAIL_IN_JSON = /[^\s"\\@,;:<>()[\]]+@[^\s"\\@,;:<>()[\]]+\.[a-z]{2,}/gi;
 // A template is a contract PDF and its boxes (lib/contracts.js). contractTemplates documents: NAME, FILE ID (the PDF, unlocked,
 // in the CONTRACT_TEMPLATES_FOLDER_ID Drive folder), PAGE WIDTHS (JSON: each page's width in points), a box set (JSON) per
 // box set (lib/contracts.js BOX_SIDES: BOXES for Buyer pages and a Flip's purchase, SELLER BOXES for Seller Nets and a Flip's
-// sale; FLIP PURCHASE BOXES and FLIP SALE BOXES are no longer used), UPDATED (when its
+// sale, SELLER RECEIVED BOXES and BUYER RECEIVED BOXES for documents uploaded on those; FLIP PURCHASE BOXES and FLIP SALE
+// BOXES are no longer used), LAYOUTS (JSON list of BOX_SIDES: the sets it has, the pages it's offered on; blank: the sets
+// with boxes), UPDATED (when its
 // boxes were last saved, in ms), PURCHASE CONTRACT and LISTING AGREEMENT (each TRUE on one template at most: what Generate
 // makes on a purchase side and on a listing side, with the templates that side's boxes bring in) and ADDENDUM (TRUE: it can
 // be used more than once in a transaction, and its boxes can paste its Addendum Number: a Numbered Addendum). At most one
@@ -4269,8 +4271,12 @@ const OTHER_TYPES_ = { general: 'General Addendum', spds: 'SPDS Package', disclo
 const TEMPLATE_TYPES_ = ['purchase', 'listing', 'numbered'].concat(Object.keys(OTHER_TYPES_));
 const typeOf_ = r => (isMain_(r, 'buyer') ? 'purchase' : isMain_(r, 'seller') ? 'listing' : isAddendum_(r) ? 'numbered'
   : Object.keys(OTHER_TYPES_).find(k => OTHER_TYPES_[k] === r['CONTRACT TYPE']) || '');
+// (its Layouts: the box sets it has; one with boxes stays)
+const layoutsOf_ = r => { const l = parseJson_(r['LAYOUTS'], null); return Array.isArray(l) ? BOX_SIDES.filter(k => l.includes(k)) : BOX_SIDES.filter(k => boxesOf_(r, k).length); };
+// (a document uploaded on a page side: its Received set's boxes)
+const receivedBoxes_ = (r, side) => boxesOf_(r, SIDES[side].received);
 const templateOut_ = r => ({ id: r._id, name: r['NAME'], pages: parseJson_(r['PAGE WIDTHS'], []).length, updated: Number(r['UPDATED']) || 0,
-  purchase: isMain_(r, 'buyer'), listing: isMain_(r, 'seller'), addendum: isAddendum_(r), type: typeOf_(r) });
+  purchase: isMain_(r, 'buyer'), listing: isMain_(r, 'seller'), addendum: isAddendum_(r), type: typeOf_(r), layouts: layoutsOf_(r) });
 async function templateList_() {
   return (await rows('contractTemplates')).map(templateOut_).sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -4342,9 +4348,18 @@ async function saveContractTemplate_(account, body) {
     if (!changes['NAME']) return { ok: false, error: 'missing_name' };
   }
   const all = await rows('contractTemplates');
+  // Layouts (body.layouts: BOX_SIDES keys): one with boxes can't come off
+  let layouts = layoutsOf_(r);
+  if (body.layouts !== undefined) {
+    if (!Array.isArray(body.layouts) || body.layouts.some(k => !BOX_SIDES.includes(k)) || new Set(body.layouts).size !== body.layouts.length) return { ok: false, error: 'bad_layouts' };
+    if (layouts.some(k => !body.layouts.includes(k) && boxesOf_(r, k).length)) return { ok: false, error: 'layout_has_boxes' };
+    layouts = BOX_SIDES.filter(k => body.layouts.includes(k));
+    changes['LAYOUTS'] = JSON.stringify(layouts);
+  }
   if (body.boxes !== undefined) {
     const side = body.side === undefined ? 'buyer' : body.side;
     if (!BOX_SIDES.includes(side)) return { ok: false, error: 'bad_boxes' };
+    if (!layouts.includes(side) && (!Array.isArray(body.boxes) || body.boxes.length)) return { ok: false, error: 'layout_off' };
     const boxes = cleanBoxes(body.boxes, parseJson_(r['PAGE WIDTHS'], []).length, all.map(x => x._id).filter(x => x !== r._id), SIDES[side], isAddendum_(r));
     if (!boxes) return { ok: false, error: 'bad_boxes' };
     Object.assign(changes, { [SIDES[side].column]: JSON.stringify(boxes), 'UPDATED': Date.now() });
@@ -4397,6 +4412,21 @@ function contractStatus_(rec, sigRows) {
   if (rec['EXECUTED FILE ID'] || up === 'Executed' || (env === 'signed' && up === 'Other Signed')) return 'Executed';
   if (env === 'signed') return 'Only ' + ours + ' Signed';
   return up === 'Other Signed' ? 'Only ' + theirs + ' Signed' : 'Unsigned';
+}
+
+// A document's date: its latest step's day (Phoenix, YYYY-MM-DD) and what it was (dated). Generated or Uploaded: the day it
+// was made; Signed (one side): the day that side's last signer signed, or the day an upload says it was signed (DATE SIGNED);
+// Executed: the day the executed copy was uploaded (EXECUTED AT), ours signed the other side's copy, or the upload says
+const phoenixDay_ = ms => (ms ? new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/Phoenix' }) : '');
+function contractDate_(rec, sigRows) {
+  const status = contractStatus_(rec, sigRows), made = phoenixDay_(createdMs_(rec));
+  // (days are read back as M/D/YYYY; a signer's SIGNED DATE is the day itself)
+  const signed = envelopeOf_(rec, sigRows) === 'signed'
+    ? sigRows.filter(r => r['ENVELOPE ID'] === rec['ENVELOPE ID']).map(r => isoDate_(r['SIGNED DATE'])).filter(isoDay_).sort().pop() || '' : '';
+  const executed = rec['EXECUTED AT'] ? phoenixDay_(new Date(rec['EXECUTED AT']).getTime()) : '', said = isoDate_(rec['DATE SIGNED']);
+  if (status === 'Executed') return { dated: 'Executed', day: executed || signed || said || made };
+  if (status.startsWith('Only ')) return { dated: 'Signed', day: signed || said || made };
+  return { dated: rec['SOURCE'] === 'uploaded' ? 'Uploaded' : 'Generated', day: made };
 }
 
 // A version the admin can make contracts for on that side (buyer: a Buyer Breakdown; seller: a Seller Net; flipPurchase,
@@ -4484,9 +4514,9 @@ async function contractList_(pageId, side) {
     if (envelopeOf_(rec, sigRows) !== 'waiting') continue;
     try { await refreshEnvelope_(sigRows, rec['ENVELOPE ID'], true); } catch (err) { console.error(err); }
   }
-  const byId = Object.fromEntries(mine.map(r => [r._id, r]));
-  const order = rec => (rec['PART OF'] ? [createdMs_(byId[rec['PART OF']] || rec), rec['PART OF'], Number(rec['PART ORDER']) || 0] : [createdMs_(rec), rec._id, 0]);
-  mine.sort((a, b) => { const [t, x, i] = order(a), [u, y, j] = order(b); return t - u || (x < y ? -1 : x > y ? 1 : i - j); });
+  // (newest first by each document's date; one day: the newest made first)
+  const dates = Object.fromEntries(mine.map(r => [r._id, contractDate_(r, sigRows)]));
+  const listed = [...mine].sort((a, b) => (dates[a._id].day < dates[b._id].day ? 1 : dates[a._id].day > dates[b._id].day ? -1 : createdMs_(b) - createdMs_(a)));
   const page = await contractPage_(pageId, side);
   const nextAddendum = {};
   for (const t of (await rows('contractTemplates')).filter(isAddendum_)) nextAddendum[t._id] = await nextAddendum_(page, side, t._id, sigRows);
@@ -4496,7 +4526,7 @@ async function contractList_(pageId, side) {
   const globalKeys = new Set();
   sides.forEach(k => { const b = baseline_(everywhere.filter(r => r['PAGE ID'] + '|' + sideOf_(r) === k), sigRows); Object.keys(b.values).map(x => 'v:' + x).concat(Object.keys(b.answers).map(x => 'a:' + x)).forEach(x => globalKeys.add(x)); });
   return {
-    contracts: mine.map(rec => ({ id: rec._id, templateId: rec['TEMPLATE ID'] || '', name: rec['TEMPLATE NAME'], created: rec['CREATED'], status: contractStatus_(rec, sigRows),
+    contracts: listed.map(rec => ({ id: rec._id, templateId: rec['TEMPLATE ID'] || '', name: rec['TEMPLATE NAME'], created: rec['CREATED'], ...dates[rec._id], status: contractStatus_(rec, sigRows),
       envelope: envelopeOf_(rec, sigRows), partOf: rec['PART OF'] || '', uploaded: rec['SOURCE'] === 'uploaded', addendum: rec['ADDENDUM NUMBER'] || '', executedCopy: !!rec['EXECUTED FILE ID'],
       values: rec['SOURCE'] === 'uploaded' && !!rec['SNAPSHOT'] })),
     usedTerms: usedTerms_(mine, sigRows), nextAddendum, baseline: baseline_(mine, sigRows), globalKeys: [...globalKeys].sort(),
@@ -4517,7 +4547,7 @@ async function generatedContracts_(account, body) {
 async function changeTermsOut_(account) {
   if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
   const out = {};
-  for (const side of BOX_SIDES) out[side] = { keys: changeKeys(side), words: await changeWords_(SIDES[side].terms), addenda: await changeAddenda_(SIDES[side].terms) };
+  for (const side of TERM_SIDES) out[side] = { keys: changeKeys(side), words: await changeWords_(SIDES[side].terms), addenda: await changeAddenda_(SIDES[side].terms) };
   return { ok: true, changeTerms: out };
 }
 // Save some of one side's words and General Addenda. body: { side (buyer or seller), words: { key: text } (blank:
@@ -4526,7 +4556,7 @@ async function changeTermsOut_(account) {
 // Addendum: bad_addenda.
 async function saveChangeTerms_(account, body) {
   if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
-  if (!BOX_SIDES.includes(body.side) || (body.words === undefined && body.addenda === undefined)) return { ok: false, error: 'bad_words' };
+  if (!TERM_SIDES.includes(body.side) || (body.words === undefined && body.addenda === undefined)) return { ok: false, error: 'bad_words' };
   const changes = {};
   if (body.words !== undefined) {
     const words = cleanChangeWords(body.words, body.side);
@@ -4734,6 +4764,9 @@ async function uploadContract_(account, body) {
     if (!name) return { ok: false, error: 'missing_name' };
   }
   if (!UPLOAD_STATUSES.includes(body.status)) return { ok: false, error: 'bad_status' };
+  // (signed by anyone: the day it was, asked; not in the future)
+  const dateSigned = body.status === 'Unsigned' ? '' : String(body.dateSigned || '');
+  if (body.status !== 'Unsigned' && !(isoDay_(dateSigned) && dateSigned <= phoenixToday_())) return { ok: false, error: 'bad_date' };
   // (a General Addendum is made once; one uploaded carries the changes waiting for it, from the page: body.page)
   let gaChanges = '';
   if (t && isGeneral_(t)) {
@@ -4753,7 +4786,7 @@ async function uploadContract_(account, body) {
   const file = await createDriveFile(SIGNED_FOLDER_ID, (street + ' - ' + name + ' (Uploaded).pdf').replace(/[\\/]+/g, '-'), 'application/pdf', pdf);
   await add('generatedContracts', { 'PAGE ID': page['PAGE ID'], ...(side === 'buyer' ? {} : { 'SIDE': side }), 'SOURCE': 'uploaded', 'TEMPLATE ID': t ? t._id : '',
     'TEMPLATE NAME': name, 'UPLOAD STATUS': body.status, 'ADDENDUM NUMBER': number, 'FILE ID': file.id, 'PAGE WIDTHS': JSON.stringify(widths.map(w => Math.round(w * 100) / 100)),
-    'CREATED': new Date(), ...(said ? { 'SNAPSHOT': said } : {}), ...(gaChanges ? { 'CHANGES': gaChanges } : {}) });
+    'CREATED': new Date(), ...(dateSigned ? { 'DATE SIGNED': dateSigned } : {}), ...(said ? { 'SNAPSHOT': said } : {}), ...(gaChanges ? { 'CHANGES': gaChanges } : {}) });
   return { ok: true, ...(await contractList_(page['PAGE ID'], side)) };
 }
 
@@ -4762,7 +4795,7 @@ async function uploadContract_(account, body) {
 function uploadedSnapshot_(t, side, body) {
   const snap = cleanSnapshot(body);
   if (!snap) return { error: 'bad_values' };
-  return JSON.stringify({ ...usedSnapshot(boxesOf_(t, side), snap), day: phoenixToday_() });
+  return JSON.stringify({ ...usedSnapshot(receivedBoxes_(t, side), snap), day: phoenixToday_() });
 }
 
 // Upload Executed (on an Only Buyer Signed / Only Seller Signed document): the executed copy. body: { id, pdf (base64),
@@ -4782,7 +4815,7 @@ async function uploadExecutedContract_(account, body) {
   if (pdf.error) return { ok: false, error: pdf.error };
   const street = String(page['STREET ADDRESS'] || '').trim() || 'Page ' + page['PAGE ID'];
   const file = await createDriveFile(SIGNED_FOLDER_ID, (street + ' - ' + rec['TEMPLATE NAME'] + ' (Executed).pdf').replace(/[\\/]+/g, '-'), 'application/pdf', pdf);
-  await update('generatedContracts', rec._id, { 'EXECUTED FILE ID': file.id, ...(said ? { 'SNAPSHOT': said } : {}) });
+  await update('generatedContracts', rec._id, { 'EXECUTED FILE ID': file.id, 'EXECUTED AT': new Date(), ...(said ? { 'SNAPSHOT': said } : {}) });
   return { ok: true, ...(await contractList_(rec['PAGE ID'], sideOf_(rec))) };
 }
 
@@ -4816,10 +4849,10 @@ async function signGeneratedContract_(id, account, body) {
     const made = await contractSnapshot_(body, phoenixToday_(), mine, sigRows, side);
     if (!made) return { ok: false, error: 'bad_values' };
     if (made.used.includes(t._id)) return { ok: false, error: 'addendum_used', names: [t['NAME']] };
-    if (made.missing.length && takesTerms_(boxesOf_(t, side))) return { ok: false, error: 'term_missing', missing: made.missing };
+    if (made.missing.length && takesTerms_(receivedBoxes_(t, side))) return { ok: false, error: 'term_missing', missing: made.missing };
     const s = withNumber_(made.snap, isAddendum_(t) && rec['ADDENDUM NUMBER']);
     if (body.othersFilled) (OUR_SIDE_[side] === 'Seller' ? ['SELLER NAMES'] : ['BUYER NAMES', 'SIGNER NAME 1', 'SIGNER NAME 2', 'SIGNER NAME 3', 'SIGNER NAME 4']).forEach(k => { s.values[k] = ''; });
-    const boxes = boxesOf_(t, side);
+    const boxes = receivedBoxes_(t, side);
     const missing = missingFor(boxes, s, SIDES[side]);
     if (missing.length) return { ok: false, error: 'missing', missing };
     const takes = pastes(boxes, 'ADDITIONAL TERMS', s.answers);

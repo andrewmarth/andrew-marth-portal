@@ -757,8 +757,11 @@
             <!-- Its Type (one of TYPES), saved at once: the purchase contract and the listing agreement are what Generate makes on a
                  purchase (a Buyer Breakdown, a Flip's purchase) and on a listing (a Seller Net, a Flip's sale), one template each -->
             <ul class="setting-list type-list"><li class="setting-row"><span class="setting-label">Type</span><span class="setting-value" id="type-value"></span>
-                <button type="button" class="edit-btn" id="type-edit" aria-label="Change Type"></button><span class="type-note" id="type-note"></span></li></ul>
-            <!-- Each page side has its own boxes on this PDF -->
+                <button type="button" class="edit-btn" id="type-edit" aria-label="Change Type"></button><span class="type-note" id="type-note"></span></li>
+                <!-- Its Layouts: the box sets it has (the Boxes For buttons) and the pages that offer it; one with boxes stays checked -->
+                <li class="setting-row"><span class="setting-label">Layouts</span><span class="setting-value" id="layout-value"></span>
+                <button type="button" class="edit-btn" id="layout-edit" aria-label="Change Layouts"></button></li></ul>
+            <!-- Each Layout has its own boxes on this PDF -->
             <div class="bar-row" id="side-chips" role="radiogroup" aria-label="Boxes for"></div>
             <p class="step-lead">Pick a box (and for a signing box, its signer), then click where it goes.</p>
             <div class="placer-bar" id="placer-bar">
@@ -874,6 +877,8 @@
             bad_boxes: 'The boxes couldn’t be saved. Please check them and try again.',
             bad_type: 'That type couldn’t be saved. Please refresh.',
             bad_words: 'A value’s words need [New Value] where the new value goes (up to 500 characters).',
+            layout_has_boxes: 'A layout with boxes stays checked. Remove its boxes first.',
+            layout_off: 'Check this layout under Layouts first.',
             bad_addenda: 'Only General Addendum templates can be picked (up to 10).',
         };
         const errorText = (err, fallback) => ERRORS[err.message] || fallback;
@@ -1042,9 +1047,18 @@
             boxKey = boxes.reduce((n, b) => Math.max(n, b.key), 0);
             saved = JSON.stringify(boxes);
             selected = null;
-            $('#side-chips').innerHTML = '<span class="bar-label">Boxes For</span>' + Object.entries(sides).map(([k, x]) =>
-                '<button type="button" class="chip' + (k === side ? ' is-on' : '') + '" role="radio" aria-checked="' + (k === side) + '" data-side="' + k + '">' + escapeHtml(x.label) + '</button>').join('');
+            drawSideChips();
             refreshBar();
+        }
+        // (Boxes For: the template's Layouts; none: nothing can be placed)
+        const layoutsOf = () => (current && current.layouts) || [];
+        const firstSide = () => layoutsOf()[0] || 'seller';
+        function drawSideChips() {
+            const on = Object.entries(sides).filter(([k]) => layoutsOf().includes(k));
+            $('#side-chips').innerHTML = '<span class="bar-label">Boxes For</span>' + (on.length ? on.map(([k, x]) =>
+                '<button type="button" class="chip' + (k === side ? ' is-on' : '') + '" role="radio" aria-checked="' + (k === side) + '" data-side="' + k + '">' + escapeHtml(x.label) + '</button>').join('')
+                : '<span class="placer-hint">Check a layout under Layouts to place its boxes.</span>');
+            $('#placer-bar').hidden = !on.length;
         }
         $('#side-chips').addEventListener('click', async e => {
             const b = e.target.closest('[data-side]');
@@ -1056,13 +1070,14 @@
         });
 
         async function openTemplate(t) {
-            current = { id: t.id, name: t.name, type: t.type, addendum: t.addendum };
-            useSide('buyer');
+            current = { id: t.id, name: t.name, type: t.type, addendum: t.addendum, layouts: t.layouts || [] };
+            useSide(firstSide());
             saved = '[]';
             $('#list-card').hidden = true;
             $('#editor-card').hidden = false;
             $('#editor-title').textContent = t.name;
             showType();
+            showLayouts();
             $('#editor-title').focus({ preventScroll: true }); // (not left on the hidden list, where an Enter could open it again)
             $('#pages').innerHTML = '<p class="placer-hint">Opening the PDF…</p>';
             setMessage('#editor-message', '');
@@ -1076,7 +1091,7 @@
                 const doc = await pdfjsLib.getDocument({ data: bytes }).promise;
                 // (the boxes first: each page shows its boxes, and takes new ones, as soon as it's placed)
                 current.sets = json.template.sets;
-                useSide('buyer');
+                useSide(firstSide());
                 // (its own section: if Back is pressed meanwhile, the rest of its pages go nowhere)
                 const section = document.createElement('div');
                 section.className = 'doc-pages';
@@ -1213,7 +1228,7 @@
 
         // Click empty space on a page: drop a box there (centered on the click)
         $('#pages').addEventListener('click', e => {
-            if (!current || e.target.closest('.field, .field-menu')) return;
+            if (!current || !layoutsOf().includes(side) || e.target.closest('.field, .field-menu')) return;
             const page = e.target.closest('.page');
             if (!page) return;
             const k = kindOf(activeKind);
@@ -1353,6 +1368,44 @@
             },
         }));
 
+        // Its Layouts, ticked on and off in a menu, each saved at once (a layout with boxes, or unsaved boxes, can't come off)
+        function showLayouts() {
+            const names = Object.entries(sides).filter(([k]) => layoutsOf().includes(k)).map(([, x]) => x.label);
+            $('#layout-value').textContent = names.join(', ') || 'None checked';
+            $('#layout-value').classList.toggle('is-empty', !names.length);
+        }
+        $('#layout-edit').innerHTML = PEN_ICON;
+        let layoutNote = '';
+        $('#layout-edit').addEventListener('click', e => { layoutNote = ''; openChoices({
+            title: 'Layouts', multiple: true, from: e.currentTarget,
+            // (why one can't come off, said in the menu)
+            note: () => layoutNote || 'Each checked layout has its own boxes.',
+            items: () => Object.entries(sides).map(([k, x]) => ({ value: k, main: x.label, on: layoutsOf().includes(k) })),
+            onPick: async k => {
+                if (!current) return;
+                const id = current.id, on = layoutsOf().includes(k);
+                setMessage('#editor-message', '');
+                layoutNote = on && ((current.sets && current.sets[k]) || []).length ? ERRORS.layout_has_boxes
+                    : on && k === side && isDirty() ? 'Save or undo the ' + sides[k].label + ' boxes first.' : '';
+                if (layoutNote) return;
+                const layouts = on ? layoutsOf().filter(x => x !== k) : layoutsOf().concat(k);
+                try {
+                    const json = await api({ action: 'saveContractTemplate', id, layouts });
+                    if (!json.ok) throw new Error(json.error || 'failed');
+                    templates = json.templates;
+                    renderList();
+                    if (!current || current.id !== id) return;
+                    current.layouts = (templates.find(t => t.id === id) || {}).layouts || [];
+                    showLayouts();
+                    // (the set being edited came off: the first one left; otherwise just the buttons)
+                    if (!current.layouts.includes(side) && current.sets) { useSide(firstSide()); drawBoxes(); } else drawSideChips();
+                } catch (err) {
+                    console.error(err);
+                    setMessage('#editor-message', errorText(err, 'We couldn’t change that. Please try again.'));
+                }
+            },
+        }); });
+
         // --- Conditions: groups of rules. A group holds when all its rules do; the box applies when any group holds
         // (no groups: always). → the new groups, or null (Cancel)
         function editConditions(start) {
@@ -1490,7 +1543,7 @@
             $('#terms-sides').innerHTML = '<span class="bar-label">Terms For</span>' + ['buyer', 'seller'].map(k =>
                 '<button type="button" class="chip' + (k === termSide ? ' is-on' : '') + '" role="radio" aria-checked="' + (k === termSide) + '" data-term-side="' + k + '">' + (k === 'buyer' ? 'Buyer' : 'Seller') + '</button>').join('');
             const used = new Set();
-            Object.values(links[termSide] || {}).forEach(list => list.forEach(b => { if (b.value) used.add(b.value); (b.when || []).flat().forEach(r => used.add(r.s)); }));
+            Object.values(links[termSide] || {}).concat(Object.values(links[termSide + 'Received'] || {})).forEach(list => list.forEach(b => { if (b.value) used.add(b.value); (b.when || []).flat().forEach(r => used.add(r.s)); }));
             const { keys, words, addenda = {} } = changeTerms[termSide];
             const isUsed = k => used.has(k.key.split('=')[0]);
             const list = keys.filter(isUsed).concat(keys.filter(k => !isUsed(k)));

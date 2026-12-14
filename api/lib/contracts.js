@@ -19,8 +19,9 @@
 // Additional Terms: the version's terms not yet in an Executed contract, numbered "1) ... 2) ..." (each new contract starts
 // at 1). Addendum Number: only on Addendum templates (the API works it out).
 //
-// The Buyer and Seller sets (BOX_SIDES) are the only ones a template has: a Flip's purchase uses its Buyer boxes and a Flip's
-// sale its Seller boxes.
+// The box sets (BOX_SIDES), each a template Layout: Seller, Buyer, Seller (Received from buyer) and Buyer (Received from
+// seller). A Flip's purchase uses the Buyer ones and a Flip's sale the Seller ones. Generate uses the plain set; a document
+// uploaded (received from the other side) uses the Received set (received), the same values, conditions and signers.
 //
 // Change terms: after a contract is Executed, a value or condition it used that's different now goes first in the next
 // contract's Additional Terms, in Andrew's words for that value (Contract Templates page, Change Terms): see changeTerms.
@@ -116,15 +117,18 @@ const SELLER_VALUES = ['FULL ADDRESS', 'STREET ADDRESS', 'CITY', 'ZIP', 'COUNTY'
   .concat(ITEMS, LISTING_VALUES, Object.keys(FILL_VALUES).filter(k => /^(BROKERAGE|AGENT) /.test(k)));
 // The page sides: the box set each uses (column; a Flip's follow the Buyer and Seller sets), the template it starts from
 // (its switch: Purchase Contract or Listing Agreement), its signers and what its boxes can paste and check. terms: whose
-// change terms it uses.
-const purchaseSide = { label: 'Buyer', column: 'BOXES', terms: 'buyer', main: 'PURCHASE CONTRACT', signers: BUYER_SIGNERS, values: BUYER_VALUES, conditions: BUYER_CONDITIONS };
-const listingSide = { label: 'Seller', column: 'SELLER BOXES', terms: 'seller', main: 'LISTING AGREEMENT', signers: SELLER_SIGNERS, values: SELLER_VALUES, conditions: LISTING_CONDITIONS };
+// change terms it uses; received: its Received set.
+const purchaseSide = { label: 'Buyer', column: 'BOXES', terms: 'buyer', main: 'PURCHASE CONTRACT', signers: BUYER_SIGNERS, values: BUYER_VALUES, conditions: BUYER_CONDITIONS, received: 'buyerReceived' };
+const listingSide = { label: 'Seller', column: 'SELLER BOXES', terms: 'seller', main: 'LISTING AGREEMENT', signers: SELLER_SIGNERS, values: SELLER_VALUES, conditions: LISTING_CONDITIONS, received: 'sellerReceived' };
 // (sellerOffer / flipSaleOffer: a Seller Net version's, or a Flip version's sale's, Offer Received documents: the Seller
 // boxes and words, with no main contract)
 export const SIDES = { buyer: purchaseSide, seller: listingSide, flipPurchase: purchaseSide, flipSale: listingSide, sellerOffer: listingSide, flipSaleOffer: listingSide };
 export const OFFER_SIDES = ['sellerOffer', 'flipSaleOffer'];
-// The box sets a template has (the Contract Templates page's side buttons)
-export const BOX_SIDES = ['buyer', 'seller'];
+SIDES.sellerReceived = { ...listingSide, label: 'Seller (Received from buyer)', column: 'SELLER RECEIVED BOXES' };
+SIDES.buyerReceived = { ...purchaseSide, label: 'Buyer (Received from seller)', column: 'BUYER RECEIVED BOXES' };
+// The box sets a template can have (its Layouts, the Contract Templates page's Boxes For buttons), and the change terms' sides
+export const BOX_SIDES = ['seller', 'buyer', 'sellerReceived', 'buyerReceived'];
+export const TERM_SIDES = ['buyer', 'seller'];
 export const SIGNING_KINDS = ['SIGNATURE', 'INITIALS', 'NAME', 'DATE', 'TEXT', 'CHECKBOX'];
 const KINDS = ['FILL', 'CHECK'].concat(SIGNING_KINDS);
 const LINED = ['FILL', 'TEXT'];
