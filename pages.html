@@ -2410,7 +2410,7 @@
                     need('HOA Master Association', row, 'HAS MASTER ASSOCIATION');
                     if (get('HAS MASTER ASSOCIATION') !== 'Yes') return;
                 }
-                const fee = (label, column) => { need(label, row, column); need(label + ' (Estimated / Final)', row, column + ' STATUS'); };
+                const fee = (label, column) => need(label, row, column, column + ' STATUS');
                 const short = a === 'PRIMARY' ? 'HOA' : 'HOA Master';
                 fee(name + ' Transfer Fee', 'HOA ' + m + 'TRANSFER FEE');
                 fee(name + ' Cap Fee', 'HOA ' + m + 'CAP FEE');
@@ -2418,8 +2418,8 @@
                 need(short + ' Other Fees Present', row, 'HAS HOA ' + m + 'OTHER FEES');
                 if (get('HAS HOA ' + m + 'OTHER FEES') === 'Yes') fee(short + ' Other Fees', 'HOA ' + m + 'OTHER FEE');
                 fee(name + ' Dues', 'HOA ' + a + ' MONTHLY DUES');
-                need(name + ' Prepaid Dues', row, 'HOA ' + a + ' PREPAID DUES TYPE', 'HOA ' + a + ' PREPAID DUES ' + (get('HOA ' + a + ' PREPAID DUES TYPE') === '$' ? '$' : 'MONTHS'));
-                need(name + ' Prepaid Dues (Estimated / Final)', row, 'HOA ' + a + ' PREPAID DUES STATUS');
+                const pc = 'HOA ' + a + ' PREPAID DUES ';
+                need(name + ' Prepaid Dues', row, pc + 'TYPE', pc + (get(pc + 'TYPE') === '$' ? '$' : 'MONTHS'), pc + 'STATUS');
             });
             if (payers) [['Transfer Fees', 'TRANSFER'], ['Cap Fees', 'CAP'], ['Other Fees', 'OTHER']].forEach(([l, k]) => need('Who Pays ' + l, 'Who Pays ' + l, 'WHO PAYS ' + k + ' FEE'));
             return out;
@@ -3739,7 +3739,7 @@
                 rows.add('Title & Escrow');
             }
             // (with an HOA: its settings, and who pays each kind of fee)
-            hoaMissing(get, true).forEach(({ label, row }) => { agent.push(label); rows.add(row); });
+            hoaMissing(get, true).forEach(({ label, row }) => { agent.push(label); rows.add(row).add(label); });
             if (get('WATER WELL') === 'Yes') {
                 need('Well Transfer Fee', 'WELL TRANSFER FEE', 'WHO PAYS WELL TRANSFER FEE');
                 need('Well Transfer Fee (Estimated / Final)', 'WELL TRANSFER FEE STATUS');
@@ -3768,7 +3768,7 @@
         // Estimated or Final (Global Settings). Until they're in, the purchase's numbers wait. → { agent: what's missing, rows: their settings }
         function purchaseMissing(page, get = c => text(col(page, c))) {
             const agent = [], rows = new Set();
-            hoaMissing(get, false).forEach(({ label, row }) => { agent.push(label); rows.add(row); });
+            hoaMissing(get, false).forEach(({ label, row }) => { agent.push(label); rows.add(row).add(label); });
             // (Water Well Yes: the Well Transfer Fee, Estimated or Final, and who pays it)
             if (get('WATER WELL') === 'Yes') {
                 if (get('WELL TRANSFER FEE') === '' || get('WHO PAYS WELL TRANSFER FEE') === '') { agent.push('Well Transfer Fee'); rows.add('Well Transfer Fee'); }
@@ -5655,55 +5655,140 @@
         }
         // Flip: who pays each of the HOA's fees, on the purchase or (in the sale's scope) when it sells. The fees themselves
         // are Global Settings; each one's row shows while it's more than $0.
-        // Global Settings' HOA (every page type): HOA (Yes / No), then HOA Primary Settings and HOA Master Settings, each a pop-up
-        // with that association's fees, dues and prepaid dues (every amount required, 0 for none, each Estimated or Final).
-        // HOA Master Settings starts with whether there's a master association; No hides the rest. No HOA hides both.
+        // Global Settings' HOA (every page type): HOA (Yes / No), then the lines HOA Primary Settings and HOA Master Settings.
+        // Each line opens a pop-up listing that association's settings as rows, each with its own pencil (openRowsMenu): its
+        // fees, dues and prepaid dues (every amount required, 0 for none, each Estimated or Final). HOA Master Settings starts
+        // with whether there's a master association; No hides the rest. No HOA hides both lines. The rows are kept (hidden)
+        // under their line, so a change elsewhere still asks for the ones it makes required (nextQuestion).
         function hoaGlobalFields(parent) {
             const start = hoaQuestion(parent);
-            const status = (label, column) => ({ label: label + ' (Estimated / Final)', column, kind: 'seg', options: ['Estimated', 'Final'], half: true, summary: false });
+            const yesNo = [['Yes', 'Yes'], ['No', 'No']];
             HOA_ASSOCIATIONS.forEach(([a, m, name]) => {
                 const master = a === 'MASTER';
-                const on = () => !master || current('HAS MASTER ASSOCIATION') === 'Yes';
                 const short = master ? 'HOA Master' : 'HOA';
-                const fee = (label, column, shortLabel, show = on) => [{ label, column, kind: 'money', half: true, short: shortLabel, show }, { ...status(label, column + ' STATUS'), show }];
-                const otherOn = () => on() && current('HAS HOA ' + m + 'OTHER FEES') === 'Yes';
-                const prepaidType = () => current('HOA ' + a + ' PREPAID DUES TYPE');
-                // (Seller Net: dues the seller has answered are theirs, changed in Client HOA Input)
+                const on = () => !master || current('HAS MASTER ASSOCIATION') === 'Yes';
+                const line = fieldShell(name + ' Settings', { span: true, help: (master ? 'The master association’s fees, dues and prepaid dues. ' : 'The HOA’s fees, dues and prepaid dues. ')
+                    + 'Every amount is needed: 0 for none. Who pays each kind of fee is in each version’s HOA settings; the disclosure fee is always the seller’s, prepaid dues always the buyer’s.' });
+                line.wrap.dataset.display = 'group';
+                line.wrap.groupDisplay = () => hoaSummary(a, m);
+                parent.append(line.wrap);
+                const rows = el('div', 'menu-rows');
+                rows.hidden = true;
+                line.wrap.menuRows = rows;
+                parent.append(rows);
                 const duesColumn = 'HOA ' + a + ' MONTHLY DUES';
-                const lock = () => isSellerNet() && clientAnswered(current, duesColumn);
-                groupField(parent, name + ' Settings', [
-                    ...(master ? [{ label: 'HOA Master Association', column: 'HAS MASTER ASSOCIATION', kind: 'seg', options: ['Yes', 'No'], short: 'Master Association:',
-                        then: v => { if (v === 'Yes') restoreDues(duesColumn); else noDues(duesColumn); } }] : []),
-                    ...fee(name + ' Transfer Fee', 'HOA ' + m + 'TRANSFER FEE', 'Transfer'),
-                    ...fee(name + ' Cap Fee', 'HOA ' + m + 'CAP FEE', 'Cap'),
-                    ...fee(short + ' Disclosure Fee', 'HOA ' + m + 'DISCLOSURE FEE', 'Disclosure'),
-                    { label: short + ' Other Fees Present', column: 'HAS HOA ' + m + 'OTHER FEES', kind: 'seg', options: ['Yes', 'No'], show: on, summary: false },
-                    ...fee(short + ' Other Fees', 'HOA ' + m + 'OTHER FEE', 'Other Fees', otherOn),
-                    { label: name + ' Dues', column: duesColumn, kind: 'money', half: true, short: 'Dues', show: on, lock, lockRow: 'Client HOA Input' },
-                    { ...status(name + ' Dues', duesColumn + ' STATUS'), show: on, lock, lockRow: 'Client HOA Input' },
-                    { label: name + ' Dues Paid', column: 'HOA ' + a + ' DUES INTERVAL', kind: 'seg', options: DUES_INTERVALS.map(([n]) => n), four: true, show: on, summary: false,
-                        fallback: () => 'Monthly', lock, lockRow: 'Client HOA Input' },
-                    { label: name + ' Prepaid Dues', column: 'HOA ' + a + ' PREPAID DUES TYPE', kind: 'seg', items: [{ value: 'Months', main: 'Months' }, { value: '$', main: 'Dollar Amount' }], show: on, summary: false },
-                    { label: name + ' Prepaid Dues (Months)', column: 'HOA ' + a + ' PREPAID DUES MONTHS', kind: 'int', suffix: 'months', half: true, short: 'Prepaid', show: () => on() && prepaidType() === 'Months' },
-                    { label: name + ' Prepaid Dues (Dollar Amount)', column: 'HOA ' + a + ' PREPAID DUES $', kind: 'money', half: true, short: 'Prepaid', show: () => on() && prepaidType() === '$' },
-                    { ...status(name + ' Prepaid Dues', 'HOA ' + a + ' PREPAID DUES STATUS'), show: () => on() && prepaidType() !== '' },
-                ], { key: (name + ' Settings').toUpperCase(),
-                    help: (master ? 'The master association’s fees, dues and prepaid dues. ' : 'The HOA’s fees, dues and prepaid dues. ')
-                        + 'Every amount is needed: 0 for none. Who pays each kind of fee is in each version’s HOA settings; the disclosure fee is always the seller’s, prepaid dues always the buyer’s.' });
+                if (master) segRow(rows, 'HOA Master Association', 'HAS MASTER ASSOCIATION', yesNo, { then: v => { if (v === 'Yes') restoreDues(duesColumn); else noDues(duesColumn); } });
+                const fee = (label, column, show = on) => { moneyField(rows, label, column, { status: column + ' STATUS' }); shownWhen(rows.lastElementChild, show); };
+                fee(name + ' Transfer Fee', 'HOA ' + m + 'TRANSFER FEE');
+                fee(name + ' Cap Fee', 'HOA ' + m + 'CAP FEE');
+                fee(short + ' Disclosure Fee', 'HOA ' + m + 'DISCLOSURE FEE');
+                shownWhen(segRow(rows, short + ' Other Fees Present', 'HAS HOA ' + m + 'OTHER FEES', yesNo).wrap, on);
+                fee(short + ' Other Fees', 'HOA ' + m + 'OTHER FEE', () => on() && current('HAS HOA ' + m + 'OTHER FEES') === 'Yes');
+                // Dues: the amount of each payment, how often it's paid (blank shows Monthly), Estimated / Final
+                // (Seller Net: locked once the client has answered it, changed in Client HOA Input)
+                const dues = fieldShell(name + ' Dues', { help: 'The amount of each payment, how often it’s paid, and whether it’s Estimated or Final.' });
+                const box = textBox({ value: withCommas(wholeDollars(current(duesColumn))), prefix: '$', placeholder: '0',
+                    onInput: i => setDraft(duesColumn, digits(i.value)), onBlur: i => { i.value = withCommas(digits(i.value)); } });
+                box.input.setAttribute('aria-label', name + ' Dues amount');
+                const interval = segToggle(DUES_INTERVALS.map(([n]) => [n, n]), hoaDues(current, a).interval, v => setDraft('HOA ' + a + ' DUES INTERVAL', v), name + ' Dues paid');
+                interval.classList.add('seg-four');
+                dues.body.append(box.wrap, interval);
+                const duesStatus = statusToggle(dues, duesColumn + ' STATUS');
+                dues.wrap.syncInputs = () => { box.input.value = withCommas(wholeDollars(current(duesColumn))); setSeg(interval, hoaDues(current, a).interval); duesStatus(); };
+                dues.wrap.clientLock = () => isSellerNet() && clientAnswered(current, duesColumn);
+                rows.append(dues.wrap);
+                shownWhen(dues.wrap, on);
+                // Prepaid dues: months of dues or a dollar amount, Estimated / Final
+                const pc = 'HOA ' + a + ' PREPAID DUES ';
+                const pre = fieldShell(name + ' Prepaid Dues', { help: 'What the HOA collects ahead at closing: a number of months of dues, or a dollar amount. Always paid by the buyer.' });
+                const months = textBox({ value: digits(current(pc + 'MONTHS')), suffix: 'months', placeholder: '0', onInput: i => { i.value = digits(i.value).slice(0, 3); setDraft(pc + 'MONTHS', i.value); } });
+                const dollars = textBox({ value: withCommas(wholeDollars(current(pc + '$'))), prefix: '$', placeholder: '0',
+                    onInput: i => setDraft(pc + '$', digits(i.value)), onBlur: i => { i.value = withCommas(digits(i.value)); } });
+                months.input.setAttribute('aria-label', name + ' Prepaid Dues months');
+                dollars.input.setAttribute('aria-label', name + ' Prepaid Dues amount');
+                const showBox = () => { months.wrap.style.display = current(pc + 'TYPE') === 'Months' ? '' : 'none'; dollars.wrap.style.display = current(pc + 'TYPE') === '$' ? '' : 'none'; };
+                const type = segToggle([['Months', 'Months'], ['$', 'Dollar Amount']], current(pc + 'TYPE'), v => { setDraft(pc + 'TYPE', v); showBox(); }, name + ' Prepaid Dues as');
+                pre.body.append(type, months.wrap, dollars.wrap);
+                const preStatus = statusToggle(pre, pc + 'STATUS');
+                showBox();
+                pre.wrap.syncInputs = () => { setSeg(type, current(pc + 'TYPE')); months.input.value = digits(current(pc + 'MONTHS')); dollars.input.value = withCommas(wholeDollars(current(pc + '$'))); showBox(); preStatus(); };
+                pre.wrap.dataset.display = 'group';
+                pre.wrap.groupDisplay = () => [hoaPrepaidText(a), current(pc + 'STATUS')].filter(Boolean).join(' · ');
+                rows.append(pre.wrap);
+                shownWhen(pre.wrap, on);
+                [...rows.children].forEach(w => { w.menuLine = line.wrap; });
             });
-            hoaFields.push(...[...parent.children].slice(start).map(w => ({ w, sale: false })));
+            hoaFields.push(...[...parent.children].slice(start).filter(w => !w.classList.contains('menu-rows')).map(w => ({ w, sale: false })));
+        }
+        // A setting answered with a toggle (options: [[value, label]]); then(value, old): fills in what follows from the answer
+        function segRow(parent, label, column, options, { then, help } = {}) {
+            const f = fieldShell(label, { help });
+            const seg = segToggle(options, current(column), v => { const old = current(column); setDraft(column, v); if (then) then(v, old); }, label);
+            f.body.append(seg);
+            f.wrap.syncInputs = () => setSeg(seg, current(column));
+            parent.append(f.wrap);
+            return f;
+        }
+        // "2 months" or "$300": an association's prepaid dues, as entered ('' until they are)
+        function hoaPrepaidText(a) {
+            const pc = 'HOA ' + a + ' PREPAID DUES ', type = current(pc + 'TYPE');
+            const v = type === 'Months' ? current(pc + 'MONTHS') : type === '$' ? current(pc + '$') : '';
+            if (v === '') return '';
+            return type === 'Months' ? v + (num(v) === 1 ? ' month' : ' months') : wholeMoney.format(num(v));
+        }
+        // An HOA menu line's summary: "Transfer $400 · Cap $1,000 · Disclosure $300 · Dues $100 · Prepaid 2 months"
+        function hoaSummary(a, m) {
+            if (a === 'MASTER' && current('HAS MASTER ASSOCIATION') !== 'Yes') return current('HAS MASTER ASSOCIATION') === 'No' ? 'No Master Association' : '';
+            const amount = (name, column) => (current(column) === '' ? '' : name + ' ' + wholeMoney.format(num(current(column))));
+            const prepaid = hoaPrepaidText(a);
+            return [amount('Transfer', 'HOA ' + m + 'TRANSFER FEE'), amount('Cap', 'HOA ' + m + 'CAP FEE'), amount('Disclosure', 'HOA ' + m + 'DISCLOSURE FEE'),
+                current('HAS HOA ' + m + 'OTHER FEES') === 'Yes' ? amount('Other Fees', 'HOA ' + m + 'OTHER FEE') : '',
+                amount('Dues', 'HOA ' + a + ' MONTHLY DUES'), prepaid ? 'Prepaid ' + prepaid : ''].filter(Boolean).join(' · ');
+        }
+        // A menu line's pop-up (HOA Primary / Master Settings): its rows, each with its own pencil. A row's save rebuilds the
+        // settings, so the pop-up takes the new rows in (rowsMenu.refill).
+        let rowsMenu = null;
+        function openRowsMenu(line) {
+            if (openEditable() || rowsMenu) return;
+            ensureDialogStyles();
+            const title = line.querySelector('.vk').textContent;
+            const help = line.querySelector(':scope > .field-help');
+            const dialog = document.createElement('dialog');
+            dialog.className = 'income-dialog edit-dialog flip-card setting-dialog offer-package-dialog';
+            dialog.setAttribute('aria-labelledby', 'rows-menu-title');
+            dialog.innerHTML = '<div class="income-form"><div class="dialog-head"><h2 id="rows-menu-title">' + escapeHtml(title) + '</h2><button type="button" class="close-btn" data-close aria-label="Close">' + CLOSE_ICON + '</button></div>'
+                + '<div class="flip-form">' + menuForm(help ? '<p class="setting-note">' + escapeHtml(help.textContent) + '</p>' : '', '<button type="button" class="btn" data-close>Done</button>') + '</div></div>';
+            // (offer-pack: rows with the settings cards' lines between them)
+            const pack = el('div', 'offer-pack'), grid = el('div', 'settings-grid');
+            pack.append(grid);
+            dialog.querySelector('.dialog-scroll').append(pack);
+            let spots = [];
+            const lineNow = () => editableFields.map(x => x.field).find(f => f.menuRows && f.querySelector('.vk').textContent === title);
+            const fill = () => {
+                const now = lineNow();
+                spots = now ? [...now.menuRows.children].map(f => { const spot = document.createComment('menu'); f.before(spot); grid.append(f); return { f, spot }; }) : [];
+            };
+            fill();
+            rowsMenu = { refill: () => { grid.innerHTML = ''; fill(); } };
+            dialog.addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target === dialog) dialog.close(); });
+            dialog.addEventListener('close', () => {
+                rowsMenu = null;
+                spots.forEach(({ f, spot }) => spot.replaceWith(f));
+                dialog.remove();
+                refreshDisplays();
+                const again = lineNow();
+                if (again) again.querySelector('.edit-btn').focus({ preventScroll: true });
+            });
+            document.body.append(dialog);
+            dialog.showModal();
+            lockPageScroll(dialog);
         }
         // A version's HOA settings (a Flip's purchase and sale each have their own): who pays the transfer, capital improvement
         // and other fees, for both associations. Hidden with no HOA.
         function hoaPayerFields(parent) {
             const start = parent.children.length;
-            [['Who Pays Transfer Fees', 'WHO PAYS TRANSFER FEE'], ['Who Pays Cap Fees', 'WHO PAYS CAP FEE'], ['Who Pays Other Fees', 'WHO PAYS OTHER FEE']].forEach(([label, column]) => {
-                const f = fieldShell(label, { help: 'For both associations’ fees' + (saleMode ? ', when the property sells.' : isSellerNet() ? '.' : ', on the purchase.') });
-                const seg = segToggle([['Buyer', 'Buyer'], ['Seller', 'Seller']], current(column), v => setDraft(column, v), label);
-                f.body.append(seg);
-                f.wrap.syncInputs = () => setSeg(seg, current(column));
-                parent.append(f.wrap);
-            });
+            [['Who Pays Transfer Fees', 'WHO PAYS TRANSFER FEE'], ['Who Pays Cap Fees', 'WHO PAYS CAP FEE'], ['Who Pays Other Fees', 'WHO PAYS OTHER FEE']].forEach(([label, column]) =>
+                segRow(parent, label, column, [['Buyer', 'Buyer'], ['Seller', 'Seller']], { help: 'For both associations’ fees' + (saleMode ? ', when the property sells.' : isSellerNet() ? '.' : ', on the purchase.') }));
             hoaFields.push(...[...parent.children].slice(start).map(w => ({ w, sale: saleMode })));
         }
 
@@ -8524,8 +8609,7 @@
         }
 
         // Several settings edited together as one line item (Seller Net's Agent Loan Input, Client Loan Input and Client HOA Input). parts:
-        // [{ label, column, kind: money | date | text | rate | months | int (suffix) | term | lines | choice | seg (four: four choices),
-        // options (choice / seg), summary (false: left out of the summary line), lockRow (where a locked one is changed), show
+        // [{ label, column, kind: money | date | text | rate | months | term | lines | choice | seg, options (choice / seg), show
         // (when it applies, from the current values), short (its name in the summary line), then (value, old value: fills in
         // other settings that follow from the answer), wide (takes the whole line), lock (when the client has answered it:
         // shows their answer, locked) }]. term: Loan Term's picker (type(): the loan type). lines: a fee lines setting (column:
@@ -8582,7 +8666,6 @@
                 if (p.kind === 'date') return day(p.column);
                 if (p.kind === 'rate') return decimalToPercent(v) + '%';
                 if (p.kind === 'months') return termYears(v) ? termYears(v) + ' years' : '';
-                if (p.kind === 'int') return v + (p.suffix ? ' ' + (num(v) === 1 ? p.suffix.replace(/s$/, '') : p.suffix) : '');
                 if (p.kind === 'term') return termText(v, p.type());
                 return v;
             };
@@ -8617,7 +8700,7 @@
                     if (p.lock && p.lock()) {
                         cell.classList.add('is-client-locked');
                         cell.append(el('div', 'sub-locked', '<span class="sub-locked-value">' + escapeHtml(shownValue(p) || 'Answered') + '</span>'
-                            + '<span class="sub-locked-note">' + LOCK_ICON + 'The client’s answer: change it in ' + (p.lockRow || 'Client Loan Input') + '</span>'));
+                            + '<span class="sub-locked-note">' + LOCK_ICON + 'The client’s answer: change it in Client Loan Input</span>'));
                         grid.append(cell);
                         return;
                     }
@@ -8675,17 +8758,13 @@
                             placeholder: p.placeholder || 'None', summary: n => n + ' selected', onChange: chosen => set(chosen.join(' | ')) });
                     } else if (p.kind === 'seg') {
                         // (p.fallback: the answer a blank means, shown as picked)
-                        const seg = segToggle(p.items ? itemsOf(p).map(i => [i.value, i.main]) : p.options.map(v => [v, v]), io.get(p.column) || (p.fallback ? p.fallback() : ''), set, p.label);
-                        if (p.four) seg.classList.add('seg-four');
-                        cell.append(seg);
+                        cell.append(segToggle(p.items ? itemsOf(p).map(i => [i.value, i.main]) : p.options.map(v => [v, v]), io.get(p.column) || (p.fallback ? p.fallback() : ''), set, p.label));
                     } else {
                         let box;
                         if (p.kind === 'money') {
                             box = textBox({ value: withCommas(wholeDollars(io.get(p.column))), prefix: '$', placeholder: '0', onInput: i => set(digits(i.value)), onBlur: i => { i.value = withCommas(digits(i.value)); } });
                         } else if (p.kind === 'date') {
                             box = textBox({ type: 'date', value: toInputDate(io.get(p.column)), onInput: i => set(toSheetDate(i.value)) });
-                        } else if (p.kind === 'int') {
-                            box = textBox({ value: digits(io.get(p.column)), suffix: p.suffix, placeholder: '0', inputmode: 'numeric', onInput: i => { i.value = digits(i.value).slice(0, 3); set(i.value); } });
                         } else if (p.kind === 'text') {
                             box = textBox({ value: io.get(p.column), inputmode: 'text', onInput: i => set(i.value) });
                             box.input.maxLength = 100;
@@ -8715,7 +8794,7 @@
             build();
             // Opening it again picks up anything changed in another group
             f.wrap.groupSync = build;
-            f.wrap.groupDisplay = () => parts.filter(p => shown(p) && p.summary !== false).map(p => { const v = shownValue(p); return v ? (p.short ? p.short + ' ' + v : v) : ''; }).filter(Boolean).join(' · ');
+            f.wrap.groupDisplay = () => parts.filter(shown).map(p => { const v = shownValue(p); return v ? (p.short ? p.short + ' ' + v : v) : ''; }).filter(Boolean).join(' · ');
             return { wrap: f.wrap, invalid: () => bad.size > 0 };
         }
 
@@ -9334,6 +9413,8 @@
                 row.append(lock);
                 // (note: a follow-up question after another setting's change; it says why, and skips the warning)
                 field.openEditor = async (note, chain) => {
+                    // (a menu line, like HOA Primary Settings: its rows' pop-up)
+                    if (field.menuRows) { openRowsMenu(field); return; }
                     // (Seller Net: the client's answer, changed in Client HOA Input)
                     if (field.clientLock && field.clientLock()) return;
                     // (an Executed contract used it: changed from Executed Settings)
@@ -9365,7 +9446,7 @@
         // (chain: a follow-up's; what was there before the first change, and what's been asked already)
         function openFieldDialog(field, title, note, chain) {
             const fieldsWhere = test => new Set(editableFields.map(x => x.field).filter(test));
-            chain = chain || { errorsBefore: { ...fieldErrors }, shownBefore: fieldsWhere(f => f.getClientRects().length), missingBefore: fieldsWhere(f => f.classList.contains('is-missing')), asked: new Set() };
+            chain = chain || { errorsBefore: { ...fieldErrors }, shownBefore: fieldsWhere(showing), missingBefore: fieldsWhere(f => f.classList.contains('is-missing')), asked: new Set() };
             chain.asked.add(field);
             const spot = document.createComment('setting');
             field.before(spot);
@@ -9419,6 +9500,7 @@
                 pickedLoanIndex = loanIndex;
                 rebuildSettings();
                 update();
+                if (rowsMenu) rowsMenu.refill();
                 const again = editableFields.find(x => x.field.parentElement.id === home && x.field.querySelector('.vk').textContent === title);
                 if (again) again.field.querySelector('.edit-btn').focus({ preventScroll: true });
             });
@@ -9431,10 +9513,11 @@
         // The next setting a change to this one calls for: one it made wrong (an error that wasn't there before), or one
         // it brought up that's blank and needs an answer (not one whose help says it can be left blank), or (Seller Net) one it
         // left missing, but the seller's own answers
+        // (a menu line isn't asked: its rows are, one at a time)
         function nextQuestion(now, { errorsBefore, shownBefore, missingBefore, asked }) {
             for (const { field, sale } of editableFields) {
                 // (not one locked to the seller's answer)
-                if (field === now || !field.getClientRects().length || (field.clientLock && field.clientLock())) continue;
+                if (field === now || field.menuRows || !showing(field) || (field.clientLock && field.clientLock())) continue;
                 if (settingsBlocks.some(b => field.contains(b.error) && fieldErrors[b.key] && fieldErrors[b.key] !== errorsBefore[b.key])) return { field, note: 'The change you just made affects this setting. They’re saved together.' };
                 if (asked.has(field)) continue;
                 // (a new loan product: its frozen interest rate)
@@ -9447,6 +9530,8 @@
             return null;
         }
 
+        // Whether a setting is on screen; a row kept under a menu line (HOA Primary Settings...) is while its line is and it isn't hidden
+        const showing = f => f.getClientRects().length > 0 || Boolean(f.menuLine && f.menuLine.getClientRects().length && f.style.display !== 'none');
         // The setting that's open (at most one), or null
         function openEditable() {
             const f = editableFields.find(x => x.field.classList.contains('is-editing'));
