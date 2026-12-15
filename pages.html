@@ -2421,9 +2421,12 @@
                 const pc = 'HOA ' + a + ' PREPAID DUES ';
                 need(name + ' Prepaid Dues', row, pc + 'TYPE', pc + (get(pc + 'TYPE') === '$' ? '$' : 'MONTHS'), pc + 'STATUS');
             });
-            if (payers) [['Transfer Fees', 'TRANSFER'], ['Cap Fees', 'CAP'], ['Other Fees', 'OTHER']].forEach(([l, k]) => need('Who Pays ' + l, 'Who Pays ' + l, 'WHO PAYS ' + k + ' FEE'));
+            if (payers) [['Transfer Fees', 'TRANSFER'], ['Cap Fees', 'CAP'], ['Other Fees', 'OTHER']].forEach(([l, k]) => { if (k !== 'OTHER' || hoaOtherFeesAny(get)) need('Who Pays ' + l, 'Who Pays ' + l, 'WHO PAYS ' + k + ' FEE'); });
             return out;
         }
+        // Whether who pays the other fees is asked: not once both associations say No to other fees (no master association
+        // counts as No for the master)
+        const hoaOtherFeesAny = get => get('HAS HOA OTHER FEES') !== 'No' || (get('HAS MASTER ASSOCIATION') === 'Yes' && get('HAS HOA MASTER OTHER FEES') !== 'No');
         // Condo, manufactured home, a home in an HOA (a planned unit development) or one without (for the lender's endorsements)
         function titlePropertyKind(page) {
             const type = text(col(page, 'PROPERTY TYPE'));
@@ -5784,12 +5787,13 @@
             lockPageScroll(dialog);
         }
         // A version's HOA settings (a Flip's purchase and sale each have their own): who pays the transfer, capital improvement
-        // and other fees, for both associations. Hidden with no HOA.
+        // and other fees, for both associations. Hidden with no HOA; who pays the other fees, once neither has any.
         function hoaPayerFields(parent) {
             const start = parent.children.length;
             [['Who Pays Transfer Fees', 'WHO PAYS TRANSFER FEE'], ['Who Pays Cap Fees', 'WHO PAYS CAP FEE'], ['Who Pays Other Fees', 'WHO PAYS OTHER FEE']].forEach(([label, column]) =>
                 segRow(parent, label, column, [['Buyer', 'Buyer'], ['Seller', 'Seller']], { help: 'For both associations’ fees' + (saleMode ? ', when the property sells.' : isSellerNet() ? '.' : ', on the purchase.') }));
             hoaFields.push(...[...parent.children].slice(start).map(w => ({ w, sale: saleMode })));
+            shownWhen(parent.lastElementChild, () => current('HAS HOA') !== 'No' && hoaOtherFeesAny(current));
         }
 
         // Seller Net and Buyer Breakdown: the home card. stats: its facts, as chips (HTML). main, side: its two numbers ([label,
