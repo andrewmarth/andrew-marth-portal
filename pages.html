@@ -1196,6 +1196,10 @@
         .generate-btn.btn-small { flex: none; min-height: 40px; padding: 8px 18px; font-size: 0.95rem; }
         @media (max-width: 600px) { .package-row > .view-row { grid-template-columns: 1fr auto auto; } .package-row > .view-row .generate-btn { grid-column: 2; grid-row: 1 / span 2; } .package-row > .view-row .edit-btn { grid-column: 3; } }
         .offer-pack .settings-grid { display: block; }
+        /* (Purchase / Listing Settings: a section per contract) */
+        .pack-section + .pack-section { margin-top: 22px; }
+        .pack-section-title { margin: 0 0 6px 0; font-size: 1.1rem; color: var(--navy); }
+        .pack-section-note { margin: 4px 0 0 0; font-size: 0.92rem; opacity: 0.75; }
         :is(#loan-card, #photos-card, #sale-settings-card, #buyer-settings-card, #offer-card, #listing-contracts-card, #received-card) .access-message.is-success { color: var(--gold); }
         button.btn { font-family: inherit; font-size: 1rem; cursor: pointer; gap: 8px; }
         button.btn:disabled { opacity: 0.55; cursor: default; transform: none; }
@@ -1398,7 +1402,7 @@
         body.soft-ui #buyer-card .total-box + .fold-toggle { margin-top: 18px; }
 
         /* (room inside the folds, so the raised boxes' shadows aren't cut off at their edges) */
-        body.soft-ui .admin-card .card-fold > div { padding: 0 14px; margin: 0 -14px; }
+        body.soft-ui .admin-card .card-fold > div { padding: 0 14px 14px; margin: 0 -14px -14px; }
         body.soft-ui :is(#math-list, #buyer-card-list) { padding: 8px 0 18px; }
 
         /* The Timeline: a row per date, the date on the right with its pencil (or a lock when it's not to be changed here) */
@@ -1546,9 +1550,20 @@
         .contract-actions { display: flex; flex-wrap: wrap; gap: 8px; }
         .contract-actions .btn { min-height: 44px; padding: 6px 20px; font-size: 0.9rem; }
         .contract-tools { margin-top: 14px; }
+        /* (soft look: the documents and the Generate Other / Upload box under them joined into one chain, as the cards are) */
+        body.soft-ui .contract-list { --nm-gap: 30px; gap: var(--nm-gap); }
+        body.soft-ui .contract-tools { margin-top: 0; }
+        .contract-tools .chain-add + .chain-add { margin-top: 12px; }
+        .contract-tools .slot-add { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+        .slot-add .btn-spinner { display: none; width: 16px; height: 16px; border-radius: 50%; border: 3px solid rgba(154, 93, 64, 0.25); border-top-color: var(--rust); animation: spin 0.8s linear infinite; }
+        .slot-add.is-loading .btn-spinner { display: inline-block; }
         /* Documents: Unsigned (gray), Only Buyer / Seller Signed (yellow), Executed (green) */
-        .contract-meta .status-pill.is-gray { background: rgba(90, 80, 70, 0.1); color: #5f5750; }
-        .contract-meta .status-pill.is-yellow { background: #f5e6b8; color: #7a5a0c; }
+        .contract-row .status-pill.is-gray { background: rgba(90, 80, 70, 0.1); color: #5f5750; }
+        .contract-row .status-pill.is-yellow { background: #f5e6b8; color: #7a5a0c; }
+        /* (the name, with its status and date in the pill at the top right) */
+        .contract-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 10px; }
+        .contract-head .contract-name { flex: 1 1 9em; }
+        .contract-head .status-pill { flex: none; margin-left: auto; }
         .term-locked { display: block; line-height: 1.5; padding: 10px 0; overflow-wrap: anywhere; }
         body.soft-ui .contract-row { background: var(--nm-bg); box-shadow: var(--nm-raise-xs); }
         body.soft-ui :is(#offer-card, #listing-contracts-card, #received-card) .contract-message.is-error { color: #b3392f; }
@@ -1892,9 +1907,9 @@
             <h2>Contracts</h2>
             <div class="settings-section">
                 <div class="field editable package-row" id="offer-package">
-                    <div class="view-row"><span class="vk">Offer Package</span><span class="vv" id="offer-package-count"></span>
+                    <div class="view-row"><span class="vk">Purchase Settings</span><span class="vv" id="offer-package-count" hidden></span>
                         <button type="button" class="btn btn-small generate-btn" id="generate-btn"><span class="btn-spinner" aria-hidden="true"></span>Generate</button>
-                        <button type="button" class="edit-btn" id="offer-package-edit" title="Edit" aria-label="Edit Offer Package"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg></button></div>
+                        <button type="button" class="edit-btn" id="offer-package-edit" title="Edit" aria-label="Edit Purchase Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg></button></div>
                 </div>
                 <!-- (its settings, each with its own pencil; moved into the Offer Package pop-up while it's open) -->
                 <div class="field editable package-row" id="offer-executed" hidden>
@@ -1905,12 +1920,13 @@
             </div>
             <div class="settings-section">
                 <h3 class="money-section-title">Documents</h3>
-                <div class="contract-actions contract-tools">
-                    <button type="button" class="btn btn-secondary" id="generate-other-btn"><span class="btn-spinner" aria-hidden="true"></span>Generate Other</button>
-                    <button type="button" class="btn btn-secondary" id="upload-btn"><span class="btn-spinner" aria-hidden="true"></span>Upload</button>
+                <ul class="contract-list" id="contract-list" aria-label="Documents" hidden></ul>
+                <!-- (dotted buttons under the documents, each joined to the one above) -->
+                <div class="contract-tools">
+                    <div class="chain-add"><button type="button" class="slot-add" id="generate-other-btn"><span class="btn-spinner" aria-hidden="true"></span>Generate Other</button></div>
+                    <div class="chain-add sub-chain"><button type="button" class="slot-add" id="upload-btn"><span class="btn-spinner" aria-hidden="true"></span>Upload</button></div>
                 </div>
                 <p class="contract-message" id="contract-message" role="status"></p>
-                <ul class="contract-list" id="contract-list" aria-label="Documents" hidden></ul>
             </div>
         </section>
 
@@ -1962,9 +1978,9 @@
             <h2>Contracts</h2>
             <div class="settings-section">
                 <div class="field editable package-row" id="listing-package">
-                    <div class="view-row"><span class="vk">Listing Package</span><span class="vv" id="listing-package-count"></span>
+                    <div class="view-row"><span class="vk">Listing Settings</span><span class="vv" id="listing-package-count" hidden></span>
                         <button type="button" class="btn btn-small generate-btn" id="listing-generate-btn"><span class="btn-spinner" aria-hidden="true"></span>Generate</button>
-                        <button type="button" class="edit-btn" id="listing-package-edit" title="Edit" aria-label="Edit Listing Package"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg></button></div>
+                        <button type="button" class="edit-btn" id="listing-package-edit" title="Edit" aria-label="Edit Listing Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg></button></div>
                 </div>
                 <div class="field editable package-row" id="listing-executed" hidden>
                     <div class="view-row"><span class="vk">Executed Settings</span><span class="vv" id="listing-executed-count"></span>
@@ -1974,12 +1990,13 @@
             </div>
             <div class="settings-section">
                 <h3 class="money-section-title">Documents</h3>
-                <div class="contract-actions contract-tools">
-                    <button type="button" class="btn btn-secondary" id="listing-generate-other-btn"><span class="btn-spinner" aria-hidden="true"></span>Generate Other</button>
-                    <button type="button" class="btn btn-secondary" id="listing-upload-btn"><span class="btn-spinner" aria-hidden="true"></span>Upload</button>
+                <ul class="contract-list" id="listing-contract-list" aria-label="Documents" hidden></ul>
+                <!-- (dotted buttons under the documents, each joined to the one above) -->
+                <div class="contract-tools">
+                    <div class="chain-add"><button type="button" class="slot-add" id="listing-generate-other-btn"><span class="btn-spinner" aria-hidden="true"></span>Generate Other</button></div>
+                    <div class="chain-add sub-chain"><button type="button" class="slot-add" id="listing-upload-btn"><span class="btn-spinner" aria-hidden="true"></span>Upload</button></div>
                 </div>
                 <p class="contract-message" id="listing-contract-message" role="status"></p>
-                <ul class="contract-list" id="listing-contract-list" aria-label="Documents" hidden></ul>
             </div>
         </section>
 
@@ -1997,12 +2014,13 @@
             </div>
             <div class="settings-section">
                 <h3 class="money-section-title">Documents</h3>
-                <div class="contract-actions contract-tools">
-                    <button type="button" class="btn btn-secondary" id="received-generate-other-btn"><span class="btn-spinner" aria-hidden="true"></span>Generate Other</button>
-                    <button type="button" class="btn btn-secondary" id="received-upload-btn"><span class="btn-spinner" aria-hidden="true"></span>Upload</button>
+                <ul class="contract-list" id="received-contract-list" aria-label="Documents" hidden></ul>
+                <!-- (dotted buttons under the documents, each joined to the one above) -->
+                <div class="contract-tools">
+                    <div class="chain-add"><button type="button" class="slot-add" id="received-generate-other-btn"><span class="btn-spinner" aria-hidden="true"></span>Generate Other</button></div>
+                    <div class="chain-add sub-chain"><button type="button" class="slot-add" id="received-upload-btn"><span class="btn-spinner" aria-hidden="true"></span>Upload</button></div>
                 </div>
                 <p class="contract-message" id="received-contract-message" role="status"></p>
-                <ul class="contract-list" id="received-contract-list" aria-label="Documents" hidden></ul>
             </div>
         </section>
 
@@ -7331,12 +7349,12 @@
         // The Offer Package (a Buyer Breakdown's, a Flip's purchase) and the Listing Package (a Seller Net's, a Flip's sale:
         // its SALE ... columns). ids: the card's elements; main: which switch marks the side's main contract
         const PACKAGES = {
-            offer: { key: 'offer', name: 'Offer Package', settings: OFFER_SETTINGS, main: 'purchase', side: () => (isFlip() ? 'flipPurchase' : 'buyer'), sale: false,
+            offer: { key: 'offer', name: 'Purchase Settings', settings: OFFER_SETTINGS, main: 'purchase', side: () => (isFlip() ? 'flipPurchase' : 'buyer'), sale: false,
                 ids: { grid: 'offer-fields', count: 'offer-package-count', edit: 'offer-package-edit', pack: 'offer-pack' },
                 snapshot: () => (flipPurchase ? offerSnapshot() : null), isSet: offerSettingSet, autoTerms: () => [], usedTerms: [],
                 // (Include Seller No: no seller names or type)
                 hidden: key => current('INCLUDE SELLER') === 'No' && ['SELLER NAMES', 'OFFER SELLER TYPE'].includes(key) },
-            listing: { key: 'listing', name: 'Listing Package', settings: LISTING_SETTINGS, main: 'listing', side: () => (isFlip() ? 'flipSale' : 'seller'), get sale() { return isFlip(); },
+            listing: { key: 'listing', name: 'Listing Settings', settings: LISTING_SETTINGS, main: 'listing', side: () => (isFlip() ? 'flipSale' : 'seller'), get sale() { return isFlip(); },
                 ids: { grid: 'listing-pack-fields', count: 'listing-package-count', edit: 'listing-package-edit', pack: 'listing-pack' },
                 snapshot: () => listingSnapshot(), isSet: listingSettingSet, autoTerms: get => listingTerms(get), usedTerms: [],
                 // (the List Date: only while the Live Date is a Future Date)
@@ -7357,7 +7375,7 @@
         const listingTerms = get => (get('LIVE DATE') === 'Future Date' && toInputDate(get('LIST DATE')) ? [futureTerm(toInputDate(get('LIST DATE')))] : []);
         function packageSync(pkg) {
             const shown = packageShown(pkg);
-            const rows = [...document.querySelectorAll('#' + pkg.ids.grid + ' .field[data-offer]')];
+            const rows = pkg.rows || [...document.querySelectorAll('#' + pkg.ids.grid + ' .field[data-offer]')];
             inScope(pkg.sale, () => {
                 rows.forEach(r => { r.hidden = (Boolean(shown) && !shown.has(r.dataset.offer)) || pkg.hidden(r.dataset.offer); });
                 const visible = rows.filter(r => !r.hidden).map(r => r.dataset.offer);
@@ -7366,25 +7384,127 @@
         }
         // (the cards this page type has)
         const pagePackages = () => [].concat(isBuyer() || isFlip() ? [PACKAGES.offer] : [], isSellerNet() || isFlip() ? [PACKAGES.listing, PACKAGES.offerReceived] : []);
-        const packagesSync = () => { if (data && data.isAdmin) pagePackages().filter(pkg => pkg.ids).forEach(packageSync); };
-        // The pencil: the settings in a pop-up, each row with its own pencil (its own pop-up opens on top, as on the card)
+        const packagesSync = () => { if (data && data.isAdmin) { pagePackages().filter(pkg => pkg.ids).forEach(packageSync); warmSettings(); } };
+        // The pencil: Purchase Settings / Listing Settings in a pop-up, a section per contract Generate can make here: the main
+        // contract, then every contract it can bring in (Dependent On, whatever the answers), in Generate's order. Each section
+        // has the settings that contract is the first to use: this card's own and the Global and Version Settings behind them
+        // (borrowed from their cards while it's open, as Executed Settings does), each with its own pencil
+        function packageSections(pkg) {
+            const info = contractTemplatesInfo, links = info && info.links[pkg.side()];
+            const main = info && info.templates.find(t => (pkg.main === 'listing' ? t.listing : t.purchase));
+            if (!links || !main) return null;
+            const order = [main.id];
+            for (let i = 0; i < order.length; i++) (links[order[i]] || []).forEach(b => (b.deps || []).forEach(d => { if (links[d] && !order.includes(d)) order.push(d); }));
+            // (each setting and the values and conditions it supplies: this card's from its list, the rest tried as the locks are)
+            const grid = document.getElementById(pkg.ids.grid);
+            const own = [...grid.querySelectorAll('.field[data-offer]')].map(f => ({ f, keys: new Set(pkg.settings[f.dataset.offer]) }));
+            const ctx = settingsContext(pkg);
+            const others = ctx.fields.map(f => ({ f, keys: ctx.cache.get(f) || ctx.cache.set(f, settingKeys(pkg, f, ctx)).get(f) })).filter(x => x.keys.size);
+            const all = own.concat(others).sort((a, b) => (a.f.compareDocumentPosition(b.f) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+            const placed = new Set();
+            return order.map(id => {
+                const uses = usesOf(links[id] || []);
+                const fields = all.filter(x => !placed.has(x.f) && [...x.keys].some(k => uses.has(k))).map(x => x.f);
+                fields.forEach(f => placed.add(f));
+                return { name: (info.templates.find(t => t.id === id) || {}).name || 'Contract', fields };
+            });
+        }
+        // The Global and Version Settings a card's side might use, what trying them is compared with, and what's been found for
+        // them already (kept while the page stays the same: worked out ahead, a few at a time, so the pop-up opens at once)
+        let settingsCache = { stamp: '', byPkg: {} }, warmTimer = 0;
+        function settingsContext(pkg) {
+            const stamp = JSON.stringify(data.page);
+            if (settingsCache.stamp !== stamp) settingsCache = { stamp, byPkg: {} };
+            const raw = { ...data.page }, filled = { ...raw };
+            editableFields.forEach(({ field }) => (field.reads || []).forEach(c => { if (text(col(raw, c)) === '') filled[c] = '7'; }));
+            const snapOr = page => { try { return sideSnap(pkg, page); } catch (err) { return null; } };
+            const grid = document.getElementById(pkg.ids.grid);
+            return { raw, filled, was: snapOr(raw), wasFilled: snapOr(filled), people: document.getElementById('people-picker').closest('.field'),
+                fields: editableFields.map(x => x.field).filter(f => !grid.contains(f) && !f.closest('[hidden], dialog, .offer-pack')),
+                cache: settingsCache.byPkg[pkg.key] || (settingsCache.byPkg[pkg.key] = new Map()) };
+        }
+        function warmSettings() {
+            clearTimeout(warmTimer);
+            warmTimer = setTimeout(async () => {
+                if (!data || !data.isAdmin || !contractTemplatesInfo) return;
+                for (const pkg of pagePackages().filter(p => p.ids)) {
+                    const ctx = settingsContext(pkg);
+                    for (let i = 0; i < ctx.fields.length; i++) {
+                        if (ctx.cache !== settingsCache.byPkg[pkg.key]) return; // (the page changed meanwhile: it starts again)
+                        if (!ctx.cache.has(ctx.fields[i])) ctx.cache.set(ctx.fields[i], settingKeys(pkg, ctx.fields[i], ctx));
+                        if (i % 8 === 7) await new Promise(r => setTimeout(r));
+                    }
+                }
+            }, 800);
+        }
+        // The values and conditions (by name) a setting changes on a card's side: one of its columns, changed (a few stand-in
+        // values, also with every blank setting filled in), and the people when the side pastes their names
+        function settingKeys(pkg, field, { raw, filled, was, wasFilled, people }) {
+            const out = new Set();
+            const tryIt = (page, loan, base) => {
+                if (!base) return;
+                try {
+                    const now = sideSnap(pkg, page, loan);
+                    new Set(keysOf(now).concat(keysOf(base))).forEach(k => { if (keyValue(now, k) !== keyValue(base, k)) out.add(k.slice(2)); });
+                } catch (err) { /* (a stand-in value the math can't take: not a change) */ }
+            };
+            (field.reads || []).forEach(c => {
+                PROBES.filter(v => v !== text(col(raw, c))).forEach(v => tryIt({ ...raw, [c]: v }, [], was));
+                PROBES.filter(v => v !== text(col(filled, c))).forEach(v => tryIt({ ...filled, [c]: v }, [], wasFilled));
+            });
+            if (field.id === 'loan-product-field' && pkg.key === 'offer' && data.loanProducts.length) { tryIt(raw, [loanIndex, !cashSelected], was); tryIt(raw, [(loanIndex + 1) % data.loanProducts.length, false], was); }
+            if (field === people) NAME_KEYS[pkg.key].forEach(k => out.add(k.slice(2)));
+            return out;
+        }
         Object.values(PACKAGES).filter(pkg => pkg.ids).forEach(pkg => document.getElementById(pkg.ids.edit).addEventListener('click', () => {
+            if (!data || openEditable()) return;
             ensureDialogStyles();
             const pack = document.getElementById(pkg.ids.pack);
-            const spot = document.createComment(pkg.name);
-            pack.before(spot);
+            const sections = packageSections(pkg);
             const dialog = document.createElement('dialog');
             dialog.className = 'income-dialog edit-dialog flip-card setting-dialog offer-package-dialog';
             dialog.setAttribute('aria-labelledby', pkg.key + '-package-title');
             dialog.innerHTML = '<div class="income-form"><div class="dialog-head"><h2 id="' + pkg.key + '-package-title">' + pkg.name + '</h2><button type="button" class="close-btn" data-close aria-label="Close">' + CLOSE_ICON + '</button></div>'
                 + '<div class="flip-form">' + menuForm('', '<button type="button" class="btn" data-close>Done</button>') + '</div></div>';
-            dialog.querySelector('.dialog-scroll').append(pack);
-            pack.hidden = false;
+            const scroll = dialog.querySelector('.dialog-scroll');
+            // (no main contract yet: this card's settings as one list; otherwise each borrowed row back to its place on close,
+            // a sale setting staying on the sale's side)
+            let spots = [], packSpot = null;
+            if (!sections) {
+                packSpot = document.createComment(pkg.name);
+                pack.before(packSpot);
+                scroll.append(pack);
+                pack.hidden = false;
+            } else {
+                pkg.rows = [...pack.querySelectorAll('.field[data-offer]')];
+                sections.forEach(sec => {
+                    const box = el('section', 'offer-pack pack-section');
+                    box.append(el('h3', 'pack-section-title', escapeHtml(sec.name)));
+                    const grid = el('div', 'settings-grid');
+                    box.append(grid);
+                    if (!sec.fields.length) box.append(el('p', 'pack-section-note', 'Nothing more to set: its settings are above.'));
+                    sec.fields.forEach(f => {
+                        const spot = document.createComment('settings');
+                        const sale = Boolean(f.closest('[data-scope="sale"]'));
+                        f.before(spot);
+                        const holder = el('div', f.classList.contains('span-2') ? 'span-2' : '');
+                        if (sale) holder.dataset.scope = 'sale';
+                        holder.append(f);
+                        grid.append(holder);
+                        spots.push({ f, spot });
+                    });
+                    scroll.append(box);
+                });
+                packageSync(pkg);
+            }
             dialog.addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target === dialog) dialog.close(); });
             dialog.addEventListener('close', () => {
-                pack.hidden = true;
-                spot.replaceWith(pack);
+                if (packSpot) { pack.hidden = true; packSpot.replaceWith(pack); }
+                spots.forEach(({ f, spot }) => spot.replaceWith(f));
+                pkg.rows = null;
                 dialog.remove();
+                refreshDisplays();
+                packagesSync();
                 document.getElementById(pkg.ids.edit).focus({ preventScroll: true });
             });
             document.body.append(dialog);
@@ -8060,15 +8180,22 @@
                 contractList.innerHTML = '';
                 // (the API's order: newest first by each one's date (Generated / Uploaded, Signed, Executed). The contracts one
                 // brought in are View only: Sign, Void and Delete are done on the contract they came with, for all of them)
-                contracts.forEach(c => {
-                    const row = el('li', 'contract-row');
+                // (the main contract's documents first: every one of the Purchase Contract / Listing Agreement template)
+                const isMain = c => !!mainT && c.templateId === mainT.id;
+                // (each box joined to the one above it; the Generate Other / Upload box to the last one)
+                otherBtn.parentElement.classList.toggle('sub-chain', contracts.length > 0);
+                contracts.filter(isMain).concat(contracts.filter(c => !isMain(c))).forEach((c, i) => {
+                    const row = el('li', 'contract-row' + (i ? ' sub-chain' : ''));
                     const day = parseDate(c.day);
                     const main = c.partOf && contracts.find(x => x.id === c.partOf);
                     const name = c.name + (c.addendum ? ' #' + c.addendum : '');
-                    const when = escapeHtml(c.dated + ' ' + (day ? fmtDate(day) : text(c.day))) + (main ? '</span><span>With ' + escapeHtml(main.name) : '');
-                    const sent = c.envelope === 'waiting' ? '<span>Out for signature</span>' : c.envelope === 'declined' ? '<span>Declined</span>' : '';
-                    row.append(el('span', 'contract-name', escapeHtml(name)),
-                        el('span', 'contract-meta', '<span>' + when + '</span>' + sent + '<span class="status-pill ' + contractPill(c.status) + '">' + escapeHtml(c.status) + '</span>'));
+                    // (the pill: its status and date, "Unsigned - 12/15/2026"; under the name, only what else applies)
+                    const pill = c.status + ' - ' + (day ? (day.getMonth() + 1) + '/' + day.getDate() + '/' + day.getFullYear() : text(c.day));
+                    const extras = (c.envelope === 'waiting' ? ['Out for signature'] : c.envelope === 'declined' ? ['Declined'] : []).concat(main ? ['With ' + main.name] : []);
+                    const head = el('div', 'contract-head');
+                    head.append(el('span', 'contract-name', escapeHtml(name)), el('span', 'status-pill ' + contractPill(c.status), escapeHtml(pill)));
+                    row.append(head);
+                    if (extras.length) row.append(el('span', 'contract-meta', extras.map(x => '<span>' + escapeHtml(x) + '</span>').join('')));
                     const actions = el('div', 'contract-actions');
                     contractActions(c).forEach(action => {
                         const b = el('button', 'btn' + (action === 'Sign' ? '' : ' btn-secondary'), '<span class="btn-spinner" aria-hidden="true"></span>' + action);
