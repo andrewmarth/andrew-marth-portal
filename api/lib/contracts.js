@@ -29,6 +29,18 @@
 // when: the box applies if any group is true; a group is true when all its rules are: [[{ s, not, o }]] (s: one of
 // CONDITIONS, o: one of its options; not: "is not"). No groups: always.
 
+// The HOA's on Seller sides, for each association (HOA PRIMARY ..., HOA MASTER ...): its fees, dues (each payment, as
+// entered, and how often: Monthly...), prepaid dues (always dollars: months of dues worked out), its name and phone, and its
+// management company's. With no HOA (the master: no master association) they're blank and not missing.
+const HOA_VALUE_NAMES = [['TRANSFER FEE', 'money'], ['CAP FEE', 'money'], ['DISCLOSURE FEE', 'money'], ['OTHER FEES', 'money'], ['DUES', 'money'],
+  ['DUES PAID', 'text'], ['PREPAID DUES', 'money'], ['NAME', 'text'], ['PHONE NUMBER', 'text'], ['MANAGEMENT COMPANY NAME', 'text'], ['MANAGEMENT COMPANY PHONE', 'text']];
+const HOA_VALUES = ['PRIMARY', 'MASTER'].flatMap(a => HOA_VALUE_NAMES.map(([n]) => 'HOA ' + a + ' ' + n));
+// Their conditions: True when an amount is above $0, or a name or phone is there; and whether it has a management company.
+// Each follows HOA (the master's: HOA Master Association; a management company's name and phone: its Management Company).
+const HOA_AMOUNT_NAMES = ['TRANSFER FEE', 'CAP FEE', 'DISCLOSURE FEE', 'OTHER FEES', 'DUES', 'PREPAID DUES'];
+const HOA_PRESENT_NAMES = ['NAME', 'PHONE NUMBER', 'MANAGEMENT COMPANY NAME', 'MANAGEMENT COMPANY PHONE'];
+const HOA_DETAIL_CONDITIONS = ['PRIMARY', 'MASTER'].flatMap(a => HOA_AMOUNT_NAMES.map(n => 'HOA ' + a + ' ' + n + ' ABOVE 0')
+  .concat(HOA_PRESENT_NAMES.map(n => 'HOA ' + a + ' ' + n + ' PRESENT'), 'HOA ' + a + ' MANAGEMENT COMPANY'));
 export const FILL_VALUES = {
   // FULL ADDRESS: "123 E Main St #5, Mesa, AZ 85201" (the unit is part of the street address)
   'FULL ADDRESS': 'text', 'STREET ADDRESS': 'text', 'CITY': 'text', 'ZIP': 'text', 'COUNTY': 'text', 'APN': 'text', 'LEGAL DESCRIPTION': 'text',
@@ -63,6 +75,8 @@ export const FILL_VALUES = {
   'BROKERAGE NAME': 'text', 'BROKERAGE MLS CODE': 'text', 'BROKERAGE STREET': 'text', 'BROKERAGE CITY': 'text',
   'BROKERAGE STATE': 'text', 'BROKERAGE ZIP': 'text', 'BROKERAGE LICENSE NUMBER': 'text',
   'AGENT NAME': 'text', 'AGENT MLS CODE': 'text', 'AGENT LICENSE NUMBER': 'text', 'AGENT PHONE': 'text', 'AGENT EMAIL': 'text',
+  // (Seller sides: each association's, see HOA_VALUES)
+  ...Object.fromEntries(['PRIMARY', 'MASTER'].flatMap(a => HOA_VALUE_NAMES.map(([n, type]) => ['HOA ' + a + ' ' + n, type]))),
 };
 // The values the API adds itself (the page doesn't send them)
 export const AGENT_VALUES = Object.keys(FILL_VALUES).filter(k => /^(BROKERAGE|AGENT) /.test(k));
@@ -96,25 +110,28 @@ export const CONDITIONS = {
   'ADDITIONAL TERMS': YES_NO,
   // (every side, with HOA: who pays each kind of HOA fee, for both associations, and whether there's a master association)
   'WHO PAYS TRANSFER FEES': ['Buyer', 'Seller'], 'WHO PAYS CAP FEES': ['Buyer', 'Seller'], 'WHO PAYS OTHER FEES': ['Buyer', 'Seller'], 'HOA MASTER ASSOCIATION': YES_NO,
+  // (Seller sides: see HOA_DETAIL_CONDITIONS)
+  ...Object.fromEntries(HOA_DETAIL_CONDITIONS.map(k => [k, YES_NO])),
 };
 // (the HOA's, on every side)
 const HOA_CONDITIONS = ['HOA', 'WHO PAYS TRANSFER FEES', 'WHO PAYS CAP FEES', 'WHO PAYS OTHER FEES', 'HOA MASTER ASSOCIATION'];
 // Follow-up conditions answered only after a Yes (True) to their own: with any other answer they aren't sent, a rule on one
 // is false, and Generate doesn't list it as missing
 export const FOLLOW_UPS = { 'SOLAR LEASED OR OWNED': 'SOLAR', 'RETAINER CREDITED AGAINST COMMISSION': 'RETAINER',
-  ...Object.fromEntries(HOA_CONDITIONS.slice(1).map(k => [k, 'HOA'])) };
+  ...Object.fromEntries(HOA_CONDITIONS.slice(1).map(k => [k, 'HOA'])),
+  ...Object.fromEntries(HOA_DETAIL_CONDITIONS.map(k => [k, / MANAGEMENT COMPANY (NAME|PHONE) PRESENT$/.test(k) ? k.replace(/ (NAME|PHONE) PRESENT$/, '') : / MASTER /.test(k) ? 'HOA MASTER ASSOCIATION' : 'HOA'])) };
 const BUYER_SIGNERS = ['BUYER 1', 'BUYER 2', 'BUYER 3', 'BUYER 4', 'YOU'];
 const SELLER_SIGNERS = ['SELLER 1', 'SELLER 2', 'SELLER 3', 'SELLER 4', 'YOU'];
 export const SIGNERS = [...new Set(BUYER_SIGNERS.concat(SELLER_SIGNERS))];
 const ITEMS = ['REFRIGERATOR', 'WASHER', 'DRYER', 'SPA', 'OTHER 1', 'OTHER 2'];
 const LISTING_VALUES = ['LIST PRICE', 'FUTURE LISTING DATE', 'RETAINER AMOUNT', 'LISTING COMMISSION %', 'LISTING COMMISSION $',
   'UNREPRESENTED BUYER COMMISSION ADDON %', 'UNREPRESENTED BUYER COMMISSION ADDON $', 'LEASED ITEMS OTHER', 'FIXTURES NOT INCLUDED', 'LISTING EXPIRATION DATE',
-  'SELLER SIGNER NAME 1', 'SELLER SIGNER NAME 2', 'SELLER SIGNER NAME 3', 'SELLER SIGNER NAME 4'];
+  'SELLER SIGNER NAME 1', 'SELLER SIGNER NAME 2', 'SELLER SIGNER NAME 3', 'SELLER SIGNER NAME 4'].concat(HOA_VALUES);
 const LISTING_CONDITIONS = ['LIVE DATE', 'BROKER MAY REPRESENT BUYERS', 'BROKER REPRESENTS SELLER', 'RETAINER', 'RETAINER CREDITED AGAINST COMMISSION',
   'CONSENT TO COMMUNICATE COMPENSATION', 'LISTING COMMISSION TYPE', 'UNREPRESENTED BUYER COMMISSION ADDON TYPE', 'SOLAR', 'SOLAR LEASED OR OWNED',
   'LEASED ALARM SYSTEM', 'LEASED PROPANE TANK', 'LEASED WATER SOFTENER', 'LEASED OTHER', 'FIXTURES NOT INCLUDED',
   'SIGNS ALLOWED', 'PHOTOS ALLOWED', 'LOCKBOX ALLOWED', 'ALLOWED TO DISCLOSE OFFERS TO OTHERS', 'ALLOWED TO ACCEPT BACKUP OFFERS',
-  'ALLOWED TO WITHHOLD VERBAL OFFERS', 'UNREPRESENTED BUYER COMMISSION ADDON', 'ADDITIONAL TERMS'].concat(ITEMS, HOA_CONDITIONS);
+  'ALLOWED TO WITHHOLD VERBAL OFFERS', 'UNREPRESENTED BUYER COMMISSION ADDON', 'ADDITIONAL TERMS'].concat(ITEMS, HOA_CONDITIONS, HOA_DETAIL_CONDITIONS);
 // What a purchase's boxes can paste and check (everything before the Listing Package), and a listing's
 const BUYER_VALUES = Object.keys(FILL_VALUES).filter(k => !LISTING_VALUES.includes(k));
 const BUYER_CONDITIONS = Object.keys(CONDITIONS).filter(k => !LISTING_CONDITIONS.includes(k) || ['SOLAR', 'ADDITIONAL TERMS'].includes(k) || ITEMS.includes(k) || HOA_CONDITIONS.includes(k));
@@ -252,7 +269,7 @@ const LABELS = {
   'SIGNER NAME 1': 'Signer Name 1 (Buyer)', 'SIGNER NAME 2': 'Signer Name 2 (Buyer)', 'SIGNER NAME 3': 'Signer Name 3 (Buyer)', 'SIGNER NAME 4': 'Signer Name 4 (Buyer)',
   'UNREPRESENTED BUYER COMMISSION ADDON': 'Unrepresented Buyer Commission Addon Above 0',
 };
-export const labelOf = key => LABELS[key] || key.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+export const labelOf = key => LABELS[key] || key.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()).replace(/^Hoa\b/, 'HOA');
 
 // The page's numbers and settings, as the Offer Settings card sends them, checked:
 //   values   { FILL_VALUES key: text, a number (money, percent: the percent itself, 3 for 3%) or 'YYYY-MM-DD' (date) }

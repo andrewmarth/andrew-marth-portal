@@ -153,6 +153,9 @@ const PAGE_SETTING_FIELDS = {
   'HAS HOA MASTER OTHER FEES': ['Yes', 'No'],
   'HOA PRIMARY PREPAID DUES TYPE': ['Months', '$'], 'HOA MASTER PREPAID DUES TYPE': ['Months', '$'],
   'HOA PRIMARY PREPAID DUES MONTHS': 'int', 'HOA MASTER PREPAID DUES MONTHS': 'int',
+  // (each association's name and phone, and its management company's when it has one; phones: 10 digits)
+  ...Object.fromEntries(['', 'MASTER '].flatMap(m => [['HOA ' + m + 'NAME', 'text'], ['HOA ' + m + 'PHONE', 'phone'], ['HAS HOA ' + m + 'MANAGEMENT COMPANY', ['Yes', 'No']],
+    ['HOA ' + m + 'MANAGEMENT COMPANY NAME', 'text'], ['HOA ' + m + 'MANAGEMENT COMPANY PHONE', 'phone']])),
   'BUYERS AGENT COMMISSION %': 'rate', 'BUYERS AGENT COMMISSION $': 'money',
   // (a percent or a dollar amount, never both: SELLER PAID BUYER COMMISSION TYPE says which)
   'SELLER PAID BUYER COMMISSION TYPE': ['%', '$'], 'SELLER PAID BUYER COMMISSION %': 'rate', 'SELLER PAID BUYER COMMISSION $': 'money',
@@ -265,6 +268,8 @@ export function cleanSetting_(kind, value) {
   if (kind === 'bool') return /^true$/i.test(raw) ? true : /^false$/i.test(raw) ? false : null;
   if (kind === 'payer') return /^buyer$/i.test(raw) ? 'Buyer' : /^seller$/i.test(raw) ? 'Seller' : null;
   if (kind === 'text') return cleanText_(raw, 100);
+  // A phone number: its 10 digits
+  if (kind === 'phone') { const d = raw.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); return d.length === 10 ? d : null; }
   // A long text with line breaks (the Listing Description): each line tidied, at most one blank line in a row
   if (kind === 'paragraphs') {
     return raw.replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/\s+/g, ' ').trim()).join('\n')
@@ -1249,7 +1254,7 @@ const FLIP_GLOBAL_FIELDS = ['BUYER ENTITY TYPE', 'BUYER ENTITY NAME', 'LISTING S
 // kind of fee is each version's own, a Flip's sale its SALE ... copy)
 const HOA_GLOBAL_FIELDS = ['HAS HOA', 'HAS MASTER ASSOCIATION'].concat(['', 'MASTER '].flatMap(m => [
   'HOA ' + m + 'TRANSFER FEE', 'HOA ' + m + 'CAP FEE', 'HOA ' + m + 'DISCLOSURE FEE', 'HOA ' + m + 'OTHER FEE'].flatMap(c => [c, c + ' STATUS'])
-  .concat('HAS HOA ' + m + 'OTHER FEES')),
+  .concat('HAS HOA ' + m + 'OTHER FEES', 'HOA ' + m + 'NAME', 'HOA ' + m + 'PHONE', 'HAS HOA ' + m + 'MANAGEMENT COMPANY', 'HOA ' + m + 'MANAGEMENT COMPANY NAME', 'HOA ' + m + 'MANAGEMENT COMPANY PHONE')),
   ['PRIMARY', 'MASTER'].flatMap(a => ['MONTHLY DUES', 'MONTHLY DUES STATUS', 'DUES INTERVAL', 'PREPAID DUES TYPE', 'PREPAID DUES MONTHS', 'PREPAID DUES $', 'PREPAID DUES STATUS']
     .map(c => 'HOA ' + a + ' ' + c)));
 FLIP_GLOBAL_FIELDS.push(...HOA_GLOBAL_FIELDS);

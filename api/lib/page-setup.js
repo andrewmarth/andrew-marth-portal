@@ -151,6 +151,7 @@ const association = which => {
     ...fee('HOA ' + m + 'CAP FEE', name + ' Cap Fee', ''),
     ...fee('HOA ' + m + 'DISCLOSURE FEE', which === 'PRIMARY' ? 'HOA Disclosure Fee' : 'HOA Master Disclosure Fee', ''),
     pick('HAS HOA ' + m + 'OTHER FEES', (which === 'PRIMARY' ? 'HOA' : 'HOA Master') + ' Other Fees Present', ANSWER),
+    pick('HAS HOA ' + m + 'MANAGEMENT COMPANY', (which === 'PRIMARY' ? 'HOA' : 'HOA Master') + ' Management Company', ANSWER),
     ...fee('HOA ' + m + 'OTHER FEE', (which === 'PRIMARY' ? 'HOA' : 'HOA Master') + ' Other Fees', ''),
     ...fee('HOA ' + which + ' MONTHLY DUES', name + ' Dues', ''),
     pick('HOA ' + which + ' DUES INTERVAL', name + ' Dues Paid', DUES_INTERVALS),

@@ -2380,7 +2380,8 @@
         // The HOA's facts (Global Settings: HOA, then HOA Primary Settings and HOA Master Settings), as the API's HOA_GLOBAL_FIELDS
         const HOA_ASSOCIATIONS = [['PRIMARY', '', 'HOA Primary'], ['MASTER', 'MASTER ', 'HOA Master']];
         const HOA_GLOBAL_COLUMNS = ['HAS HOA', 'HAS MASTER ASSOCIATION'].concat(HOA_ASSOCIATIONS.flatMap(([a, m]) => ['TRANSFER FEE', 'CAP FEE', 'DISCLOSURE FEE', 'OTHER FEE']
-            .flatMap(c => ['HOA ' + m + c, 'HOA ' + m + c + ' STATUS']).concat('HAS HOA ' + m + 'OTHER FEES',
+            .flatMap(c => ['HOA ' + m + c, 'HOA ' + m + c + ' STATUS']).concat('HAS HOA ' + m + 'OTHER FEES', 'HOA ' + m + 'NAME', 'HOA ' + m + 'PHONE',
+                'HAS HOA ' + m + 'MANAGEMENT COMPANY', 'HOA ' + m + 'MANAGEMENT COMPANY NAME', 'HOA ' + m + 'MANAGEMENT COMPANY PHONE',
                 ['MONTHLY DUES', 'MONTHLY DUES STATUS', 'DUES INTERVAL', 'PREPAID DUES TYPE', 'PREPAID DUES MONTHS', 'PREPAID DUES $', 'PREPAID DUES STATUS'].map(c => 'HOA ' + a + ' ' + c))));
         // The HOA's charges at closing: each association's (the master's only with a master association) transfer, capital
         // improvement, disclosure and (with Other Fees Present) other fees, then its prepaid dues. Who pays: the version's
@@ -2412,6 +2413,13 @@
                 }
                 const fee = (label, column) => need(label, row, column, column + ' STATUS');
                 const short = a === 'PRIMARY' ? 'HOA' : 'HOA Master';
+                need(short + ' Name', row, 'HOA ' + m + 'NAME');
+                need(short + ' Phone Number', row, 'HOA ' + m + 'PHONE');
+                need(short + ' Management Company', row, 'HAS HOA ' + m + 'MANAGEMENT COMPANY');
+                if (get('HAS HOA ' + m + 'MANAGEMENT COMPANY') === 'Yes') {
+                    need(short + ' Management Company Name', row, 'HOA ' + m + 'MANAGEMENT COMPANY NAME');
+                    need(short + ' Management Company Phone', row, 'HOA ' + m + 'MANAGEMENT COMPANY PHONE');
+                }
                 fee(name + ' Transfer Fee', 'HOA ' + m + 'TRANSFER FEE');
                 fee(name + ' Cap Fee', 'HOA ' + m + 'CAP FEE');
                 fee(short + ' Disclosure Fee', 'HOA ' + m + 'DISCLOSURE FEE');
@@ -5681,6 +5689,17 @@
                 parent.append(rows);
                 const duesColumn = 'HOA ' + a + ' MONTHLY DUES';
                 if (master) segRow(rows, 'HOA Master Association', 'HAS MASTER ASSOCIATION', yesNo, { then: v => { if (v === 'Yes') restoreDues(duesColumn); else noDues(duesColumn); } });
+                // Its name and phone, and whether it has a management company (then that company's name and phone)
+                textField(rows, short + ' Name', 'HOA ' + m + 'NAME');
+                shownWhen(rows.lastElementChild, on);
+                phoneField(rows, short + ' Phone Number', 'HOA ' + m + 'PHONE');
+                shownWhen(rows.lastElementChild, on);
+                shownWhen(segRow(rows, short + ' Management Company', 'HAS HOA ' + m + 'MANAGEMENT COMPANY', yesNo).wrap, on);
+                const managed = () => on() && current('HAS HOA ' + m + 'MANAGEMENT COMPANY') === 'Yes';
+                textField(rows, short + ' Management Company Name', 'HOA ' + m + 'MANAGEMENT COMPANY NAME');
+                shownWhen(rows.lastElementChild, managed);
+                phoneField(rows, short + ' Management Company Phone', 'HOA ' + m + 'MANAGEMENT COMPANY PHONE');
+                shownWhen(rows.lastElementChild, managed);
                 const fee = (label, column, show = on) => { moneyField(rows, label, column, { status: column + ' STATUS' }); shownWhen(rows.lastElementChild, show); };
                 fee(name + ' Transfer Fee', 'HOA ' + m + 'TRANSFER FEE');
                 fee(name + ' Cap Fee', 'HOA ' + m + 'CAP FEE');
@@ -7742,6 +7761,22 @@
             f.body.append(box.wrap);
             parent.append(f.wrap);
         }
+        // A phone number: 10 digits (a leading 1 dropped), shown as (480) 555-0100
+        function phoneField(parent, label, column) {
+            const f = fieldShell(label, { key: column });
+            const clean = v => digits(v).replace(/^1(?=\d{10}$)/, '');
+            const box = textBox({ value: formatPhone(clean(current(column))), inputmode: 'tel', placeholder: '(480) 555-0100',
+                onInput: i => {
+                    const d = clean(i.value), ok = d === '' || d.length === 10;
+                    fieldBad(column, ok ? '' : 'Please enter a 10 digit phone number.');
+                    if (ok) setDraft(column, d); else settingsEdited();
+                },
+                onBlur: i => { if (clean(i.value).length === 10) i.value = formatPhone(clean(i.value)); },
+            });
+            box.input.setAttribute('aria-labelledby', f.labelId);
+            f.body.append(box.wrap);
+            parent.append(f.wrap);
+        }
         // A list of names, a line each (+ Add, up to max, each up to length characters), saved in column as a JSON list (blank
         // lines left out): Seller Names, the Listing Package's Fixtures Not Included and other Leased Items, and Additional
         // Terms (keep: which saved lines show; the others are dropped when it's next changed). → { sync, saved }
@@ -8006,6 +8041,41 @@
             return { 'HOA': ({ Yes: 'True', No: 'False' })[t('HAS HOA')] || '', 'WHO PAYS TRANSFER FEES': payer('WHO PAYS TRANSFER FEE'), 'WHO PAYS CAP FEES': payer('WHO PAYS CAP FEE'),
                 'WHO PAYS OTHER FEES': payer('WHO PAYS OTHER FEE'), 'HOA MASTER ASSOCIATION': ({ Yes: 'True', No: 'False' })[t('HAS MASTER ASSOCIATION')] || '' };
         };
+        // The HOA's on Seller sides, for each association (HOA PRIMARY ..., HOA MASTER ...; contracts.js HOA_VALUES): its fees,
+        // dues (each payment, and how often), prepaid dues (dollars: months worked out), name, phone, management company, each
+        // amount's Above 0 and each name's or phone's Present. Not there (no HOA, no master association, no other fees or no
+        // management company): blank and False. A required one still blank isn't sent, so Generate lists it.
+        const hoaTemplate = t => {
+            const values = {}, answers = {};
+            HOA_ASSOCIATIONS.forEach(([a, m]) => {
+                const k = n => 'HOA ' + a + ' ' + n;
+                const on = t('HAS HOA') === 'Yes' && (a === 'PRIMARY' || t('HAS MASTER ASSOCIATION') === 'Yes');
+                const amount = (n, v, here = on) => {
+                    if (!here) { values[k(n)] = ''; answers[k(n) + ' ABOVE 0'] = 'False'; return; }
+                    if (v === '') return;
+                    values[k(n)] = Math.round(num(v) * 100) / 100;
+                    answers[k(n) + ' ABOVE 0'] = num(v) > 0 ? 'True' : 'False';
+                };
+                const words = (n, v, here = on) => { values[k(n)] = here ? v : ''; answers[k(n) + ' PRESENT'] = here && v ? 'True' : 'False'; if (here && !v) delete values[k(n)]; };
+                amount('TRANSFER FEE', t('HOA ' + m + 'TRANSFER FEE'));
+                amount('CAP FEE', t('HOA ' + m + 'CAP FEE'));
+                amount('DISCLOSURE FEE', t('HOA ' + m + 'DISCLOSURE FEE'));
+                const other = t('HAS HOA ' + m + 'OTHER FEES');
+                if (!(on && other === '')) amount('OTHER FEES', t('HOA ' + m + 'OTHER FEE'), on && other === 'Yes');
+                amount('DUES', t('HOA ' + a + ' MONTHLY DUES'));
+                values[k('DUES PAID')] = on ? hoaDues(t, a).interval : '';
+                const pc = 'HOA ' + a + ' PREPAID DUES ', type = t(pc + 'TYPE');
+                const entered = type === '$' ? t(pc + '$') : type === 'Months' ? t(pc + 'MONTHS') : '';
+                amount('PREPAID DUES', entered === '' ? '' : String(hoaPrepaid(t, a).amount));
+                words('NAME', t('HOA ' + m + 'NAME'));
+                words('PHONE NUMBER', formatPhone(t('HOA ' + m + 'PHONE')));
+                const managed = t('HAS HOA ' + m + 'MANAGEMENT COMPANY');
+                if (!on || managed) answers[k('MANAGEMENT COMPANY')] = on && managed === 'Yes' ? 'True' : 'False';
+                words('MANAGEMENT COMPANY NAME', t('HOA ' + m + 'MANAGEMENT COMPANY NAME'), on && managed === 'Yes');
+                words('MANAGEMENT COMPANY PHONE', formatPhone(t('HOA ' + m + 'MANAGEMENT COMPANY PHONE')), on && managed === 'Yes');
+            });
+            return { values, answers };
+        };
         function listingSnapshot(raw = { ...data.page, ...rawDraft() }) {
             const sale = isFlip() ? saleView(raw) : raw;
             const g = c => text(col(raw, c)), t = c => text(col(sale, c));
@@ -8036,6 +8106,9 @@
             });
             answers['LIVE DATE'] = t('LIVE DATE');
             Object.assign(answers, hoaAnswers(t));
+            const hoa = hoaTemplate(t);
+            Object.assign(values, hoa.values);
+            Object.assign(answers, hoa.answers);
             if (t('LIVE DATE') === 'Future Date') values['FUTURE LISTING DATE'] = toInputDate(t('LIST DATE'));
             // (the API works out the months from the day it's generated; months changed after an Executed contract said a
             // date: the date they came to that day, saved by Executed Settings)
