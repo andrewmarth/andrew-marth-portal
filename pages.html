@@ -2242,27 +2242,10 @@
         const titleCompanyById = id => titleCompanies().find(c => c.id === id) || null;
         const titleCompanyOf = page => titleCompanyById(text(col(page, 'TITLE COMPANY')));
         const listOf = v => text(v).split('|').map(s => s.trim()).filter(Boolean);
-        // HOA Other Fees: whether there are any (HAS HOA OTHER FEES: Yes / No) and each one's name, amount and who pays it
-        // (HOA OTHER FEES: JSON [{ NAME, AMOUNT, PAYER }]). Pages from before have one fee (HOA OTHER FEE, paid by WHO PAYS
-        // OTHER FEE): it reads as a fee named "HOA Other Fee", and the blank yes / no as Yes when it's over $0 (No at $0). get(column)
-        // reads a value. → [{ name, amount, payer }]
         // A saved list of fee lines (JSON [{ NAME, AMOUNT, PAYER?, STATUS? }]) → [{ name, amount, payer, status }]
         const feeLinesOf = raw => {
             try { const l = JSON.parse(text(raw) || '[]'); return Array.isArray(l) ? l.map(f => ({ name: text(f && f.NAME), amount: num(f && f.AMOUNT), payer: text(f && f.PAYER), status: text(f && f.STATUS) })) : []; } catch (e) { return []; }
         };
-        function hoaOtherFeeRows(get) {
-            if (text(get('HOA OTHER FEES'))) return feeLinesOf(get('HOA OTHER FEES'));
-            // (a $0 one from before is no fee)
-            return num(get('HOA OTHER FEE')) > 0 ? [{ name: 'HOA Other Fee', amount: num(get('HOA OTHER FEE')), payer: text(get('WHO PAYS OTHER FEE')) }] : [];
-        }
-        function hoaOtherAnswer(get) {
-            const answer = text(get('HAS HOA OTHER FEES'));
-            if (answer) return answer;
-            if (text(get('HOA OTHER FEES')) === '' && text(get('HOA OTHER FEE')) === '') return '';
-            return hoaOtherFeeRows(get).some(f => f.amount > 0) ? 'Yes' : 'No';
-        }
-        // The fees that count (none with No)
-        const hoaOtherFees = get => (hoaOtherAnswer(get) === 'Yes' ? hoaOtherFeeRows(get) : []);
         // Seller Net: the seller's Other Fees (in Miscellaneous; the seller pays them): HAS SELLER OTHER FEES (Yes / No)
         // and SELLER OTHER FEES (JSON [{ NAME, AMOUNT }]). Blank is no fees (it doesn't hold the net sheet back).
         const sellerOtherFeeRows = get => feeLinesOf(get('SELLER OTHER FEES'));
@@ -2383,13 +2366,63 @@
             const period = duesPeriod(closing, dues.months);
             return { amount: dues.amount / period.days * period.daysLeft, period };
         }
-        // HOA Prepaid Dues: the months of dues the HOA collects ahead at closing (HOA PREPAID DUES MONTHS), at both
-        // associations' monthly dues, paid by WHO PAYS PREPAID DUES (blank: the seller, like the other HOA fees).
-        // → { months, monthly, amount, payer }
-        function hoaPrepaid(get) {
-            const months = num(get('HOA PREPAID DUES MONTHS'));
-            const monthly = hoaDues(get, 'PRIMARY').monthly + hoaDues(get, 'MASTER').monthly;
-            return { months, monthly, amount: months * monthly, payer: text(get('WHO PAYS PREPAID DUES')) };
+        // An association's prepaid dues (always the buyer's): months of its dues collected ahead at closing (HOA PRIMARY /
+        // MASTER PREPAID DUES MONTHS), or a dollar amount (... PREPAID DUES $) when its PREPAID DUES TYPE is $.
+        // which: 'PRIMARY' or 'MASTER'. → { amount, how }
+        function hoaPrepaid(get, which) {
+            if (text(get('HOA ' + which + ' PREPAID DUES TYPE')) === '$') {
+                const amount = num(get('HOA ' + which + ' PREPAID DUES $'));
+                return { amount, how: amount ? moneyText(amount) + ', entered in Settings' : 'None entered' };
+            }
+            const months = num(get('HOA ' + which + ' PREPAID DUES MONTHS')), dues = hoaDues(get, which);
+            return { amount: months * dues.monthly, how: months ? months + ' months × ' + moneyText(dues.monthly) + ' a month in ' + which.toLowerCase() + ' dues, collected ahead by the HOA' : 'None entered' };
+        }
+        // The HOA's facts (Global Settings: HOA, then HOA Primary Settings and HOA Master Settings), as the API's HOA_GLOBAL_FIELDS
+        const HOA_ASSOCIATIONS = [['PRIMARY', '', 'HOA Primary'], ['MASTER', 'MASTER ', 'HOA Master']];
+        const HOA_GLOBAL_COLUMNS = ['HAS HOA', 'HAS MASTER ASSOCIATION'].concat(HOA_ASSOCIATIONS.flatMap(([a, m]) => ['TRANSFER FEE', 'CAP FEE', 'DISCLOSURE FEE', 'OTHER FEE']
+            .flatMap(c => ['HOA ' + m + c, 'HOA ' + m + c + ' STATUS']).concat('HAS HOA ' + m + 'OTHER FEES',
+                ['MONTHLY DUES', 'MONTHLY DUES STATUS', 'DUES INTERVAL', 'PREPAID DUES TYPE', 'PREPAID DUES MONTHS', 'PREPAID DUES $', 'PREPAID DUES STATUS'].map(c => 'HOA ' + a + ' ' + c))));
+        // The HOA's charges at closing: each association's (the master's only with a master association) transfer, capital
+        // improvement, disclosure and (with Other Fees Present) other fees, then its prepaid dues. Who pays: the version's
+        // WHO PAYS TRANSFER / CAP / OTHER FEE for both associations (blank: the seller); the disclosure fees are always the
+        // seller's, the prepaid dues always the buyer's. None with no HOA. → [{ label, amount, payer, status, how? }]
+        function hoaCharges(get) {
+            if (text(get('HAS HOA')) === 'No') return [];
+            return HOA_ASSOCIATIONS.filter(([a]) => a === 'PRIMARY' || text(get('HAS MASTER ASSOCIATION')) === 'Yes').flatMap(([a, m]) => {
+                const name = a === 'PRIMARY' ? 'HOA' : 'HOA Master';
+                const fee = (label, column, payer) => ({ label: name + ' ' + label, amount: num(get('HOA ' + m + column)), payer, status: get('HOA ' + m + column + ' STATUS') });
+                const prepaid = hoaPrepaid(get, a);
+                return [fee('Transfer Fee', 'TRANSFER FEE', text(get('WHO PAYS TRANSFER FEE'))), fee('Capital Improvement Fee', 'CAP FEE', text(get('WHO PAYS CAP FEE'))),
+                    fee('Disclosure Fee', 'DISCLOSURE FEE', 'Seller'),
+                    ...(text(get('HAS HOA ' + m + 'OTHER FEES')) === 'Yes' ? [fee('Other Fees', 'OTHER FEE', text(get('WHO PAYS OTHER FEE')))] : []),
+                    { label: name + ' Prepaid Dues', amount: prepaid.amount, payer: 'Buyer', status: get('HOA ' + a + ' PREPAID DUES STATUS'), prepaidHow: prepaid.how }];
+            });
+        }
+        // With an HOA, what its settings still need (every amount, 0 for none, and its Estimated / Final), each with the row
+        // it's in. payers: who pays each kind of fee is needed too (a Seller Net's). → [{ label, row }]
+        function hoaMissing(get, payers) {
+            if (get('HAS HOA') !== 'Yes') return [];
+            const out = [];
+            const need = (label, row, ...columns) => { if (columns.some(c => get(c) === '')) out.push({ label, row }); };
+            HOA_ASSOCIATIONS.forEach(([a, m, name]) => {
+                const row = name + ' Settings';
+                if (a === 'MASTER') {
+                    need('HOA Master Association', row, 'HAS MASTER ASSOCIATION');
+                    if (get('HAS MASTER ASSOCIATION') !== 'Yes') return;
+                }
+                const fee = (label, column) => { need(label, row, column); need(label + ' (Estimated / Final)', row, column + ' STATUS'); };
+                const short = a === 'PRIMARY' ? 'HOA' : 'HOA Master';
+                fee(name + ' Transfer Fee', 'HOA ' + m + 'TRANSFER FEE');
+                fee(name + ' Cap Fee', 'HOA ' + m + 'CAP FEE');
+                fee(short + ' Disclosure Fee', 'HOA ' + m + 'DISCLOSURE FEE');
+                need(short + ' Other Fees Present', row, 'HAS HOA ' + m + 'OTHER FEES');
+                if (get('HAS HOA ' + m + 'OTHER FEES') === 'Yes') fee(short + ' Other Fees', 'HOA ' + m + 'OTHER FEE');
+                fee(name + ' Dues', 'HOA ' + a + ' MONTHLY DUES');
+                need(name + ' Prepaid Dues', row, 'HOA ' + a + ' PREPAID DUES TYPE', 'HOA ' + a + ' PREPAID DUES ' + (get('HOA ' + a + ' PREPAID DUES TYPE') === '$' ? '$' : 'MONTHS'));
+                need(name + ' Prepaid Dues (Estimated / Final)', row, 'HOA ' + a + ' PREPAID DUES STATUS');
+            });
+            if (payers) [['Transfer Fees', 'TRANSFER'], ['Cap Fees', 'CAP'], ['Other Fees', 'OTHER']].forEach(([l, k]) => need('Who Pays ' + l, 'Who Pays ' + l, 'WHO PAYS ' + k + ' FEE'));
+            return out;
         }
         // Condo, manufactured home, a home in an HOA (a planned unit development) or one without (for the lender's endorsements)
         function titlePropertyKind(page) {
@@ -2428,8 +2461,6 @@
         const sewerSystem = get => text(get('SEWER SYSTEM')) || (isTrue(get('HAS SEPTIC')) ? 'Septic' : 'Sewer');
         // Estimated / Final: the HOA's fees and dues (each with column + ' STATUS'), and on a sale its payoff fees. Every line an
         // estimated one adds to says so under it (blank counts as Estimated).
-        const HOA_STATUS_FIELDS = [['HOA Transfer Fee', 'HOA TRANSFER FEE'], ['HOA Cap Fee', 'HOA CAP FEE'], ['HOA Disclosure Fee', 'HOA DISCLOSURE FEE'],
-            ['HOA Primary Dues', 'HOA PRIMARY MONTHLY DUES'], ['HOA Master Dues', 'HOA MASTER MONTHLY DUES']];
         const isEstimated = status => !/^final$/i.test(text(status));
         const ESTIMATED_NOTE = 'Estimated. The final amount may differ.';
         // (a line's note, with the estimate's after it)
@@ -2712,9 +2743,9 @@
                     how: !amount ? 'None entered' : buyerPays ? moneyText(amount) + ', entered in Settings; the buyer pays it' : moneyText(amount) + ', paid by the ' + (payer || 'seller').toLowerCase() + ', so $0 here' };
             };
             const wellFee = text(col(page, 'WATER WELL')) === 'Yes' ? num(col(page, 'WELL TRANSFER FEE')) : 0;
-            const hoaFee = (section, name, key) => hoaLine(section, name, noHoaHere ? 0 : num(col(page, 'HOA ' + key + ' FEE')), text(col(page, 'WHO PAYS ' + key + ' FEE')), col(page, 'HOA ' + key + ' FEE STATUS'));
-            // (HOA Other Fees: one line each)
-            const hoaOtherLines = section => (noHoaHere ? [] : hoaOtherFees(c => col(page, c))).map(f => hoaLine(section, f.name, f.amount, f.payer, f.status));
+            // (the HOA's charges: each association's fees and prepaid dues)
+            const hoaLines = hoaCharges(c => col(page, c)).map(f => Object.assign(hoaLine('Miscellaneous', f.label, f.amount, f.payer, f.status),
+                f.prepaidHow ? { how: f.amount ? f.prepaidHow + '; the buyer always pays it' : f.prepaidHow } : {}));
             // (the dues: estimated when either one that's charged is)
             const duesEstimated = which => (which ? [which] : ['PRIMARY', 'MASTER']).some(w => !noHoaHere && hoaDues(c => col(page, c), w).amount > 0 && isEstimated(col(page, 'HOA ' + w + ' MONTHLY DUES STATUS')));
             // How each line is worked out (in plain words, with the numbers), for the admin How The Numbers Work card
@@ -2733,11 +2764,6 @@
                 return $(dues.amount) + ' ' + DUES_PER[dues.interval] + ' (' + periodText(period) + ', ' + period.days + ' days) ÷ ' + period.days + ' × ' + period.daysLeft
                     + ' days (' + shortDay(closing) + ' through ' + shortDay(period.end) + ', closing day included): the seller has paid this period’s dues, so the buyer pays back their part';
             };
-            const prepaid = noHoaHere ? { months: 0, monthly: 0, amount: 0, payer: '' } : hoaPrepaid(get);
-            const prepaidLine = hoaLine('Miscellaneous', 'HOA Prepaid Dues', prepaid.amount, prepaid.payer, duesEstimated() ? 'Estimated' : 'Final');
-            if (prepaid.amount) prepaidLine.how = prepaid.months + ' months × ' + $(prepaid.monthly) + ' a month in dues (primary + master), collected ahead by the HOA; '
-                + (prepaid.payer.toLowerCase() === 'buyer' ? 'the buyer pays it' : 'paid by the ' + (prepaid.payer || 'seller').toLowerCase() + ', so $0 here');
-            else prepaidLine.how = 'None entered';
             const parts = (...list) => list.filter(Boolean).join(' + ') || 'None for this loan product';
             const dpaRequested = dpa ? dpaAsked(page, dpa, price) : 0;
             const dpaMaxAmount = dpaI ? dpaMax(dpaI, price) : 0;
@@ -2859,14 +2885,10 @@
 
                 { section: 'Miscellaneous', cost: true, label: 'Homeowners Insurance Premium', amount: -hoPremium,
                     how: $(price) + ' × ' + ratePct(num(col(page, 'HOMEOWNERS INSURANCE RATE'))) + ' homeowners insurance rate: the first year, paid at closing' },
-                hoaFee('Miscellaneous', 'HOA Transfer Fee', 'TRANSFER'),
                 // (only with a well, when the buyer pays it)
                 ...(wellFee && /^buyer$/i.test(text(col(page, 'WHO PAYS WELL TRANSFER FEE'))) ? [{ section: 'Miscellaneous', cost: true, label: 'Well Transfer Fee', amount: -wellFee,
                     note: withEstimate('', isEstimated(col(page, 'WELL TRANSFER FEE STATUS'))), how: moneyText(wellFee) + ', entered in Settings; the buyer pays it' }] : []),
-                hoaFee('Miscellaneous', 'HOA Capital Improvement Fee', 'CAP'),
-                hoaFee('Miscellaneous', 'HOA Disclosure Fee', 'DISCLOSURE'),
-                ...hoaOtherLines('Miscellaneous'),
-                prepaidLine,
+                ...hoaLines,
                 { section: 'Miscellaneous', cost: true, label: 'Buyers Agent Commission', amount: -(price * num(col(page, 'BUYERS AGENT COMMISSION %')) + num(col(page, 'BUYERS AGENT COMMISSION $'))),
                     how: parts(num(col(page, 'BUYERS AGENT COMMISSION %')) ? $(price) + ' × ' + percent(num(col(page, 'BUYERS AGENT COMMISSION %'))) : '',
                         num(col(page, 'BUYERS AGENT COMMISSION $')) ? $(num(col(page, 'BUYERS AGENT COMMISSION $'))) + ' flat' : '').replace('None for this loan product', 'None entered') },
@@ -3092,9 +3114,6 @@
                 const buyerPays = payer.toLowerCase() === 'buyer';
                 return { section: 'Miscellaneous', label: name, amount: buyerPays ? 0 : -amount, note: buyerPays && amount > 0 ? 'Paid by buyer' : withEstimate('', amount > 0 && isEstimated(status)) };
             };
-            const hoaFee = (name, key) => hoaLine(name, noHoaHere ? 0 : num(col(page, 'HOA ' + key + ' FEE')), text(col(page, 'WHO PAYS ' + key + ' FEE')), col(page, 'HOA ' + key + ' FEE STATUS'));
-            // (HOA Other Fees: one line each)
-            const hoaOtherLines = () => (noHoaHere ? [] : hoaOtherFees(c => col(page, c))).map(f => hoaLine(f.name, f.amount, f.payer, f.status));
             const duesEstimated = which => (which ? [which] : ['PRIMARY', 'MASTER']).some(w => !noHoaHere && hoaDues(c => col(page, c), w).amount > 0 && isEstimated(col(page, 'HOA ' + w + ' MONTHLY DUES STATUS')));
             const percentPlus = (pctColumn, dollarColumn, base) => base * num(col(page, pctColumn)) + num(col(page, dollarColumn));
             // Prepayment penalty: none when it's No or Unknown; with Yes, the % and / or $ its type says (any that are filled
@@ -3139,15 +3158,11 @@
                 ])(titleSale(page, buyerLoan !== null ? buyerLoan : text(col(page, 'BUYER FINANCING')) === 'Cash' ? 0 : price * 0.8,
                     { sellerHasPayoff: !noLoan, loanType: (p => (p ? productLoanType(p) : undefined))(sellerNetBuyerProduct(page)) }))),
 
-                hoaFee('HOA Transfer Fee', 'TRANSFER'),
-                hoaFee('HOA Capital Improvement Fee', 'CAP'),
-                hoaFee('HOA Disclosure Fee', 'DISCLOSURE'),
+                // (the HOA's charges: each association's fees and prepaid dues, a $0 line when the buyer pays)
+                ...hoaCharges(c => col(page, c)).map(f => hoaLine(f.label, f.amount, f.payer, f.status)),
                 // (only with a well, when the seller pays it)
                 ...(text(col(page, 'WATER WELL')) === 'Yes' && /^seller$/i.test(text(col(page, 'WHO PAYS WELL TRANSFER FEE'))) && num(col(page, 'WELL TRANSFER FEE')) > 0
                     ? [{ section: 'Miscellaneous', label: 'Well Transfer Fee', amount: -num(col(page, 'WELL TRANSFER FEE')), note: withEstimate('', isEstimated(col(page, 'WELL TRANSFER FEE STATUS'))) }] : []),
-                ...hoaOtherLines(),
-                // HOA Prepaid Dues: months of dues collected ahead, when the seller pays them
-                (pre => hoaLine('HOA Prepaid Dues', noHoaHere ? 0 : pre.amount, pre.payer, duesEstimated() ? 'Estimated' : 'Final'))(hoaPrepaid(c => col(page, c))),
                 { section: 'Miscellaneous', label: 'Buyers Agent Commission', amount: -spcAmount(c => col(page, c), price) },
                 // (with the Unrepresented Buyer Commission Addon when the buyer is unrepresented)
                 { section: 'Miscellaneous', label: 'Listing Agent Commission', amount: -listingCommission(c => col(page, c), price) },
@@ -3723,20 +3738,8 @@
                 agent.push('Title Company');
                 rows.add('Title & Escrow');
             }
-            if (get('HAS HOA') === 'Yes') {
-                need('HOA Transfer Fee', 'HOA TRANSFER FEE', 'WHO PAYS TRANSFER FEE');
-                need('HOA Transfer Fee (Estimated / Final)', 'HOA TRANSFER FEE STATUS');
-                need('HOA Cap Fee', 'HOA CAP FEE', 'WHO PAYS CAP FEE');
-                need('HOA Cap Fee (Estimated / Final)', 'HOA CAP FEE STATUS');
-                fee('HOA Disclosure Fee', 'HOA DISCLOSURE FEE');
-                // HOA Other Fees: the yes / no, and with Yes who pays each fee
-                const otherAnswer = hoaOtherAnswer(get);
-                if (otherAnswer === '' || (otherAnswer === 'Yes' && hoaOtherFeeRows(get).some(f => !f.payer))) { agent.push('HOA Other Fees'); rows.add('HOA Other Fees'); }
-                // HOA Prepaid Dues: with any months, who pays them
-                if (num(get('HOA PREPAID DUES MONTHS')) > 0 && !get('WHO PAYS PREPAID DUES')) { agent.push('HOA Prepaid Dues'); rows.add('HOA Prepaid Dues'); }
-                fee('HOA Primary Dues', 'HOA PRIMARY MONTHLY DUES');
-                fee('HOA Master Dues', 'HOA MASTER MONTHLY DUES');
-            }
+            // (with an HOA: its settings, and who pays each kind of fee)
+            hoaMissing(get, true).forEach(({ label, row }) => { agent.push(label); rows.add(row); });
             if (get('WATER WELL') === 'Yes') {
                 need('Well Transfer Fee', 'WELL TRANSFER FEE', 'WHO PAYS WELL TRANSFER FEE');
                 need('Well Transfer Fee (Estimated / Final)', 'WELL TRANSFER FEE STATUS');
@@ -3761,11 +3764,11 @@
             closedNote.innerHTML = LOCK_ICON + '<span>The sale has closed. These numbers are final.</span>';
             renderEscrow(result, 'sale-escrow-list');
         }
-        // Buyer Breakdown and a Flip's purchase: while there's an HOA, each of its fees and dues is marked Estimated or Final
-        // (Global Settings). Until they are, the purchase's numbers wait. → { agent: what's missing, rows: their settings }
+        // Buyer Breakdown and a Flip's purchase: while there's an HOA, each of its amounts (0 for none) and whether it's
+        // Estimated or Final (Global Settings). Until they're in, the purchase's numbers wait. → { agent: what's missing, rows: their settings }
         function purchaseMissing(page, get = c => text(col(page, c))) {
             const agent = [], rows = new Set();
-            if (get('HAS HOA') === 'Yes') HOA_STATUS_FIELDS.forEach(([label, column]) => { if (get(column + ' STATUS') === '') { agent.push(label + ' (Estimated / Final)'); rows.add(label); } });
+            hoaMissing(get, false).forEach(({ label, row }) => { agent.push(label); rows.add(row); });
             // (Water Well Yes: the Well Transfer Fee, Estimated or Final, and who pays it)
             if (get('WATER WELL') === 'Yes') {
                 if (get('WELL TRANSFER FEE') === '' || get('WHO PAYS WELL TRANSFER FEE') === '') { agent.push('Well Transfer Fee'); rows.add('Well Transfer Fee'); }
@@ -4168,9 +4171,7 @@
         const SEWER_SYSTEMS = ['Sewer', 'Septic', 'Alternate System'];
         const SALE_KEEP = ['PAGE ID', 'PAGE TYPE', 'STREET ADDRESS', 'CITY', 'STATE', 'ZIP', 'VERSION TITLE', 'VERSION DATE', 'LISTING SLUG',
             'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'LENDER ACCOUNT ID', 'MORE COLLABORATORS',
-            'HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA OTHER FEE', 'HAS HOA OTHER FEES', 'HOA OTHER FEES',
-            'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES', 'HOA PRIMARY DUES INTERVAL', 'HOA MASTER DUES INTERVAL', 'HOA PREPAID DUES MONTHS',
-            ...HOA_STATUS_FIELDS.map(([, c]) => c + ' STATUS'), 'SEWER SYSTEM', 'HAS SEPTIC', 'WATER WELL', 'CENSUS DESIGNATION'].concat(SALE_SHARED);
+            ...HOA_GLOBAL_COLUMNS, 'SEWER SYSTEM', 'HAS SEPTIC', 'WATER WELL', 'CENSUS DESIGNATION'].concat(SALE_SHARED);
         function saleView(page) {
             const keep = new Set(SALE_KEEP.concat(PEOPLE_COLUMNS, TYPE_COLUMNS, SIGNER_COLUMNS));
             const out = { [SALE_SIDE]: true };
@@ -4178,19 +4179,14 @@
             Object.keys(page).forEach(k => { if (k.startsWith('SALE ')) out[k.slice(5)] = page[k]; });
             // (an Addition left Unchanged: the property's own)
             FLIP_ADDITIONS.forEach(c => { if (text(col(page, 'SALE ' + c)) === '') out[c] = page[c]; });
-            // The HOA's other fees are shared; who pays each one on the sale is the sale's (the seller, until it's set)
-            const salePayers = {};
-            feeLinesOf(text(col(page, 'SALE HOA OTHER FEES')) || '[]').forEach(f => { salePayers[f.name.toLowerCase()] = f.payer; });
-            out['HOA OTHER FEES'] = text(col(page, 'HOA OTHER FEES')) === '' ? '' : JSON.stringify(feeLinesOf(text(col(page, 'HOA OTHER FEES'))).map(f =>
-                ({ NAME: f.name, AMOUNT: f.amount, PAYER: salePayers[f.name.toLowerCase()] || 'Seller', ...(f.status ? { STATUS: f.status } : {}) })));
             // The seller is the purchase's buyer: its LLC, or the flippers themselves
             const entity = text(col(page, 'BUYER ENTITY TYPE'));
             out['SELLER TYPE'] = entity === 'LLC' ? 'LLC' : 'Individual(s)';
             out['LLC NAME'] = entity === 'LLC' ? text(col(page, 'BUYER ENTITY NAME')) : '';
-            // The HOA: there is one when it has dues or fees (each one's Estimated / Final is the property's, in Global Settings)
-            const hoaAmounts = ['HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES'].map(c => num(col(page, c)));
-            out['HAS HOA'] = hoaAmounts.some(n => n > 0) || hoaOtherFees(c => out[c]).length ? 'Yes' : 'No';
-            out['HAS MASTER ASSOCIATION'] = num(col(page, 'HOA MASTER MONTHLY DUES')) > 0 ? 'Yes' : 'No';
+            // The HOA and master association: the Global Settings' answers (a page from before without one: there is one when it
+            // has dues or fees)
+            if (text(col(page, 'HAS HOA')) === '') out['HAS HOA'] = ['HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES'].some(c => num(col(page, c)) > 0) ? 'Yes' : 'No';
+            if (text(col(page, 'HAS MASTER ASSOCIATION')) === '') out['HAS MASTER ASSOCIATION'] = num(col(page, 'HOA MASTER MONTHLY DUES')) > 0 ? 'Yes' : 'No';
             // The seller's loan: the purchase's (none for a cash purchase). Its payoff is worked out (TBD for now), so the
             // Seller Net loan questions get stand-ins that come to $0.
             const cash = isTrue(col(page, 'CASH PURCHASE'));
@@ -5631,27 +5627,7 @@
             choiceField(home, 'Census Designation', 'CENSUS DESIGNATION', CENSUS_DESIGNATIONS.map(v => ({ value: v, main: v, icon: 'map' })), { help: CENSUS_HELP });
             placeFields(home);
 
-            const hoa = document.getElementById('g-hoa-fields');
-            const hoaStart = hoaQuestion(hoa);
-            moneyField(hoa, 'HOA Transfer Fee', 'HOA TRANSFER FEE', { status: 'HOA TRANSFER FEE STATUS' });
-            moneyField(hoa, 'HOA Cap Fee', 'HOA CAP FEE', { status: 'HOA CAP FEE STATUS' });
-            moneyField(hoa, 'HOA Disclosure Fee', 'HOA DISCLOSURE FEE', { help: 'Always paid by the seller.', status: 'HOA DISCLOSURE FEE STATUS' }).input.addEventListener('input', () => { draft['WHO PAYS DISCLOSURE FEE'] = 'Seller'; });
-            feeLinesField(hoa, { label: 'HOA Other Fees', question: 'Any other HOA fees?', listColumn: 'HOA OTHER FEES', answerColumn: 'HAS HOA OTHER FEES',
-                rowsOf: hoaOtherFeeRows, answerOf: hoaOtherAnswer, payers: false, statuses: true,
-                onWrite: () => { draft['HOA OTHER FEE'] = ''; draft['WHO PAYS OTHER FEE'] = ''; },
-                // (each fee keeps who pays it on this version's purchase)
-                put: (c, v) => {
-                    if (c === 'HOA OTHER FEES') {
-                        const payers = {};
-                        hoaOtherFees(current).forEach(f => { if (f.payer) payers[f.name.toLowerCase()] = f.payer; });
-                        v = JSON.stringify(JSON.parse(v).map(f => (payers[f.NAME.toLowerCase()] ? { ...f, PAYER: payers[f.NAME.toLowerCase()] } : f)));
-                    }
-                    draft[c] = v;
-                } });
-            duesField(hoa, 'HOA Primary Dues', 'PRIMARY', { help: 'The amount of each payment, and how often it’s paid.', status: 'HOA PRIMARY MONTHLY DUES STATUS' });
-            duesField(hoa, 'HOA Master Dues', 'MASTER', { help: 'The amount of each payment, and how often it’s paid.', status: 'HOA MASTER MONTHLY DUES STATUS' });
-            wholeField(hoa, 'HOA Prepaid Dues', 'HOA PREPAID DUES MONTHS', { suffix: 'months', help: 'The months of dues the HOA collects ahead at closing (at the primary and master dues). 0 for none.' });
-            hoaFields.push(...[...hoa.children].slice(hoaStart).map(w => ({ w, sale: false })));
+            hoaGlobalFields(document.getElementById('g-hoa-fields'));
         }
         // Sale Settings' Additions (built in the sale's scope, on SALE ... columns): blank is Unchanged
         function flipAdditions(parent) {
@@ -5679,31 +5655,56 @@
         }
         // Flip: who pays each of the HOA's fees, on the purchase or (in the sale's scope) when it sells. The fees themselves
         // are Global Settings; each one's row shows while it's more than $0.
-        function flipSaleHoaFields(parent) {
-            const BUYER_SELLER = [['Buyer', 'Buyer'], ['Seller', 'Seller']];
-            const help = saleMode ? 'Who pays it when the property sells.' : 'Who pays it on the purchase.';
-            const note = el('p', 'field-help', 'No HOA fees to pay. The HOA’s fees and dues are in the Global Settings.');
-            const shown = () => { note.hidden = [...parent.querySelectorAll(':scope > .field')].some(f => f.style.display !== 'none'); };
-            const payer = (label, column, amountColumn) => {
-                const w = toggleField(parent, label, column, BUYER_SELLER, { isOn: () => current(column) === 'Buyer', help });
-                const seg = w.querySelector('.seg');
-                w.syncInputs = () => { w.style.display = num(current(amountColumn)) > 0 ? '' : 'none'; setSeg(seg, current(column) === 'Buyer' ? 'Buyer' : 'Seller'); shown(); };
-                w.syncInputs();
-            };
-            payer('HOA Transfer Fee', 'WHO PAYS TRANSFER FEE', 'HOA TRANSFER FEE');
-            payer('HOA Cap Fee', 'WHO PAYS CAP FEE', 'HOA CAP FEE');
-            payer('HOA Prepaid Dues', 'WHO PAYS PREPAID DUES', 'HOA PREPAID DUES MONTHS');
-            parent.append(note);
-            shown();
-            // (each of the HOA's other fees, for who pays it)
-            hoaOtherFees(current).forEach((f, i) => {
-                const shell = fieldShell(f.name, { help });
-                shell.body.append(segToggle(BUYER_SELLER, f.payer === 'Buyer' ? 'Buyer' : 'Seller', p => {
-                    setDraft('HOA OTHER FEES', JSON.stringify(hoaOtherFees(current).map((x, j) => ({ NAME: x.name, AMOUNT: x.amount, PAYER: j === i ? p : x.payer || 'Seller' }))));
-                }, f.name));
-                parent.append(shell.wrap);
+        // Global Settings' HOA (every page type): HOA (Yes / No), then HOA Primary Settings and HOA Master Settings, each a pop-up
+        // with that association's fees, dues and prepaid dues (every amount required, 0 for none, each Estimated or Final).
+        // HOA Master Settings starts with whether there's a master association; No hides the rest. No HOA hides both.
+        function hoaGlobalFields(parent) {
+            const start = hoaQuestion(parent);
+            const status = (label, column) => ({ label: label + ' (Estimated / Final)', column, kind: 'seg', options: ['Estimated', 'Final'], half: true, summary: false });
+            HOA_ASSOCIATIONS.forEach(([a, m, name]) => {
+                const master = a === 'MASTER';
+                const on = () => !master || current('HAS MASTER ASSOCIATION') === 'Yes';
+                const short = master ? 'HOA Master' : 'HOA';
+                const fee = (label, column, shortLabel, show = on) => [{ label, column, kind: 'money', half: true, short: shortLabel, show }, { ...status(label, column + ' STATUS'), show }];
+                const otherOn = () => on() && current('HAS HOA ' + m + 'OTHER FEES') === 'Yes';
+                const prepaidType = () => current('HOA ' + a + ' PREPAID DUES TYPE');
+                // (Seller Net: dues the seller has answered are theirs, changed in Client HOA Input)
+                const duesColumn = 'HOA ' + a + ' MONTHLY DUES';
+                const lock = () => isSellerNet() && clientAnswered(current, duesColumn);
+                groupField(parent, name + ' Settings', [
+                    ...(master ? [{ label: 'HOA Master Association', column: 'HAS MASTER ASSOCIATION', kind: 'seg', options: ['Yes', 'No'], short: 'Master Association:',
+                        then: v => { if (v === 'Yes') restoreDues(duesColumn); else noDues(duesColumn); } }] : []),
+                    ...fee(name + ' Transfer Fee', 'HOA ' + m + 'TRANSFER FEE', 'Transfer'),
+                    ...fee(name + ' Cap Fee', 'HOA ' + m + 'CAP FEE', 'Cap'),
+                    ...fee(short + ' Disclosure Fee', 'HOA ' + m + 'DISCLOSURE FEE', 'Disclosure'),
+                    { label: short + ' Other Fees Present', column: 'HAS HOA ' + m + 'OTHER FEES', kind: 'seg', options: ['Yes', 'No'], show: on, summary: false },
+                    ...fee(short + ' Other Fees', 'HOA ' + m + 'OTHER FEE', 'Other Fees', otherOn),
+                    { label: name + ' Dues', column: duesColumn, kind: 'money', half: true, short: 'Dues', show: on, lock, lockRow: 'Client HOA Input' },
+                    { ...status(name + ' Dues', duesColumn + ' STATUS'), show: on, lock, lockRow: 'Client HOA Input' },
+                    { label: name + ' Dues Paid', column: 'HOA ' + a + ' DUES INTERVAL', kind: 'seg', options: DUES_INTERVALS.map(([n]) => n), four: true, show: on, summary: false,
+                        fallback: () => 'Monthly', lock, lockRow: 'Client HOA Input' },
+                    { label: name + ' Prepaid Dues', column: 'HOA ' + a + ' PREPAID DUES TYPE', kind: 'seg', items: [{ value: 'Months', main: 'Months' }, { value: '$', main: 'Dollar Amount' }], show: on, summary: false },
+                    { label: name + ' Prepaid Dues (Months)', column: 'HOA ' + a + ' PREPAID DUES MONTHS', kind: 'int', suffix: 'months', half: true, short: 'Prepaid', show: () => on() && prepaidType() === 'Months' },
+                    { label: name + ' Prepaid Dues (Dollar Amount)', column: 'HOA ' + a + ' PREPAID DUES $', kind: 'money', half: true, short: 'Prepaid', show: () => on() && prepaidType() === '$' },
+                    { ...status(name + ' Prepaid Dues', 'HOA ' + a + ' PREPAID DUES STATUS'), show: () => on() && prepaidType() !== '' },
+                ], { key: (name + ' Settings').toUpperCase(),
+                    help: (master ? 'The master association’s fees, dues and prepaid dues. ' : 'The HOA’s fees, dues and prepaid dues. ')
+                        + 'Every amount is needed: 0 for none. Who pays each kind of fee is in each version’s HOA settings; the disclosure fee is always the seller’s, prepaid dues always the buyer’s.' });
             });
-            shown();
+            hoaFields.push(...[...parent.children].slice(start).map(w => ({ w, sale: false })));
+        }
+        // A version's HOA settings (a Flip's purchase and sale each have their own): who pays the transfer, capital improvement
+        // and other fees, for both associations. Hidden with no HOA.
+        function hoaPayerFields(parent) {
+            const start = parent.children.length;
+            [['Who Pays Transfer Fees', 'WHO PAYS TRANSFER FEE'], ['Who Pays Cap Fees', 'WHO PAYS CAP FEE'], ['Who Pays Other Fees', 'WHO PAYS OTHER FEE']].forEach(([label, column]) => {
+                const f = fieldShell(label, { help: 'For both associations’ fees' + (saleMode ? ', when the property sells.' : isSellerNet() ? '.' : ', on the purchase.') });
+                const seg = segToggle([['Buyer', 'Buyer'], ['Seller', 'Seller']], current(column), v => setDraft(column, v), label);
+                f.body.append(seg);
+                f.wrap.syncInputs = () => setSeg(seg, current(column));
+                parent.append(f.wrap);
+            });
+            hoaFields.push(...[...parent.children].slice(start).map(w => ({ w, sale: saleMode })));
         }
 
         // Seller Net and Buyer Breakdown: the home card. stats: its facts, as chips (HTML). main, side: its two numbers ([label,
@@ -6804,17 +6805,6 @@
             f.wrap.syncInputs = () => { box.input.value = withCommas(wholeDollars(current(feeColumn))); setSeg(payerSeg, payerOf()); if (syncStatus) syncStatus(); };
             parent.append(f.wrap);
         }
-        // HOA Other Fees: Yes / No (HAS HOA OTHER FEES), then with Yes any number of fees, one per line: its name, amount and
-        // who pays it ("+ Add Fee" adds one), saved as HOA OTHER FEES (JSON [{ NAME, AMOUNT, PAYER }]). A page from before
-        // shows its single HOA Other Fee as the first line, and saving the list clears that one. required (Seller Net): a
-        // fee's payer has to be picked (new lines start at Seller Pays); Buyer Breakdown: blank is Buyer (new: Buyer Pays).
-        function hoaOtherFeesField(parent, required) {
-            feeLinesField(parent, { label: 'HOA Other Fees', question: 'Any other HOA fees?', listColumn: 'HOA OTHER FEES', answerColumn: 'HAS HOA OTHER FEES',
-                rowsOf: hoaOtherFeeRows, answerOf: hoaOtherAnswer, payers: true, required,
-                // (Seller Net: each line Estimated or Final)
-                statuses: required,
-                onWrite: () => { draft['HOA OTHER FEE'] = ''; draft['WHO PAYS OTHER FEE'] = ''; } });
-        }
         // A Yes / No question, then with Yes any number of fees, one per line: a name and an amount (and with cfg.payers, who
         // pays it), "+ Add Fee" adding one. Saved as cfg.answerColumn (Yes / No) and cfg.listColumn (JSON [{ NAME, AMOUNT,
         // PAYER?, STATUS? }]). cfg: { label, question, help, listColumn, answerColumn, rowsOf(get), answerOf(get), payers, required,
@@ -6948,50 +6938,6 @@
                     } });
                 parent.lastElementChild.lockKind = lockKind;
             });
-        }
-        // HOA dues (which: 'PRIMARY' or 'MASTER'): the amount of each payment, and under it how often it's paid (HOA ...
-        // DUES INTERVAL; blank shows Monthly). opts.status: Seller Net's Estimated / Final.
-        function duesField(parent, label, which, opts = {}) {
-            const column = 'HOA ' + which + ' MONTHLY DUES', ivColumn = 'HOA ' + which + ' DUES INTERVAL';
-            const f = fieldShell(label, { help: opts.help });
-            const box = textBox({
-                value: withCommas(wholeDollars(current(column))), prefix: '$', placeholder: '0',
-                onInput: i => setDraft(column, digits(i.value)),
-                onBlur: i => { i.value = withCommas(digits(i.value)); },
-            });
-            box.input.setAttribute('aria-label', label + ' amount');
-            f.body.append(box.wrap);
-            const ivOf = () => hoaDues(current, which).interval;
-            const seg = segToggle(DUES_INTERVALS.map(([n]) => [n, n]), ivOf(), v => setDraft(ivColumn, v), label + ' paid');
-            seg.classList.add('seg-four');
-            f.body.append(seg);
-            const syncStatus = opts.status ? statusToggle(f, opts.status) : null;
-            // (Client HOA Input can change them too)
-            f.wrap.syncInputs = () => { box.input.value = withCommas(wholeDollars(current(column))); setSeg(seg, ivOf()); if (syncStatus) syncStatus(); };
-            // Seller Net: locked once the client has answered it
-            f.wrap.clientLock = () => isSellerNet() && clientAnswered(current, column);
-            parent.append(f.wrap);
-        }
-        // HOA Prepaid Dues: the months of dues the HOA collects ahead at closing (HOA PREPAID DUES MONTHS, at both
-        // associations' dues) with a Buyer / Seller toggle on the same line (WHO PAYS PREPAID DUES). required (Seller Net):
-        // blank picks neither, so it has to be answered; Buyer Breakdown: blank shows Buyer.
-        function prepaidDuesField(parent, required) {
-            const f = fieldShell('HOA Prepaid Dues', { span: true, help: 'The months of dues the HOA collects ahead at closing (at the primary and master dues), and who pays them. 0 for none.' });
-            const row = el('div', 'pair');
-            const box = textBox({ value: digits(current('HOA PREPAID DUES MONTHS')), suffix: 'months', placeholder: '0',
-                onInput: i => {
-                    i.value = digits(i.value).slice(0, 2);
-                    // (the payer shown is the one saved: a blank one would count as the seller)
-                    if (!current('WHO PAYS PREPAID DUES') && payerOf()) draft['WHO PAYS PREPAID DUES'] = payerOf();
-                    setDraft('HOA PREPAID DUES MONTHS', i.value);
-                } });
-            box.input.setAttribute('aria-label', 'HOA prepaid dues months');
-            const payerOf = () => (/^seller$/i.test(current('WHO PAYS PREPAID DUES')) ? 'Seller' : /^buyer$/i.test(current('WHO PAYS PREPAID DUES')) || !required ? 'Buyer' : '');
-            const payerSeg = segToggle([['Buyer', 'Buyer Pays'], ['Seller', 'Seller Pays']], payerOf(), v => setDraft('WHO PAYS PREPAID DUES', v), 'HOA prepaid dues paid by');
-            row.append(box.wrap, payerSeg);
-            f.body.append(row);
-            f.wrap.syncInputs = () => { box.input.value = digits(current('HOA PREPAID DUES MONTHS')); setSeg(payerSeg, payerOf()); };
-            parent.append(f.wrap);
         }
         // Optional % and $ boxes side by side
         function percentAndDollars(parent, label, pctColumn, dollarColumn, help, status) {
@@ -7239,8 +7185,7 @@
                 'How the upfront charge is paid: the FHA UFMIP, the VA funding fee, or a conventional single premium. Financed adds it to the loan amount.');
             lenderFeesField(loan, () => (pickedCash ? null : data.loanProducts[pickedLoanIndex] || null), () => pickedCash);
 
-            const hoa = document.getElementById('hoa-fields');
-            flipSaleHoaFields(hoa);
+            hoaPayerFields(document.getElementById('hoa-fields'));
 
             const misc = document.getElementById('misc-fields');
             titleEscrowField(misc, 'buyer');
@@ -7954,7 +7899,7 @@
                 'INCLUDE SELLER': yesNo(t('INCLUDE SELLER')), 'WATER WELL': yesNo(t('WATER WELL')),
                 // (who pays the Well Transfer Fee)
                 'WATER WELL PAID BY': ({ buyer: 'Buyer', seller: 'Seller' })[t('WHO PAYS WELL TRANSFER FEE').toLowerCase()] || '',
-                'EARNEST MONEY FORM': t('EARNEST MONEY FORM'), 'POSSESSION': t('POSSESSION'), 'SOLAR': yesNo(t('SOLAR')), 'HOA': yesNo(t('HAS HOA')),
+                'EARNEST MONEY FORM': t('EARNEST MONEY FORM'), 'POSSESSION': t('POSSESSION'), 'SOLAR': yesNo(t('SOLAR')), ...hoaAnswers(t),
                 'SELLER PAID COMMISSION': spcAmount(t, 1) > 0 ? 'True' : 'False',
                 'SEWER': SEWER_SYSTEMS.includes(t('SEWER SYSTEM')) ? t('SEWER SYSTEM') : '',
                 'SHORT SALE': t('SALE TYPE') === 'Short Sale' ? 'True' : 'False',
@@ -7965,6 +7910,13 @@
         // The Listing Package's snapshot (a Seller Net's, a Flip's sale): the property, the sellers (a Flip's: the flippers, or
         // their LLC or trust), the list price, the listing commission and the Listing Package. A follow-up (Solar Leased Or
         // Owned, Retainer Credited Against Commission) is only sent after a Yes.
+        // The HOA's conditions (both sides; t reads the side's page): HOA, and with one who pays each kind of fee and whether
+        // there's a master association
+        const hoaAnswers = t => {
+            const payer = c => ({ buyer: 'Buyer', seller: 'Seller' })[t(c).toLowerCase()] || '';
+            return { 'HOA': ({ Yes: 'True', No: 'False' })[t('HAS HOA')] || '', 'WHO PAYS TRANSFER FEES': payer('WHO PAYS TRANSFER FEE'), 'WHO PAYS CAP FEES': payer('WHO PAYS CAP FEE'),
+                'WHO PAYS OTHER FEES': payer('WHO PAYS OTHER FEE'), 'HOA MASTER ASSOCIATION': ({ Yes: 'True', No: 'False' })[t('HAS MASTER ASSOCIATION')] || '' };
+        };
         function listingSnapshot(raw = { ...data.page, ...rawDraft() }) {
             const sale = isFlip() ? saleView(raw) : raw;
             const g = c => text(col(raw, c)), t = c => text(col(sale, c));
@@ -7994,6 +7946,7 @@
                 if (name === ADDON) answers[ADDON] = Number(v) > 0 ? 'True' : 'False';
             });
             answers['LIVE DATE'] = t('LIVE DATE');
+            Object.assign(answers, hoaAnswers(t));
             if (t('LIVE DATE') === 'Future Date') values['FUTURE LISTING DATE'] = toInputDate(t('LIST DATE'));
             // (the API works out the months from the day it's generated; months changed after an Executed contract said a
             // date: the date they came to that day, saved by Executed Settings)
@@ -8571,7 +8524,8 @@
         }
 
         // Several settings edited together as one line item (Seller Net's Agent Loan Input, Client Loan Input and Client HOA Input). parts:
-        // [{ label, column, kind: money | date | text | rate | months | term | lines | choice | seg, options (choice / seg), show
+        // [{ label, column, kind: money | date | text | rate | months | int (suffix) | term | lines | choice | seg (four: four choices),
+        // options (choice / seg), summary (false: left out of the summary line), lockRow (where a locked one is changed), show
         // (when it applies, from the current values), short (its name in the summary line), then (value, old value: fills in
         // other settings that follow from the answer), wide (takes the whole line), lock (when the client has answered it:
         // shows their answer, locked) }]. term: Loan Term's picker (type(): the loan type). lines: a fee lines setting (column:
@@ -8628,6 +8582,7 @@
                 if (p.kind === 'date') return day(p.column);
                 if (p.kind === 'rate') return decimalToPercent(v) + '%';
                 if (p.kind === 'months') return termYears(v) ? termYears(v) + ' years' : '';
+                if (p.kind === 'int') return v + (p.suffix ? ' ' + (num(v) === 1 ? p.suffix.replace(/s$/, '') : p.suffix) : '');
                 if (p.kind === 'term') return termText(v, p.type());
                 return v;
             };
@@ -8662,7 +8617,7 @@
                     if (p.lock && p.lock()) {
                         cell.classList.add('is-client-locked');
                         cell.append(el('div', 'sub-locked', '<span class="sub-locked-value">' + escapeHtml(shownValue(p) || 'Answered') + '</span>'
-                            + '<span class="sub-locked-note">' + LOCK_ICON + 'The client’s answer: change it in Client Loan Input</span>'));
+                            + '<span class="sub-locked-note">' + LOCK_ICON + 'The client’s answer: change it in ' + (p.lockRow || 'Client Loan Input') + '</span>'));
                         grid.append(cell);
                         return;
                     }
@@ -8720,13 +8675,17 @@
                             placeholder: p.placeholder || 'None', summary: n => n + ' selected', onChange: chosen => set(chosen.join(' | ')) });
                     } else if (p.kind === 'seg') {
                         // (p.fallback: the answer a blank means, shown as picked)
-                        cell.append(segToggle(p.items ? itemsOf(p).map(i => [i.value, i.main]) : p.options.map(v => [v, v]), io.get(p.column) || (p.fallback ? p.fallback() : ''), set, p.label));
+                        const seg = segToggle(p.items ? itemsOf(p).map(i => [i.value, i.main]) : p.options.map(v => [v, v]), io.get(p.column) || (p.fallback ? p.fallback() : ''), set, p.label);
+                        if (p.four) seg.classList.add('seg-four');
+                        cell.append(seg);
                     } else {
                         let box;
                         if (p.kind === 'money') {
                             box = textBox({ value: withCommas(wholeDollars(io.get(p.column))), prefix: '$', placeholder: '0', onInput: i => set(digits(i.value)), onBlur: i => { i.value = withCommas(digits(i.value)); } });
                         } else if (p.kind === 'date') {
                             box = textBox({ type: 'date', value: toInputDate(io.get(p.column)), onInput: i => set(toSheetDate(i.value)) });
+                        } else if (p.kind === 'int') {
+                            box = textBox({ value: digits(io.get(p.column)), suffix: p.suffix, placeholder: '0', inputmode: 'numeric', onInput: i => { i.value = digits(i.value).slice(0, 3); set(i.value); } });
                         } else if (p.kind === 'text') {
                             box = textBox({ value: io.get(p.column), inputmode: 'text', onInput: i => set(i.value) });
                             box.input.maxLength = 100;
@@ -8756,7 +8715,7 @@
             build();
             // Opening it again picks up anything changed in another group
             f.wrap.groupSync = build;
-            f.wrap.groupDisplay = () => parts.filter(shown).map(p => { const v = shownValue(p); return v ? (p.short ? p.short + ' ' + v : v) : ''; }).filter(Boolean).join(' · ');
+            f.wrap.groupDisplay = () => parts.filter(p => shown(p) && p.summary !== false).map(p => { const v = shownValue(p); return v ? (p.short ? p.short + ' ' + v : v) : ''; }).filter(Boolean).join(' · ');
             return { wrap: f.wrap, invalid: () => bad.size > 0 };
         }
 
@@ -9196,6 +9155,7 @@
             waterWellField(home);
             toggleField(home, 'Pool', 'HAS POOL', [['TRUE', 'Yes'], ['FALSE', 'No']]);
             placeFields(home);
+            hoaGlobalFields(document.getElementById('g-hoa-fields'));
 
             sellerVersionFields(false);
             setupListingPackage();
@@ -9253,20 +9213,8 @@
                 onWrite: () => { draft['OTHER LOAN PAYOFF FEES %'] = ''; draft['OTHER LOAN PAYOFF FEES $'] = ''; draft['OTHER LOAN PAYOFF FEES STATUS'] = ''; } });
             loanFeeFields.push(...[...payoffs.children].slice(payoffStart).map(w => ({ w, sale: saleMode })));
 
-            // HOA yes / no (also in Client HOA Input; locked once the client answers it)
-            const hoa = byId('hoa-fields');
-            if (flip) flipSaleHoaFields(hoa);
-            else {
-            const hoaStart = hoaQuestion(hoa);
-            feeWithPayer(hoa, 'HOA Transfer Fee', 'HOA TRANSFER FEE', 'WHO PAYS TRANSFER FEE', { status: 'HOA TRANSFER FEE STATUS', required: true });
-            feeWithPayer(hoa, 'HOA Cap Fee', 'HOA CAP FEE', 'WHO PAYS CAP FEE', { status: 'HOA CAP FEE STATUS', required: true });
-            moneyField(hoa, 'HOA Disclosure Fee', 'HOA DISCLOSURE FEE', { help: 'Always paid by the seller.', status: 'HOA DISCLOSURE FEE STATUS' }).input.addEventListener('input', () => { draft['WHO PAYS DISCLOSURE FEE'] = 'Seller'; });
-            hoaOtherFeesField(hoa, true);
-            duesField(hoa, 'HOA Primary Dues', 'PRIMARY', { help: 'The amount of each payment, and how often it’s paid.', status: 'HOA PRIMARY MONTHLY DUES STATUS' });
-            duesField(hoa, 'HOA Master Dues', 'MASTER', { help: 'The amount of each payment, and how often it’s paid.', status: 'HOA MASTER MONTHLY DUES STATUS' });
-            prepaidDuesField(hoa, true);
-            hoaFields.push(...[...hoa.children].slice(hoaStart).map(w => ({ w, sale: saleMode })));
-            }
+            // Who pays each kind of HOA fee (the HOA itself is in Global Settings)
+            hoaPayerFields(byId('hoa-fields'));
 
             const misc = byId('misc-fields');
             titleEscrowField(misc, 'seller');

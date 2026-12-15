@@ -81,7 +81,7 @@ export const PREFERENCES = {
     ...commissionCredit({ start: 'None' }),
     pick('WHO PAYS TRANSFER FEE', 'HOA Transfer Fee Paid By', PAYER, { start: 'Buyer' }),
     pick('WHO PAYS CAP FEE', 'HOA Cap Fee Paid By', PAYER, { start: 'Buyer' }),
-    pick('WHO PAYS PREPAID DUES', 'HOA Prepaid Dues Paid By', PAYER),
+    pick('WHO PAYS OTHER FEE', 'HOA Other Fees Paid By', PAYER, { start: 'Buyer' }),
     ...INSPECTORS,
   ],
   SELLER: [
@@ -134,16 +134,37 @@ const fee = (key, label, start) => [field(key, label, 'money', { start }),
 // A Yes / No, then with Yes its lines
 const lines = (answer, key, label, more = {}) => [pick(answer, label, ANSWER, { start: more.start, optional: more.optional }),
   field(key, label + ' List', 'lines', { when: get => get(answer) === 'Yes', payers: more.payers })];
-// The HOA's fees (its dues come from the property lookup) and who pays each
+// The HOA's fees, dues and prepaid dues, for the primary association and the master association (Global Settings' HOA
+// Primary Settings and HOA Master Settings; every amount required, 0 for none), and who pays each kind of fee (a version's
+// own; the disclosure fees are always the seller's, prepaid dues always the buyer's). The dues are Redfin's when it has
+// them, these otherwise; Master Association is these when Redfin doesn't say.
 const payers = who => [
-  pick('WHO PAYS TRANSFER FEE', 'Transfer Fee Paid By', PAYER, { start: who }),
-  pick('WHO PAYS CAP FEE', 'Cap Fee Paid By', PAYER, { start: who }),
-  pick('WHO PAYS PREPAID DUES', 'Prepaid Dues Paid By', PAYER, { when: get => get('HOA PREPAID DUES MONTHS') !== '0', optional: true }),
+  pick('WHO PAYS TRANSFER FEE', 'Transfer Fees Paid By', PAYER, { start: who }),
+  pick('WHO PAYS CAP FEE', 'Cap Fees Paid By', PAYER, { start: who }),
+  pick('WHO PAYS OTHER FEE', 'Other Fees Paid By', PAYER, { start: who }),
 ];
-const hoa = (who, statuses, payersToo = true) => [
-  ...['TRANSFER', 'CAP', 'DISCLOSURE'].flatMap(x => fee('HOA ' + x + ' FEE', 'HOA ' + x[0] + x.slice(1).toLowerCase() + ' Fee').slice(0, statuses ? 2 : 1)),
-  ...lines('HAS HOA OTHER FEES', 'HOA OTHER FEES', 'HOA Other Fees', { payers: true, optional: !statuses }),
-  field('HOA PREPAID DUES MONTHS', 'HOA Prepaid Dues', 'int', { suffix: 'months', optional: true }),
+const DUES_INTERVALS = same(['Monthly', 'Quarterly', 'Bi-Annually', 'Annually']);
+const association = which => {
+  const name = which === 'PRIMARY' ? 'HOA Primary' : 'HOA Master', m = which === 'PRIMARY' ? '' : 'MASTER ';
+  return [
+    ...fee('HOA ' + m + 'TRANSFER FEE', name + ' Transfer Fee', ''),
+    ...fee('HOA ' + m + 'CAP FEE', name + ' Cap Fee', ''),
+    ...fee('HOA ' + m + 'DISCLOSURE FEE', which === 'PRIMARY' ? 'HOA Disclosure Fee' : 'HOA Master Disclosure Fee', ''),
+    pick('HAS HOA ' + m + 'OTHER FEES', (which === 'PRIMARY' ? 'HOA' : 'HOA Master') + ' Other Fees Present', ANSWER),
+    ...fee('HOA ' + m + 'OTHER FEE', (which === 'PRIMARY' ? 'HOA' : 'HOA Master') + ' Other Fees', ''),
+    ...fee('HOA ' + which + ' MONTHLY DUES', name + ' Dues', ''),
+    pick('HOA ' + which + ' DUES INTERVAL', name + ' Dues Paid', DUES_INTERVALS),
+    pick('HOA ' + which + ' PREPAID DUES TYPE', name + ' Prepaid Dues', [['Months', 'Months'], ['$', 'Dollar Amount']]),
+    // (both have a default; a page needs only the one its type says, so neither is listed as blank)
+    field('HOA ' + which + ' PREPAID DUES MONTHS', name + ' Prepaid Dues (Months)', 'int', { suffix: 'months', optional: true }),
+    field('HOA ' + which + ' PREPAID DUES $', name + ' Prepaid Dues (Dollar Amount)', 'money', { optional: true }),
+    pick('HOA ' + which + ' PREPAID DUES STATUS', name + ' Prepaid Dues Is', STATUS, { start: 'Estimated' }),
+  ];
+};
+const hoa = (who, payersToo = true) => [
+  ...association('PRIMARY'),
+  pick('HAS MASTER ASSOCIATION', 'HOA Master Association', ANSWER),
+  ...association('MASTER'),
   ...(payersToo ? payers(who) : []),
 ];
 // A sale's own costs (a Seller Net's, or a Flip's sale)
@@ -192,11 +213,11 @@ const UNREPRESENTED = pick('BUYER UNREPRESENTED', 'Buyer Is Unrepresented', ANSW
 export const PAGE_DEFAULTS = {
   BUYER: [
     { name: 'Purchase', fields: [offer(1), ESCROW, SALE_TYPE, INSURANCE, MORTGAGE_INSURANCE[1], WATER_WELL, ...WELL_FEE] },
-    { name: 'HOA', fields: hoa('Buyer', false, false) },
+    { name: 'HOA', fields: hoa('Buyer', false) },
   ],
   SELLER: [
     { name: 'Sale', fields: [SALE_CREDIT, LIST_DATE, DAYS_ON_MARKET, ESCROW, SALE_TYPE, ...SALE_COSTS, ADDON, pick('1031 EXCHANGE', '1031 Exchange', YES_NO, { start: 'FALSE' }), WATER_WELL, ...WELL_FEE] },
-    { name: 'HOA', fields: hoa('Seller', true) },
+    { name: 'HOA', fields: hoa('Seller') },
     { name: 'Expected Buyer', fields: [UNREPRESENTED, ...EXPECTED_BUYER] },
     { name: 'Listing Package', fields: LISTING_PACKAGE },
   ],

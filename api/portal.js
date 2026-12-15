@@ -143,6 +143,16 @@ const PAGE_SETTING_FIELDS = {
   // ahead at closing (at both associations' dues) and who pays them
   'HOA PRIMARY DUES INTERVAL': HOA_DUES_INTERVALS, 'HOA MASTER DUES INTERVAL': HOA_DUES_INTERVALS,
   'HOA PREPAID DUES MONTHS': 'int', 'WHO PAYS PREPAID DUES': 'payer',
+  // (since December 2026, in Global Settings' HOA Primary and HOA Master Settings: each association's fees, every amount
+  // required, 0 for none. HOA OTHER FEE is one amount again; HOA OTHER FEES, HOA PREPAID DUES MONTHS and WHO PAYS PREPAID
+  // DUES are no longer used. Prepaid dues are always paid by the buyer: months of that association's dues, or dollars.)
+  ...Object.fromEntries(['HOA MASTER TRANSFER FEE', 'HOA MASTER CAP FEE', 'HOA MASTER DISCLOSURE FEE', 'HOA MASTER OTHER FEE',
+    'HOA PRIMARY PREPAID DUES $', 'HOA MASTER PREPAID DUES $'].map(c => [c, 'money'])),
+  ...Object.fromEntries(['HOA OTHER FEE', 'HOA MASTER TRANSFER FEE', 'HOA MASTER CAP FEE', 'HOA MASTER DISCLOSURE FEE', 'HOA MASTER OTHER FEE',
+    'HOA PRIMARY PREPAID DUES', 'HOA MASTER PREPAID DUES'].map(c => [c + ' STATUS', ['Estimated', 'Final']])),
+  'HAS HOA MASTER OTHER FEES': ['Yes', 'No'],
+  'HOA PRIMARY PREPAID DUES TYPE': ['Months', '$'], 'HOA MASTER PREPAID DUES TYPE': ['Months', '$'],
+  'HOA PRIMARY PREPAID DUES MONTHS': 'int', 'HOA MASTER PREPAID DUES MONTHS': 'int',
   'BUYERS AGENT COMMISSION %': 'rate', 'BUYERS AGENT COMMISSION $': 'money',
   // (a percent or a dollar amount, never both: SELLER PAID BUYER COMMISSION TYPE says which)
   'SELLER PAID BUYER COMMISSION TYPE': ['%', '$'], 'SELLER PAID BUYER COMMISSION %': 'rate', 'SELLER PAID BUYER COMMISSION $': 'money',
@@ -1119,7 +1129,7 @@ async function updatePageAccess_(id, account, body) {
     if (value === null) return { ok: false, error: 'invalid_value', field: column };
     fields[column] = value;
   }
-  if (Object.prototype.hasOwnProperty.call(fields, 'HOA DISCLOSURE FEE')) fields['WHO PAYS DISCLOSURE FEE'] = 'Seller';
+  if (['HOA DISCLOSURE FEE', 'HOA MASTER DISCLOSURE FEE'].some(c => Object.prototype.hasOwnProperty.call(fields, c))) fields['WHO PAYS DISCLOSURE FEE'] = 'Seller';
   // (a Flip page is bought with an LLC or as individuals, never a trust)
   if (pageTypeOf_(found.row) === 'flip' && fields['BUYER ENTITY TYPE'] === 'Trust') return { ok: false, error: 'invalid_value', field: 'BUYER ENTITY TYPE' };
   // (a status from the page's own list)
@@ -1206,25 +1216,12 @@ async function updatePageAccess_(id, account, body) {
   return { ok: true, page: (await findPage_(body.pageId)).row };
 }
 
-// HOA OTHER FEES (JSON [{ NAME, AMOUNT, PAYER, STATUS }]) with each fee's PAYER from mine, matched by name
-function keepPayers_(list, mine) {
-  const parse = v => { try { const x = JSON.parse(String(v || '').trim() || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } };
-  const payers = {};
-  parse(mine).forEach(f => { if (f && f.NAME) payers[String(f.NAME).toLowerCase()] = f.PAYER; });
-  return JSON.stringify(parse(list).map(f => {
-    const payer = payers[String(f.NAME || '').toLowerCase()];
-    const { PAYER, ...rest } = f;
-    return payer ? { ...rest, PAYER: payer } : payer === undefined ? f : rest;
-  }));
-}
-
 // Flip, as its status moves past Under Contract For Purchase: every version gets one version's purchase (each column but
 // the shared ones and flipVersionOnly_'s, where either side has a value)
 async function copyFlipPurchase_(fromDocId, docIds) {
   const raw = async id => (await db.collection('pages').doc(id).get()).data() || {};
   const source = await raw(fromDocId);
-  // (HOA OTHER FEES too: its fees are shared already, and each one's PAYER is the purchase's)
-  const purchaseColumn = c => c === 'HOA OTHER FEES' || ((c in PAGE_SETTING_FIELDS || c === PAGE_CASH_COLUMN) && !FLIP_GLOBAL_FIELDS.includes(c) && !flipVersionOnly_(c));
+  const purchaseColumn = c => (c in PAGE_SETTING_FIELDS || c === PAGE_CASH_COLUMN) && !FLIP_GLOBAL_FIELDS.includes(c) && !flipVersionOnly_(c);
   for (const id of docIds.filter(d => d !== fromDocId)) {
     const target = await raw(id);
     const own = {};
@@ -1247,9 +1244,15 @@ async function copyFlipPurchase_(fromDocId, docIds) {
 // The purchase is each version's own while Searching or Under Contract For Purchase; from Building on, it's shared too.
 const FLIP_GLOBAL_FIELDS = ['BUYER ENTITY TYPE', 'BUYER ENTITY NAME', 'LISTING STATUS', 'LIST PRICE', 'LIST DATE', 'REHAB FINISHED DATE', 'LISTING DESCRIPTION',
   'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'SEWER SYSTEM', 'WATER WELL', 'CENSUS DESIGNATION',
-  'COUNTY', 'APN', 'LEGAL DESCRIPTION', 'HAS HOA', 'HAS MASTER ASSOCIATION', 'HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA OTHER FEE', 'HAS HOA OTHER FEES', 'HOA OTHER FEES',
-  'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES', 'HOA PRIMARY DUES INTERVAL', 'HOA MASTER DUES INTERVAL', 'HOA PREPAID DUES MONTHS',
-  'HOA TRANSFER FEE STATUS', 'HOA CAP FEE STATUS', 'HOA DISCLOSURE FEE STATUS', 'HOA PRIMARY MONTHLY DUES STATUS', 'HOA MASTER MONTHLY DUES STATUS'];
+  'COUNTY', 'APN', 'LEGAL DESCRIPTION'];
+// The HOA's facts (Global Settings on every page type: HOA, then HOA Primary Settings and HOA Master Settings; who pays each
+// kind of fee is each version's own, a Flip's sale its SALE ... copy)
+const HOA_GLOBAL_FIELDS = ['HAS HOA', 'HAS MASTER ASSOCIATION'].concat(['', 'MASTER '].flatMap(m => [
+  'HOA ' + m + 'TRANSFER FEE', 'HOA ' + m + 'CAP FEE', 'HOA ' + m + 'DISCLOSURE FEE', 'HOA ' + m + 'OTHER FEE'].flatMap(c => [c, c + ' STATUS'])
+  .concat('HAS HOA ' + m + 'OTHER FEES')),
+  ['PRIMARY', 'MASTER'].flatMap(a => ['MONTHLY DUES', 'MONTHLY DUES STATUS', 'DUES INTERVAL', 'PREPAID DUES TYPE', 'PREPAID DUES MONTHS', 'PREPAID DUES $', 'PREPAID DUES STATUS']
+    .map(c => 'HOA ' + a + ' ' + c)));
+FLIP_GLOBAL_FIELDS.push(...HOA_GLOBAL_FIELDS);
 const FLIP_BEFORE_PURCHASE = ['Searching', 'Under Contract For Purchase'];
 // The sale's Additions: what the rehab changes (SALE + one of these; blank: Unchanged). The listing pages show them.
 const FLIP_ADDITIONS = ['PROPERTY TYPE', 'BEDS', 'BATHS', 'SQFT', 'SEWER SYSTEM', 'YEARLY TAXES', 'YEAR BUILT', 'HAS POOL', 'CENSUS DESIGNATION'];
@@ -1266,7 +1269,7 @@ const LISTING_GLOBAL_FIELDS = ['LIVE DATE', 'LISTING EXPIRATION', 'LISTING EXPIR
   'UNREPRESENTED BUYER COMMISSION ADDON TYPE', 'UNREPRESENTED BUYER COMMISSION ADDON %', 'UNREPRESENTED BUYER COMMISSION ADDON $'];
 FLIP_GLOBAL_FIELDS.push(...LISTING_GLOBAL_FIELDS.map(c => 'SALE ' + c));
 const SELLER_NET_GLOBAL_FIELDS = () => ['SELLER TYPE', 'LLC NAME', 'TRUST NAME', 'FOREIGN SELLER', 'SELLER NON PROFIT', 'HAS SEPTIC', 'SEWER SYSTEM', 'WATER WELL', 'LISTING STATUS', 'LIST PRICE', 'LISTING DESCRIPTION', 'PROPERTY TYPE', 'YEAR BUILT', 'BEDS', 'BATHS', 'SQFT', 'YEARLY TAXES', 'HAS POOL', 'LIST DATE',
-  'COUNTY', 'APN', 'LEGAL DESCRIPTION', 'ORIGINAL LOAN AMOUNT', 'ORIGINAL LOAN DATE', 'LOAN TERM MONTHS', 'LOAN TYPE', 'DAILY INTEREST BASIS', 'CLIENT ANSWERED'].concat(CLIENT_INPUT_FIELDS, LISTING_GLOBAL_FIELDS);
+  'COUNTY', 'APN', 'LEGAL DESCRIPTION', 'ORIGINAL LOAN AMOUNT', 'ORIGINAL LOAN DATE', 'LOAN TERM MONTHS', 'LOAN TYPE', 'DAILY INTEREST BASIS', 'CLIENT ANSWERED'].concat(CLIENT_INPUT_FIELDS, LISTING_GLOBAL_FIELDS, HOA_GLOBAL_FIELDS);
 
 // The page's sellers (everyone on it who isn't a collaborator), sorted, as one string
 function sellerKey_(page) {
@@ -1301,8 +1304,6 @@ async function shareGlobalSettings_(siblings, fields, sellers, purchase, everyon
   (siblings.length && pageTypeOf_(siblings[0]) === 'seller net' ? SELLER_NET_GLOBAL_FIELDS() : FLIP_GLOBAL_FIELDS).forEach(c => { if (Object.prototype.hasOwnProperty.call(fields, c)) shared[c] = fields[c]; });
   for (const p of siblings) {
     const own = Object.assign({}, shared);
-    // (Buyer Breakdown, and Flip before Building: the HOA's other fees, with this version's own who pays for each one it has)
-    if (!purchase && pageTypeOf_(p) !== 'seller net' && own['HOA OTHER FEES']) own['HOA OTHER FEES'] = keepPayers_(own['HOA OTHER FEES'], p['HOA OTHER FEES']);
     if (sellers) {
       const sellerIds = sellers.map(s => s.id);
       const people = everyone ? sellers : sellers.concat(collaboratorsOf_(p).filter(cid => !sellerIds.includes(cid)).map(cid => ({ id: cid, type: 'Collaborator' })));
@@ -5393,14 +5394,15 @@ async function createProperty_(account, body) {
     // (Redfin's water source when it says; otherwise the Default Values' Water Well)
     ...(facts.waterWell ? { 'WATER WELL': facts.waterWell } : {}),
     'HAS POOL': facts.pool ?? '', ...placeOf_(givenCounty, facts),
-    ...(role === 'SELLER' ? answered : { 'HAS HOA': facts.hasHoa, ...(facts.hasHoa === 'Yes' ? { 'HOA PRIMARY MONTHLY DUES': facts.hoaDues, 'HOA PRIMARY DUES INTERVAL': facts.hoaInterval,
-      'HAS MASTER ASSOCIATION': facts.hasMaster, 'HOA MASTER MONTHLY DUES': facts.masterDues, 'HOA MASTER DUES INTERVAL': facts.masterInterval } : {}) }),
+    // (Redfin's HOA facts where it found them; the Default Values fill in the rest)
+    ...(role === 'SELLER' ? answered : Object.fromEntries(Object.entries({ 'HAS HOA': facts.hasHoa, ...(facts.hasHoa === 'Yes' ? { 'HOA PRIMARY MONTHLY DUES': facts.hoaDues, 'HOA PRIMARY DUES INTERVAL': facts.hoaInterval,
+      'HAS MASTER ASSOCIATION': facts.hasMaster, 'HOA MASTER MONTHLY DUES': facts.masterDues, 'HOA MASTER DUES INTERVAL': facts.masterInterval } : {}) }).filter(([, v]) => v !== '' && v != null))),
   };
   // (no HOA, or no master association: its dues are $0)
   if (home['HAS HOA'] === 'No') Object.assign(home, { 'HAS MASTER ASSOCIATION': 'No', 'HOA PRIMARY MONTHLY DUES': 0 });
   if (home['HAS MASTER ASSOCIATION'] === 'No') home['HOA MASTER MONTHLY DUES'] = 0;
-  // (Buyer Breakdown and Flip: the HOA's fees and dues start as estimates)
-  if (role !== 'SELLER') ['HOA TRANSFER FEE', 'HOA CAP FEE', 'HOA DISCLOSURE FEE', 'HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES'].forEach(c => { home[c + ' STATUS'] = 'Estimated'; });
+  // (Buyer Breakdown and Flip: Redfin's dues are estimates; the rest have the Default Values' Estimated / Final)
+  if (role !== 'SELLER') ['HOA PRIMARY MONTHLY DUES', 'HOA MASTER MONTHLY DUES'].forEach(c => { if (c in home && home[c] !== 0) home[c + ' STATUS'] = 'Estimated'; });
   if (role === 'SELLER') {
     Object.assign(home, { 'HOA PRIMARY MONTHLY DUES STATUS': 'Final', 'HOA MASTER MONTHLY DUES STATUS': 'Final',
       'CLIENT ANSWERED': CLIENT_LOCK_FIELDS.filter(c => c in home).join(' | ') });
@@ -5408,7 +5410,10 @@ async function createProperty_(account, body) {
 
   // Everything else: the Default Values, then the preferences
   const group = role === 'FLIPPER' ? 'FLIP' : role;
-  const fields = defaultFields(group).concat(PREFERENCES[role]).filter(f => home['HAS HOA'] !== 'No' || !/^(HAS )?HOA /.test(f.key));
+  // (no HOA: none of its settings; no master association: none of the master's)
+  const noMaster = home['HAS HOA'] === 'No' || home['HAS MASTER ASSOCIATION'] === 'No';
+  const fields = defaultFields(group).concat(PREFERENCES[role]).filter(f => (home['HAS HOA'] !== 'No' || !/^(HAS )?HOA |^HAS MASTER ASSOCIATION$/.test(f.key))
+    && (!noMaster || !/^(HAS )?HOA MASTER /.test(f.key)));
   const answers = { ...withStarts(defaultFields(group), savedJson_(saved[group]), lists), ...preferences.values };
   const today = new Date();
   const on = days => new Date(today.getFullYear(), today.getMonth(), today.getDate() + days);
@@ -5464,7 +5469,7 @@ async function createProperty_(account, body) {
     const blank = [['PROPERTY TYPE', 'Property Type'], ['BEDS', 'Beds'], ['BATHS', 'Baths'], ['SQFT', 'Sqft'], ['YEAR BUILT', 'Year Built'], ['YEARLY TAXES', 'Yearly Taxes'], ['HAS HOA', 'HOA'],
       ['HOA PRIMARY MONTHLY DUES', 'HOA Primary Dues'], ['HOA MASTER MONTHLY DUES', 'HOA Master Dues'], ['HAS POOL', 'Pool'], ['SEWER SYSTEM', 'Sewer'], ['CENSUS DESIGNATION', 'Census Designation']].filter(([c]) => home[c] === '').map(([, label]) => label)
       .concat(role === 'SELLER' && answered['LOAN TYPE'] !== 'No Loan' ? ['Original Loan Amount', 'Original Loan Date'] : [], role === 'FLIPPER' ? ['Sale Price'] : [],
-        blankFields(fields.filter(f => !f.optional && !f.personal), checkFields(fields, answers, lists).values).map(f => (f.key.startsWith('SALE ') && f.key !== 'SALE TYPE' ? 'Sale: ' : '') + f.label));
+        blankFields(fields.filter(f => !f.optional && !f.personal && !(f.key in home)), checkFields(fields, answers, lists).values).map(f => (f.key.startsWith('SALE ') && f.key !== 'SALE TYPE' ? 'Sale: ' : '') + f.label));
     // (a default or generic preference the client's own loan doesn't allow)
     const limits = fields.map(f => [f, limitOf(f, c => answers[c] || '', lists)]).filter(([f, limit]) => limit && limit.broken(answers[f.key] || '')).map(([f, limit]) => f.label + ': ' + limit.text);
     await tellAdmins(pageId, 'added a ' + type + ' page. ' + limits.map(x => x + ' ').join('') + (blank.length ? 'Still blank: ' + [...new Set(blank)].join(', ') + '.' : 'Nothing is blank.'));

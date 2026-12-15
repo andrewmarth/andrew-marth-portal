@@ -94,10 +94,15 @@ export const CONDITIONS = {
   'UNREPRESENTED BUYER COMMISSION ADDON': YES_NO,
   // (every side; the API sets it: True when the contract pastes at least one Additional Term)
   'ADDITIONAL TERMS': YES_NO,
+  // (every side, with HOA: who pays each kind of HOA fee, for both associations, and whether there's a master association)
+  'WHO PAYS TRANSFER FEES': ['Buyer', 'Seller'], 'WHO PAYS CAP FEES': ['Buyer', 'Seller'], 'WHO PAYS OTHER FEES': ['Buyer', 'Seller'], 'HOA MASTER ASSOCIATION': YES_NO,
 };
+// (the HOA's, on every side)
+const HOA_CONDITIONS = ['HOA', 'WHO PAYS TRANSFER FEES', 'WHO PAYS CAP FEES', 'WHO PAYS OTHER FEES', 'HOA MASTER ASSOCIATION'];
 // Follow-up conditions answered only after a Yes (True) to their own: with any other answer they aren't sent, a rule on one
 // is false, and Generate doesn't list it as missing
-export const FOLLOW_UPS = { 'SOLAR LEASED OR OWNED': 'SOLAR', 'RETAINER CREDITED AGAINST COMMISSION': 'RETAINER' };
+export const FOLLOW_UPS = { 'SOLAR LEASED OR OWNED': 'SOLAR', 'RETAINER CREDITED AGAINST COMMISSION': 'RETAINER',
+  ...Object.fromEntries(HOA_CONDITIONS.slice(1).map(k => [k, 'HOA'])) };
 const BUYER_SIGNERS = ['BUYER 1', 'BUYER 2', 'BUYER 3', 'BUYER 4', 'YOU'];
 const SELLER_SIGNERS = ['SELLER 1', 'SELLER 2', 'SELLER 3', 'SELLER 4', 'YOU'];
 export const SIGNERS = [...new Set(BUYER_SIGNERS.concat(SELLER_SIGNERS))];
@@ -109,10 +114,10 @@ const LISTING_CONDITIONS = ['LIVE DATE', 'BROKER MAY REPRESENT BUYERS', 'BROKER 
   'CONSENT TO COMMUNICATE COMPENSATION', 'LISTING COMMISSION TYPE', 'UNREPRESENTED BUYER COMMISSION ADDON TYPE', 'SOLAR', 'SOLAR LEASED OR OWNED',
   'LEASED ALARM SYSTEM', 'LEASED PROPANE TANK', 'LEASED WATER SOFTENER', 'LEASED OTHER', 'FIXTURES NOT INCLUDED',
   'SIGNS ALLOWED', 'PHOTOS ALLOWED', 'LOCKBOX ALLOWED', 'ALLOWED TO DISCLOSE OFFERS TO OTHERS', 'ALLOWED TO ACCEPT BACKUP OFFERS',
-  'ALLOWED TO WITHHOLD VERBAL OFFERS', 'UNREPRESENTED BUYER COMMISSION ADDON', 'ADDITIONAL TERMS'].concat(ITEMS);
+  'ALLOWED TO WITHHOLD VERBAL OFFERS', 'UNREPRESENTED BUYER COMMISSION ADDON', 'ADDITIONAL TERMS'].concat(ITEMS, HOA_CONDITIONS);
 // What a purchase's boxes can paste and check (everything before the Listing Package), and a listing's
 const BUYER_VALUES = Object.keys(FILL_VALUES).filter(k => !LISTING_VALUES.includes(k));
-const BUYER_CONDITIONS = Object.keys(CONDITIONS).filter(k => !LISTING_CONDITIONS.includes(k) || ['SOLAR', 'ADDITIONAL TERMS'].includes(k) || ITEMS.includes(k));
+const BUYER_CONDITIONS = Object.keys(CONDITIONS).filter(k => !LISTING_CONDITIONS.includes(k) || ['SOLAR', 'ADDITIONAL TERMS'].includes(k) || ITEMS.includes(k) || HOA_CONDITIONS.includes(k));
 const SELLER_VALUES = ['FULL ADDRESS', 'STREET ADDRESS', 'CITY', 'ZIP', 'COUNTY', 'APN', 'LEGAL DESCRIPTION', 'SELLER NAMES', 'GENERATE DATE', 'ADDITIONAL TERMS', 'ADDENDUM NUMBER']
   .concat(ITEMS, LISTING_VALUES, Object.keys(FILL_VALUES).filter(k => /^(BROKERAGE|AGENT) /.test(k)));
 // The page sides: the box set each uses (column; a Flip's follow the Buyer and Seller sets), the template it starts from
