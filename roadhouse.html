@@ -593,12 +593,16 @@
             at: s => (dropsAtLastCall(s) ? state.lastCallMs : s.endMs - 30 * MIN),
             turns: s => (dropsAtLastCall(s) ? [0, 10, 20].map(n => state.lastCallMs + n * MIN) : [s.endMs - 40 * MIN, s.endMs - 30 * MIN, s.endMs - 20 * MIN]),
             waiting: ms => 'Drop in ' + duration(ms), button: 'Theater has been dropped', confirm: 'Has the theater been dropped?' };
+        // Pick Up is 5 minutes after the end, or 1 minute before the next showing's Theater Open in the same auditorium
+        // when that comes sooner (so it's always listed first); its colors follow that time
+        const pickupAt = s => Math.min(s.endMs + 5 * MIN, ...state.shows
+            .filter(x => x.kind === 'show' && x.auditorium === s.auditorium && x.startMs > s.startMs).map(x => OPEN.at(x) - MIN));
         const PICKUP = { key: 'pickup', name: 'Pick Up', icon: icon('<rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/>'),
-            at: s => s.endMs + 5 * MIN, turns: s => [s.endMs + 5 * MIN, s.endMs + 10 * MIN, s.endMs + 20 * MIN],
+            at: s => pickupAt(s), turns: s => [0, 5, 15].map(n => pickupAt(s) + n * MIN),
             waiting: ms => 'Pickup checks in ' + duration(ms), button: 'Checks have been picked up', confirm: 'Have the checks been picked up?' };
         // The last showing of the night's Pick Up (the same step): green from its time on, never yellow or red
         const RESET = { ...PICKUP, name: 'Reset Theater', icon: icon('<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>'),
-            turns: s => [s.endMs + 5 * MIN, NEVER, NEVER],
+            turns: s => [pickupAt(s), NEVER, NEVER],
             waiting: ms => 'Reset theater in ' + duration(ms), button: 'Theater has been reset', confirm: 'Has the theater been reset?' };
         const RESTROOM = { key: 'check', name: 'Restroom Check', icon: icon('<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>'),
             at: s => s.atMs, turns: s => [0, 10, 20].map(n => s.atMs + n * MIN),
