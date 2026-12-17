@@ -12,6 +12,7 @@ import { PREFERENCES, PREFERENCE_COLUMN, MOVED_FROM, PAGE_DEFAULTS, SELLER_QUEST
 import { firebaseUsage, neonUsage } from './lib/usage.js';
 import { roadhouseShows, saveRoadhouseShows, completeRoadhouseStep, undoRoadhouseStep } from './lib/roadhouse-shows.js';
 import { roadhouseSchedule, saveRoadhouseShowtime, saveRoadhouseSchedule, roadhouseAssignments, completeRoadhouseAssignment, undoRoadhouseAssignment } from './lib/roadhouse-schedule.js';
+import { roadhouseWebsiteShowtimes, roadhouseMovieLengths, saveRoadhouseMovieLength } from './lib/roadhouse-website.js';
 import { FieldValue } from 'firebase-admin/firestore';
 import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
@@ -810,6 +811,11 @@ export async function handle(body, query, meta = {}) {
     if (body.action === 'saveRoadhouseSchedule' && !hasRole_(account, 'SERVER LEAD')) return { ok: false, error: 'not_allowed' };
     if (body.action === 'roadhouseSchedule') return await roadhouseSchedule(body, await roadhouseServers_());
     if (body.action === 'saveRoadhouseShowtime') return await saveRoadhouseShowtime(id, body, await roadhouseServers_());
+    // (the Import Showtimes page: today's showings from the theater's website, and each movie's length)
+    if (['roadhouseWebsiteShowtimes', 'roadhouseMovieLengths', 'saveRoadhouseMovieLength'].includes(body.action) && !hasRole_(account, 'MANAGER')) return { ok: false, error: 'not_allowed' };
+    if (body.action === 'roadhouseWebsiteShowtimes') return await roadhouseWebsiteShowtimes();
+    if (body.action === 'roadhouseMovieLengths') return await roadhouseMovieLengths();
+    if (body.action === 'saveRoadhouseMovieLength') return await saveRoadhouseMovieLength(id, body);
     if (body.action === 'saveRoadhouseSchedule') return await saveRoadhouseSchedule(id, body, await roadhouseServers_(), Date.now(),
       [String(account['PREFERRED NAME'] || account['FIRST NAME'] || '').trim(), String(account['LAST NAME'] || '').trim()].filter(Boolean).join(' '));
     // (the Server Dashboard is for SERVER accounts)
