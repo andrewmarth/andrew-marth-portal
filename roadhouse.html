@@ -580,17 +580,18 @@
         // yellow and red (NEVER: it doesn't). Before it turns green the box is gray and says how long until its time.
         // autoDone: when it's done on its own. note: a line under it while it isn't done.
         const NEVER = Infinity;
-        // A showing that ends after last call drops at last call (green then, yellow 10 minutes later, red 20), and its
-        // Theater Open says to tell the guests about it
+        // A showing drops 30 minutes before it ends, or at last call when that comes sooner (green then, yellow 10
+        // minutes later, red 20). One that ends after last call has its Theater Open tell the guests about last call
         const pastLastCall = s => state.lastCallMs !== null && s.endMs > state.lastCallMs;
+        const dropsAtLastCall = s => state.lastCallMs !== null && state.lastCallMs < s.endMs - 30 * MIN;
         const OPEN = { key: 'open', name: 'Theater Open', icon: icon('<path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/><path d="M13 4.56v16.16a1 1 0 0 1-1.24.97L5 20V5.56a2 2 0 0 1 1.52-1.94l4-1A2 2 0 0 1 13 4.56Z"/>'),
             // green from 30 minutes before the start until the theater goes dark (15 minutes after), then done on its own
             at: s => s.startMs - 30 * MIN, turns: s => [s.startMs - 30 * MIN, NEVER, NEVER], autoDone: s => s.startMs + 15 * MIN,
             note: s => (pastLastCall(s) ? 'Tell guests about last call at ' + clock(state.lastCallMs) : ''),
             waiting: ms => 'Theater opens in ' + duration(ms), button: 'Everyone has been greeted', confirm: 'Has everyone been greeted?' };
         const DROP = { key: 'drop', name: 'Drop', icon: icon('<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/>'),
-            at: s => (pastLastCall(s) ? state.lastCallMs : s.endMs - 30 * MIN),
-            turns: s => (pastLastCall(s) ? [0, 10, 20].map(n => state.lastCallMs + n * MIN) : [s.endMs - 40 * MIN, s.endMs - 30 * MIN, s.endMs - 20 * MIN]),
+            at: s => (dropsAtLastCall(s) ? state.lastCallMs : s.endMs - 30 * MIN),
+            turns: s => (dropsAtLastCall(s) ? [0, 10, 20].map(n => state.lastCallMs + n * MIN) : [s.endMs - 40 * MIN, s.endMs - 30 * MIN, s.endMs - 20 * MIN]),
             waiting: ms => 'Drop in ' + duration(ms), button: 'Theater has been dropped', confirm: 'Has the theater been dropped?' };
         const PICKUP = { key: 'pickup', name: 'Pick Up', icon: icon('<rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/>'),
             at: s => s.endMs + 5 * MIN, turns: s => [s.endMs + 5 * MIN, s.endMs + 10 * MIN, s.endMs + 20 * MIN],
@@ -852,7 +853,7 @@
                     const d = e.draft;
                     if (e.kind === 'lastCall') {
                         body = timeHtml(k, 'time', 'Last Call', d.time)
-                            + '<p class="rh-hint">Showings that end after it drop at last call. Leave it blank if there’s none.</p>';
+                            + '<p class="rh-hint">Showings that end more than 30 minutes after it drop at last call. Leave it blank if there’s none.</p>';
                     } else if (e.kind === 'restroom') body = timeHtml(k, 'time', 'Time', d.time);
                     else {
                         body = '<div class="field"><label for="rh-aud-' + k + '">Auditorium</label>'
