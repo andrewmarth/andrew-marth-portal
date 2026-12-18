@@ -16,7 +16,7 @@ import { randomBytes } from 'node:crypto';
 import { ROADHOUSE_ROWS, showDay, showMoment } from './roadhouse-shows.js';
 
 const ASSIGNMENT_STEPS = { open: 'OPEN DONE', drop: 'DROP DONE', pickup: 'PICKUP DONE' };
-const MAX_ITEMS = 40;
+const MAX_ITEMS = 80;
 const LOG_MAX = 20;   // a showing's floorplan changes kept
 const DAYS_AHEAD = 4;
 const ref_ = day => db.collection('roadhouseSchedule').doc(day);
