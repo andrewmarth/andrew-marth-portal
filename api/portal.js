@@ -13,6 +13,7 @@ import { firebaseUsage, neonUsage } from './lib/usage.js';
 import { roadhouseShows, saveRoadhouseShows, completeRoadhouseStep, undoRoadhouseStep } from './lib/roadhouse-shows.js';
 import { roadhouseSchedule, saveRoadhouseShowtime, saveRoadhouseSchedule, roadhouseAssignments, completeRoadhouseAssignment, undoRoadhouseAssignment } from './lib/roadhouse-schedule.js';
 import { roadhouseWebsiteShowtimes, roadhouseMovieLengths, saveRoadhouseMovieLength } from './lib/roadhouse-website.js';
+import { slingStatus, saveSlingApp, slingStart, slingFinish, slingSignIn, slingDisconnect, slingShifts } from './lib/sling.js';
 import { FieldValue } from 'firebase-admin/firestore';
 import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
@@ -816,6 +817,11 @@ export async function handle(body, query, meta = {}) {
     if (body.action === 'roadhouseWebsiteShowtimes') return await roadhouseWebsiteShowtimes();
     if (body.action === 'roadhouseMovieLengths') return await roadhouseMovieLengths();
     if (body.action === 'saveRoadhouseMovieLength') return await saveRoadhouseMovieLength(id, body);
+    // (the Sling page: connecting the theater's Sling schedule, then reading a day's shifts)
+    const SLING_ACTIONS = { slingStatus, saveSlingApp, slingStart, slingFinish, slingSignIn, slingDisconnect };
+    if ((SLING_ACTIONS[body.action] || body.action === 'slingShifts') && !hasRole_(account, 'MANAGER') && !hasRole_(account, 'ROADHOUSE ADMIN')) return { ok: false, error: 'not_allowed' };
+    if (body.action === 'slingShifts') return await slingShifts(body, await roadhouseServers_());
+    if (SLING_ACTIONS[body.action]) return await SLING_ACTIONS[body.action](id, body);
     if (body.action === 'saveRoadhouseSchedule') return await saveRoadhouseSchedule(id, body, await roadhouseServers_(), Date.now(),
       [String(account['PREFERRED NAME'] || account['FIRST NAME'] || '').trim(), String(account['LAST NAME'] || '').trim()].filter(Boolean).join(' '));
     // (the Server Dashboard is for SERVER accounts)
