@@ -5,6 +5,8 @@
 // for today (roadhouseAssignments) and marks their own steps done; one server's Drop doesn't change another's.
 //
 // Saved on roadhouseSchedule/<DAY> (YYYY-MM-DD, Arizona time; a day runs 6 AM to 6 AM, see roadhouse-shows.js): LAST CALL
+// MODE ('30' or '60': that many minutes after the day's latest showing start, worked out as the showings change; 'manual':
+// LAST CALL; a day without one is '30', or 'manual' if it already has a LAST CALL from before), LAST CALL
 // ("HH:MM", 24-hour; blank: none), SHOWS ([{ ID, AUDITORIUM, START, END, TITLE (the movie; blank on older showings), EARLY
 // (minutes the movie gets out before END, from the movie list; it moves the Drop), WEB ID (the website's ticket page, for an
 // imported showing: roadhouse-website.js keeps those, and they can't be edited), ASSIGNMENTS: [{ SERVER (account
@@ -39,6 +41,15 @@ const hhmmAt_ = ms => new Date(ms - 7 * 3600e3).toISOString().slice(11, 16);
 const endOf_ = (day, start, length) => hhmmAt_(showMoment(day, start) + length * 60000);
 // A showing's servers, keeping only the rows its auditorium has
 const keepRows_ = (assignments, auditorium) => (assignments || []).map(a => ({ ...a, ROWS: (a.ROWS || []).filter(r => (ROADHOUSE_ROWS[auditorium] || '').includes(r)) })).filter(a => a.ROWS.length);
+// The day's last call ("HH:MM"; blank: none) and how it's set
+const LAST_CALL_MODES = ['30', '60', 'manual'];
+const lastCallModeOf_ = d => (d && LAST_CALL_MODES.includes(d['LAST CALL MODE']) ? d['LAST CALL MODE'] : d && d['LAST CALL'] ? 'manual' : '30');
+function lastCallOf_(day, d) {
+  const mode = lastCallModeOf_(d);
+  if (mode === 'manual') return (d && d['LAST CALL']) || '';
+  const starts = ((d && d.SHOWS) || []).filter(s => !isRestroom_(s)).map(s => showMoment(day, s.START));
+  return starts.length ? hhmmAt_(Math.max(...starts) + Number(mode) * 60000) : '';
+}
 const doneOf_ = (rec, fields) => Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, rec[f] || '']));
 
 // The show days that can be opened: today and the next DAYS_AHEAD ("YYYY-MM-DD")
@@ -49,12 +60,12 @@ export function scheduleDays(now = Date.now()) {
 // body.day if it's one of those (blank: today), else null
 const dayOf_ = (day, now) => { const days = scheduleDays(now); return !day ? days[0] : days.includes(String(day)) ? String(day) : null; };
 
-// The whole day, for managers and leads: { ok, day, days, lastCall, shows: [{ id, kind: 'show', auditorium, start, end,
+// The whole day, for managers and leads: { ok, day, days, lastCall (worked out), lastCallMode, shows: [{ id, kind: 'show', auditorium, start, end,
 // title, early, imported, last, assignments: [{ server, rows, done }] } or { id, kind: 'restroom', time, server, done: { check } }], servers }
 function fullView_(day, d, servers, now) {
   const last = lastIds_(day, (d && d.SHOWS) || []);
   return {
-    ok: true, day, days: scheduleDays(now), lastCall: (d && d['LAST CALL']) || '', servers,
+    ok: true, day, days: scheduleDays(now), lastCall: lastCallOf_(day, d), lastCallMode: lastCallModeOf_(d), servers,
     shows: ((d && d.SHOWS) || []).map(s => (isRestroom_(s)
       ? { id: s.ID, kind: 'restroom', time: s.TIME, server: s.SERVER, done: { check: s['CHECK DONE'] || '' } }
       : { id: s.ID, kind: 'show', auditorium: s.AUDITORIUM, start: s.START, end: s.END, title: s.TITLE || '', early: s.EARLY || 0,
@@ -78,7 +89,7 @@ function serverView_(day, d, id) {
     if (a) shows.push({ id: s.ID, kind: 'show', auditorium: s.AUDITORIUM, start: s.START, end: s.END, early: s.EARLY || 0, rows: a.ROWS || [],
       last: last.has(s.ID), done: doneOf_(a, ASSIGNMENT_STEPS) });
   });
-  return { ok: true, day, lastCall: (d && d['LAST CALL']) || '', shows };
+  return { ok: true, day, lastCall: lastCallOf_(day, d), shows };
 }
 
 // Managers and leads: a day's schedule (body.day: one of scheduleDays; blank: today) and the servers to assign
@@ -107,7 +118,7 @@ async function changeDay_(day, who, servers, now, change) {
 const showAt_ = (shows, id) => shows.findIndex(x => x.ID === String(id || '') && !isRestroom_(x));
 
 // Managers: a showing or last call (Showtime Dashboard). body: { day } and one of
-//   { lastCall: "HH:MM" or blank }
+//   { lastCallMode: '30' | '60' | 'manual', lastCall: "HH:MM" (manual only) }
 //   { item: { id (a saved one's; blank: new), title (a movie from movies), auditorium, start, end ("HH:MM"; the end after
 //     the start) } } (an imported showing can't be edited)
 //   { removeId } (the showing, with every server's rows on it; an imported one isn't imported again)
@@ -149,10 +160,12 @@ export async function saveRoadhouseShowtime(who, body, servers, now = Date.now()
       return null;
     });
   }
-  if (body.lastCall !== undefined) {
-    const lastCall = body.lastCall ? time_(body.lastCall) : '';
+  if (body.lastCallMode !== undefined) {
+    const mode = String(body.lastCallMode);
+    if (!LAST_CALL_MODES.includes(mode)) return { ok: false, error: 'invalid_last_call' };
+    const lastCall = mode === 'manual' ? time_(body.lastCall) : '';
     if (lastCall === null) return { ok: false, error: 'invalid_last_call' };
-    return changeDay_(day, who, servers, now, (shows, d) => { d['LAST CALL'] = lastCall; return null; });
+    return changeDay_(day, who, servers, now, (shows, d) => { d['LAST CALL MODE'] = mode; d['LAST CALL'] = lastCall; return null; });
   }
   return { ok: false, error: 'nothing_to_save' };
 }
