@@ -1,10 +1,12 @@
 // HTTP entry point (Cloud Run function "portalApi"). The portal's pages POST JSON as text/plain (no CORS preflight);
 // MarthSign's webhook (unused for now) could POST here with ?marthsignWebhook=<secret>.
 // Cloud Scheduler POSTs ?rateCheck every 15 minutes on weekdays, 9 AM to midnight (job portal-rate-check, Eastern time) to pull
-// Mortgage News Daily's rate; it's only run for a Google-signed token from the portal-api service account.
+// Mortgage News Daily's rate; it's only run for a Google-signed token from the portal-api service account. The same check
+// guards ?roadhouseSync, which Cloud Scheduler POSTs every hour, 6 AM to 11 PM Arizona time (job roadhouse-website-sync),
+// to bring roadhouseservers.com's Showtime Dashboard up to date with the theater's website.
 import functions from '@google-cloud/functions-framework';
 import { OAuth2Client } from 'google-auth-library';
-import { handle, checkTodayRate, listingImageFile } from './portal.js';
+import { handle, checkTodayRate, listingImageFile, roadhouseWebsiteSync } from './portal.js';
 import { inRequest } from './lib/store.js';
 
 // The scheduled rate check's caller: an OIDC token Cloud Scheduler makes for this account, with this audience
@@ -51,6 +53,11 @@ functions.http('portalApi', async (req, res) => {
   if (req.query && req.query.rateCheck !== undefined) {
     if (!(await fromScheduler(req))) { res.status(403).json({ ok: false, error: 'unauthorized' }); return; }
     res.status(200).json(await inRequest(() => checkTodayRate()));
+    return;
+  }
+  if (req.query && req.query.roadhouseSync !== undefined) {
+    if (!(await fromScheduler(req))) { res.status(403).json({ ok: false, error: 'unauthorized' }); return; }
+    res.status(200).json(await inRequest(() => roadhouseWebsiteSync()));
     return;
   }
   let body = {};

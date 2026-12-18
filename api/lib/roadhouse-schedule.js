@@ -5,10 +5,13 @@
 // for today (roadhouseAssignments) and marks their own steps done; one server's Drop doesn't change another's.
 //
 // Saved on roadhouseSchedule/<DAY> (YYYY-MM-DD, Arizona time; a day runs 6 AM to 6 AM, see roadhouse-shows.js): LAST CALL
-// ("HH:MM", 24-hour; blank: none), SHOWS ([{ ID, AUDITORIUM, START, END, ASSIGNMENTS: [{ SERVER (account
+// ("HH:MM", 24-hour; blank: none), SHOWS ([{ ID, AUDITORIUM, START, END, TITLE (the movie; blank on older showings), EARLY
+// (minutes the movie gets out before END, from the movie list; it moves the Drop), WEB ID (the website's ticket page, for an
+// imported showing: roadhouse-website.js keeps those, and they can't be edited), ASSIGNMENTS: [{ SERVER (account
 // ID), ROWS: ['A', ...], OPEN DONE, DROP DONE, PICKUP DONE (ISO times, blank until done) }], LOG: the lead's floorplan
 // changes, newest first, the last 20 ([{ AT, BY (the lead's name), ROWS: [{ ROW, FROM, TO (server names; blank: Unassigned) }] }]) }, or a restroom check
-// { ID, KIND: 'restroom', TIME, SERVER, CHECK DONE }]), UPDATED AT and UPDATED BY (the account that last changed it).
+// { ID, KIND: 'restroom', TIME, SERVER, CHECK DONE }]), REMOVED WEB IDS (imported showings a manager removed, so they
+// aren't imported again), UPDATED AT and UPDATED BY (the account that last changed it; 'website' for the website's changes).
 // Days are kept (a past day is just never shown again). A showing is the last of the night (last: true) when it's the latest
 // start in its auditorium that day; it isn't saved (older days may still have a LAST SHOWING field, unused).
 import { db } from './store.js';
@@ -32,6 +35,10 @@ function lastIds_(day, shows) {
   });
   return new Set(Object.values(latest).map(s => s.ID));
 }
+const hhmmAt_ = ms => new Date(ms - 7 * 3600e3).toISOString().slice(11, 16);
+const endOf_ = (day, start, length) => hhmmAt_(showMoment(day, start) + length * 60000);
+// A showing's servers, keeping only the rows its auditorium has
+const keepRows_ = (assignments, auditorium) => (assignments || []).map(a => ({ ...a, ROWS: (a.ROWS || []).filter(r => (ROADHOUSE_ROWS[auditorium] || '').includes(r)) })).filter(a => a.ROWS.length);
 const doneOf_ = (rec, fields) => Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, rec[f] || '']));
 
 // The show days that can be opened: today and the next DAYS_AHEAD ("YYYY-MM-DD")
@@ -43,21 +50,22 @@ export function scheduleDays(now = Date.now()) {
 const dayOf_ = (day, now) => { const days = scheduleDays(now); return !day ? days[0] : days.includes(String(day)) ? String(day) : null; };
 
 // The whole day, for managers and leads: { ok, day, days, lastCall, shows: [{ id, kind: 'show', auditorium, start, end,
-// last, assignments: [{ server, rows, done }] } or { id, kind: 'restroom', time, server, done: { check } }], servers }
+// title, early, imported, last, assignments: [{ server, rows, done }] } or { id, kind: 'restroom', time, server, done: { check } }], servers }
 function fullView_(day, d, servers, now) {
   const last = lastIds_(day, (d && d.SHOWS) || []);
   return {
     ok: true, day, days: scheduleDays(now), lastCall: (d && d['LAST CALL']) || '', servers,
     shows: ((d && d.SHOWS) || []).map(s => (isRestroom_(s)
       ? { id: s.ID, kind: 'restroom', time: s.TIME, server: s.SERVER, done: { check: s['CHECK DONE'] || '' } }
-      : { id: s.ID, kind: 'show', auditorium: s.AUDITORIUM, start: s.START, end: s.END, last: last.has(s.ID),
+      : { id: s.ID, kind: 'show', auditorium: s.AUDITORIUM, start: s.START, end: s.END, title: s.TITLE || '', early: s.EARLY || 0,
+        imported: !!s['WEB ID'], last: last.has(s.ID),
         assignments: (s.ASSIGNMENTS || []).map(a => ({ server: a.SERVER, rows: a.ROWS || [], done: doneOf_(a, ASSIGNMENT_STEPS) })),
         log: (s.LOG || []).map(l => ({ at: l.AT, by: l.BY, rows: (l.ROWS || []).map(c => ({ row: c.ROW, from: c.FROM, to: c.TO })) })) })),
   };
 }
 
 // One server's part of the day, in the shape the Server Dashboard already uses: { ok, day, lastCall, shows: [{ id,
-// kind: 'show', auditorium, start, end, rows (theirs), last, done (theirs) } or { id, kind: 'restroom', time, done }] }
+// kind: 'show', auditorium, start, end, early, rows (theirs), last, done (theirs) } or { id, kind: 'restroom', time, done }] }
 function serverView_(day, d, id) {
   const shows = [];
   const last = lastIds_(day, (d && d.SHOWS) || []);
@@ -67,7 +75,7 @@ function serverView_(day, d, id) {
       return;
     }
     const a = (s.ASSIGNMENTS || []).find(x => x.SERVER === id);
-    if (a) shows.push({ id: s.ID, kind: 'show', auditorium: s.AUDITORIUM, start: s.START, end: s.END, rows: a.ROWS || [],
+    if (a) shows.push({ id: s.ID, kind: 'show', auditorium: s.AUDITORIUM, start: s.START, end: s.END, early: s.EARLY || 0, rows: a.ROWS || [],
       last: last.has(s.ID), done: doneOf_(a, ASSIGNMENT_STEPS) });
   });
   return { ok: true, day, lastCall: (d && d['LAST CALL']) || '', shows };
@@ -91,7 +99,7 @@ async function changeDay_(day, who, servers, now, change) {
     const shows = (d.SHOWS || []).slice();
     const error = change(shows, d);
     if (error) return { ok: false, error };
-    const saved = { DAY: day, 'LAST CALL': d['LAST CALL'] || '', SHOWS: shows, 'UPDATED AT': new Date(now).toISOString(), 'UPDATED BY': String(who) };
+    const saved = { ...d, DAY: day, 'LAST CALL': d['LAST CALL'] || '', SHOWS: shows, 'UPDATED AT': new Date(now).toISOString(), 'UPDATED BY': String(who) };
     tx.set(ref_(day), saved);
     return fullView_(day, saved, servers, now);
   });
@@ -100,10 +108,12 @@ const showAt_ = (shows, id) => shows.findIndex(x => x.ID === String(id || '') &&
 
 // Managers: a showing or last call (Showtime Dashboard). body: { day } and one of
 //   { lastCall: "HH:MM" or blank }
-//   { item: { id (a saved one's; blank: new), auditorium, start, end ("HH:MM"; the end after the start) } }
-//   { removeId } (the showing, with every server's rows on it)
+//   { item: { id (a saved one's; blank: new), title (a movie from movies), auditorium, start, end ("HH:MM"; the end after
+//     the start) } } (an imported showing can't be edited)
+//   { removeId } (the showing, with every server's rows on it; an imported one isn't imported again)
 // A saved showing keeps its servers; one moved to another auditorium keeps only the rows that one has too.
-export async function saveRoadhouseShowtime(who, body, servers, now = Date.now()) {
+// movies: the saved movie list ([{ title, early }]).
+export async function saveRoadhouseShowtime(who, body, servers, now = Date.now(), movies = []) {
   const day = dayOf_(body.day, now);
   if (!day) return { ok: false, error: 'invalid_day' };
   if (body.item) {
@@ -114,7 +124,9 @@ export async function saveRoadhouseShowtime(who, body, servers, now = Date.now()
     const start = time_(s.start), end = time_(s.end);
     if (!start || !end) return { ok: false, error: 'invalid_time' };
     if (showMoment(day, end) <= showMoment(day, start)) return { ok: false, error: 'end_before_start' };
-    const fields = { AUDITORIUM: auditorium, START: start, END: end };
+    const movie = movies.find(m => m.title === String(s.title || ''));
+    if (!movie) return { ok: false, error: 'invalid_movie' };
+    const fields = { AUDITORIUM: auditorium, START: start, END: end, TITLE: movie.title, EARLY: movie.early || 0 };
     return changeDay_(day, who, servers, now, shows => {
       if (!s.id) {
         if (shows.length >= MAX_ITEMS) return 'invalid_shows';
@@ -123,15 +135,16 @@ export async function saveRoadhouseShowtime(who, body, servers, now = Date.now()
       }
       const at = showAt_(shows, s.id);
       if (at < 0) return 'not_found';
-      const assignments = (shows[at].ASSIGNMENTS || []).map(a => ({ ...a, ROWS: (a.ROWS || []).filter(r => allowed.includes(r)) })).filter(a => a.ROWS.length);
-      shows[at] = { ...shows[at], ...fields, ASSIGNMENTS: assignments };
+      if (shows[at]['WEB ID']) return 'imported';
+      shows[at] = { ...shows[at], ...fields, ASSIGNMENTS: keepRows_(shows[at].ASSIGNMENTS, auditorium) };
       return null;
     });
   }
   if (body.removeId) {
-    return changeDay_(day, who, servers, now, shows => {
+    return changeDay_(day, who, servers, now, (shows, d) => {
       const at = showAt_(shows, body.removeId);
       if (at < 0) return 'not_found';
+      if (shows[at]['WEB ID']) d['REMOVED WEB IDS'] = [...new Set((d['REMOVED WEB IDS'] || []).concat(shows[at]['WEB ID']))];
       shows.splice(at, 1);
       return null;
     });
@@ -247,5 +260,51 @@ async function setAssignmentStep_(id, body, now, done) {
       tx.update(ref_(day), { SHOWS: shows, 'UPDATED AT': new Date(now).toISOString() });
     }
     return serverView_(day, d, id);
+  });
+}
+
+// The website's showings for a day (roadhouse-website.js): booked: [{ webId, title, start, auditorium, length, early }] (the
+// bookable ones whose auditorium and movie length are known), listed: Set of the ticket page IDs of every listed showing,
+// and "TITLE@START" for those listed without one. Changes only showings that haven't started. Returns whether it changed
+// anything.
+export async function applyWebsiteDay(day, { booked, listed }, servers, now = Date.now()) {
+  return db.runTransaction(async tx => {
+    const snap = await tx.get(ref_(day));
+    const d = snap.exists ? snap.data() : { DAY: day, 'LAST CALL': '', SHOWS: [] };
+    const before = JSON.stringify(d.SHOWS || []);
+    const removed = new Set(d['REMOVED WEB IDS'] || []);
+    const byWeb = new Map(booked.map(w => [w.webId, w]));
+    const upcoming = s => showMoment(day, s.START) > now;
+    const fromWebsite = (s, w) => ({ ...s, TITLE: w.title, AUDITORIUM: w.auditorium, START: w.start, END: endOf_(day, w.start, w.length),
+      EARLY: w.early, 'WEB ID': w.webId, ASSIGNMENTS: keepRows_(s.ASSIGNMENTS, w.auditorium) });
+    // Gone from the website: removed, with their servers. Still there: brought up to date.
+    let shows = (d.SHOWS || []).filter(s => isRestroom_(s) || !s['WEB ID'] || !upcoming(s) || listed.has(s['WEB ID']) || listed.has(s.TITLE + '@' + s.START))
+      .map(s => (s['WEB ID'] && upcoming(s) && byWeb.has(s['WEB ID']) ? fromWebsite(s, byWeb.get(s['WEB ID'])) : s));
+    for (const w of booked) {
+      if (showMoment(day, w.start) <= now || removed.has(w.webId) || shows.some(s => s['WEB ID'] === w.webId)) continue;
+      const hand = shows.findIndex(s => !isRestroom_(s) && !s['WEB ID'] && s.AUDITORIUM === w.auditorium && s.START === w.start);
+      if (hand >= 0) shows[hand] = fromWebsite(shows[hand], w);
+      else if (shows.length < MAX_ITEMS) shows.push(fromWebsite({ ID: newId_(new Set(shows.map(x => x.ID))), ASSIGNMENTS: [] }, w));
+      else console.error('Roadhouse ' + day + ': no room to import ' + w.title + ' at ' + w.start);
+    }
+    if (JSON.stringify(shows) === before) return false;
+    tx.set(ref_(day), { ...d, DAY: day, SHOWS: shows, 'UPDATED AT': new Date(now).toISOString(), 'UPDATED BY': 'website' });
+    return true;
+  });
+}
+
+// A movie's length or early out changed (roadhouse-website.js): every showing of it that day drops early by its EARLY, and
+// the imported ones end at their start plus its LENGTH
+export async function applyMovie(day, title, movie, servers, now = Date.now()) {
+  return db.runTransaction(async tx => {
+    const snap = await tx.get(ref_(day));
+    if (!snap.exists) return false;
+    const d = snap.data();
+    const before = JSON.stringify(d.SHOWS || []);
+    const shows = (d.SHOWS || []).map(s => (isRestroom_(s) || s.TITLE !== title ? s
+      : { ...s, EARLY: movie.EARLY || 0, ...(s['WEB ID'] ? { END: endOf_(day, s.START, movie.LENGTH) } : {}) }));
+    if (JSON.stringify(shows) === before) return false;
+    tx.set(ref_(day), { ...d, SHOWS: shows, 'UPDATED AT': new Date(now).toISOString() });
+    return true;
   });
 }

@@ -12,7 +12,7 @@ import { PREFERENCES, PREFERENCE_COLUMN, MOVED_FROM, PAGE_DEFAULTS, SELLER_QUEST
 import { firebaseUsage, neonUsage } from './lib/usage.js';
 import { roadhouseShows, saveRoadhouseShows, completeRoadhouseStep, undoRoadhouseStep } from './lib/roadhouse-shows.js';
 import { roadhouseSchedule, saveRoadhouseShowtime, saveRoadhouseSchedule, roadhouseAssignments, completeRoadhouseAssignment, undoRoadhouseAssignment } from './lib/roadhouse-schedule.js';
-import { roadhouseWebsiteShowtimes, roadhouseMovieLengths, saveRoadhouseMovieLength } from './lib/roadhouse-website.js';
+import { roadhouseMovies, saveRoadhouseMovie, syncRoadhouseWebsite } from './lib/roadhouse-website.js';
 import { slingStatus, saveSlingApp, slingStart, slingFinish, slingSignIn, slingDisconnect, slingShifts } from './lib/sling.js';
 import { FieldValue } from 'firebase-admin/firestore';
 import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto';
@@ -685,6 +685,12 @@ const INTERVALS = ['Weekly', 'Monthly', 'Quarterly', 'Annually', 'Bi-Annually'];
 
 // One request (body: the parsed JSON; query: the URL's parameters). Returns the reply object.
 // meta: the device the request came from ({ ip, userAgent }, from index.js)
+// Cloud Scheduler, every hour from 6 AM (index.js checks the caller): the Showtime Dashboard brought up to date with the
+// theater's website
+export async function roadhouseWebsiteSync() {
+  return syncRoadhouseWebsite(await roadhouseServers_());
+}
+
 export async function handle(body, query, meta = {}) {
   try {
     // MarthSign's webhook (a document has been completed); its URL carries the secret
@@ -811,12 +817,11 @@ export async function handle(body, query, meta = {}) {
     if (body.action === 'saveRoadhouseShowtime' && !hasRole_(account, 'MANAGER')) return { ok: false, error: 'not_allowed' };
     if (body.action === 'saveRoadhouseSchedule' && !hasRole_(account, 'SERVER LEAD')) return { ok: false, error: 'not_allowed' };
     if (body.action === 'roadhouseSchedule') return await roadhouseSchedule(body, await roadhouseServers_());
-    if (body.action === 'saveRoadhouseShowtime') return await saveRoadhouseShowtime(id, body, await roadhouseServers_());
-    // (the Import Showtimes page: today's showings from the theater's website, and each movie's length)
-    if (['roadhouseWebsiteShowtimes', 'roadhouseMovieLengths', 'saveRoadhouseMovieLength'].includes(body.action) && !hasRole_(account, 'MANAGER')) return { ok: false, error: 'not_allowed' };
-    if (body.action === 'roadhouseWebsiteShowtimes') return await roadhouseWebsiteShowtimes();
-    if (body.action === 'roadhouseMovieLengths') return await roadhouseMovieLengths();
-    if (body.action === 'saveRoadhouseMovieLength') return await saveRoadhouseMovieLength(id, body);
+    if (body.action === 'saveRoadhouseShowtime') return await saveRoadhouseShowtime(id, body, await roadhouseServers_(), Date.now(), (await roadhouseMovies()).movies);
+    // (the Showtime Dashboard's movie list: each movie's length and early out)
+    if (['roadhouseMovies', 'saveRoadhouseMovie'].includes(body.action) && !hasRole_(account, 'MANAGER')) return { ok: false, error: 'not_allowed' };
+    if (body.action === 'roadhouseMovies') return await roadhouseMovies();
+    if (body.action === 'saveRoadhouseMovie') return await saveRoadhouseMovie(id, body, await roadhouseServers_());
     // (the Sling page: connecting the theater's Sling schedule, then reading a day's shifts)
     const SLING_ACTIONS = { slingStatus, saveSlingApp, slingStart, slingFinish, slingSignIn, slingDisconnect };
     if ((SLING_ACTIONS[body.action] || body.action === 'slingShifts') && !hasRole_(account, 'MANAGER') && !hasRole_(account, 'ROADHOUSE ADMIN')) return { ok: false, error: 'not_allowed' };
