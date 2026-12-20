@@ -6,8 +6,9 @@
 //
 // Saved on roadhouseSchedule/<DAY> (YYYY-MM-DD, Arizona time; a day runs 6 AM to 6 AM, see roadhouse-shows.js): LAST CALL
 // MODE ('30' or '60': that many minutes after the day's latest showing start, worked out as the showings change; 'manual':
-// LAST CALL; a day without one is '30', or 'manual' if it already has a LAST CALL from before), LAST CALL
-// ("HH:MM", 24-hour; blank: none), SHOWS ([{ ID, AUDITORIUM, START, END, TITLE (the movie; blank on older showings), EARLY
+// LAST CALL; a day without one is '60' on a Friday or Saturday and '30' the rest of the week, or 'manual' if it already has a LAST CALL
+// from before), LAST CALL
+// ("HH:MM", 24-hour; blank: none), SHOWS ([{ ID, AUDITORIUM, START, END, TITLE (the movie, or the event's name; blank on older showings), EVENT (true: not a movie, so its END is entered by hand), EARLY
 // (minutes the movie gets out before END, from the movie list; it moves the Drop), WEB ID (the website's ticket page, for an
 // imported showing: roadhouse-website.js keeps those, and they can't be edited), ASSIGNMENTS: [{ SERVER (account
 // ID), ROWS: ['A', ...], OPEN DONE, DROP DONE, PICKUP DONE (ISO times, blank until done) }], LOG: the lead's floorplan
@@ -43,9 +44,10 @@ const endOf_ = (day, start, length) => hhmmAt_(showMoment(day, start) + length *
 const keepRows_ = (assignments, auditorium) => (assignments || []).map(a => ({ ...a, ROWS: (a.ROWS || []).filter(r => (ROADHOUSE_ROWS[auditorium] || '').includes(r)) })).filter(a => a.ROWS.length);
 // The day's last call ("HH:MM"; blank: none) and how it's set
 const LAST_CALL_MODES = ['30', '60', 'manual'];
-const lastCallModeOf_ = d => (d && LAST_CALL_MODES.includes(d['LAST CALL MODE']) ? d['LAST CALL MODE'] : d && d['LAST CALL'] ? 'manual' : '30');
+const lastCallModeOf_ = (d, day) => (d && LAST_CALL_MODES.includes(d['LAST CALL MODE']) ? d['LAST CALL MODE'] : d && d['LAST CALL'] ? 'manual'
+  : [5, 6].includes(new Date(day + 'T12:00:00Z').getUTCDay()) ? '60' : '30');
 function lastCallOf_(day, d) {
-  const mode = lastCallModeOf_(d);
+  const mode = lastCallModeOf_(d, day);
   if (mode === 'manual') return (d && d['LAST CALL']) || '';
   const starts = ((d && d.SHOWS) || []).filter(s => !isRestroom_(s)).map(s => showMoment(day, s.START));
   return starts.length ? hhmmAt_(Math.max(...starts) + Number(mode) * 60000) : '';
@@ -61,14 +63,14 @@ export function scheduleDays(now = Date.now()) {
 const dayOf_ = (day, now) => { const days = scheduleDays(now); return !day ? days[0] : days.includes(String(day)) ? String(day) : null; };
 
 // The whole day, for managers and leads: { ok, day, days, lastCall (worked out), lastCallMode, shows: [{ id, kind: 'show', auditorium, start, end,
-// title, early, imported, last, assignments: [{ server, rows, done }] } or { id, kind: 'restroom', time, server, done: { check } }], servers }
+// title, event, early, imported, last, assignments: [{ server, rows, done }] } or { id, kind: 'restroom', time, server, done: { check } }], servers }
 function fullView_(day, d, servers, now) {
   const last = lastIds_(day, (d && d.SHOWS) || []);
   return {
-    ok: true, day, days: scheduleDays(now), lastCall: lastCallOf_(day, d), lastCallMode: lastCallModeOf_(d), servers,
+    ok: true, day, days: scheduleDays(now), lastCall: lastCallOf_(day, d), lastCallMode: lastCallModeOf_(d, day), servers,
     shows: ((d && d.SHOWS) || []).map(s => (isRestroom_(s)
       ? { id: s.ID, kind: 'restroom', time: s.TIME, server: s.SERVER, done: { check: s['CHECK DONE'] || '' } }
-      : { id: s.ID, kind: 'show', auditorium: s.AUDITORIUM, start: s.START, end: s.END, title: s.TITLE || '', early: s.EARLY || 0,
+      : { id: s.ID, kind: 'show', auditorium: s.AUDITORIUM, start: s.START, end: s.END, title: s.TITLE || '', event: !!s.EVENT, early: s.EARLY || 0,
         imported: !!s['WEB ID'], last: last.has(s.ID),
         assignments: (s.ASSIGNMENTS || []).map(a => ({ server: a.SERVER, rows: a.ROWS || [], done: doneOf_(a, ASSIGNMENT_STEPS) })),
         log: (s.LOG || []).map(l => ({ at: l.AT, by: l.BY, rows: (l.ROWS || []).map(c => ({ row: c.ROW, from: c.FROM, to: c.TO })) })) })),
@@ -76,7 +78,7 @@ function fullView_(day, d, servers, now) {
 }
 
 // One server's part of the day, in the shape the Server Dashboard already uses: { ok, day, lastCall, shows: [{ id,
-// kind: 'show', auditorium, start, end, early, rows (theirs), last, done (theirs) } or { id, kind: 'restroom', time, done }] }
+// kind: 'show', auditorium, start, end, title, early, rows (theirs), last, done (theirs) } or { id, kind: 'restroom', time, done }] }
 function serverView_(day, d, id) {
   const shows = [];
   const last = lastIds_(day, (d && d.SHOWS) || []);
@@ -86,7 +88,7 @@ function serverView_(day, d, id) {
       return;
     }
     const a = (s.ASSIGNMENTS || []).find(x => x.SERVER === id);
-    if (a) shows.push({ id: s.ID, kind: 'show', auditorium: s.AUDITORIUM, start: s.START, end: s.END, early: s.EARLY || 0, rows: a.ROWS || [],
+    if (a) shows.push({ id: s.ID, kind: 'show', auditorium: s.AUDITORIUM, start: s.START, end: s.END, title: s.TITLE || '', early: s.EARLY || 0, rows: a.ROWS || [],
       last: last.has(s.ID), done: doneOf_(a, ASSIGNMENT_STEPS) });
   });
   return { ok: true, day, lastCall: lastCallOf_(day, d), shows };
@@ -119,11 +121,11 @@ const showAt_ = (shows, id) => shows.findIndex(x => x.ID === String(id || '') &&
 
 // Managers: a showing or last call (Showtime Dashboard). body: { day } and one of
 //   { lastCallMode: '30' | '60' | 'manual', lastCall: "HH:MM" (manual only) }
-//   { item: { id (a saved one's; blank: new), title (a movie from movies), auditorium, start, end ("HH:MM"; the end after
-//     the start) } } (an imported showing can't be edited)
+//   { item: { id (a saved one's; blank: new), auditorium, start ("HH:MM"), and title (a movie from movies: it ends at the
+//     start plus the movie's length) or event: true, name, end ("HH:MM", after the start) } } (an imported showing can't be edited)
 //   { removeId } (the showing, with every server's rows on it; an imported one isn't imported again)
 // A saved showing keeps its servers; one moved to another auditorium keeps only the rows that one has too.
-// movies: the saved movie list ([{ title, early }]).
+// movies: the saved movie list ([{ title, length, early }]).
 export async function saveRoadhouseShowtime(who, body, servers, now = Date.now(), movies = []) {
   const day = dayOf_(body.day, now);
   if (!day) return { ok: false, error: 'invalid_day' };
@@ -132,12 +134,20 @@ export async function saveRoadhouseShowtime(who, body, servers, now = Date.now()
     const auditorium = Number(s.auditorium);
     const allowed = ROADHOUSE_ROWS[auditorium];
     if (!Number.isInteger(auditorium) || !allowed) return { ok: false, error: 'invalid_auditorium' };
-    const start = time_(s.start), end = time_(s.end);
-    if (!start || !end) return { ok: false, error: 'invalid_time' };
-    if (showMoment(day, end) <= showMoment(day, start)) return { ok: false, error: 'end_before_start' };
-    const movie = movies.find(m => m.title === String(s.title || ''));
-    if (!movie) return { ok: false, error: 'invalid_movie' };
-    const fields = { AUDITORIUM: auditorium, START: start, END: end, TITLE: movie.title, EARLY: movie.early || 0 };
+    const start = time_(s.start);
+    if (!start) return { ok: false, error: 'invalid_time' };
+    let fields;
+    if (s.event) {
+      const name = String(s.name || '').replace(/\s+/g, ' ').trim().slice(0, 100), end = time_(s.end);
+      if (!name) return { ok: false, error: 'invalid_event_name' };
+      if (!end) return { ok: false, error: 'invalid_time' };
+      if (showMoment(day, end) <= showMoment(day, start)) return { ok: false, error: 'end_before_start' };
+      fields = { AUDITORIUM: auditorium, START: start, END: end, TITLE: name, EVENT: true, EARLY: 0 };
+    } else {
+      const movie = movies.find(m => m.title === String(s.title || ''));
+      if (!movie) return { ok: false, error: 'invalid_movie' };
+      fields = { AUDITORIUM: auditorium, START: start, END: endOf_(day, start, movie.length), TITLE: movie.title, EVENT: false, EARLY: movie.early || 0 };
+    }
     return changeDay_(day, who, servers, now, shows => {
       if (!s.id) {
         if (shows.length >= MAX_ITEMS) return 'invalid_shows';
@@ -295,7 +305,7 @@ export async function applyWebsiteDay(day, { booked, listed }, servers, now = Da
       .map(s => (s['WEB ID'] && upcoming(s) && byWeb.has(s['WEB ID']) ? fromWebsite(s, byWeb.get(s['WEB ID'])) : s));
     for (const w of booked) {
       if (showMoment(day, w.start) <= now || removed.has(w.webId) || shows.some(s => s['WEB ID'] === w.webId)) continue;
-      const hand = shows.findIndex(s => !isRestroom_(s) && !s['WEB ID'] && s.AUDITORIUM === w.auditorium && s.START === w.start);
+      const hand = shows.findIndex(s => !isRestroom_(s) && !s['WEB ID'] && !s.EVENT && s.AUDITORIUM === w.auditorium && s.START === w.start);
       if (hand >= 0) shows[hand] = fromWebsite(shows[hand], w);
       else if (shows.length < MAX_ITEMS) shows.push(fromWebsite({ ID: newId_(new Set(shows.map(x => x.ID))), ASSIGNMENTS: [] }, w));
       else console.error('Roadhouse ' + day + ': no room to import ' + w.title + ' at ' + w.start);
@@ -306,16 +316,16 @@ export async function applyWebsiteDay(day, { booked, listed }, servers, now = Da
   });
 }
 
-// A movie's length or early out changed (roadhouse-website.js): every showing of it that day drops early by its EARLY, and
-// the imported ones end at their start plus its LENGTH
+// A movie's length or early out changed (roadhouse-website.js): every showing of it that day ends at its start plus its
+// LENGTH and drops early by its EARLY (events aren't movies, even with the same name)
 export async function applyMovie(day, title, movie, servers, now = Date.now()) {
   return db.runTransaction(async tx => {
     const snap = await tx.get(ref_(day));
     if (!snap.exists) return false;
     const d = snap.data();
     const before = JSON.stringify(d.SHOWS || []);
-    const shows = (d.SHOWS || []).map(s => (isRestroom_(s) || s.TITLE !== title ? s
-      : { ...s, EARLY: movie.EARLY || 0, ...(s['WEB ID'] ? { END: endOf_(day, s.START, movie.LENGTH) } : {}) }));
+    const shows = (d.SHOWS || []).map(s => (isRestroom_(s) || s.EVENT || s.TITLE !== title ? s
+      : { ...s, EARLY: movie.EARLY || 0, END: endOf_(day, s.START, movie.LENGTH) }));
     if (JSON.stringify(shows) === before) return false;
     tx.set(ref_(day), { ...d, SHOWS: shows, 'UPDATED AT': new Date(now).toISOString() });
     return true;

@@ -16,7 +16,8 @@
 // is left as it is.
 //
 // Saved on roadhouseSettings/movies: MOVIES ({ <TITLE>: { LENGTH: minutes from the listed start to the end, EARLY: minutes
-// the movie gets out before that (0: none; it moves the Drop, not the Pick Up), RUNTIME: the website's (blank: added by
+// the movie gets out before that (0: none; it moves the Drop, not the Pick Up), CHECKED (a manager saved it; false: its LENGTH is still the website's runtime, usually wrong; missing: true unless
+// LENGTH is RUNTIME), RUNTIME: the website's (blank: added by
 // hand) } }), UPDATED AT, UPDATED BY. A movie the website shows is added with its runtime as its length, and keeps it.
 // roadhouseWebsite/<DAY>: AUDITORIUMS ({ <ticket page ID>: auditorium }), so each ticket page is read once.
 //
@@ -82,16 +83,17 @@ async function movies_() {
   const old = await db.collection('roadhouseSettings').doc('movieLengths').get();
   return Object.fromEntries(Object.entries((old.exists && old.data().LENGTHS) || {}).map(([t, n]) => [t, { LENGTH: n, EARLY: 0, RUNTIME: '' }]));
 }
-const movieList_ = movies => Object.entries(movies).map(([title, m]) => ({ title, length: m.LENGTH, early: m.EARLY || 0, runtime: m.RUNTIME || null }))
+const checked_ = m => (m.CHECKED !== undefined ? !!m.CHECKED : !(m.RUNTIME && m.LENGTH === m.RUNTIME));
+const movieList_ = movies => Object.entries(movies).map(([title, m]) => ({ title, length: m.LENGTH, early: m.EARLY || 0, runtime: m.RUNTIME || null, checked: checked_(m) }))
   .sort((a, b) => a.title.localeCompare(b.title));
 
-// Managers: the saved movies ({ ok, movies: [{ title, length, early, runtime }] } by title)
+// Managers: the saved movies ({ ok, movies: [{ title, length, early, runtime, checked }] } by title)
 export async function roadhouseMovies() {
   return { ok: true, movies: movieList_(await movies_()) };
 }
 
 // Managers: a movie's length and early out, new or saved ({ title, length: 30-400 minutes, early: 0-60 minutes }). The
-// schedule days follow it: imported showings of it end at their start plus the length, and every showing of it drops early.
+// schedule days follow it: its showings end at their start plus the length and drop early. Saving it marks it checked.
 export async function saveRoadhouseMovie(who, body, servers, now = Date.now()) {
   const title = String(body.title || '').replace(/\s+/g, ' ').trim().slice(0, 150);
   if (!title) return { ok: false, error: 'invalid_title' };
@@ -101,7 +103,7 @@ export async function saveRoadhouseMovie(who, body, servers, now = Date.now()) {
   if (early === null) return { ok: false, error: 'invalid_early' };
   const movies = await movies_();
   const was = movies[title];
-  movies[title] = { LENGTH: length, EARLY: early, RUNTIME: was ? was.RUNTIME || '' : '' };
+  movies[title] = { LENGTH: length, EARLY: early, RUNTIME: was ? was.RUNTIME || '' : '', CHECKED: true };
   await moviesRef_().set({ MOVIES: movies, 'UPDATED AT': new Date(now).toISOString(), 'UPDATED BY': String(who) });
   for (const day of scheduleDays(now)) await applyMovie(day, title, movies[title], servers, now);
   return { ok: true, movies: movieList_(movies) };
@@ -119,7 +121,7 @@ export async function syncRoadhouseWebsite(servers, now = Date.now()) {
     try { listing = parseListing(await get_(LISTING + '?d=' + mo + '/' + d + '/' + y)); } catch (err) { console.error(err); listing = []; }
     if (!listing.length) { days[day] = 'skipped'; continue; }
     for (const m of listing) {
-      if (!movies[m.title] && m.runtime) { movies[m.title] = { LENGTH: m.runtime, EARLY: 0, RUNTIME: m.runtime }; moviesChanged = true; }
+      if (!movies[m.title] && m.runtime) { movies[m.title] = { LENGTH: m.runtime, EARLY: 0, RUNTIME: m.runtime, CHECKED: false }; moviesChanged = true; }
     }
     // Each bookable showing's ticket page not read yet, a few at a time
     const seenSnap = await seenRef_(day).get();
