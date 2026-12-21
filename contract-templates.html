@@ -1225,6 +1225,22 @@
             if (!v) return 'Pick a value';
             return (v.kind === 'money' && head.dollar ? '$' : '') + v.label;
         }
+        // The Loan Breakdown: a block of 6 rows, each an amount box then its label box (contracts.js LOAN_ROWS)
+        const LOAN_ROW_COUNT = 6;
+        const LOAN_ROW_NAMES = ['Loan Amount', 'Construction Holdback', 'Interest Reserve', 'Draw Fee Holdback', 'Second Loan / Grant', 'Down Payment'];
+        const isLoanBlock = b => b.kind === 'FILL' && headOf(b).value === 'LOAN BREAKDOWN';
+        // Put its 12 boxes in: the amounts where the box is, the labels to their right, kept on the page
+        function layLoanBlock(head) {
+            boxes = boxes.filter(b => b === head || !linesOf(head).includes(b));
+            const { key, kind, doc, page, group, h } = head;
+            head.w = Math.min(head.w, 18);
+            const x = Math.min(head.x, 99 - head.w - 40), y = Math.max(0, Math.min(head.y, 100 - LOAN_ROW_COUNT * h));
+            const labelX = x + head.w + 1;
+            Object.assign(head, { x, y });
+            for (let i = 1; i < LOAN_ROW_COUNT * 2; i++) {
+                boxes.push({ key: ++boxKey, kind, doc, page, group, line: i + 1, h, y: y + Math.floor(i / 2) * h, ...(i % 2 ? { x: labelX, w: 40 } : { x, w: head.w }) });
+            }
+        }
         // How many characters a signer's text box holds (as on the send page)
         function textLimit(b) {
             const page = pageOf(b);
@@ -1236,7 +1252,7 @@
             const parts = [kindOf(b.kind).label];
             if (b.kind === 'FILL') {
                 parts.push(v ? v.label : 'no value yet');
-                if (v && v.kind === 'money') parts.push(head.dollar ? 'with $' : 'without $');
+                if (v && (v.kind === 'money' || v.kind === 'rows')) parts.push(head.dollar ? 'with $' : 'without $');
                 if (v && v.kind === 'percent') parts.push(head.percent ? 'with %' : 'without %');
                 if (v && v.kind === 'date') parts.push('as ' + (DATE_STYLES.find(d => d.value === head.date) || DATE_STYLES[0]).label);
             }
@@ -1254,7 +1270,7 @@
                     + '</div></div>';
             }
             if (b.kind === 'CHECK' || b.kind === 'CHECKBOX') return '<div class="fp"><span class="fp-check">X</span></div>';
-            const text = b.kind === 'FILL' ? fillText(headOf(b)) : b.kind === 'NAME' ? signerLabel(b.signer) : b.kind === 'DATE' ? today : 'User input text here';
+            const text = isLoanBlock(b) ? (b.line % 2 ? (headOf(b).dollar ? '$' : '') + 'Amount ' : 'Label ') + Math.ceil(b.line / 2) : b.kind === 'FILL' ? fillText(headOf(b)) : b.kind === 'NAME' ? signerLabel(b.signer) : b.kind === 'DATE' ? today : 'User input text here';
             return '<div class="fp"><span class="fp-text">' + escapeHtml(text) + '</span></div>';
         }
         function drawBoxes() {
@@ -1270,7 +1286,7 @@
                     style: 'border-color:' + color + ';color:' + color + ';background:' + color + '1f;--signer:' + color,
                     html: boxPreview(b)
                         + (LINED.includes(b.kind) ? '<span class="field-grow" aria-hidden="true"></span>' : '')
-                        + (lines.length > 1 ? '<span class="field-num" aria-hidden="true">' + b.line + '</span>' : '')
+                        + (lines.length > 1 && !isLoanBlock(b) ? '<span class="field-num" aria-hidden="true">' + b.line + '</span>' : '')
                         + (b === head && head.when && head.when.length ? '<span class="field-if" aria-hidden="true">if</span>' : ''),
                 });
                 if (el) el.title = boxTitle(b);
@@ -1278,7 +1294,7 @@
         }
 
         // Pick a Fill Text box's value (dropping one opens this right away)
-        const KIND_WORDS = { text: 'Text', money: 'Money', percent: 'Percent', date: 'Date' };
+        const KIND_WORDS = { text: 'Text', rows: '6 rows: amounts and labels', money: 'Money', percent: 'Percent', date: 'Date' };
         function pickValue(head, then) {
             openChoices({
                 title: 'Value',
@@ -1286,11 +1302,13 @@
                 items: () => values.map(v => ({ value: v.key, main: v.label, sub: KIND_WORDS[v.kind], on: v.key === head.value })),
                 onPick: key => {
                     if (key !== head.value) {
-                        const kind = valueOf(key).kind;
+                        const kind = valueOf(key).kind, wasBlock = isLoanBlock(head);
                         head.value = key;
                         delete head.dollar; delete head.percent; delete head.date;
+                        if (wasBlock) boxes = boxes.filter(b => b === head || !linesOf(head).includes(b));
                         // ($ and % start on; dates start as "January 15")
-                        if (kind === 'money') head.dollar = true;
+                        if (kind === 'money' || kind === 'rows') head.dollar = true;
+                        if (kind === 'rows') layLoanBlock(head);
                         if (kind === 'percent') head.percent = true;
                         if (kind === 'date') head.date = 'full';
                     }
@@ -1327,11 +1345,13 @@
             // (all its text goes in now: the menu is kept on the page by its size when it opens)
             let html = '';
             if (b !== head) {
-                html += '<div class="fm-part"><span class="fm-note">Line ' + b.line + ' of ' + linesOf(b).length + '. The box’s settings are on line 1.</span></div>';
+                html += '<div class="fm-part"><span class="fm-note">' + (isLoanBlock(b) ? (b.line % 2 ? 'Amount ' : 'Label ') + Math.ceil(b.line / 2) + ' of the Loan Breakdown. Its settings are on Amount 1.'
+                    : 'Line ' + b.line + ' of ' + linesOf(b).length + '. The box’s settings are on line 1.') + '</span></div>';
             } else {
                 if (b.kind === 'FILL') {
                     html += '<div class="fm-part"><span class="fm-head">Value</span><button type="button" class="fm-btn fm-value">' + escapeHtml(v ? v.label : 'Pick a value') + '</button></div>';
-                    if (v && v.kind === 'money') html += '<div class="fm-part"><label><input type="checkbox" class="fm-switch" data-key="dollar"' + (head.dollar ? ' checked' : '') + '> Show $</label></div>';
+                    if (v && v.kind === 'rows') html += '<div class="fm-part"><span class="fm-note">Only the rows the loan has print, from the top with no gaps: ' + LOAN_ROW_NAMES.join(', ') + '. On a Cash purchase: Cash At Closing only.</span></div>';
+                    if (v && (v.kind === 'money' || v.kind === 'rows')) html += '<div class="fm-part"><label><input type="checkbox" class="fm-switch" data-key="dollar"' + (head.dollar ? ' checked' : '') + '> Show $</label></div>';
                     if (v && v.kind === 'percent') html += '<div class="fm-part"><label><input type="checkbox" class="fm-switch" data-key="percent"' + (head.percent ? ' checked' : '') + '> Show %</label></div>';
                     if (v && v.kind === 'date') html += '<div class="fm-part"><span class="fm-head">Show As</span><div class="fm-radios">' + dateStyles(head).map(d =>
                         '<label><input type="radio" name="fm-date" value="' + d.value + '"' + (head.date === d.value ? ' checked' : '') + '> ' + d.label + '</label>').join('') + '</div></div>';
@@ -1341,8 +1361,8 @@
                 html += '<div class="fm-part"><span class="fm-head">Dependent On</span><span class="fm-note fm-dep-note">' + escapeHtml(depsText(head)) + '</span><div class="fm-actions fm-cond-row"><button type="button" class="fm-btn fm-deps">Dependent On…</button></div></div>';
             }
             html += '<div class="fm-actions">'
-                + (LINED.includes(b.kind) ? '<button type="button" class="fm-btn fm-add-line">Add a line</button>' : '')
-                + '<button type="button" class="fm-btn fm-remove">' + (b !== head ? 'Remove Line' : 'Remove') + '</button></div>';
+                + (LINED.includes(b.kind) && !isLoanBlock(b) ? '<button type="button" class="fm-btn fm-add-line">Add a line</button>' : '')
+                + (b !== head && isLoanBlock(b) ? '' : '<button type="button" class="fm-btn fm-remove">' + (b !== head ? 'Remove Line' : 'Remove') + '</button>') + '</div>';
             const menu = openBoxMenu(b, html);
             if (!menu) return;
             menu.querySelector('.fm-required')?.addEventListener('change', e => {
@@ -1385,7 +1405,7 @@
                 drawBoxes();
                 openMenu(line);
             });
-            menu.querySelector('.fm-remove').addEventListener('click', () => {
+            menu.querySelector('.fm-remove')?.addEventListener('click', () => {
                 if (b === head) boxes = boxes.filter(x => !linesOf(head).includes(x));
                 else {
                     boxes = boxes.filter(x => x !== b);

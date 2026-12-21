@@ -3,7 +3,7 @@
 // The data lives in Firestore (see firestore/LAYOUT.md). Rows come from lib/store.js as { COLUMN: text }.
 import { rows, row as getRow, columns, update, add, remove, withLock, forgetRows } from './lib/store.js';
 import { verifyPhone, folderFiles, driveImage, createDriveFile, updateDriveFile, driveFileBytes, geocode } from './lib/google.js';
-import { FILL_VALUES, CONDITIONS, SIDES, AGENT_VALUES, OFFER_SETTINGS, LISTING_SETTINGS, pastes, pastesSeller, labelOf, cleanBoxes, cleanSnapshot, missingFor, stampFills, usedSnapshot, changedValues, signingFields, headsOf, contractSet, monthsEnd, pendingTerms, BOX_SIDES, changeTerms, changeKeys, cleanChangeWords, addendumChanges, cleanChangeAddenda, OFFER_SIDES, TERM_SIDES } from './lib/contracts.js';
+import { FILL_VALUES, CONDITIONS, SIDES, AGENT_VALUES, OFFER_SETTINGS, LISTING_SETTINGS, pastes, pastesSeller, labelOf, cleanBoxes, cleanSnapshot, missingFor, stampFills, usedSnapshot, changedValues, signingFields, headsOf, linksOf, contractSet, monthsEnd, pendingTerms, BOX_SIDES, changeTerms, changeKeys, cleanChangeWords, addendumChanges, cleanChangeAddenda, OFFER_SIDES, TERM_SIDES } from './lib/contracts.js';
 import { db } from './lib/store.js';
 import { putGithubFile } from './lib/github.js';
 import { lookupPropertyFacts, phoenixStamp, countyName, formatApn } from './lib/property-facts.js';
@@ -4329,7 +4329,7 @@ async function contractTemplates_(account) {
     // (for the pages' Packages: each side's templates' boxes' values, conditions and Dependent On, and the template values
     // each Package setting supplies)
     links: Object.fromEntries(await Promise.all(Object.keys(SIDES).map(async side => [side, Object.fromEntries((await rows('contractTemplates')).map(r => [r._id,
-      headsOf(allBoxesOf_(r, side)).map(b => ({ ...(b.value ? { value: b.value } : {}), when: b.when || [], ...(b.deps ? { deps: b.deps } : {}) }))]))]))),
+      linksOf(allBoxesOf_(r, side))]))]))),
     offerSettings: OFFER_SETTINGS, listingSettings: LISTING_SETTINGS,
   };
 }

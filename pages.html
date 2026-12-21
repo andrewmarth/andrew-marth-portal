@@ -7999,13 +7999,13 @@
                 const sized = result.hm ? result.hm.sized : { holdback: 0, reserve: 0, drawFeeHoldback: 0 };
                 const { price, baseLoan, secondLoan } = result.math;
                 Object.assign(values, { 'PURCHASE PRICE': cents(price), 'LOAN AMOUNT': cents(baseLoan), 'DOWN PAYMENT ASSISTANCE': cents(secondLoan) });
-                // Each holdback and its label only above $0 (at $0 both are left empty)
+                if (cents(secondLoan) > 0) values['DOWN PAYMENT ASSISTANCE TYPE'] = result.math.dpaI && result.math.dpaI.isGrant ? 'Grant' : 'Second Loan';
+                // Each holdback only above $0 (at $0 it's left empty)
                 [['CONSTRUCTION HOLDBACK', sized.holdback], ['INTEREST RESERVE', sized.reserve], ['DRAW FEE HOLDBACK', sized.drawFeeHoldback]].forEach(([c, n]) => {
-                    if (cents(n) > 0) Object.assign(values, { [c]: cents(n), [c + ' LABEL']: c.toLowerCase().replace(/\b\w/g, x => x.toUpperCase()) });
+                    if (cents(n) > 0) values[c] = cents(n);
                 });
                 if ('EARNEST MONEY' in values) {
-                    const down = cents(price - baseLoan + sized.holdback + sized.reserve + sized.drawFeeHoldback - result.earnestMoney - secondLoan);
-                    Object.assign(values, { 'DOWN PAYMENT': down, 'DOWN PAYMENT LABEL': down < 0 ? 'Refund To Buyer' : 'Down Payment' });
+                    values['DOWN PAYMENT'] = cents(price - baseLoan + sized.holdback + sized.reserve + sized.drawFeeHoldback - result.earnestMoney - secondLoan);
                 }
             }
             const items = jsonList(t('ADDITIONAL PROPERTY'));
@@ -8015,7 +8015,6 @@
                 if (x) values[item] = item.startsWith('OTHER') ? text(x.NAME) + ' - ' + text(x.DESCRIPTION) : text(x.DESCRIPTION);
             });
             const type = result.isCash ? 'Cash' : text(col(product, 'PRODUCT TYPE')).replace(/^Hard Money Loan$/, 'Hard Money');
-            if (type !== 'Cash' && type) values['LOAN LABEL'] = type + ' Loan';
             const yesNo = v => ({ Yes: 'True', No: 'False' })[v] || '';
             const built = t('YEAR BUILT');
             Object.assign(answers, {

@@ -48,10 +48,12 @@ export const FILL_VALUES = {
   'SELLER NAMES': 'text',
   // (Seller sides: each seller who signs, "Name, Title" with their title in the LLC or trust)
   'SELLER SIGNER NAME 1': 'text', 'SELLER SIGNER NAME 2': 'text', 'SELLER SIGNER NAME 3': 'text', 'SELLER SIGNER NAME 4': 'text',
-  'PURCHASE PRICE': 'money', 'LOAN LABEL': 'text', 'LOAN AMOUNT': 'money',
-  'CONSTRUCTION HOLDBACK LABEL': 'text', 'CONSTRUCTION HOLDBACK': 'money', 'INTEREST RESERVE LABEL': 'text', 'INTEREST RESERVE': 'money',
-  'DRAW FEE HOLDBACK LABEL': 'text', 'DRAW FEE HOLDBACK': 'money', 'DOWN PAYMENT': 'money', 'EARNEST MONEY': 'money', 'DOWN PAYMENT ASSISTANCE': 'money',
-  'DOWN PAYMENT LABEL': 'text', 'CLOSE OF ESCROW DATE': 'date', 'POSSESSION DATE': 'date',
+  // LOAN BREAKDOWN: a block of LOAN_ROWS rows, each an amount and its label (worked out from the values below: loanRows)
+  'PURCHASE PRICE': 'money', 'LOAN BREAKDOWN': 'rows', 'LOAN AMOUNT': 'money', 'CONSTRUCTION HOLDBACK': 'money', 'INTEREST RESERVE': 'money',
+  'DRAW FEE HOLDBACK': 'money', 'DOWN PAYMENT': 'money', 'EARNEST MONEY': 'money', 'DOWN PAYMENT ASSISTANCE': 'money',
+  // (Second Loan or Grant: only for the Loan Breakdown's label, so no box can paste it)
+  'DOWN PAYMENT ASSISTANCE TYPE': 'text',
+  'CLOSE OF ESCROW DATE': 'date', 'POSSESSION DATE': 'date',
   // GENERATE DATE: the day Generate runs, Arizona time (the API sets it; the page's is ignored)
   'GENERATE DATE': 'date',
   // (only the one the Seller Paid Commission Type picks; the other is blank)
@@ -78,12 +80,17 @@ export const FILL_VALUES = {
   // (Seller sides: each association's, see HOA_VALUES)
   ...Object.fromEntries(['PRIMARY', 'MASTER'].flatMap(a => HOA_VALUE_NAMES.map(([n, type]) => ['HOA ' + a + ' ' + n, type]))),
 };
+// The Loan Breakdown's rows, and the values and condition they're worked out from (what a contract with one is compared by)
+export const LOAN_ROWS = 6;
+const LOAN_PARTS = ['LOAN AMOUNT', 'CONSTRUCTION HOLDBACK', 'INTEREST RESERVE', 'DRAW FEE HOLDBACK', 'DOWN PAYMENT ASSISTANCE', 'DOWN PAYMENT ASSISTANCE TYPE', 'DOWN PAYMENT'];
+// Values no longer used (December 2026: the Loan Breakdown has the labels). A contract made before may have them saved, and
+// a page still open from before sends them: both ignored.
+const RETIRED = ['LOAN LABEL', 'CONSTRUCTION HOLDBACK LABEL', 'INTEREST RESERVE LABEL', 'DRAW FEE HOLDBACK LABEL', 'DOWN PAYMENT LABEL'];
 // The values the API adds itself (the page doesn't send them)
 export const AGENT_VALUES = Object.keys(FILL_VALUES).filter(k => /^(BROKERAGE|AGENT) /.test(k));
-// Values that may be empty: a box with none pastes nothing and Generate doesn't list it (a $0 holdback and its label,
+// Values that may be empty: a box with none pastes nothing and Generate doesn't list it (a $0 holdback,
 // the signers past the first, the inspection period when it's the default)
-export const MAY_BE_EMPTY = ['CONSTRUCTION HOLDBACK', 'CONSTRUCTION HOLDBACK LABEL', 'INTEREST RESERVE', 'INTEREST RESERVE LABEL',
-  'DRAW FEE HOLDBACK', 'DRAW FEE HOLDBACK LABEL', 'SIGNER NAME 2', 'SIGNER NAME 3', 'SIGNER NAME 4', 'INSPECTION PERIOD OVERRIDE', 'ADDITIONAL TERMS',
+export const MAY_BE_EMPTY = ['CONSTRUCTION HOLDBACK', 'INTEREST RESERVE', 'DRAW FEE HOLDBACK', 'SIGNER NAME 2', 'SIGNER NAME 3', 'SIGNER NAME 4', 'INSPECTION PERIOD OVERRIDE', 'ADDITIONAL TERMS',
   'SELLER SIGNER NAME 2', 'SELLER SIGNER NAME 3', 'SELLER SIGNER NAME 4'];
 // How a date box shows its date (term: the Future Listing Date's "Listing will be entered into the MLS and published live
 // on January 1, 2026", that value only)
@@ -133,7 +140,7 @@ const LISTING_CONDITIONS = ['LIVE DATE', 'BROKER MAY REPRESENT BUYERS', 'BROKER 
   'SIGNS ALLOWED', 'PHOTOS ALLOWED', 'LOCKBOX ALLOWED', 'ALLOWED TO DISCLOSE OFFERS TO OTHERS', 'ALLOWED TO ACCEPT BACKUP OFFERS',
   'ALLOWED TO WITHHOLD VERBAL OFFERS', 'UNREPRESENTED BUYER COMMISSION ADDON', 'ADDITIONAL TERMS'].concat(ITEMS, HOA_CONDITIONS, HOA_DETAIL_CONDITIONS);
 // What a purchase's boxes can paste and check (everything before the Listing Package), and a listing's
-const BUYER_VALUES = Object.keys(FILL_VALUES).filter(k => !LISTING_VALUES.includes(k));
+const BUYER_VALUES = Object.keys(FILL_VALUES).filter(k => !LISTING_VALUES.includes(k) && k !== 'DOWN PAYMENT ASSISTANCE TYPE');
 const BUYER_CONDITIONS = Object.keys(CONDITIONS).filter(k => !LISTING_CONDITIONS.includes(k) || ['SOLAR', 'ADDITIONAL TERMS'].includes(k) || ITEMS.includes(k) || HOA_CONDITIONS.includes(k));
 const SELLER_VALUES = ['FULL ADDRESS', 'STREET ADDRESS', 'CITY', 'ZIP', 'COUNTY', 'APN', 'LEGAL DESCRIPTION', 'SELLER NAMES', 'GENERATE DATE', 'ADDITIONAL TERMS', 'ADDENDUM NUMBER']
   .concat(ITEMS, LISTING_VALUES, Object.keys(FILL_VALUES).filter(k => /^(BROKERAGE|AGENT) /.test(k)));
@@ -222,7 +229,7 @@ export function cleanBoxes(raw, pageCount, others = [], side = SIDES.buyer, adde
         const kind = side.values.includes(b.value) && FILL_VALUES[b.value];
         if (!kind || (b.value === 'ADDENDUM NUMBER' && !addendum)) return null;
         box.value = b.value;
-        if (kind === 'money') box.dollar = b.dollar === true;
+        if (kind === 'money' || kind === 'rows') box.dollar = b.dollar === true;
         if (kind === 'percent') box.percent = b.percent === true;
         if (kind === 'date') {
           if (!DATE_FORMATS.includes(b.date) || (b.date === 'term' && b.value !== 'FUTURE LISTING DATE')) return null;
@@ -243,6 +250,8 @@ export function cleanBoxes(raw, pageCount, others = [], side = SIDES.buyer, adde
   out.filter(b => LINED.includes(b.kind)).forEach(b => { (groups[b.group] = groups[b.group] || []).push(b); });
   for (const [group, lines] of Object.entries(groups)) {
     lines.sort((a, b) => a.line - b.line);
+    // (a Loan Breakdown: exactly its rows, each an amount line then its label line)
+    if (lines[0].value === 'LOAN BREAKDOWN' && lines.length !== LOAN_ROWS * 2) return null;
     if (lines[0].key !== Number(group) || lines.some((l, i) => l.line !== i + 1 || l.kind !== lines[0].kind || l.signer !== lines[0].signer)) return null;
   }
   return out;
@@ -278,6 +287,7 @@ export const labelOf = key => LABELS[key] || key.toLowerCase().replace(/\b\w/g, 
 export function cleanSnapshot(raw) {
   const values = {}, answers = {};
   for (const [k, v] of Object.entries((raw && raw.values) || {})) {
+    if (RETIRED.includes(k)) continue;
     const kind = FILL_VALUES[k];
     if (!kind) return null;
     // (Additional Terms: a list, the automatic terms first; pendingTerms numbers the ones not yet executed)
@@ -328,7 +338,8 @@ export function pendingTerms(snap, used, changes = []) {
 
 // Change terms. What isn't the page's to change (so never a change): the day it's generated, the addendum number, the
 // terms themselves, and the brokerage and agent values
-export const NOT_CHANGES = ['GENERATE DATE', 'ADDENDUM NUMBER', 'ADDITIONAL TERMS'].concat(AGENT_VALUES);
+// (the Loan Breakdown: its amounts and Loan Type are what change)
+export const NOT_CHANGES = ['GENERATE DATE', 'ADDENDUM NUMBER', 'ADDITIONAL TERMS', 'LOAN BREAKDOWN', 'DOWN PAYMENT ASSISTANCE TYPE'].concat(RETIRED, AGENT_VALUES);
 // The change terms a side's words can be written for: each value it can paste ('KEY') and each option of each condition
 // it can check ('KEY=Option'). → [{ key, label }]
 export function changeKeys(side) {
@@ -439,6 +450,18 @@ export function formatValue(box, v) {
   return v;
 }
 
+// The Loan Breakdown's rows for a snapshot: [[amount, label]], only the ones the loan has, in this order. The Down Payment
+// is always there ($0 too; below $0 it's a refund); a Cash purchase has only that.
+export function loanRows(snap) {
+  const n = k => Number(snap.values[k]) || 0;
+  const cash = snap.answers['LOAN TYPE'] === 'Cash', down = n('DOWN PAYMENT');
+  const rows = cash ? [] : [
+    [n('LOAN AMOUNT'), snap.answers['LOAN TYPE'] + ' Loan'], [n('CONSTRUCTION HOLDBACK'), 'Construction Holdback'], [n('INTEREST RESERVE'), 'Interest Reserve'],
+    [n('DRAW FEE HOLDBACK'), 'Draw Fee Holdback'], [n('DOWN PAYMENT ASSISTANCE'), snap.values['DOWN PAYMENT ASSISTANCE TYPE'] === 'Grant' ? 'Down Payment Assistance Grant' : 'Second Loan'],
+  ].filter(([amount]) => amount > 0);
+  return rows.concat([[down, down < 0 ? 'Refund To Buyer' : cash ? 'Cash At Closing' : 'Down Payment']]);
+}
+
 const rectOf = b => ({ page: b.page, x: b.x, y: b.y, w: b.w, h: b.h });
 
 // Everything a template uses from a snapshot: every FILL box's value and every condition any box checks. Signing compares
@@ -447,7 +470,9 @@ export function usedSnapshot(boxes, snap) {
   const out = { values: {}, answers: {} };
   // (one it uses that the snapshot doesn't have: blank, so a value it gets later is a change)
   headsOf(boxes).forEach(b => {
-    if (b.kind === 'FILL') out.values[b.value] = b.value in snap.values ? snap.values[b.value] : out.values[b.value] ?? '';
+    const loan = b.value === 'LOAN BREAKDOWN';
+    if (b.kind === 'FILL') (loan ? LOAN_PARTS : [b.value]).forEach(k => { out.values[k] = k in snap.values ? snap.values[k] : out.values[k] ?? ''; });
+    if (loan) out.answers['LOAN TYPE'] = snap.answers['LOAN TYPE'] ?? '';
     (b.when || []).flat().forEach(r => { out.answers[r.s] = r.s in snap.answers ? snap.answers[r.s] : out.answers[r.s] ?? ''; });
   });
   return out;
@@ -459,6 +484,13 @@ export function missingFor(boxes, snap, side = SIDES.buyer) {
   const missing = new Set();
   headsOf(boxes).forEach(b => {
     (b.when || []).flat().forEach(r => { if (!(r.s in snap.answers) && !(FOLLOW_UPS[r.s] && snap.answers[FOLLOW_UPS[r.s]] !== 'True')) missing.add(labelOf(r.s)); });
+    if (b.value === 'LOAN BREAKDOWN') {
+      if (!applies(b.when, snap.answers)) return;
+      if (!('LOAN TYPE' in snap.answers)) missing.add(labelOf('LOAN TYPE'));
+      ['LOAN AMOUNT', 'DOWN PAYMENT'].concat(snap.values['DOWN PAYMENT ASSISTANCE'] > 0 ? 'DOWN PAYMENT ASSISTANCE TYPE' : [])
+        .filter(k => !(k in snap.values)).forEach(k => missing.add(labelOf(k)));
+      return;
+    }
     if (b.kind === 'FILL' && applies(b.when, snap.answers) && !(b.value in snap.values) && !MAY_BE_EMPTY.includes(b.value)) missing.add(labelOf(b.value));
   });
   // (pasting Seller Names needs Include Seller picked: Yes or No)
@@ -473,8 +505,11 @@ export const pastesSeller = (boxes, answers) => pastes(boxes, 'SELLER NAMES', an
 // lines being the box's rectangles ({ page, x, y, w, h })
 export function stampFills(boxes, snap) {
   // (an empty value pastes nothing; '' is one the other side already filled in)
-  return headsOf(boxes).filter(b => (b.kind === 'CHECK' || (b.kind === 'FILL' && b.value in snap.values && snap.values[b.value] !== '')) && applies(b.when, snap.answers)).map(b => (b.kind === 'CHECK'
+  return headsOf(boxes).filter(b => (b.kind === 'CHECK' || b.value === 'LOAN BREAKDOWN' || (b.kind === 'FILL' && b.value in snap.values && snap.values[b.value] !== '')) && applies(b.when, snap.answers)).flatMap(b => (b.kind === 'CHECK'
     ? { kind: 'check', lines: [rectOf(b)] }
+    // (a Loan Breakdown: each amount and label in its own box, from the first row down with no gaps)
+    : b.value === 'LOAN BREAKDOWN' ? loanRows(snap).flatMap(([amount, label], i) => [formatValue({ value: 'LOAN AMOUNT', dollar: b.dollar }, amount), label]
+      .map((text, j) => ({ kind: 'text', text, lines: [rectOf(linesOf(boxes, b)[i * 2 + j])] })))
     : { kind: 'text', text: formatValue(b, snap.values[b.value]), lines: linesOf(boxes, b).map(rectOf) }));
 }
 
@@ -507,6 +542,14 @@ export function contractSet(boxesById, start, answers) {
 
 // The values and conditions a template's boxes use (each once)
 export const usesOf = boxes => new Set(headsOf(boxes).flatMap(b => (b.value ? [b.value] : []).concat((b.when || []).flat().map(r => r.s))));
+
+// Each box as the pages read it: its value, conditions and Dependent On. A Loan Breakdown is the amounts it's worked out
+// from, and a rule on Loan Type (true for any).
+export const linksOf = boxes => headsOf(boxes).flatMap(b => {
+  const link = { ...(b.value ? { value: b.value } : {}), when: b.when || [], ...(b.deps ? { deps: b.deps } : {}) };
+  return b.value !== 'LOAN BREAKDOWN' ? link : [link, { when: [[{ s: 'LOAN TYPE', not: false, o: 'Cash' }], [{ s: 'LOAN TYPE', not: true, o: 'Cash' }]] }]
+    .concat(LOAN_PARTS.filter(k => !NOT_CHANGES.includes(k)).map(value => ({ value, when: b.when || [] })));
+});
 
 // The Offer Package settings (by their column) and the template values and conditions each supplies: a setting shows when
 // a contract in the set uses one of them
