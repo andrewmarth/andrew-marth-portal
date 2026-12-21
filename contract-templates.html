@@ -1238,7 +1238,7 @@
             const labelX = x + head.w + 1;
             Object.assign(head, { x, y });
             for (let i = 1; i < LOAN_ROW_COUNT * 2; i++) {
-                boxes.push({ key: ++boxKey, kind, doc, page, group, line: i + 1, h, y: y + Math.floor(i / 2) * h, ...(i % 2 ? { x: labelX, w: 40 } : { x, w: head.w }) });
+                boxes.push({ key: ++boxKey, kind, doc, page, group, line: i + 1, h, y: y + Math.floor(i / 2) * h, ...(i % 2 ? { x: labelX, w: 40 } : { x, w: head.w, dollar: true }) });
             }
         }
         // How many characters a signer's text box holds (as on the send page)
@@ -1252,7 +1252,7 @@
             const parts = [kindOf(b.kind).label];
             if (b.kind === 'FILL') {
                 parts.push(v ? v.label : 'no value yet');
-                if (v && (v.kind === 'money' || v.kind === 'rows')) parts.push(head.dollar ? 'with $' : 'without $');
+                if (v && (v.kind === 'money' || (v.kind === 'rows' && b.line % 2))) parts.push(b.dollar || (v.kind === 'money' && head.dollar) ? 'with $' : 'without $');
                 if (v && v.kind === 'percent') parts.push(head.percent ? 'with %' : 'without %');
                 if (v && v.kind === 'date') parts.push('as ' + (DATE_STYLES.find(d => d.value === head.date) || DATE_STYLES[0]).label);
             }
@@ -1270,7 +1270,7 @@
                     + '</div></div>';
             }
             if (b.kind === 'CHECK' || b.kind === 'CHECKBOX') return '<div class="fp"><span class="fp-check">X</span></div>';
-            const text = isLoanBlock(b) ? (b.line % 2 ? (headOf(b).dollar ? '$' : '') + 'Amount ' : 'Label ') + Math.ceil(b.line / 2) : b.kind === 'FILL' ? fillText(headOf(b)) : b.kind === 'NAME' ? signerLabel(b.signer) : b.kind === 'DATE' ? today : 'User input text here';
+            const text = isLoanBlock(b) ? (b.line % 2 ? (b.dollar ? '$' : '') + 'Amount ' : 'Label ') + Math.ceil(b.line / 2) : b.kind === 'FILL' ? fillText(headOf(b)) : b.kind === 'NAME' ? signerLabel(b.signer) : b.kind === 'DATE' ? today : 'User input text here';
             return '<div class="fp"><span class="fp-text">' + escapeHtml(text) + '</span></div>';
         }
         function drawBoxes() {
@@ -1345,8 +1345,9 @@
             // (all its text goes in now: the menu is kept on the page by its size when it opens)
             let html = '';
             if (b !== head) {
-                html += '<div class="fm-part"><span class="fm-note">' + (isLoanBlock(b) ? (b.line % 2 ? 'Amount ' : 'Label ') + Math.ceil(b.line / 2) + ' of the Loan Breakdown. Its settings are on Amount 1.'
-                    : 'Line ' + b.line + ' of ' + linesOf(b).length + '. The box’s settings are on line 1.') + '</span></div>';
+                html += '<div class="fm-part"><span class="fm-note">' + (isLoanBlock(b) ? (b.line % 2 ? 'Amount ' : 'Label ') + Math.ceil(b.line / 2) + ' of the Loan Breakdown. Its other settings are on Amount 1.'
+                    : 'Line ' + b.line + ' of ' + linesOf(b).length + '. The box’s settings are on line 1.') + '</span></div>'
+                    + (isLoanBlock(b) && b.line % 2 ? '<div class="fm-part"><label><input type="checkbox" class="fm-switch" data-key="dollar"' + (b.dollar ? ' checked' : '') + '> Show $</label></div>' : '');
             } else {
                 if (b.kind === 'FILL') {
                     html += '<div class="fm-part"><span class="fm-head">Value</span><button type="button" class="fm-btn fm-value">' + escapeHtml(v ? v.label : 'Pick a value') + '</button></div>';
@@ -1371,7 +1372,7 @@
                 drawBoxes();
             });
             menu.querySelector('.fm-value')?.addEventListener('click', () => pickValue(head, () => openMenu(b)));
-            menu.querySelectorAll('.fm-switch').forEach(input => input.addEventListener('change', () => { head[input.dataset.key] = input.checked; drawBoxes(); }));
+            menu.querySelectorAll('.fm-switch').forEach(input => input.addEventListener('change', () => { b[input.dataset.key] = input.checked; drawBoxes(); }));
             menu.querySelectorAll('[name="fm-date"]').forEach(input => input.addEventListener('change', () => { head.date = input.value; drawBoxes(); }));
             // Dependent On: the other templates, ticked on and off (saved with the template)
             menu.querySelector('.fm-deps')?.addEventListener('click', () => openChoices({

@@ -229,7 +229,7 @@ export function cleanBoxes(raw, pageCount, others = [], side = SIDES.buyer, adde
         const kind = side.values.includes(b.value) && FILL_VALUES[b.value];
         if (!kind || (b.value === 'ADDENDUM NUMBER' && !addendum)) return null;
         box.value = b.value;
-        if (kind === 'money' || kind === 'rows') box.dollar = b.dollar === true;
+        if (kind === 'money') box.dollar = b.dollar === true;
         if (kind === 'percent') box.percent = b.percent === true;
         if (kind === 'date') {
           if (!DATE_FORMATS.includes(b.date) || (b.date === 'term' && b.value !== 'FUTURE LISTING DATE')) return null;
@@ -250,8 +250,12 @@ export function cleanBoxes(raw, pageCount, others = [], side = SIDES.buyer, adde
   out.filter(b => LINED.includes(b.kind)).forEach(b => { (groups[b.group] = groups[b.group] || []).push(b); });
   for (const [group, lines] of Object.entries(groups)) {
     lines.sort((a, b) => a.line - b.line);
-    // (a Loan Breakdown: exactly its rows, each an amount line then its label line)
-    if (lines[0].value === 'LOAN BREAKDOWN' && lines.length !== LOAN_ROWS * 2) return null;
+    // (a Loan Breakdown: exactly its rows, each an amount line then its label line; each amount has its own Show $, since a
+    // form can have $ printed on some of its lines)
+    if (lines[0].value === 'LOAN BREAKDOWN') {
+      if (lines.length !== LOAN_ROWS * 2) return null;
+      lines.filter(l => l.line % 2).forEach(l => { l.dollar = raw.find(b => b.key === l.key).dollar === true; });
+    }
     if (lines[0].key !== Number(group) || lines.some((l, i) => l.line !== i + 1 || l.kind !== lines[0].kind || l.signer !== lines[0].signer)) return null;
   }
   return out;
@@ -508,8 +512,8 @@ export function stampFills(boxes, snap) {
   return headsOf(boxes).filter(b => (b.kind === 'CHECK' || b.value === 'LOAN BREAKDOWN' || (b.kind === 'FILL' && b.value in snap.values && snap.values[b.value] !== '')) && applies(b.when, snap.answers)).flatMap(b => (b.kind === 'CHECK'
     ? { kind: 'check', lines: [rectOf(b)] }
     // (a Loan Breakdown: each amount and label in its own box, from the first row down with no gaps)
-    : b.value === 'LOAN BREAKDOWN' ? loanRows(snap).flatMap(([amount, label], i) => [formatValue({ value: 'LOAN AMOUNT', dollar: b.dollar }, amount), label]
-      .map((text, j) => ({ kind: 'text', text, lines: [rectOf(linesOf(boxes, b)[i * 2 + j])] })))
+    : b.value === 'LOAN BREAKDOWN' ? loanRows(snap).flatMap(([amount, label], i) => linesOf(boxes, b).slice(i * 2, i * 2 + 2)
+      .map((l, j) => ({ kind: 'text', text: j ? label : formatValue({ value: 'LOAN AMOUNT', dollar: l.dollar }, amount), lines: [rectOf(l)] })))
     : { kind: 'text', text: formatValue(b, snap.values[b.value]), lines: linesOf(boxes, b).map(rectOf) }));
 }
 
