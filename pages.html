@@ -2086,7 +2086,7 @@
         import { productLenderCredits, creditCheck, creditAmount, creditTerms, conditionText } from '/lender-credits.js';
         import { isHardMoney, hardMoneyTerms, sizeHardMoney, monthlyInterest, borrowerChecks, experienceCount, financingSchedule } from '/hard-money.js';
         import { formatPhone } from '/client-menu.js';
-        import { usesOf, futureTerm, OFFER_SETTINGS, LISTING_SETTINGS, changeTerms, labelOf, NOT_CHANGES, monthsEnd } from '/api/lib/contracts.js';
+        import { usesOf, contractSet, futureTerm, OFFER_SETTINGS, LISTING_SETTINGS, changeTerms, labelOf, NOT_CHANGES, monthsEnd } from '/api/lib/contracts.js';
         import { eitherType } from '/api/lib/page-setup.js';
 
         // Every Admin card starts folded, like How The Numbers Work: its title (with an arrow) opens it. The rest of the card
@@ -7439,15 +7439,17 @@
         const pagePackages = () => [].concat(isBuyer() || isFlip() ? [PACKAGES.offer] : [], isSellerNet() || isFlip() ? [PACKAGES.listing, PACKAGES.offerReceived] : []);
         const packagesSync = () => { if (data && data.isAdmin) { pagePackages().filter(pkg => pkg.ids).forEach(packageSync); warmSettings(); } };
         // The pencil: Purchase Settings / Listing Settings in a pop-up, a section per contract Generate can make here: the main
-        // contract, then every contract it can bring in (Dependent On, whatever the answers), in Generate's order. Each section
+        // contract, then the ones it brings in with the page as it is (Dependent On, as Generate does), in Generate's order. Each section
         // has the settings that contract is the first to use: this card's own and the Global and Version Settings behind them
         // (borrowed from their cards while it's open, as Executed Settings does), each with its own pencil
         function packageSections(pkg) {
             const info = contractTemplatesInfo, links = info && info.links[pkg.side()];
             const main = info && info.templates.find(t => (pkg.main === 'listing' ? t.listing : t.purchase));
             if (!links || !main) return null;
-            const order = [main.id];
-            for (let i = 0; i < order.length; i++) (links[order[i]] || []).forEach(b => (b.deps || []).forEach(d => { if (links[d] && !order.includes(d)) order.push(d); }));
+            const snap = pkg.snapshot() || { values: {}, answers: {} };
+            // (the API answers this one: whether any term is left to paste)
+            const terms = changeTermsNow(pkg).concat((snap.values['ADDITIONAL TERMS'] || []).filter(t => !pkg.usedTerms.includes(t)));
+            const order = contractSet(links, main.id, { ...snap.answers, 'ADDITIONAL TERMS': terms.length ? 'True' : 'False' });
             // (each setting and the values and conditions it supplies: this card's from its list, the rest tried as the locks are)
             const grid = document.getElementById(pkg.ids.grid);
             const own = [...grid.querySelectorAll('.field[data-offer]')].map(f => ({ f, keys: new Set(pkg.settings[f.dataset.offer]) }));
@@ -7509,6 +7511,9 @@
             if (field === people) NAME_KEYS[pkg.key].forEach(k => out.add(k.slice(2)));
             return out;
         }
+        // (packMenu: the open pop-up; a save makes the page's settings again, so it takes the new rows in, with the contracts
+        // that apply now)
+        let packMenu = null;
         Object.values(PACKAGES).filter(pkg => pkg.ids).forEach(pkg => document.getElementById(pkg.ids.edit).addEventListener('click', () => {
             if (!data || openEditable()) return;
             ensureDialogStyles();
@@ -7523,14 +7528,9 @@
             // (no main contract yet: this card's settings as one list; otherwise each borrowed row back to its place on close,
             // a sale setting staying on the sale's side)
             let spots = [], packSpot = null;
-            if (!sections) {
-                packSpot = document.createComment(pkg.name);
-                pack.before(packSpot);
-                scroll.append(pack);
-                pack.hidden = false;
-            } else {
+            const fill = secs => {
                 pkg.rows = [...pack.querySelectorAll('.field[data-offer]')];
-                sections.forEach(sec => {
+                secs.forEach(sec => {
                     const box = el('section', 'offer-pack pack-section');
                     box.append(el('h3', 'pack-section-title', escapeHtml(sec.name)));
                     const grid = el('div', 'settings-grid');
@@ -7549,9 +7549,25 @@
                     scroll.append(box);
                 });
                 packageSync(pkg);
+            };
+            if (!sections) {
+                packSpot = document.createComment(pkg.name);
+                pack.before(packSpot);
+                scroll.append(pack);
+                pack.hidden = false;
+            } else {
+                fill(sections);
+                packMenu = { refill: () => {
+                    const at = scroll.scrollTop;
+                    scroll.innerHTML = '';
+                    spots = [];
+                    fill(packageSections(pkg));
+                    scroll.scrollTop = at;
+                } };
             }
             dialog.addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target === dialog) dialog.close(); });
             dialog.addEventListener('close', () => {
+                packMenu = null;
                 if (packSpot) { pack.hidden = true; packSpot.replaceWith(pack); }
                 spots.forEach(({ f, spot }) => spot.replaceWith(f));
                 pkg.rows = null;
@@ -9577,6 +9593,7 @@
                 rebuildSettings();
                 update();
                 if (rowsMenu) rowsMenu.refill();
+                if (packMenu) packMenu.refill();
                 const again = editableFields.find(x => x.field.parentElement.id === home && x.field.querySelector('.vk').textContent === title);
                 if (again) again.field.querySelector('.edit-btn').focus({ preventScroll: true });
             });
