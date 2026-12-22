@@ -13,7 +13,7 @@
 // imported showing: roadhouse-website.js keeps those, and they can't be edited), ASSIGNMENTS: [{ SERVER (account
 // ID), ROWS: ['A', ...], OPEN DONE, DROP DONE, PICKUP DONE (ISO times, blank until done) }], LOG: the lead's floorplan
 // changes, newest first, the last 20 ([{ AT, BY (the lead's name), ROWS: [{ ROW, FROM, TO (server names; blank: Unassigned) }] }]) }, or a restroom check
-// { ID, KIND: 'restroom', TIME, SERVER, CHECK DONE }]), REMOVED WEB IDS (imported showings a manager removed, so they
+// { ID, KIND: 'restroom', TIME, SERVER, CHECK DONE }]), REMOVED WEB IDS (imported showings removed before removing kept them (REMOVED), so they
 // aren't imported again), UPDATED AT and UPDATED BY (the account that last changed it; 'website' for the website's changes).
 // Days are kept (a past day is just never shown again). A showing is the last of the night (last: true) when it's the latest
 // start in its auditorium that day; it isn't saved (older days may still have a LAST SHOWING field, unused).
@@ -23,19 +23,25 @@ import { ROADHOUSE_ROWS, showDay, showMoment } from './roadhouse-shows.js';
 
 const ASSIGNMENT_STEPS = { open: 'OPEN DONE', drop: 'DROP DONE', pickup: 'PICKUP DONE' };
 // A showing with no servers, cleared at a server station screen (the Section Dashboard): saved on the showing itself, and
-// given to servers assigned to it later
+// given to servers assigned to it later (Theater Open isn't cleared there any more; older ones still show)
 const STATION_STEPS = { open: 'STATION OPEN DONE', drop: 'STATION DROP DONE', pickup: 'STATION PICKUP DONE' };
+// A Drop or Pick Up marked completed at a station screen while the showing has servers: off the station screen, and each
+// server who hasn't done it still has it, with a note
+const STATION_MARKS = { drop: 'STATION DROP MARKED', pickup: 'STATION PICKUP MARKED' };
 const MAX_ITEMS = 80;
 const LOG_MAX = 20;   // a showing's floorplan changes kept
 const DAYS_AHEAD = 4;
 const ref_ = day => db.collection('roadhouseSchedule').doc(day);
 const time_ = v => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || '')) ? String(v) : null);
 const isRestroom_ = s => s.KIND === 'restroom';
+// A showing that counts: not a restroom check and not removed (a removed one stays on the Showtime Dashboard, grayed out,
+// until it's restored; everywhere else it's gone, with its servers kept)
+const live_ = s => !isRestroom_(s) && !s.REMOVED;
 const newId_ = taken => { let id; do { id = randomBytes(5).toString('hex'); } while (taken.has(id)); return id; };
 // The IDs of the showings that start latest in their auditorium
 function lastIds_(day, shows) {
   const latest = {};
-  shows.filter(s => !isRestroom_(s)).forEach(s => {
+  shows.filter(live_).forEach(s => {
     const was = latest[s.AUDITORIUM];
     if (!was || showMoment(day, s.START) > showMoment(day, was.START)) latest[s.AUDITORIUM] = s;
   });
@@ -52,7 +58,7 @@ const lastCallModeOf_ = (d, day) => (d && LAST_CALL_MODES.includes(d['LAST CALL 
 function lastCallOf_(day, d) {
   const mode = lastCallModeOf_(d, day);
   if (mode === 'manual') return (d && d['LAST CALL']) || '';
-  const starts = ((d && d.SHOWS) || []).filter(s => !isRestroom_(s)).map(s => showMoment(day, s.START));
+  const starts = ((d && d.SHOWS) || []).filter(live_).map(s => showMoment(day, s.START));
   return starts.length ? hhmmAt_(Math.max(...starts) + Number(mode) * 60000) : '';
 }
 const doneOf_ = (rec, fields) => Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, rec[f] || '']));
@@ -74,7 +80,7 @@ function fullView_(day, d, servers, now) {
     shows: ((d && d.SHOWS) || []).map(s => (isRestroom_(s)
       ? { id: s.ID, kind: 'restroom', time: s.TIME, server: s.SERVER, done: { check: s['CHECK DONE'] || '' } }
       : { id: s.ID, kind: 'show', auditorium: s.AUDITORIUM, start: s.START, end: s.END, title: s.TITLE || '', event: !!s.EVENT, early: s.EARLY || 0,
-        imported: !!s['WEB ID'], last: last.has(s.ID),
+        imported: !!s['WEB ID'], removed: !!s.REMOVED, last: last.has(s.ID),
         assignments: (s.ASSIGNMENTS || []).map(a => ({ server: a.SERVER, rows: a.ROWS || [], done: doneOf_(a, ASSIGNMENT_STEPS) })),
         log: (s.LOG || []).map(l => ({ at: l.AT, by: l.BY, rows: (l.ROWS || []).map(c => ({ row: c.ROW, from: c.FROM, to: c.TO })) })) })),
   };
@@ -85,7 +91,7 @@ function fullView_(day, d, servers, now) {
 // The start of the next showing in a showing's auditorium, whoever is on it ('' if none): its Pick Up is before that Theater Open
 function nextStart_(day, all, s) {
   const at = showMoment(day, s.START);
-  const next = all.filter(x => !isRestroom_(x) && x.AUDITORIUM === s.AUDITORIUM && showMoment(day, x.START) > at)
+  const next = all.filter(x => live_(x) && x.AUDITORIUM === s.AUDITORIUM && showMoment(day, x.START) > at)
     .sort((x, y) => showMoment(day, x.START) - showMoment(day, y.START))[0];
   return next ? next.START : '';
 }
@@ -97,9 +103,9 @@ function serverView_(day, d, id) {
       if (s.SERVER === id) shows.push({ id: s.ID, kind: 'restroom', time: s.TIME, done: { check: s['CHECK DONE'] || '' } });
       return;
     }
-    const a = (s.ASSIGNMENTS || []).find(x => x.SERVER === id);
+    const a = !s.REMOVED && (s.ASSIGNMENTS || []).find(x => x.SERVER === id);
     if (a) shows.push({ id: s.ID, kind: 'show', auditorium: s.AUDITORIUM, start: s.START, end: s.END, title: s.TITLE || '', early: s.EARLY || 0, rows: a.ROWS || [],
-      last: last.has(s.ID), nextStart: nextStart_(day, d.SHOWS, s), done: doneOf_(a, ASSIGNMENT_STEPS) });
+      last: last.has(s.ID), nextStart: nextStart_(day, d.SHOWS, s), done: doneOf_(a, ASSIGNMENT_STEPS), marked: doneOf_(s, STATION_MARKS) });
   });
   return { ok: true, day, lastCall: lastCallOf_(day, d), shows };
 }
@@ -129,11 +135,11 @@ async function changeDay_(day, who, servers, now, change) {
 }
 const showAt_ = (shows, id) => shows.findIndex(x => x.ID === String(id || '') && !isRestroom_(x));
 
-// Managers: a showing or last call (Showtime Dashboard). body: { day } and one of
+// Managers and server leads: a showing or last call (Showtime Dashboard). body: { day } and one of
 //   { lastCallMode: '30' | '60' | 'manual', lastCall: "HH:MM" (manual only) }
 //   { item: { id (a saved one's; blank: new), auditorium, start ("HH:MM"), and title (a movie from movies: it ends at the
 //     start plus the movie's length) or event: true, name, end ("HH:MM", after the start) } } (an imported showing can't be edited)
-//   { removeId } (the showing, with every server's rows on it; an imported one isn't imported again)
+//   { removeId } or { restoreId } (the showing: removed, it's kept with its servers and grayed out on the Showtime Dashboard)
 // A saved showing keeps its servers; one moved to another auditorium keeps only the rows that one has too.
 // movies: the saved movie list ([{ title, length, early }]).
 export async function saveRoadhouseShowtime(who, body, servers, now = Date.now(), movies = []) {
@@ -175,8 +181,15 @@ export async function saveRoadhouseShowtime(who, body, servers, now = Date.now()
     return changeDay_(day, who, servers, now, (shows, d) => {
       const at = showAt_(shows, body.removeId);
       if (at < 0) return 'not_found';
-      if (shows[at]['WEB ID']) d['REMOVED WEB IDS'] = [...new Set((d['REMOVED WEB IDS'] || []).concat(shows[at]['WEB ID']))];
-      shows.splice(at, 1);
+      shows[at] = { ...shows[at], REMOVED: true };
+      return null;
+    });
+  }
+  if (body.restoreId) {
+    return changeDay_(day, who, servers, now, shows => {
+      const at = showAt_(shows, body.restoreId);
+      if (at < 0) return 'not_found';
+      shows[at] = { ...shows[at], REMOVED: false };
       return null;
     });
   }
@@ -365,7 +378,7 @@ async function station_(pass, now) {
 }
 
 // body.pass → today's schedule for the screen: { ok, day, lastCall, expires, shows: [{ id, kind: 'show', auditorium,
-// start, end, title, early, last, done: { open, drop, pickup } (cleared at a station, while it has no servers),
+// start, end, title, early, last, done: { open, drop, pickup } (cleared or marked at a station),
 // assignments: [{ name, rows, done: { open, drop, pickup } }] } or { id, kind: 'restroom', time, name, done: { check } }] }.
 // A missing or expired pass: { ok: false, error: 'station_expired' }.
 export async function roadhouseStation(body, servers, now = Date.now()) {
@@ -374,38 +387,38 @@ export async function roadhouseStation(body, servers, now = Date.now()) {
   const day = showDay(now);
   const d = await ref_(day).get();
   const raw = new Map(((d.exists && d.data().SHOWS) || []).map(s => [s.ID, s]));
+  const stationDone = s => Object.fromEntries(Object.entries(doneOf_(s, STATION_STEPS)).map(([k, v]) => [k, v || (s[STATION_MARKS[k]] || '')]));
   const v = fullView_(day, d.exists ? d.data() : null, servers, now);
   const nameOf = id => (servers.find(s => s.id === id) || {}).name || 'Removed server';
   return {
     ok: true, day, lastCall: v.lastCall, expires: pass.EXPIRES,
-    shows: v.shows.map(s => (s.kind === 'restroom' ? { id: s.id, kind: 'restroom', time: s.time, name: s.server ? nameOf(s.server) : '', done: s.done }
+    shows: v.shows.filter(s => !s.removed).map(s => (s.kind === 'restroom' ? { id: s.id, kind: 'restroom', time: s.time, name: s.server ? nameOf(s.server) : '', done: s.done }
       : { id: s.id, kind: 'show', auditorium: s.auditorium, start: s.start, end: s.end, title: s.title, early: s.early, last: s.last,
-        done: doneOf_(raw.get(s.id) || {}, STATION_STEPS), assignments: s.assignments.map(a => ({ name: nameOf(a.server), rows: a.rows, done: a.done })) })),
+        done: stationDone(raw.get(s.id) || {}), assignments: s.assignments.map(a => ({ name: nameOf(a.server), rows: a.rows, done: a.done })) })),
   };
 }
 
-// A station screen clears a step of a showing that has no servers (completeRoadhouseStation; done again keeps the first
-// time) or undoes it (undoRoadhouseStation), today. body: { pass, showId, step: 'open' | 'drop' | 'pickup' }. Once it
-// has servers, each clears it on their own dashboard: 'has_servers'.
+// A station screen marks a showing's Drop or Pick Up completed (completeRoadhouseStation; done again keeps the first time)
+// or undoes it (undoRoadhouseStation), today. body: { pass, showId, step: 'drop' | 'pickup' }. With no servers it's
+// cleared (STATION_STEPS: servers assigned later have it done); with servers it's marked (STATION_MARKS: each who hasn't
+// done it still has it, with a note). Undo takes off either.
 export const completeRoadhouseStation = (body, servers, now = Date.now()) => setStationStep_(body, servers, now, true);
 export const undoRoadhouseStation = (body, servers, now = Date.now()) => setStationStep_(body, servers, now, false);
 async function setStationStep_(body, servers, now, done) {
   if (!(await station_(body.pass, now))) return { ok: false, error: 'station_expired' };
-  const field = STATION_STEPS[body.step];
-  if (!field) return { ok: false, error: 'invalid_step' };
+  if (!STATION_MARKS[body.step]) return { ok: false, error: 'invalid_step' };
   const day = showDay(now);
   const error = await db.runTransaction(async tx => {
     const snap = await tx.get(ref_(day));
     const shows = (snap.exists && snap.data().SHOWS) || [];
-    const s = shows.find(x => x.ID === String(body.showId || '') && !isRestroom_(x));
+    const s = shows.find(x => x.ID === String(body.showId || '') && live_(x));
     if (!s) return 'not_found';
-    if ((s.ASSIGNMENTS || []).length) return 'has_servers';
-    const was = s[field] || '';
-    const next = done ? was || new Date(now).toISOString() : '';
-    if (next !== was) {
-      s[field] = next;
-      tx.update(ref_(day), { SHOWS: shows, 'UPDATED AT': new Date(now).toISOString() });
-    }
+    const fields = [STATION_STEPS[body.step], STATION_MARKS[body.step]];
+    const field = fields[(s.ASSIGNMENTS || []).length ? 1 : 0];
+    const before = JSON.stringify(fields.map(f => s[f] || ''));
+    if (done) s[field] = s[fields[0]] || s[fields[1]] || new Date(now).toISOString();
+    else fields.forEach(f => { s[f] = ''; });
+    if (JSON.stringify(fields.map(f => s[f] || '')) !== before) tx.update(ref_(day), { SHOWS: shows, 'UPDATED AT': new Date(now).toISOString() });
     return '';
   });
   return error ? { ok: false, error } : roadhouseStation(body, servers, now);

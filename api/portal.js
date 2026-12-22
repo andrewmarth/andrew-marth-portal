@@ -820,13 +820,14 @@ export async function handle(body, query, meta = {}) {
     if (body.action === 'roadhouseSchedule' && !hasRole_(account, 'MANAGER') && !hasRole_(account, 'SERVER LEAD')) return { ok: false, error: 'not_allowed' };
     // (a server station screen: any SERVER, SERVER LEAD or MANAGER swaps their sign-in there for a station pass)
     if (body.action === 'openRoadhouseStation') return ROADHOUSE_ROLES.some(r => hasRole_(account, r)) ? await openRoadhouseStation(id) : { ok: false, error: 'not_allowed' };
-    if (body.action === 'saveRoadhouseShowtime' && !hasRole_(account, 'MANAGER')) return { ok: false, error: 'not_allowed' };
+    if (body.action === 'saveRoadhouseShowtime' && !hasRole_(account, 'MANAGER') && !hasRole_(account, 'SERVER LEAD')) return { ok: false, error: 'not_allowed' };
     if (body.action === 'saveRoadhouseSchedule' && !hasRole_(account, 'SERVER LEAD')) return { ok: false, error: 'not_allowed' };
     if (body.action === 'roadhouseSchedule') return await roadhouseSchedule(body, await roadhouseServers_());
     if (body.action === 'saveRoadhouseShowtime') return await saveRoadhouseShowtime(id, body, await roadhouseServers_(), Date.now(), (await roadhouseMovies()).movies);
-    // (the Showtime Dashboard's movie list: each movie's length and early out)
-    if (['roadhouseMovies', 'saveRoadhouseMovie'].includes(body.action) && !hasRole_(account, 'MANAGER')) return { ok: false, error: 'not_allowed' };
-    if (body.action === 'roadhouseMovies') return await roadhouseMovies();
+    // (the Showtime Dashboard's movie list: each movie's length and early out; server leads only pick from it)
+    if (body.action === 'roadhouseMovies' && !hasRole_(account, 'MANAGER') && !hasRole_(account, 'SERVER LEAD')) return { ok: false, error: 'not_allowed' };
+    if (body.action === 'saveRoadhouseMovie' && !hasRole_(account, 'MANAGER')) return { ok: false, error: 'not_allowed' };
+    if (body.action === 'roadhouseMovies') return { ...(await roadhouseMovies()), canEdit: hasRole_(account, 'MANAGER') };
     if (body.action === 'saveRoadhouseMovie') return await saveRoadhouseMovie(id, body, await roadhouseServers_());
     // (the Sling page: connecting the theater's Sling schedule, then reading a day's shifts)
     const SLING_ACTIONS = { slingStatus, slingRequestSent, saveSlingApp, slingStart, slingFinish, slingDisconnect };
