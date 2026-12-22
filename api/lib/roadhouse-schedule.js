@@ -22,6 +22,9 @@ import { createHash, randomBytes } from 'node:crypto';
 import { ROADHOUSE_ROWS, showDay, showMoment } from './roadhouse-shows.js';
 
 const ASSIGNMENT_STEPS = { open: 'OPEN DONE', drop: 'DROP DONE', pickup: 'PICKUP DONE' };
+// A showing with no servers, cleared at a server station screen (the Section Dashboard): saved on the showing itself, and
+// given to servers assigned to it later
+const STATION_STEPS = { open: 'STATION OPEN DONE', drop: 'STATION DROP DONE', pickup: 'STATION PICKUP DONE' };
 const MAX_ITEMS = 80;
 const LOG_MAX = 20;   // a showing's floorplan changes kept
 const DAYS_AHEAD = 4;
@@ -215,7 +218,7 @@ export async function saveRoadhouseSchedule(who, body, servers, now = Date.now()
         rows.forEach(r => used.add(r));
         rows.sort((x, y) => allowed.indexOf(x) - allowed.indexOf(y));
         const was = (shows[at].ASSIGNMENTS || []).find(x => x.SERVER === server);
-        assignments.push({ SERVER: server, ROWS: rows, ...Object.fromEntries(Object.values(ASSIGNMENT_STEPS).map(f => [f, was ? was[f] || '' : ''])) });
+        assignments.push({ SERVER: server, ROWS: rows, ...Object.fromEntries(Object.entries(ASSIGNMENT_STEPS).map(([k, f]) => [f, was ? was[f] || '' : shows[at][STATION_STEPS[k]] || ''])) });
       }
       // The change log: each row whose server changed (names as they are now), newest first, the last LOG_MAX kept
       const nameOf = id => (id ? (servers.find(s => s.id === id) || {}).name || 'Removed server' : '');
@@ -354,21 +357,56 @@ export async function openRoadhouseStation(who, now = Date.now()) {
   return { ok: true, pass, expires };
 }
 
+// A pass's saved record while it's good, else null
+async function station_(pass, now) {
+  if (!/^[0-9a-f]{48}$/.test(String(pass || ''))) return null;
+  const snap = await stationRef_(pass).get();
+  return snap.exists && Date.parse(snap.data().EXPIRES) > now ? snap.data() : null;
+}
+
 // body.pass → today's schedule for the screen: { ok, day, lastCall, expires, shows: [{ id, kind: 'show', auditorium,
-// start, end, title, early, last, assignments: [{ name, rows, done: { open, drop, pickup } }] } or { id, kind: 'restroom',
-// time, name, done: { check } }] }. A missing or expired pass: { ok: false, error: 'station_expired' }.
+// start, end, title, early, last, done: { open, drop, pickup } (cleared at a station, while it has no servers),
+// assignments: [{ name, rows, done: { open, drop, pickup } }] } or { id, kind: 'restroom', time, name, done: { check } }] }.
+// A missing or expired pass: { ok: false, error: 'station_expired' }.
 export async function roadhouseStation(body, servers, now = Date.now()) {
-  if (!/^[0-9a-f]{48}$/.test(String(body.pass || ''))) return { ok: false, error: 'station_expired' };
-  const snap = await stationRef_(body.pass).get();
-  if (!snap.exists || !(Date.parse(snap.data().EXPIRES) > now)) return { ok: false, error: 'station_expired' };
+  const pass = await station_(body.pass, now);
+  if (!pass) return { ok: false, error: 'station_expired' };
   const day = showDay(now);
   const d = await ref_(day).get();
+  const raw = new Map(((d.exists && d.data().SHOWS) || []).map(s => [s.ID, s]));
   const v = fullView_(day, d.exists ? d.data() : null, servers, now);
   const nameOf = id => (servers.find(s => s.id === id) || {}).name || 'Removed server';
   return {
-    ok: true, day, lastCall: v.lastCall, expires: snap.data().EXPIRES,
+    ok: true, day, lastCall: v.lastCall, expires: pass.EXPIRES,
     shows: v.shows.map(s => (s.kind === 'restroom' ? { id: s.id, kind: 'restroom', time: s.time, name: s.server ? nameOf(s.server) : '', done: s.done }
       : { id: s.id, kind: 'show', auditorium: s.auditorium, start: s.start, end: s.end, title: s.title, early: s.early, last: s.last,
-        assignments: s.assignments.map(a => ({ name: nameOf(a.server), rows: a.rows, done: a.done })) })),
+        done: doneOf_(raw.get(s.id) || {}, STATION_STEPS), assignments: s.assignments.map(a => ({ name: nameOf(a.server), rows: a.rows, done: a.done })) })),
   };
+}
+
+// A station screen clears a step of a showing that has no servers (completeRoadhouseStation; done again keeps the first
+// time) or undoes it (undoRoadhouseStation), today. body: { pass, showId, step: 'open' | 'drop' | 'pickup' }. Once it
+// has servers, each clears it on their own dashboard: 'has_servers'.
+export const completeRoadhouseStation = (body, servers, now = Date.now()) => setStationStep_(body, servers, now, true);
+export const undoRoadhouseStation = (body, servers, now = Date.now()) => setStationStep_(body, servers, now, false);
+async function setStationStep_(body, servers, now, done) {
+  if (!(await station_(body.pass, now))) return { ok: false, error: 'station_expired' };
+  const field = STATION_STEPS[body.step];
+  if (!field) return { ok: false, error: 'invalid_step' };
+  const day = showDay(now);
+  const error = await db.runTransaction(async tx => {
+    const snap = await tx.get(ref_(day));
+    const shows = (snap.exists && snap.data().SHOWS) || [];
+    const s = shows.find(x => x.ID === String(body.showId || '') && !isRestroom_(x));
+    if (!s) return 'not_found';
+    if ((s.ASSIGNMENTS || []).length) return 'has_servers';
+    const was = s[field] || '';
+    const next = done ? was || new Date(now).toISOString() : '';
+    if (next !== was) {
+      s[field] = next;
+      tx.update(ref_(day), { SHOWS: shows, 'UPDATED AT': new Date(now).toISOString() });
+    }
+    return '';
+  });
+  return error ? { ok: false, error } : roadhouseStation(body, servers, now);
 }

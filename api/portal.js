@@ -11,7 +11,7 @@ import { censusDesignation, TRACT_LIST_YEAR } from './lib/census.js';
 import { PREFERENCES, PREFERENCE_COLUMN, MOVED_FROM, PAGE_DEFAULTS, SELLER_QUESTIONS, genericFields, defaultFields, withStarts, columnsOf, checkFields, blankFields, limitOf, eitherType } from './lib/page-setup.js';
 import { firebaseUsage, neonUsage } from './lib/usage.js';
 import { roadhouseShows, saveRoadhouseShows, completeRoadhouseStep, undoRoadhouseStep } from './lib/roadhouse-shows.js';
-import { roadhouseSchedule, saveRoadhouseShowtime, saveRoadhouseSchedule, roadhouseAssignments, completeRoadhouseAssignment, undoRoadhouseAssignment, openRoadhouseStation, roadhouseStation } from './lib/roadhouse-schedule.js';
+import { roadhouseSchedule, saveRoadhouseShowtime, saveRoadhouseSchedule, roadhouseAssignments, completeRoadhouseAssignment, undoRoadhouseAssignment, openRoadhouseStation, roadhouseStation, completeRoadhouseStation, undoRoadhouseStation } from './lib/roadhouse-schedule.js';
 import { roadhouseMovies, saveRoadhouseMovie, syncRoadhouseWebsite } from './lib/roadhouse-website.js';
 import { slingStatus, slingRequestSent, saveSlingApp, slingStart, slingFinish, slingDisconnect, slingShifts } from './lib/sling.js';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -706,6 +706,8 @@ export async function handle(body, query, meta = {}) {
     if (body.action === 'listingImage') return await publicListingImage_(body);
     // roadhouseservers.com's Section Dashboard (a server station screen): today's schedule, with a station pass in place of a sign-in
     if (body.action === 'roadhouseStation') return await roadhouseStation(body, await roadhouseServers_());
+    if (body.action === 'completeRoadhouseStation') return await completeRoadhouseStation(body, await roadhouseServers_());
+    if (body.action === 'undoRoadhouseStation') return await undoRoadhouseStation(body, await roadhouseServers_());
     const phone = await verifyPhone(body.idToken);
     if (!phone) return { ok: false, error: 'unauthorized' };
 
