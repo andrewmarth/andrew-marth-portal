@@ -120,7 +120,12 @@ export async function slingSignIn(who, body) {
   if (!email || !password) return { ok: false, error: 'sling_login_missing' };
   const r = await sling_('/account/login', { method: 'POST', body: { email, password } });
   if (r.status === 409) return { ok: false, error: 'sling_wrong_login' };
-  if (r.status !== 200 || !r.auth) { console.error('Sling sign-in reply', r.status); return { ok: false, error: 'sling_refused' }; }
+  if (r.status !== 200 || !r.auth) {
+    // Sling's reason, for working out a refused sign-in: never the password or email, even if Sling echoes them back
+    const reason = JSON.stringify(r.json).split(password).join('[password]').split(email).join('[email]').slice(0, 1000);
+    console.error('Sling sign-in reply', r.status, reason);
+    return { ok: false, error: 'sling_refused' };
+  }
   return connect_(who, 'signin', r.auth);
 }
 
