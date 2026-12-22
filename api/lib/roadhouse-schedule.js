@@ -32,6 +32,9 @@ const MAX_ITEMS = 80;
 const LOG_MAX = 20;   // a showing's floorplan changes kept
 const DAYS_AHEAD = 4;
 const ref_ = day => db.collection('roadhouseSchedule').doc(day);
+// Live updates: a change to today's schedule also sets roadhouseLive/<day> (AT: when, nothing else), the one record
+// browsers may read (firestore.rules); the Server and Section Dashboards listen to it and then fetch their view again
+const bump_ = (tx, day, now) => { if (day === showDay(now)) tx.set(db.collection('roadhouseLive').doc(day), { AT: new Date(now).toISOString() }); };
 const time_ = v => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || '')) ? String(v) : null);
 const isRestroom_ = s => s.KIND === 'restroom';
 // A showing that counts: not a restroom check and not removed (a removed one stays on the Showtime Dashboard, grayed out,
@@ -130,6 +133,7 @@ async function changeDay_(day, who, servers, now, change) {
     if (error) return { ok: false, error };
     const saved = { ...d, DAY: day, 'LAST CALL': d['LAST CALL'] || '', SHOWS: shows, 'UPDATED AT': new Date(now).toISOString(), 'UPDATED BY': String(who) };
     tx.set(ref_(day), saved);
+    bump_(tx, day, now);
     return fullView_(day, saved, servers, now);
   });
 }
@@ -304,6 +308,7 @@ async function setAssignmentStep_(id, body, now, done) {
     if (next !== was) {
       rec[field] = next;
       tx.update(ref_(day), { SHOWS: shows, 'UPDATED AT': new Date(now).toISOString() });
+      bump_(tx, day, now);
     }
     return serverView_(day, d, id);
   });
@@ -335,6 +340,7 @@ export async function applyWebsiteDay(day, { booked, listed }, servers, now = Da
     }
     if (JSON.stringify(shows) === before) return false;
     tx.set(ref_(day), { ...d, DAY: day, SHOWS: shows, 'UPDATED AT': new Date(now).toISOString(), 'UPDATED BY': 'website' });
+    bump_(tx, day, now);
     return true;
   });
 }
@@ -351,6 +357,7 @@ export async function applyMovie(day, title, movie, servers, now = Date.now()) {
       : { ...s, EARLY: movie.EARLY || 0, END: endOf_(day, s.START, movie.LENGTH) }));
     if (JSON.stringify(shows) === before) return false;
     tx.set(ref_(day), { ...d, SHOWS: shows, 'UPDATED AT': new Date(now).toISOString() });
+    bump_(tx, day, now);
     return true;
   });
 }
@@ -418,7 +425,10 @@ async function setStationStep_(body, servers, now, done) {
     const before = JSON.stringify(fields.map(f => s[f] || ''));
     if (done) s[field] = s[fields[0]] || s[fields[1]] || new Date(now).toISOString();
     else fields.forEach(f => { s[f] = ''; });
-    if (JSON.stringify(fields.map(f => s[f] || '')) !== before) tx.update(ref_(day), { SHOWS: shows, 'UPDATED AT': new Date(now).toISOString() });
+    if (JSON.stringify(fields.map(f => s[f] || '')) !== before) {
+      tx.update(ref_(day), { SHOWS: shows, 'UPDATED AT': new Date(now).toISOString() });
+      bump_(tx, day, now);
+    }
     return '';
   });
   return error ? { ok: false, error } : roadhouseStation(body, servers, now);

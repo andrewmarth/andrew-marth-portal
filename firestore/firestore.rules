@@ -1,11 +1,18 @@
 rules_version = '2';
 
 // The portal never reads or writes Firestore from the browser: everything goes through the Portal API
-// (a Cloud Function using a service account, which these rules don't apply to). So no client access at all.
+// (a Cloud Function using a service account, which these rules don't apply to). So no client access at all,
+// with one exception below.
 service cloud.firestore {
   match /databases/{database}/documents {
     match /{document=**} {
       allow read, write: if false;
+    }
+    // roadhouseservers.com's live updates: roadhouseLive/<day> holds only when today's schedule last changed (AT), no
+    // names or phone numbers. The Server and Section Dashboards (a station screen has no sign-in) listen to it and then
+    // ask the Portal API for the new data. Read one at a time only, never written from a browser.
+    match /roadhouseLive/{day} {
+      allow get: if true;
     }
   }
 }
