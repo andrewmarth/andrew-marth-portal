@@ -18,7 +18,7 @@
 // Days are kept (a past day is just never shown again). A showing is the last of the night (last: true) when it's the latest
 // start in its auditorium that day; it isn't saved (older days may still have a LAST SHOWING field, unused).
 import { db } from './store.js';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { ROADHOUSE_ROWS, showDay, showMoment } from './roadhouse-shows.js';
 
 const ASSIGNMENT_STEPS = { open: 'OPEN DONE', drop: 'DROP DONE', pickup: 'PICKUP DONE' };
@@ -330,4 +330,38 @@ export async function applyMovie(day, title, movie, servers, now = Date.now()) {
     tx.set(ref_(day), { ...d, SHOWS: shows, 'UPDATED AT': new Date(now).toISOString() });
     return true;
   });
+}
+
+// --- The Section Dashboard (station.html): a screen at a server station shows a section's cards for everyone on them ---
+// A SERVER, SERVER LEAD or MANAGER signs in on the screen once a day; that sign-in is swapped for a station pass (and
+// ended on the screen), so no one's account stays open there. A pass opens only today's schedule, with names and never
+// phone numbers, until the next 6 AM. Saved on roadhouseStations/<sha256 of the pass> (so the saved IDs can't be used as
+// passes): CREATED AT, CREATED BY (the account), EXPIRES (ISO).
+// shortcut: expired passes are never deleted (one small document a day); clear them out if the collection ever matters.
+const stationRef_ = pass => db.collection('roadhouseStations').doc(createHash('sha256').update(String(pass)).digest('hex'));
+
+export async function openRoadhouseStation(who, now = Date.now()) {
+  const pass = randomBytes(24).toString('hex');
+  const expires = new Date(Date.parse(showDay(now) + 'T06:00:00-07:00') + 864e5).toISOString();
+  await stationRef_(pass).set({ 'CREATED AT': new Date(now).toISOString(), 'CREATED BY': String(who), EXPIRES: expires });
+  return { ok: true, pass, expires };
+}
+
+// body.pass → today's schedule for the screen: { ok, day, lastCall, expires, shows: [{ id, kind: 'show', auditorium,
+// start, end, title, early, last, assignments: [{ name, rows, done: { open, drop, pickup } }] } or { id, kind: 'restroom',
+// time, name, done: { check } }] }. A missing or expired pass: { ok: false, error: 'station_expired' }.
+export async function roadhouseStation(body, servers, now = Date.now()) {
+  if (!/^[0-9a-f]{48}$/.test(String(body.pass || ''))) return { ok: false, error: 'station_expired' };
+  const snap = await stationRef_(body.pass).get();
+  if (!snap.exists || !(Date.parse(snap.data().EXPIRES) > now)) return { ok: false, error: 'station_expired' };
+  const day = showDay(now);
+  const d = await ref_(day).get();
+  const v = fullView_(day, d.exists ? d.data() : null, servers, now);
+  const nameOf = id => (servers.find(s => s.id === id) || {}).name || 'Removed server';
+  return {
+    ok: true, day, lastCall: v.lastCall, expires: snap.data().EXPIRES,
+    shows: v.shows.map(s => (s.kind === 'restroom' ? { id: s.id, kind: 'restroom', time: s.time, name: s.server ? nameOf(s.server) : '', done: s.done }
+      : { id: s.id, kind: 'show', auditorium: s.auditorium, start: s.start, end: s.end, title: s.title, early: s.early, last: s.last,
+        assignments: s.assignments.map(a => ({ name: nameOf(a.server), rows: a.rows, done: a.done })) })),
+  };
 }

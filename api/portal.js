@@ -11,9 +11,9 @@ import { censusDesignation, TRACT_LIST_YEAR } from './lib/census.js';
 import { PREFERENCES, PREFERENCE_COLUMN, MOVED_FROM, PAGE_DEFAULTS, SELLER_QUESTIONS, genericFields, defaultFields, withStarts, columnsOf, checkFields, blankFields, limitOf, eitherType } from './lib/page-setup.js';
 import { firebaseUsage, neonUsage } from './lib/usage.js';
 import { roadhouseShows, saveRoadhouseShows, completeRoadhouseStep, undoRoadhouseStep } from './lib/roadhouse-shows.js';
-import { roadhouseSchedule, saveRoadhouseShowtime, saveRoadhouseSchedule, roadhouseAssignments, completeRoadhouseAssignment, undoRoadhouseAssignment } from './lib/roadhouse-schedule.js';
+import { roadhouseSchedule, saveRoadhouseShowtime, saveRoadhouseSchedule, roadhouseAssignments, completeRoadhouseAssignment, undoRoadhouseAssignment, openRoadhouseStation, roadhouseStation } from './lib/roadhouse-schedule.js';
 import { roadhouseMovies, saveRoadhouseMovie, syncRoadhouseWebsite } from './lib/roadhouse-website.js';
-import { slingStatus, saveSlingApp, slingStart, slingFinish, slingSignIn, slingDisconnect, slingShifts } from './lib/sling.js';
+import { slingStatus, slingRequestSent, saveSlingApp, slingStart, slingFinish, slingDisconnect, slingShifts } from './lib/sling.js';
 import { FieldValue } from 'firebase-admin/firestore';
 import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
@@ -704,6 +704,8 @@ export async function handle(body, query, meta = {}) {
     // az-ho.me listing pages (public, no sign-in): a listed home's details and photos
     if (body.action === 'listing') return await publicListing_(body);
     if (body.action === 'listingImage') return await publicListingImage_(body);
+    // roadhouseservers.com's Section Dashboard (a server station screen): today's schedule, with a station pass in place of a sign-in
+    if (body.action === 'roadhouseStation') return await roadhouseStation(body, await roadhouseServers_());
     const phone = await verifyPhone(body.idToken);
     if (!phone) return { ok: false, error: 'unauthorized' };
 
@@ -814,6 +816,8 @@ export async function handle(body, query, meta = {}) {
     // assign the rows and restroom checks (Lead Dashboard); every account sees and checks off only its own rows and
     // restroom checks today (Server Dashboard)
     if (body.action === 'roadhouseSchedule' && !hasRole_(account, 'MANAGER') && !hasRole_(account, 'SERVER LEAD')) return { ok: false, error: 'not_allowed' };
+    // (a server station screen: any SERVER, SERVER LEAD or MANAGER swaps their sign-in there for a station pass)
+    if (body.action === 'openRoadhouseStation') return ROADHOUSE_ROLES.some(r => hasRole_(account, r)) ? await openRoadhouseStation(id) : { ok: false, error: 'not_allowed' };
     if (body.action === 'saveRoadhouseShowtime' && !hasRole_(account, 'MANAGER')) return { ok: false, error: 'not_allowed' };
     if (body.action === 'saveRoadhouseSchedule' && !hasRole_(account, 'SERVER LEAD')) return { ok: false, error: 'not_allowed' };
     if (body.action === 'roadhouseSchedule') return await roadhouseSchedule(body, await roadhouseServers_());
@@ -823,7 +827,7 @@ export async function handle(body, query, meta = {}) {
     if (body.action === 'roadhouseMovies') return await roadhouseMovies();
     if (body.action === 'saveRoadhouseMovie') return await saveRoadhouseMovie(id, body, await roadhouseServers_());
     // (the Sling page: connecting the theater's Sling schedule, then reading a day's shifts)
-    const SLING_ACTIONS = { slingStatus, saveSlingApp, slingStart, slingFinish, slingSignIn, slingDisconnect };
+    const SLING_ACTIONS = { slingStatus, slingRequestSent, saveSlingApp, slingStart, slingFinish, slingDisconnect };
     if ((SLING_ACTIONS[body.action] || body.action === 'slingShifts') && !hasRole_(account, 'MANAGER') && !hasRole_(account, 'ROADHOUSE ADMIN')) return { ok: false, error: 'not_allowed' };
     if (body.action === 'slingShifts') return await slingShifts(body, await roadhouseServers_());
     if (SLING_ACTIONS[body.action]) return await SLING_ACTIONS[body.action](id, body);

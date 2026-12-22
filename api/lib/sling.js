@@ -1,16 +1,16 @@
 // roadhouseservers.com's Sling page (MANAGER and ROADHOUSE ADMIN accounts; portal.js checks the roles): connects the
 // theater's Sling schedule, then reads a show day's published shifts.
 //
-// Two ways to connect, both made by someone who has Sling access:
-//   - A Sling App (OAuth2): its App ID, secret and approval page address come from Sling and are saved here once
-//     (saveSlingApp). Connect Sling sends them to that page with a one-time state; Sling sends them back to REDIRECT with
-//     a code, which slingFinish trades for a token. Their password is typed only on Sling's own site.
-//   - A Sling sign-in (slingSignIn): email and password, sent to Sling once. Only the session token Sling gives back is
-//     kept, never the password. Sling sessions end after 4 weeks, so each read renews one older than RENEW_AFTER.
+// It connects with a Sling App (OAuth2), set up in steps on the page: a Sling admin asks Sling support for the app
+// (slingRequestSent marks that done), its App ID, secret and approval page address are saved here once (saveSlingApp),
+// then Connect Sling sends someone with Sling access to that page with a one-time state; Sling sends them back to
+// REDIRECT with a code, which slingFinish trades for a token. Their password is typed only on Sling's own site. (A
+// sign-in with an email and password was tried and dropped: Sling asks for a CAPTCHA, which only its own site can show.)
 //
 // Saved on roadhouseSettings/sling (Firestore has no browser access; only this API reads it): CLIENT ID, CLIENT SECRET,
-// AUTHORIZE URL, SCOPES, STATE + STATE AT (the pending Connect), MODE ('oauth' or 'signin'), AUTH (the Authorization
-// header value), ORG ID, USER ID, CONNECTED AT, CONNECTED BY, RENEWED AT. The secret and AUTH never leave the API.
+// AUTHORIZE URL, SCOPES, REQUEST SENT AT (when the request to Sling support was sent; blank: not yet), STATE + STATE AT
+// (the pending Connect), MODE ('oauth'), AUTH (the Authorization header value), ORG ID, USER ID, CONNECTED AT,
+// CONNECTED BY, RENEWED AT. The secret and AUTH never leave the API.
 //
 // shortcut: Sling's API docs don't describe the token reply, which calendar events are shifts, or a published flag, so
 // these are read defensively (see shiftsOf_); check them against the first real connection.
@@ -20,7 +20,6 @@ import { randomBytes } from 'node:crypto';
 const API = 'https://api.getsling.com/v1';
 export const SLING_REDIRECT = 'https://roadhouseservers.com/sling';
 const STATE_MINUTES = 15;
-const RENEW_AFTER = 7 * 864e5;
 const ref_ = () => db.collection('roadhouseSettings').doc('sling');
 const text_ = (v, max) => String(v === undefined || v === null ? '' : v).trim().slice(0, max);
 const httpsUrl_ = v => { try { const u = new URL(v); return u.protocol === 'https:' ? u.toString() : null; } catch { return null; } };
@@ -62,15 +61,21 @@ async function connect_(who, mode, auth) {
   return slingStatus();
 }
 
-// The page's view: { ok, redirectUri, app: { clientId, authorizeUrl, scopes } or null, connection: { mode, connectedAt,
-// connectedBy } or null }
+// The page's view: { ok, redirectUri, requestSentAt (ISO; blank: not yet), app: { clientId, authorizeUrl, scopes } or
+// null, connection: { mode, connectedAt, connectedBy } or null }
 export async function slingStatus() {
   const d = await settings_();
   return {
-    ok: true, redirectUri: SLING_REDIRECT,
+    ok: true, redirectUri: SLING_REDIRECT, requestSentAt: d['REQUEST SENT AT'] || '',
     app: d['CLIENT ID'] ? { clientId: d['CLIENT ID'], authorizeUrl: d['AUTHORIZE URL'] || '', scopes: d.SCOPES || '' } : null,
     connection: d.AUTH ? { mode: d.MODE, connectedAt: d['CONNECTED AT'], connectedBy: d['CONNECTED BY'] } : null,
   };
+}
+
+// Step 1 of the setup: the request to Sling support was sent ({ sent: true }), or not after all ({ sent: false })
+export async function slingRequestSent(who, body) {
+  await ref_().set({ 'REQUEST SENT AT': body.sent ? new Date().toISOString() : '', 'UPDATED BY': String(who) }, { merge: true });
+  return slingStatus();
 }
 
 // The Sling App's details from Sling: { clientId, clientSecret (blank: keep the saved one), authorizeUrl, scopes }
@@ -114,24 +119,8 @@ export async function slingFinish(who, body) {
   return connect_(who, 'oauth', 'Bearer ' + token);
 }
 
-// A Sling sign-in: { email, password }, sent to Sling once and not kept
-export async function slingSignIn(who, body) {
-  const email = text_(body.email, 200), password = String(body.password || '').slice(0, 200);
-  if (!email || !password) return { ok: false, error: 'sling_login_missing' };
-  const r = await sling_('/account/login', { method: 'POST', body: { email, password } });
-  if (r.status === 409) return { ok: false, error: 'sling_wrong_login' };
-  if (r.status !== 200 || !r.auth) {
-    // Sling's reason, for working out a refused sign-in: never the password or email, even if Sling echoes them back
-    const reason = JSON.stringify(r.json).split(password).join('[password]').split(email).join('[email]').slice(0, 1000);
-    console.error('Sling sign-in reply', r.status, reason);
-    return { ok: false, error: 'sling_refused' };
-  }
-  return connect_(who, 'signin', r.auth);
-}
-
 export async function slingDisconnect() {
   const d = await settings_();
-  if (d.MODE === 'signin' && d.AUTH) await sling_('/account/session', { method: 'DELETE', auth: d.AUTH }).catch(err => console.error(err));
   await ref_().set(CLEARED, { merge: true });
   return slingStatus();
 }
@@ -153,13 +142,6 @@ export async function slingShifts(body, accounts = []) {
   const d = await settings_();
   if (!d.AUTH) return { ok: false, error: 'sling_not_connected' };
   let auth = d.AUTH;
-  if (d.MODE === 'signin' && Date.now() - Date.parse(d['RENEWED AT'] || 0) > RENEW_AFTER) {
-    const r = await sling_('/account/session', { method: 'POST', auth });
-    if ((r.status === 200 || r.status === 201) && r.auth) {
-      auth = r.auth;
-      await ref_().set({ AUTH: auth, 'RENEWED AT': new Date().toISOString() }, { merge: true });
-    }
-  }
   const next = new Date(Date.parse(day + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
   const dates = day + 'T06:00:00-07:00/' + next + 'T06:00:00-07:00';
   const [cal, users] = await Promise.all([
