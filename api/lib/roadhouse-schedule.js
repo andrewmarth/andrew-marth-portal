@@ -79,6 +79,13 @@ function fullView_(day, d, servers, now) {
 
 // One server's part of the day, in the shape the Server Dashboard already uses: { ok, day, lastCall, shows: [{ id,
 // kind: 'show', auditorium, start, end, title, early, rows (theirs), last, done (theirs) } or { id, kind: 'restroom', time, done }] }
+// The start of the next showing in a showing's auditorium, whoever is on it ('' if none): its Pick Up is before that Theater Open
+function nextStart_(day, all, s) {
+  const at = showMoment(day, s.START);
+  const next = all.filter(x => !isRestroom_(x) && x.AUDITORIUM === s.AUDITORIUM && showMoment(day, x.START) > at)
+    .sort((x, y) => showMoment(day, x.START) - showMoment(day, y.START))[0];
+  return next ? next.START : '';
+}
 function serverView_(day, d, id) {
   const shows = [];
   const last = lastIds_(day, (d && d.SHOWS) || []);
@@ -89,7 +96,7 @@ function serverView_(day, d, id) {
     }
     const a = (s.ASSIGNMENTS || []).find(x => x.SERVER === id);
     if (a) shows.push({ id: s.ID, kind: 'show', auditorium: s.AUDITORIUM, start: s.START, end: s.END, title: s.TITLE || '', early: s.EARLY || 0, rows: a.ROWS || [],
-      last: last.has(s.ID), done: doneOf_(a, ASSIGNMENT_STEPS) });
+      last: last.has(s.ID), nextStart: nextStart_(day, d.SHOWS, s), done: doneOf_(a, ASSIGNMENT_STEPS) });
   });
   return { ok: true, day, lastCall: lastCallOf_(day, d), shows };
 }
