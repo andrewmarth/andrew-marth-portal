@@ -6453,8 +6453,17 @@
                     closedVersion = await pickClosedVersion();
                     if (!closedVersion) return;
                 }
+                // (Received HOA Addendum saved Yes: with the seller's copy)
+                const hoaChanged = ['HAS HOA', 'RECEIVED HOA ADDENDUM'].some(k => k in rawDraft());
+                if (hoaChanged && receivedHoa() && !hoaUpload && !hoaDoc) return 'Upload the seller’s HOA Addendum (HOA Addendum Upload) too.';
+                if (hoaUpload && !(contractTemplatesInfo && contractTemplatesInfo.hoaAddendum)) return 'Pick the HOA Addendum template on the Contract Templates page first.';
                 saveBtn.classList.add('is-loading');
                 try {
+                    if (hoaUpload) {
+                        const up = await api({ action: 'uploadContract', pageId, side: PACKAGES.offer.side(), templateId: contractTemplatesInfo.hoaAddendum, pdf: hoaUpload.pdf,
+                            pageWidths: hoaUpload.widths, status: 'Other Signed', dateSigned: hoaUpload.dateSigned, hoaReceived: true });
+                        if (!up.ok) throw new Error('hoa:' + up.error);
+                    }
                     // The API marks the HOA disclosure fee as seller-paid itself (and won't take that column from here)
                     // (Flip, Sale mode: the sale's SALE ... columns)
                     // (a Flip page's sale settings are filed under SALE ... already)
@@ -6478,6 +6487,7 @@
                     draft = newDraft();
                     if (!isSellerNet()) readLoan();
                     update();
+                    if (hoaUpload || hoaChanged) { hoaUpload = null; loadContracts(); }
                     if (closedVersion) await keepVersion(closedVersion);
                     await freezeNumbers();
                     update();
@@ -6495,6 +6505,8 @@
                         too_many_sellers: 'A page can have up to ' + MAX_BUYERS + ' sellers. Remove one before saving.',
                         pick_purchase_version: 'Choose the version whose purchase every version gets, then save again.',
                     };
+                    if (err.message.startsWith('hoa:')) return ({ not_hoa_addendum: 'Pick the HOA Addendum template on the Contract Templates page first.',
+                        pages_differ: 'That PDF doesn’t have the same number of pages as the HOA Addendum template.' })[err.message.slice(4)] || CONTRACT_ERRORS[err.message.slice(4)] || 'We couldn’t upload the HOA Addendum. Nothing was saved.';
                     return SAVE_ERRORS[err.message] || 'We couldn\'t save your settings. Please try again.';
                 } finally {
                     saveBtn.classList.remove('is-loading');
@@ -7367,12 +7379,47 @@
             solar.body.append(segToggle([['Yes', 'Yes'], ['No', 'No']], current('SOLAR'), v => setDraft('SOLAR', v), 'Solar'));
             grid.append(solar.wrap);
             tag('SOLAR');
+            // (with HOA: whether the seller's HOA Addendum has come in, No until it's answered; Yes asks for that copy)
+            const received = fieldShell('Received HOA Addendum');
+            received.body.append(segToggle([['Yes', 'Yes'], ['No', 'No']], current('RECEIVED HOA ADDENDUM') || 'No', v => { setDraft('RECEIVED HOA ADDENDUM', v); packagesSync(); }, 'Received HOA Addendum'));
+            grid.append(received.wrap);
+            tag('RECEIVED HOA ADDENDUM');
+            hoaUploadField(grid);
+            tag('HOA ADDENDUM UPLOAD');
             titleOfficeField(grid);
             tag('TITLE OFFICE');
             radioBoxField(grid, 'Inspection Period', 'INSPECTION PERIOD', ['Default', 'Other'], { when: ['Other'], column: 'INSPECTION DAYS', label: 'Days', days: true });
             tag('INSPECTION PERIOD');
             termsField(grid, PACKAGES.offer);
             tag('ADDITIONAL TERMS');
+        }
+        // The seller's HOA Addendum (Received HOA Addendum: Yes): the copy uploaded (hoaDoc, from the version's documents), or
+        // one picked here (hoaUpload: { name, pdf, widths, dateSigned }), uploaded when the settings are saved. Picking one
+        // asks the day the seller signed it.
+        let hoaDoc = null, hoaUpload = null;
+        const receivedHoa = () => current('HAS HOA') === 'Yes' && (current('RECEIVED HOA ADDENDUM') || 'No') === 'Yes';
+        function hoaUploadField(grid) {
+            hoaUpload = null;
+            const f = fieldShell('HOA Addendum Upload', { help: 'The copy the seller signed. Generate sends it with the Purchase Contract, with the Buyer (Received from seller) boxes.' });
+            const pick = el('button', 'btn btn-secondary btn-small', 'Choose PDF');
+            pick.type = 'button';
+            const msg = el('p', 'field-help');
+            f.body.append(pick, msg);
+            const day = iso => fmtDate(parseDate(iso));
+            f.wrap.dataset.display = 'group';
+            f.wrap.groupDisplay = () => (hoaUpload ? hoaUpload.name + ' · Seller signed ' + day(hoaUpload.dateSigned) + ' · Uploads when saved'
+                : hoaDoc ? hoaDoc.name + ' · Seller signed ' + day(hoaDoc.day) : '');
+            pick.addEventListener('click', async () => {
+                msg.textContent = '';
+                const pdf = await pickPdf();
+                if (pdf.error) { msg.textContent = pdf.error; return; }
+                const dateSigned = await new Promise(resolve => openDate({ title: 'Date The Seller Signed', value: todayIso(), max: todayIso(), onPick: resolve }));
+                if (!dateSigned) return;
+                hoaUpload = { name: pdf.name, pdf: pdf.data, widths: pdf.widths, dateSigned };
+                msg.textContent = pdf.name + ' · Seller signed ' + day(dateSigned);
+                settingsEdited();
+            });
+            grid.append(f.wrap);
         }
         // --- The Packages (each Contracts card's): which settings show, and how many are set ---
         // contractTemplates' answer (loaded once, with the documents): each side's templates' boxes (values, conditions,
@@ -7383,7 +7430,7 @@
             if (tpl && tpl.ok) { contractTemplatesInfo = tpl; packagesSync(); } else templatesLoading = null;
         }).catch(() => { templatesLoading = null; }));
         // A setting has an answer (Title Company Office: its escrow officer too)
-        const offerSettingSet = key => (key === 'ADDITIONAL TERMS' ? true : key === 'TITLE OFFICE' ? text(current('TITLE OFFICE')) !== '' && text(current('ESCROW OFFICER')) !== ''
+        const offerSettingSet = key => (['ADDITIONAL TERMS', 'RECEIVED HOA ADDENDUM'].includes(key) ? true : key === 'HOA ADDENDUM UPLOAD' ? Boolean(hoaUpload || hoaDoc) : key === 'TITLE OFFICE' ? text(current('TITLE OFFICE')) !== '' && text(current('ESCROW OFFICER')) !== ''
             : key === 'SELLER NAMES' ? jsonList(current('SELLER NAMES')).map(text).some(Boolean) : text(current(key)) !== '');
         // (the Listing Package: a Yes asks its follow-ups; Additional Property, Leased Items, Fixtures Not Included and
         // Additional Terms left empty are None; Live Date's Future Date is the List Date)
@@ -7406,7 +7453,8 @@
                 ids: { grid: 'offer-fields', count: 'offer-package-count', edit: 'offer-package-edit', pack: 'offer-pack' },
                 snapshot: () => (flipPurchase ? offerSnapshot() : null), isSet: offerSettingSet, autoTerms: () => [], usedTerms: [],
                 // (Include Seller No: no seller names or type)
-                hidden: key => current('INCLUDE SELLER') === 'No' && ['SELLER NAMES', 'OFFER SELLER TYPE'].includes(key) },
+                hidden: key => (current('INCLUDE SELLER') === 'No' && ['SELLER NAMES', 'OFFER SELLER TYPE'].includes(key))
+                    || (key === 'RECEIVED HOA ADDENDUM' && current('HAS HOA') !== 'Yes') || (key === 'HOA ADDENDUM UPLOAD' && !receivedHoa()) },
             listing: { key: 'listing', name: 'Listing Settings', settings: LISTING_SETTINGS, main: 'listing', side: () => (isFlip() ? 'flipSale' : 'seller'), get sale() { return isFlip(); },
                 ids: { grid: 'listing-pack-fields', count: 'listing-package-count', edit: 'listing-package-edit', pack: 'listing-pack' },
                 snapshot: () => listingSnapshot(), isSet: listingSettingSet, autoTerms: get => listingTerms(get), usedTerms: [],
@@ -7417,11 +7465,13 @@
             offerReceived: { key: 'offerReceived', name: 'Offer Received', main: 'listing', side: () => (isFlip() ? 'flipSaleOffer' : 'sellerOffer'), get sale() { return isFlip(); },
                 terms: 'OFFER ADDITIONAL TERMS', order: 'OFFER CHANGE ORDER', snapshot: () => receivedSnapshot(), autoTerms: () => [], usedTerms: [] },
         };
+        // (what a template's boxes use; the HOA Addendum's, Received HOA Addendum too)
+        const usesHere = (links, id) => { const u = usesOf(links[id] || []); if (id === contractTemplatesInfo.hoaAddendum) u.add('RECEIVED HOA ADDENDUM'); return u; };
         function packageShown(pkg) {
             const links = contractTemplatesInfo && contractTemplatesInfo.links[pkg.side()];
-            const sets = Object.values(links || {}).filter(boxes => boxes.length);
+            const sets = Object.keys(links || {}).filter(id => links[id].length);
             if (!sets.length) return null;
-            const used = new Set(sets.flatMap(boxes => [...usesOf(boxes)]));
+            const used = new Set(sets.flatMap(id => [...usesHere(links, id)]));
             return new Set(Object.keys(pkg.settings).filter(key => pkg.settings[key].some(v => used.has(v))));
         }
         // The Listing Package's automatic Additional Terms (get: a column's value): Future Date's, with the List Date
@@ -7458,7 +7508,7 @@
             const all = own.concat(others).sort((a, b) => (a.f.compareDocumentPosition(b.f) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
             const placed = new Set();
             return order.map(id => {
-                const uses = usesOf(links[id] || []);
+                const uses = usesHere(links, id);
                 const fields = all.filter(x => !placed.has(x.f) && [...x.keys].some(k => uses.has(k))).map(x => x.f);
                 fields.forEach(f => placed.add(f));
                 return { name: (info.templates.find(t => t.id === id) || {}).name || 'Contract', fields };
@@ -8039,6 +8089,7 @@
                 // (who pays the Well Transfer Fee)
                 'WATER WELL PAID BY': ({ buyer: 'Buyer', seller: 'Seller' })[t('WHO PAYS WELL TRANSFER FEE').toLowerCase()] || '',
                 'EARNEST MONEY FORM': t('EARNEST MONEY FORM'), 'POSSESSION': t('POSSESSION'), 'SOLAR': yesNo(t('SOLAR')), ...hoaAnswers(t),
+                'RECEIVED HOA ADDENDUM': t('HAS HOA') === 'Yes' ? yesNo(t('RECEIVED HOA ADDENDUM') || 'No') : '',
                 'SELLER PAID COMMISSION': spcAmount(t, 1) > 0 ? 'True' : 'False',
                 'SEWER': SEWER_SYSTEMS.includes(t('SEWER SYSTEM')) ? t('SEWER SYSTEM') : '',
                 'SHORT SALE': t('SALE TYPE') === 'Short Sale' ? 'True' : 'False',
@@ -8262,6 +8313,7 @@
             // (the list, the terms already in an Executed document, and each Addendum template's next number)
             function take(json) {
                 contracts = json.contracts;
+                if (pkg.key === 'offer') { hoaDoc = contracts.find(c => c.hoaReceived) || null; refreshDisplays(); }
                 nextAddendum = json.nextAddendum || {};
                 pkg.usedTerms = json.usedTerms || [];
                 pkg.executed = { base: json.baseline || { values: {}, answers: {} }, globalKeys: json.globalKeys || [], words: json.changeWords || {},
@@ -8405,13 +8457,15 @@
                     const names = ours === 'Seller' ? 'seller names' : 'buyer names';
                     const keys = ours === 'Seller' ? ['SELLER NAMES'] : ['BUYER NAMES', 'SIGNER NAME 1', 'SIGNER NAME 2', 'SIGNER NAME 3', 'SIGNER NAME 4'];
                     // (asked only when its template pastes them; asked anyway if the templates haven't loaded)
-                    const link = contractTemplatesInfo && ((contractTemplatesInfo.links[layoutOf(pkg, true)] || {})[c.templateId] || []);
-                    const asks = c.uploaded && (!link || link.some(x => keys.includes(x.value)));
+                    // (an uploaded one, or the seller's HOA Addendum joined to it: their Received boxes)
+                    const part = c.uploaded ? c : contracts.find(x => x.partOf === c.id && x.uploaded);
+                    const link = part && contractTemplatesInfo && ((contractTemplatesInfo.links[layoutOf(pkg, true)] || {})[part.templateId] || []);
+                    const asks = part && (!link || link.some(x => keys.includes(x.value)));
                     // (its template's Received layout with Versions: which one, i.e. which lines the other side signed)
-                    const tpl = c.uploaded && contractTemplatesInfo && contractTemplatesInfo.templates.find(t => t.id === c.templateId);
+                    const tpl = part && contractTemplatesInfo && contractTemplatesInfo.templates.find(t => t.id === part.templateId);
                     const versions = ((tpl && tpl.versions) || {})[layoutOf(pkg, true)] || [];
                     const picked = versions.length > 1 ? { version: await choose({ title: 'Which Version?', from: b, items: () => versions.map((v, i) => ({ value: i, main: v })) }) } : {};
-                    const filled = !c.uploaded ? {} : !asks ? { othersFilled: false, ...picked } : { ...picked, othersFilled: await choose({ title: 'Did the other side fill in the ' + names + '?', from: b, items: () => [
+                    const filled = !part ? {} : !asks ? { othersFilled: false, ...picked } : { ...picked, othersFilled: await choose({ title: 'Did the other side fill in the ' + names + '?', from: b, items: () => [
                         { value: true, main: 'Yes', sub: 'Leave the ' + names + ' empty' }, { value: false, main: 'No', sub: 'Fill them in from this page' }] }) };
                     const check = await call({ action: 'signGeneratedContract', id: c.id, ...pkg.snapshot(), ...filled, check: true }, b);
                     if (!check || !check.ok) return;

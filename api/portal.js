@@ -226,6 +226,8 @@ const PAGE_SETTING_FIELDS = {
   'INSPECTION PERIOD': ['Default', 'Other'], 'INSPECTION DAYS': 'days',
   'EARNEST MONEY FORM': ['Personal Check', 'Wire Transfer', 'Other'], 'EARNEST MONEY OTHER': 'text',
   'POSSESSION': ['Close Of Escrow', 'Other'], 'POSSESSION DATE': 'date', 'ADDITIONAL PROPERTY': 'propertyItems', 'SOLAR': ['Yes', 'No'],
+  // (with HOA: the seller's HOA Addendum has come in; its copy is a document, HOA RECEIVED, uploaded with Purchase Settings)
+  'RECEIVED HOA ADDENDUM': ['Yes', 'No'],
   'TITLE OFFICE': 'id', 'ESCROW OFFICER': 'id',
   // Seller Net's and a Flip sale's Listing Package (for the listing agreement made from templates; a Flip's are SALE ...):
   // when the listing goes live (Future Date: the page's LIST DATE; LIVE DATE FUTURE is no longer used); whether the broker may represent buyers too; a retainer (its
@@ -774,6 +776,7 @@ export async function handle(body, query, meta = {}) {
     if (body.action === 'changeTerms') return await changeTermsOut_(account);
     if (body.action === 'saveChangeTerms') return await saveChangeTerms_(account, body);
     if (body.action === 'deleteContractTemplate') return await deleteContractTemplate_(account, body);
+    if (body.action === 'saveHoaAddendum') return await saveHoaAddendum_(account, body);
     // pages.html, a Buyer Breakdown's Offer Settings card (admins): contracts made from those templates
     if (body.action === 'generatedContracts') return await generatedContracts_(account, body);
     if (body.action === 'generateContract') return await generateContract_(account, body);
@@ -1242,6 +1245,7 @@ async function updatePageAccess_(id, account, body) {
   // (with purchaseFrom, only the shared settings go out first: the purchase comes from that version)
   if (siblings.length) await shareGlobalSettings_(siblings, fields, shareCollaborators ? people : buyers, purchaseShared && !purchaseFrom, shareCollaborators);
   if (purchaseFrom) await copyFlipPurchase_(purchaseFrom._id, [found.docId].concat(siblings.map(p => p._id)));
+  if (['HAS HOA', 'RECEIVED HOA ADDENDUM'].some(k => k in fields)) await hoaReceivedCleanup_([found.row].concat(siblings).map(p => String(p['PAGE ID'])));
   return { ok: true, page: (await findPage_(body.pageId)).row };
 }
 
@@ -4337,9 +4341,34 @@ async function contractTemplates_(account) {
     // each Package setting supplies)
     links: Object.fromEntries(await Promise.all(Object.keys(SIDES).map(async side => [side, Object.fromEntries((await rows('contractTemplates')).map(r => [r._id,
       linksOf(allBoxesOf_(r, side))]))]))),
-    offerSettings: OFFER_SETTINGS, listingSettings: LISTING_SETTINGS,
+    offerSettings: OFFER_SETTINGS, listingSettings: LISTING_SETTINGS, hoaAddendum: await hoaAddendumId_(),
   };
 }
+
+// The HOA Addendum: the template (settings contractSettings, HOA ADDENDUM) whose copy from the seller Purchase Settings
+// uploads (Received HOA Addendum) and Generate uses in place of the blank one. body.templateId ('': none)
+const hoaAddendumId_ = async () => String(((await rows('settings')).find(r => r._id === 'contractSettings') || {})['HOA ADDENDUM'] || '');
+async function saveHoaAddendum_(account, body) {
+  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
+  const id = String(body.templateId || '');
+  if (id && !await getRow('contractTemplates', id)) return { ok: false, error: 'template_not_found' };
+  if ((await rows('settings')).some(r => r._id === 'contractSettings')) await update('settings', 'contractSettings', { 'HOA ADDENDUM': id });
+  else await add('settings', { 'HOA ADDENDUM': id }, 'contractSettings');
+  return { ok: true, hoaAddendum: id };
+}
+// The seller's HOA Addendum (HOA RECEIVED) isn't kept once a version's HOA or Received HOA Addendum isn't Yes: one not sent
+// is deleted (its PDF to the Drive trash); one sent stays, as an ordinary document
+async function dropHoaReceived_(r) {
+  if (r['ENVELOPE ID']) { await update('generatedContracts', r._id, { 'HOA RECEIVED': '' }); return; }
+  try { await updateDriveFile(r['FILE ID'], { trashed: true }); } catch (err) { console.error(err); }
+  await remove('generatedContracts', r._id);
+}
+async function hoaReceivedCleanup_(pageIds) {
+  const pages = (await rows('pages')).filter(p => pageIds.includes(String(p['PAGE ID'])));
+  const keep = id => { const p = pages.find(x => String(x['PAGE ID']) === id); return !!p && String(p['HAS HOA'] || '') === 'Yes' && String(p['RECEIVED HOA ADDENDUM'] || '') === 'Yes'; };
+  for (const r of (await rows('generatedContracts')).filter(r => r['HOA RECEIVED'] === 'TRUE' && pageIds.includes(String(r['PAGE ID'])) && !keep(String(r['PAGE ID'])))) await dropHoaReceived_(r);
+}
+const HOA_SIDES_ = ['buyer', 'flipPurchase'];
 
 // One template with each side's boxes (sets), its page widths and PDF (base64)
 async function contractTemplate_(account, body) {
@@ -4596,7 +4625,7 @@ async function contractList_(pageId, side) {
   return {
     contracts: listed.map(rec => ({ id: rec._id, templateId: rec['TEMPLATE ID'] || '', name: rec['TEMPLATE NAME'], created: rec['CREATED'], ...dates[rec._id], status: contractStatus_(rec, sigRows),
       envelope: envelopeOf_(rec, sigRows), partOf: rec['PART OF'] || '', uploaded: rec['SOURCE'] === 'uploaded', addendum: rec['ADDENDUM NUMBER'] || '', executedCopy: !!rec['EXECUTED FILE ID'],
-      values: rec['SOURCE'] === 'uploaded' && !!rec['SNAPSHOT'] })),
+      values: rec['SOURCE'] === 'uploaded' && !!rec['SNAPSHOT'], hoaReceived: rec['HOA RECEIVED'] === 'TRUE' })),
     usedTerms: usedTerms_(mine, sigRows), nextAddendum, baseline: baseline_(mine, sigRows), globalKeys: [...globalKeys].sort(),
     changeWords: await changeWords_(SIDES[side].terms), changeAddenda: await changeAddenda_(SIDES[side].terms),
     usedAddenda: usedGas_(mine, sigRows, await rows('contractTemplates')),
@@ -4708,24 +4737,32 @@ async function generateContract_(account, body) {
   // (a General Addendum is made once: not again once one is Executed here)
   const usedUp = set.filter(t => made.used.includes(t._id)).map(t => t['NAME']);
   if (usedUp.length) return { ok: false, error: 'addendum_used', names: usedUp };
+  const hoaId_ = await hoaAddendumId_();
   const numbers = {};
   for (const t of set.filter(isAddendum_)) numbers[t._id] = await nextAddendum_(page, side, t._id, sigRows);
   const snapOf = t => withNumber_(snap, numbers[t._id]);
   // (Include Seller No, but a template still pastes Seller Names: its box needs an Include Seller condition)
   const pasting = snap.answers['INCLUDE SELLER'] === 'False' ? set.filter(t => pastesSeller(boxesOf[t._id], snap.answers)).map(t => t['NAME']) : [];
   if (pasting.length) return { ok: false, error: 'seller_box', names: pasting };
-  const missing = [];
-  set.forEach((t, i) => missingFor(boxesOf[t._id], snapOf(t), SIDES[side]).forEach(m => { const label = i ? t['NAME'] + ': ' + m : m; if (!missing.includes(label)) missing.push(label); }));
+  // (Received HOA Addendum: the seller's copy, uploaded with Purchase Settings and not sent yet, is joined in place of the
+  // blank HOA Addendum; its Buyer (Received from seller) boxes go on at Sign)
+  const hoaId = HOA_SIDES_.includes(side) && snap.answers['RECEIVED HOA ADDENDUM'] === 'True' && set.some(t => t._id !== start._id && t._id === hoaId_) ? hoaId_ : '';
+  const received = hoaId ? mine.find(r => r['HOA RECEIVED'] === 'TRUE' && !r['ENVELOPE ID']) : null;
+  const missing = hoaId && !received ? ['HOA Addendum Upload'] : [];
+  set.forEach((t, i) => (t._id === hoaId ? [] : missingFor(boxesOf[t._id], snapOf(t), SIDES[side])).forEach(m => { const label = i ? t['NAME'] + ': ' + m : m; if (!missing.includes(label)) missing.push(label); }));
   if (missing.length) return { ok: false, error: 'missing', missing };
   // (a change with no words, when a contract here pastes the Additional Terms)
   if (made.missing.length && set.some(t => takesTerms_(boxesOf[t._id]))) return { ok: false, error: 'term_missing', missing: made.missing };
 
   // (this contract's latest, and what it brought in, while it's still Unsigned and not sent)
   const latest = mine.filter(r => r['SOURCE'] !== 'uploaded' && !r['PART OF'] && r['TEMPLATE ID'] === start._id).sort((a, b) => createdMs_(a) - createdMs_(b)).pop();
-  const old = latest && !latest['ENVELOPE ID'] && contractStatus_(latest, sigRows) === 'Unsigned' ? mine.filter(r => r._id === latest._id || r['PART OF'] === latest._id) : [];
+  const oldAll = latest && !latest['ENVELOPE ID'] && contractStatus_(latest, sigRows) === 'Unsigned' ? mine.filter(r => r._id === latest._id || r['PART OF'] === latest._id) : [];
+  // (an uploaded one joined to it isn't replaced: it's joined again, or back on its own)
+  const old = oldAll.filter(r => r['SOURCE'] !== 'uploaded');
   let mainId = old.length ? latest._id : '';
   const street = String(page['STREET ADDRESS'] || '').trim() || 'Page ' + pageId;
   for (const [i, t] of set.entries()) {
+    if (t._id === hoaId) { await update('generatedContracts', received._id, { 'PART OF': mainId, 'PART ORDER': i }); continue; }
     const s = snapOf(t);
     const pdf = await marthsignStamp_(await driveFileBytes(t['FILE ID']), stampFills(boxesOf[t._id], s));
     if (!pdf) throw new Error('MarthSign could not open template ' + t._id);
@@ -4743,10 +4780,11 @@ async function generateContract_(account, body) {
       if (!i) mainId = id;
     }
   }
-  for (const r of old.filter(r => !set.some(t => t._id === r['TEMPLATE ID']))) {
+  for (const r of old.filter(r => !set.some(t => t._id === r['TEMPLATE ID']) || r['TEMPLATE ID'] === hoaId)) {
     try { await updateDriveFile(r['FILE ID'], { trashed: true }); } catch (err) { console.error(err); }
     await remove('generatedContracts', r._id);
   }
+  for (const r of oldAll.filter(r => r['SOURCE'] === 'uploaded' && r._id !== (received || {})._id)) await update('generatedContracts', r._id, { 'PART OF': '', 'PART ORDER': '' });
   return { ok: true, ...(await contractList_(pageId, side)) };
 }
 
@@ -4791,6 +4829,8 @@ async function deleteGeneratedContract_(account, body) {
   if (rec['PART OF']) return { ok: false, error: 'part_of' };
   if (rec['ENVELOPE ID']) return { ok: false, error: 'locked' };
   for (const r of await contractSetRecords_(rec)) {
+    // (the seller's HOA Addendum joined to it: back on its own)
+    if (r !== rec && r['SOURCE'] === 'uploaded') { await update('generatedContracts', r._id, { 'PART OF': '', 'PART ORDER': '' }); continue; }
     for (const f of [r['FILE ID'], r['EXECUTED FILE ID']].filter(Boolean)) await updateDriveFile(f, { trashed: true });
     await remove('generatedContracts', r._id);
   }
@@ -4813,7 +4853,10 @@ async function uploadedPdf_(data) {
 // page's width in points, from the browser's PDF reader), templateId (its type: one of the templates) or name (Other),
 // status (Unsigned, Other Signed: only the other side signed, or Executed), addendumNumber (an Addendum template's: 1 to
 // 999), values and answers (a template's type uploaded Executed: what it says, for what that template's boxes on this side
-// use; see uploadedSnapshot_) }. Saved like a made one (SOURCE uploaded, its own row).
+// use; see uploadedSnapshot_), hoaReceived (Purchase Settings' upload of the seller's HOA Addendum: the HOA Addendum
+// template's type, Only Seller Signed, the same number of pages as the template; it takes the place of the one before,
+// joined where that one was, and that one is deleted, or kept as an ordinary document once it's been sent) }. Saved like a
+// made one (SOURCE uploaded, its own row).
 const UPLOAD_STATUSES = ['Unsigned', 'Other Signed', 'Executed'];
 async function uploadContract_(account, body) {
   if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
@@ -4832,6 +4875,10 @@ async function uploadContract_(account, body) {
     if (!name) return { ok: false, error: 'missing_name' };
   }
   if (!UPLOAD_STATUSES.includes(body.status)) return { ok: false, error: 'bad_status' };
+  const hoa = body.hoaReceived === true;
+  if (hoa && (!HOA_SIDES_.includes(side) || !t || t._id !== await hoaAddendumId_())) return { ok: false, error: 'not_hoa_addendum' };
+  if (hoa && body.status !== 'Other Signed') return { ok: false, error: 'bad_status' };
+  if (hoa && widths.length !== parseJson_(t['PAGE WIDTHS'], []).length) return { ok: false, error: 'pages_differ' };
   // (signed by anyone: the day it was, asked; not in the future)
   const dateSigned = body.status === 'Unsigned' ? '' : String(body.dateSigned || '');
   if (body.status !== 'Unsigned' && !(isoDay_(dateSigned) && dateSigned <= phoenixToday_())) return { ok: false, error: 'bad_date' };
@@ -4852,9 +4899,12 @@ async function uploadContract_(account, body) {
   if (pdf.error) return { ok: false, error: pdf.error };
   const street = String(page['STREET ADDRESS'] || '').trim() || 'Page ' + page['PAGE ID'];
   const file = await createDriveFile(SIGNED_FOLDER_ID, (street + ' - ' + name + ' (Uploaded).pdf').replace(/[\\/]+/g, '-'), 'application/pdf', pdf);
-  await add('generatedContracts', { 'PAGE ID': page['PAGE ID'], ...(side === 'buyer' ? {} : { 'SIDE': side }), 'SOURCE': 'uploaded', 'TEMPLATE ID': t ? t._id : '',
+  const before = hoa ? (await docsOf_(page['PAGE ID'], side)).filter(r => r['HOA RECEIVED'] === 'TRUE') : [];
+  const joined = before.find(r => !r['ENVELOPE ID'] && r['PART OF']);
+  await add('generatedContracts', { ...(hoa ? { 'HOA RECEIVED': 'TRUE', ...(joined ? { 'PART OF': joined['PART OF'], 'PART ORDER': joined['PART ORDER'] } : {}) } : {}), 'PAGE ID': page['PAGE ID'], ...(side === 'buyer' ? {} : { 'SIDE': side }), 'SOURCE': 'uploaded', 'TEMPLATE ID': t ? t._id : '',
     'TEMPLATE NAME': name, 'UPLOAD STATUS': body.status, 'ADDENDUM NUMBER': number, 'FILE ID': file.id, 'PAGE WIDTHS': JSON.stringify(widths.map(w => Math.round(w * 100) / 100)),
     'CREATED': new Date(), ...(dateSigned ? { 'DATE SIGNED': dateSigned } : {}), ...(said ? { 'SNAPSHOT': said } : {}), ...(gaChanges ? { 'CHANGES': gaChanges } : {}) });
+  for (const r of before) await dropHoaReceived_(r);
   return { ok: true, ...(await contractList_(page['PAGE ID'], side)) };
 }
 
@@ -4887,6 +4937,32 @@ async function uploadExecutedContract_(account, body) {
   return { ok: true, ...(await contractList_(rec['PAGE ID'], sideOf_(rec))) };
 }
 
+// An uploaded document of a template's type in Sign (on its own, or the seller's HOA Addendum joined to a made one): its
+// template's Received boxes filled in from the page (body) and placed on the uploaded PDF → { item } (Sign's set) or { fail }
+async function uploadedPart_(rec, side, body, mine, sigRows) {
+  if (typeof body.othersFilled !== 'boolean') return { fail: { ok: false, error: 'missing_names_answer' } };
+  const t = await getRow('contractTemplates', rec['TEMPLATE ID']);
+  if (!t) return { fail: { ok: false, error: 'template_not_found' } };
+  const widths = parseJson_(rec['PAGE WIDTHS'], []);
+  if (widths.length !== parseJson_(t['PAGE WIDTHS'], []).length) return { fail: { ok: false, error: 'pages_differ' } };
+  const made = await contractSnapshot_(body, phoenixToday_(), mine, sigRows, side);
+  if (!made) return { fail: { ok: false, error: 'bad_values' } };
+  if (made.used.includes(t._id)) return { fail: { ok: false, error: 'addendum_used', names: [t['NAME']] } };
+  if (made.missing.length && takesTerms_(receivedBoxes_(t, side))) return { fail: { ok: false, error: 'term_missing', missing: made.missing } };
+  const s = withNumber_(made.snap, isAddendum_(t) && rec['ADDENDUM NUMBER']);
+  if (body.othersFilled) (OUR_SIDE_[side] === 'Seller' ? ['SELLER NAMES'] : ['BUYER NAMES', 'SIGNER NAME 1', 'SIGNER NAME 2', 'SIGNER NAME 3', 'SIGNER NAME 4']).forEach(k => { s.values[k] = ''; });
+  // (a Received set with Versions: body.version, the one the admin picked: which lines the other side signed)
+  const versions = versionsOf_(t, SIDES[side].received);
+  if (versions.length > 1 && !(Number.isInteger(body.version) && versions[body.version])) return { fail: { ok: false, error: 'pick_version', versions: versions.map(v => v.name) } };
+  const boxes = versions[versions.length > 1 ? body.version : 0].boxes;
+  const missing = missingFor(boxes, s, SIDES[side]);
+  if (missing.length) return { fail: { ok: false, error: 'missing', missing } };
+  const takes = pastes(boxes, 'ADDITIONAL TERMS', s.answers);
+  // (once it's Executed, what it says: the page's values as signed, and the changes its terms carry)
+  return { item: { r: rec, t, boxes, answers: s.answers, widths, stamp: stampFills(boxes, s), terms: takes ? made.terms : [],
+    saved: { 'SNAPSHOT': JSON.stringify({ ...usedSnapshot(boxes, s), day: phoenixToday_() }), 'CHANGES': recordChanges_(made, t, takes) } } };
+}
+
 // Sign: sends a made contract and the contracts it brought in for signature in one envelope (a file each), with each
 // template's signing fields that apply, all signers at once. Buyer N or Seller N is the version's Nth person (signersOf_;
 // fields for one it doesn't have are left out); You is the admin sending it. Not while another package is out on this
@@ -4905,34 +4981,23 @@ async function signGeneratedContract_(id, account, body) {
   if (status === 'Executed') return { ok: false, error: 'executed' };
   const side = sideOf_(rec), uploaded = rec['SOURCE'] === 'uploaded';
   if (uploaded && !rec['TEMPLATE ID']) return { ok: false, error: 'use_send_page' };
-  if (uploaded && typeof body.othersFilled !== 'boolean') return { ok: false, error: 'missing_names_answer' };
   const sigRows = await signatureRows_();
   const mine = await docsOf_(rec['PAGE ID'], side);
   const set = [];
   if (uploaded) {
-    const t = await getRow('contractTemplates', rec['TEMPLATE ID']);
-    if (!t) return { ok: false, error: 'template_not_found' };
-    const widths = parseJson_(rec['PAGE WIDTHS'], []);
-    if (widths.length !== parseJson_(t['PAGE WIDTHS'], []).length) return { ok: false, error: 'pages_differ' };
-    const made = await contractSnapshot_(body, phoenixToday_(), mine, sigRows, side);
-    if (!made) return { ok: false, error: 'bad_values' };
-    if (made.used.includes(t._id)) return { ok: false, error: 'addendum_used', names: [t['NAME']] };
-    if (made.missing.length && takesTerms_(receivedBoxes_(t, side))) return { ok: false, error: 'term_missing', missing: made.missing };
-    const s = withNumber_(made.snap, isAddendum_(t) && rec['ADDENDUM NUMBER']);
-    if (body.othersFilled) (OUR_SIDE_[side] === 'Seller' ? ['SELLER NAMES'] : ['BUYER NAMES', 'SIGNER NAME 1', 'SIGNER NAME 2', 'SIGNER NAME 3', 'SIGNER NAME 4']).forEach(k => { s.values[k] = ''; });
-    // (a Received set with Versions: body.version, the one the admin picked: which lines the other side signed)
-    const versions = versionsOf_(t, SIDES[side].received);
-    if (versions.length > 1 && !(Number.isInteger(body.version) && versions[body.version])) return { ok: false, error: 'pick_version', versions: versions.map(v => v.name) };
-    const boxes = versions[versions.length > 1 ? body.version : 0].boxes;
-    const missing = missingFor(boxes, s, SIDES[side]);
-    if (missing.length) return { ok: false, error: 'missing', missing };
-    const takes = pastes(boxes, 'ADDITIONAL TERMS', s.answers);
-    // (once it's Executed, what it says: the page's values as signed, and the changes its terms carry)
-    set.push({ r: rec, t, boxes, answers: s.answers, widths, stamp: stampFills(boxes, s), terms: takes ? made.terms : [],
-      saved: { 'SNAPSHOT': JSON.stringify({ ...usedSnapshot(boxes, s), day: phoenixToday_() }), 'CHANGES': recordChanges_(made, t, takes) } });
+    const part = await uploadedPart_(rec, side, body, mine, sigRows);
+    if (part.fail) return part.fail;
+    set.push(part.item);
   } else {
     const changed = new Set();
     for (const r of await contractSetRecords_(rec)) {
+      // (the seller's HOA Addendum joined to it: as an uploaded one)
+      if (r['SOURCE'] === 'uploaded') {
+        const part = await uploadedPart_(r, side, body, mine, sigRows);
+        if (part.fail) return part.fail;
+        set.push(part.item);
+        continue;
+      }
       const t = await getRow('contractTemplates', r['TEMPLATE ID']);
       if (!t) return { ok: false, error: 'template_not_found' };
       if (Number(t['UPDATED']) !== Number(r['TEMPLATE UPDATED'])) return { ok: false, error: 'template_changed' };
@@ -4944,6 +5009,15 @@ async function signGeneratedContract_(id, account, body) {
       const now = usedSnapshot(boxes, withNumber_(made.snap, isAddendum_(t) && await nextAddendum_(page, side, t._id, sigRows)));
       changedValues(was.values, now.values).filter(k => k !== 'GENERATE DATE').concat(changedValues(was.answers, now.answers)).forEach(k => changed.add(labelOf(k)));
       set.push({ r, t, boxes, answers: was.answers, widths: parseJson_(t['PAGE WIDTHS'], []) });
+    }
+    // (the HOA Addendum: brought in or not, and the seller's copy or the blank one, as the page says now; HOA itself is
+    // checked above)
+    const hoaTpl = HOA_SIDES_.includes(side) && !changed.has(labelOf('HOA')) ? await hoaAddendumId_() : '';
+    const now = hoaTpl && await contractSnapshot_(body, phoenixToday_(), mine, sigRows, side);
+    if (now) {
+      const want = contractSet(Object.fromEntries((await rows('contractTemplates')).map(t => [t._id, boxesOf_(t, side)])), rec['TEMPLATE ID'], now.snap.answers).includes(hoaTpl);
+      const part = set.find(x => x.r !== rec && x.t._id === hoaTpl);
+      if (want !== Boolean(part) || (part && (part.r['SOURCE'] === 'uploaded') !== (now.snap.answers['RECEIVED HOA ADDENDUM'] === 'True'))) changed.add(labelOf('RECEIVED HOA ADDENDUM'));
     }
     if (changed.size) return { ok: false, error: 'changed', changed: [...changed].sort() };
   }

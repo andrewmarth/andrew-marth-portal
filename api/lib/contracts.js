@@ -117,6 +117,9 @@ export const CONDITIONS = {
   'ADDITIONAL TERMS': YES_NO,
   // (every side, with HOA: who pays each kind of HOA fee, for both associations, and whether there's a master association)
   'WHO PAYS TRANSFER FEES': ['Buyer', 'Seller'], 'WHO PAYS CAP FEES': ['Buyer', 'Seller'], 'WHO PAYS OTHER FEES': ['Buyer', 'Seller'], 'HOA MASTER ASSOCIATION': YES_NO,
+  // (Buyer sides, with HOA: the seller's HOA Addendum has come in, so Generate uses that copy, with the Buyer (Received from
+  // seller) boxes, in place of the blank one)
+  'RECEIVED HOA ADDENDUM': YES_NO,
   // (Seller sides: see HOA_DETAIL_CONDITIONS)
   ...Object.fromEntries(HOA_DETAIL_CONDITIONS.map(k => [k, YES_NO])),
 };
@@ -124,7 +127,7 @@ export const CONDITIONS = {
 const HOA_CONDITIONS = ['HOA', 'WHO PAYS TRANSFER FEES', 'WHO PAYS CAP FEES', 'WHO PAYS OTHER FEES', 'HOA MASTER ASSOCIATION'];
 // Follow-up conditions answered only after a Yes (True) to their own: with any other answer they aren't sent, a rule on one
 // is false, and Generate doesn't list it as missing
-export const FOLLOW_UPS = { 'SOLAR LEASED OR OWNED': 'SOLAR', 'RETAINER CREDITED AGAINST COMMISSION': 'RETAINER',
+export const FOLLOW_UPS = { 'SOLAR LEASED OR OWNED': 'SOLAR', 'RETAINER CREDITED AGAINST COMMISSION': 'RETAINER', 'RECEIVED HOA ADDENDUM': 'HOA',
   ...Object.fromEntries(HOA_CONDITIONS.slice(1).map(k => [k, 'HOA'])),
   ...Object.fromEntries(HOA_DETAIL_CONDITIONS.map(k => [k, / MANAGEMENT COMPANY (NAME|PHONE) PRESENT$/.test(k) ? k.replace(/ (NAME|PHONE) PRESENT$/, '') : / MASTER /.test(k) ? 'HOA MASTER ASSOCIATION' : 'HOA'])) };
 const BUYER_SIGNERS = ['BUYER 1', 'BUYER 2', 'BUYER 3', 'BUYER 4', 'YOU'];
@@ -276,6 +279,7 @@ export function changedValues(before, now) {
 
 // What the page calls each value and condition (the missing and changed lists)
 const LABELS = {
+  'RECEIVED HOA ADDENDUM': 'Received HOA Addendum',
   'ZIP': 'Zip Code', 'APN': 'APN', 'SELLER CREDIT': 'Seller Credit To Buyer %', 'EARNEST MONEY OTHER': 'Earnest Money Other Details',
   'SPA': 'Above Ground Spa', 'OTHER 1': 'Other Item 1', 'OTHER 2': 'Other Item 2', 'HOA': 'HOA',
   'BROKERAGE MLS CODE': 'Brokerage MLS Code', 'AGENT MLS CODE': 'Agent MLS Code', 'AGENT EMAIL': 'Agent Email',
@@ -564,6 +568,9 @@ export const OFFER_SETTINGS = {
   'ADDITIONAL PROPERTY': ITEMS, 'SOLAR': ['SOLAR'],
   'TITLE OFFICE': ['TITLE COMPANY', 'TITLE COMPANY STREET', 'TITLE COMPANY CITY', 'TITLE COMPANY STATE', 'TITLE COMPANY ZIP', 'TITLE COMPANY PHONE', 'TITLE COMPANY EMAIL'],
   'INSPECTION PERIOD': ['INSPECTION PERIOD OVERRIDE'],
+  // (with HOA: whether the seller's HOA Addendum has come in, and that copy; they also show where the HOA Addendum (Contract
+  // Templates' choice) is brought in)
+  'RECEIVED HOA ADDENDUM': ['RECEIVED HOA ADDENDUM'], 'HOA ADDENDUM UPLOAD': ['RECEIVED HOA ADDENDUM'],
 };
 // The Listing Package's (Seller page and Flip sale), likewise
 export const LISTING_SETTINGS = {
