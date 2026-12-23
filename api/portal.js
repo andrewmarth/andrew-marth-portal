@@ -776,7 +776,6 @@ export async function handle(body, query, meta = {}) {
     if (body.action === 'changeTerms') return await changeTermsOut_(account);
     if (body.action === 'saveChangeTerms') return await saveChangeTerms_(account, body);
     if (body.action === 'deleteContractTemplate') return await deleteContractTemplate_(account, body);
-    if (body.action === 'saveHoaAddendum') return await saveHoaAddendum_(account, body);
     // pages.html, a Buyer Breakdown's Offer Settings card (admins): contracts made from those templates
     if (body.action === 'generatedContracts') return await generatedContracts_(account, body);
     if (body.action === 'generateContract') return await generateContract_(account, body);
@@ -4303,7 +4302,7 @@ const isMain_ = (r, side) => /^true$/i.test(String(r[SIDES[side].main] || ''));
 const boxesOf_ = (r, side) => parseJson_(r[SIDES[side].column], []);
 const isAddendum_ = r => /^true$/i.test(String(r['ADDENDUM'] || ''));
 // (a template's Type: the three switches, or CONTRACT TYPE's)
-const OTHER_TYPES_ = { general: 'General Addendum', spds: 'SPDS Package', disclosures: 'Disclosures', other: 'Other' };
+const OTHER_TYPES_ = { general: 'General Addendum', hoa: 'HOA Addendum', spds: 'SPDS Package', disclosures: 'Disclosures', other: 'Other' };
 const TEMPLATE_TYPES_ = ['purchase', 'listing', 'numbered'].concat(Object.keys(OTHER_TYPES_));
 const typeOf_ = r => (isMain_(r, 'buyer') ? 'purchase' : isMain_(r, 'seller') ? 'listing' : isAddendum_(r) ? 'numbered'
   : Object.keys(OTHER_TYPES_).find(k => OTHER_TYPES_[k] === r['CONTRACT TYPE']) || '');
@@ -4345,17 +4344,9 @@ async function contractTemplates_(account) {
   };
 }
 
-// The HOA Addendum: the template (settings contractSettings, HOA ADDENDUM) whose copy from the seller Purchase Settings
-// uploads (Received HOA Addendum) and Generate uses in place of the blank one. body.templateId ('': none)
-const hoaAddendumId_ = async () => String(((await rows('settings')).find(r => r._id === 'contractSettings') || {})['HOA ADDENDUM'] || '');
-async function saveHoaAddendum_(account, body) {
-  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
-  const id = String(body.templateId || '');
-  if (id && !await getRow('contractTemplates', id)) return { ok: false, error: 'template_not_found' };
-  if ((await rows('settings')).some(r => r._id === 'contractSettings')) await update('settings', 'contractSettings', { 'HOA ADDENDUM': id });
-  else await add('settings', { 'HOA ADDENDUM': id }, 'contractSettings');
-  return { ok: true, hoaAddendum: id };
-}
+// The HOA Addendum: the template whose Type is HOA Addendum (one at most), whose copy from the seller Purchase Settings
+// uploads (Received HOA Addendum) and Generate uses in place of the blank one ('': none)
+const hoaAddendumId_ = async () => ((await rows('contractTemplates')).find(r => r['CONTRACT TYPE'] === OTHER_TYPES_.hoa) || {})._id || '';
 // The seller's HOA Addendum (HOA RECEIVED) isn't kept once a version's HOA or Received HOA Addendum isn't Yes: one not sent
 // is deleted (its PDF to the Drive trash); one sent stays, as an ordinary document
 async function dropHoaReceived_(r) {
@@ -4414,6 +4405,8 @@ async function saveContractTemplate_(account, body) {
     body = { ...body, purchase: body.type === 'purchase', listing: body.type === 'listing', addendum: body.type === 'numbered' };
     changes['CONTRACT TYPE'] = OTHER_TYPES_[body.type] || '';
   }
+  // (HOA Addendum: one template at most; the one before goes back to General Addendum)
+  if (body.type === 'hoa') for (const x of (await rows('contractTemplates')).filter(x => x._id !== r._id && x['CONTRACT TYPE'] === OTHER_TYPES_.hoa)) await update('contractTemplates', x._id, { 'CONTRACT TYPE': OTHER_TYPES_.general });
   // (a switch turned on: no longer one of the other types)
   if (body.purchase === true || body.listing === true || body.addendum === true) changes['CONTRACT TYPE'] = '';
   if (body.name !== undefined) {
@@ -4542,7 +4535,8 @@ async function docsOf_(pageId, side) {
   return (await rows('generatedContracts')).filter(r => ids.includes(String(r['PAGE ID'])) && sideOf_(r) === side);
 }
 // General Addenda: made once. The General Addendum templates Executed in these documents (a version's; the listing's: the home's)
-const isGeneral_ = r => r['CONTRACT TYPE'] === 'General Addendum';
+// (an HOA Addendum is a General Addendum too)
+const isGeneral_ = r => [OTHER_TYPES_.general, OTHER_TYPES_.hoa].includes(r['CONTRACT TYPE']);
 const usedGas_ = (recs, sigRows, templates) => [...new Set(recs.filter(r => contractStatus_(r, sigRows) === 'Executed').map(r => r['TEMPLATE ID'])
   .filter(id => id && templates.some(t => t._id === id && isGeneral_(t))))];
 // Andrew's General Addenda for a side's change terms ({ key: [template IDs] })

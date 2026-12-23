@@ -743,10 +743,6 @@
             <span class="card-eyebrow">Contracts</span>
             <h2 id="list-title" tabindex="-1">Templates</h2>
             <p class="step-lead">Each contract's PDF and the boxes a Buyer, Seller or Flip page fills in and sends for signing. Tap one to place its boxes.</p>
-            <!-- The HOA Addendum: the template a Buyer page's (or Flip purchase's) Received HOA Addendum upload is, which Generate
-                 then uses, with its Buyer (Received from seller) boxes, in place of the blank one -->
-            <ul class="setting-list type-list"><li class="setting-row"><span class="setting-label">HOA Addendum</span><span class="setting-value" id="hoa-value"></span>
-                <button type="button" class="edit-btn" id="hoa-edit" aria-label="Change HOA Addendum"></button><span class="type-note">With Received HOA Addendum, Generate uses the seller’s copy of this one.</span></li></ul>
             <div id="template-list"></div>
             <label class="pdf-tile is-drop" id="file-drop" for="template-file">
                 <span class="pdf-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg></span>
@@ -847,10 +843,13 @@
             { key: 'listing', label: 'Listing Agreement', note: 'Generate makes this one on a Seller page and a Flip’s sale, with the contracts its boxes bring in. One template at most.' },
             { key: 'numbered', label: 'Numbered Addendum', note: 'It may be used more than once in a transaction, each with its own number (Addendum Number).' },
             { key: 'general', label: 'General Addendum', note: 'An addendum with no number to keep track of.' },
+            { key: 'hoa', label: 'HOA Addendum', note: 'A General Addendum. With Received HOA Addendum on a Buyer page or a Flip’s purchase, Generate uses the seller’s copy of this one, with its Buyer (Received from seller) boxes. One template at most.' },
             { key: 'spds', label: 'SPDS Package', note: 'For the disclosure package.' },
             { key: 'disclosures', label: 'Disclosures', note: 'A disclosure.' },
             { key: 'other', label: 'Other', note: 'Every other contract.' },
         ];
+        // (an HOA Addendum is a General Addendum too)
+        const isGeneral = t => t.type === 'general' || t.type === 'hoa';
         let allValues = [];        // every value a Fill Text box can paste: [{ key, kind (text, money, percent, date), label }]
         let allConditions = [];    // every condition a box can check: [{ key, label, options }]
         let sides = {};            // each box set: { buyer: { label, values, conditions, signers }, seller } (a Flip's sides use them)
@@ -945,35 +944,7 @@
 
         // --- The list ---
         const pageWord = n => n + (n === 1 ? ' page' : ' pages');
-        // The HOA Addendum row: its template's name, picked from the list (None: no template)
-        let hoaAddendum = '';
-        function showHoa() {
-            const t = templates.find(x => x.id === hoaAddendum);
-            $('#hoa-value').textContent = t ? t.name : 'None';
-            $('#hoa-value').classList.toggle('is-empty', !t);
-        }
-        $('#hoa-edit').innerHTML = PEN_ICON;
-        $('#hoa-edit').addEventListener('click', e => openChoices({
-            title: 'HOA Addendum',
-            from: e.currentTarget,
-            items: () => [{ value: '', main: 'None', on: !hoaAddendum }].concat(templates.map(t => ({ value: t.id, main: t.name, on: t.id === hoaAddendum }))),
-            onPick: async id => {
-                if (id === hoaAddendum) return;
-                $('#hoa-edit').disabled = true;
-                setMessage('#list-message', '');
-                try {
-                    const json = await api({ action: 'saveHoaAddendum', templateId: id });
-                    if (!json.ok) throw new Error(json.error || 'failed');
-                    hoaAddendum = json.hoaAddendum;
-                    showHoa();
-                } catch (err) {
-                    console.error(err);
-                    setMessage('#list-message', errorText(err, 'We couldn’t change that. Please try again.'));
-                } finally { $('#hoa-edit').disabled = false; }
-            },
-        }));
         function renderList() {
-            showHoa();
             const tile = t => '<li class="pdf-tile is-file">'
                 + '<button type="button" class="tpl-open" data-open="' + escapeHtml(t.id) + '"><span class="pdf-icon">' + DOC_ICON + '</span>'
                 + '<span class="pdf-text"><span class="pdf-name">' + escapeHtml(t.name) + '</span><span class="pdf-sub">' + pageWord(t.pages) + '</span></span></button>'
@@ -1461,7 +1432,7 @@
 
         // What a box brings in (Dependent On), by the templates' names
         const depsText = head => ((head.deps || []).map(id => (templates.find(t => t.id === id) || {}).name).filter(Boolean).join(', ') || 'None');
-        // Its Type, from a menu of TYPES, saved at once (Purchase Contract and Listing Agreement picked here come off any other
+        // Its Type, from a menu of TYPES, saved at once (Purchase Contract, Listing Agreement and HOA Addendum picked here come off any other
         // template; a Numbered Addendum pasting its Addendum Number can't change)
         function showType() {
             const x = TYPES.find(y => y.key === current.type);
@@ -1654,7 +1625,6 @@
                 const data = await api({ action: 'contractTemplates' });
                 if (!data.ok) throw new Error(data.error || 'failed');
                 ({ templates, sides } = data);
-                hoaAddendum = data.hoaAddendum || '';
                 allValues = data.values;
                 allConditions = data.conditions;
                 renderList();
@@ -1712,8 +1682,8 @@
                     showGas();
                     dialog.querySelector('[data-gas]').addEventListener('click', e => openChoices({
                         title: 'General Addenda', multiple: true, from: e.currentTarget,
-                        note: () => (templates.some(t => t.type === 'general') ? '' : 'No template is a General Addendum yet.'),
-                        items: () => templates.filter(t => t.type === 'general').map(t => ({ value: t.id, main: t.name, on: gas.includes(t.id) })),
+                        note: () => (templates.some(t => isGeneral(t)) ? '' : 'No template is a General Addendum yet.'),
+                        items: () => templates.filter(isGeneral).map(t => ({ value: t.id, main: t.name, on: gas.includes(t.id) })),
                         onPick: id => { gas = gas.includes(id) ? gas.filter(x => x !== id) : gas.concat(id); showGas(); },
                     }));
                     // (one sentence: Enter saves)
