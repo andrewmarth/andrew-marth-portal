@@ -6,7 +6,7 @@ import { verifyPhone, folderFiles, driveImage, createDriveFile, updateDriveFile,
 import { FILL_VALUES, CONDITIONS, SIDES, AGENT_VALUES, OFFER_SETTINGS, LISTING_SETTINGS, pastes, pastesSeller, labelOf, cleanBoxes, cleanSnapshot, missingFor, stampFills, usedSnapshot, changedValues, signingFields, headsOf, linksOf, contractSet, monthsEnd, pendingTerms, BOX_SIDES, changeTerms, changeKeys, cleanChangeWords, addendumChanges, cleanChangeAddenda, OFFER_SIDES, TERM_SIDES } from './lib/contracts.js';
 import { db } from './lib/store.js';
 import { putGithubFile } from './lib/github.js';
-import { lookupPropertyFacts, phoenixStamp, countyName, formatApn } from './lib/property-facts.js';
+import { lookupPropertyFacts, phoenixStamp, countyName, formatApn, redfinListing } from './lib/property-facts.js';
 import { censusDesignation, TRACT_LIST_YEAR } from './lib/census.js';
 import { PREFERENCES, PREFERENCE_COLUMN, MOVED_FROM, PAGE_DEFAULTS, SELLER_QUESTIONS, genericFields, defaultFields, withStarts, columnsOf, checkFields, blankFields, limitOf, eitherType } from './lib/page-setup.js';
 import { firebaseUsage, neonUsage } from './lib/usage.js';
@@ -857,6 +857,11 @@ export async function handle(body, query, meta = {}) {
     if (body.action === 'uploadListingPhoto') return await uploadListingPhoto_(account, body);
     if (body.action === 'saveListingPhotos') return await saveListingPhotos_(account, body);
     if (body.action === 'listingPhotoImage') return await listingPhotoImage_(account, body);
+    // pages.html: the home card's status pill and photos (anyone who can open the page)
+    if (body.action === 'homeListing') return await homeListing_(id, account, body);
+    if (body.action === 'copyHomePhotos') return await copyHomePhotos_(id, account, body);
+    if (body.action === 'homePhotoImage') return await homePhotoImage_(id, account, body);
+    if (body.action === 'homeListingsBackfill') return await homeListingsBackfill_(account);
     // pages.html: the Listing Settings card's Create Listing Pages button (the home's two az-ho.me pages)
     if (body.action === 'createListingPages') return await createListingPages_(account, body);
     // settings.html: the admin Title Companies card (each company's filed escrow and title fees)
@@ -3058,6 +3063,196 @@ async function listingPhotoImage_(account, body) {
   const photo = (await listingPhotoRows_(at.key)).find(r => r._id === String(body.id || ''));
   if (!photo) return { ok: false, error: 'not_found' };
   return wholesaleImage_(photo['DRIVE FILE ID'], Math.min(1600, Math.max(200, Number(body.width) || 1200)));
+}
+
+// --- A home's Redfin listing (pages.html, the home card): its status pill, a Buyer page's photos (and a Flip's, until its
+// Listing Photos are uploaded), and its Street View when there are no photos ---
+// One redfinListings document per home, by ADDRESS KEY (addressKey_), shared by every page at that address: REDFIN URL
+// (found once), STATUS (Redfin's listing status, in its words: Active, Pending, Closed...), KIND (listingKind: active, soon,
+// pending or off), CHECKED AT and PHOTOS AT (ms: the last status check and the last photos check; a page's check runs when
+// someone opens it, at most once an hour, a Buyer page's checking both, as does a Flip's while it's being bought: Searching or
+// Under Contract For Purchase) and PHOTOS (JSON, for Buyer pages and Flips: [{ id (Redfin's
+// photo ID), n (its number, never reused), url, thumb (Redfin's links), file and name (its copy in the Listing Photos
+// folder, once made: "[2026.12.24] 3615 Ludlow Dr (Photo 1).jpg", the day it was copied), old (true: Redfin no longer has
+// it) }], Redfin's order, then the old ones). Photos are pulled only while the home is Active, Coming Soon, Contingent or
+// Pending; an off-market home keeps the ones it has. The page shows Redfin's links until every photo Redfin has is copied
+// (copyHomePhotos, which the page calls in the background), then only the copies; an old photo never copied is dropped.
+// A Flip shows them until its own Listing Photos are uploaded, then only those. With no photos to show, the home's Google
+// Street View: Google's terms allow keeping only its panorama ID (STREET VIEW, found once with Google's free lookup; 'none'
+// when there's none, looked for again an hour after STREET VIEW AT), so the photo is loaded from Google on every view.
+const HOME_CHECK_MS = 60 * 60 * 1000;
+const HOME_COPY_AT_ONCE = 3;
+const FLIP_BUYING = ['', 'Searching', 'Under Contract For Purchase'];
+const homeListingRow_ = async key => (await rows('redfinListings')).find(r => r['ADDRESS KEY'] === key) || null;
+const homePhotos_ = r => (r ? parseJson_(r['PHOTOS'], []) : []);
+
+// The page a viewer's call is about: { page, key, buyer, flip, pulls (its checks pull Redfin's photos) }, or { error } when
+// they can't open it or it has no address
+async function homePage_(id, account, body) {
+  const found = await findPage_(body.pageId);
+  if (!found || !canSeePage_(found.row, id, account) || isTrashed_(found.row)) return { error: 'page_not_found' };
+  const key = addressKey_(found.row);
+  if (!key.replace(/\|/g, '')) return { error: 'missing_address' };
+  const type = pageTypeOf_(found.row);
+  const buyer = type === 'buyer breakdown', flip = type === 'flip';
+  return { page: found.row, key, buyer, flip, pulls: buyer || (flip && FLIP_BUYING.includes(String(found.row['LISTING STATUS'] || ''))) };
+}
+
+// Redfin's photos into the saved ones: Redfin's, in its order (one it didn't have before numbered after every number
+// used), then the saved ones it no longer has that were copied (old)
+export function mergeHomePhotos_(saved, redfin) {
+  const byId = new Map(saved.map(p => [p.id, p]));
+  let last = saved.reduce((max, p) => Math.max(max, Number(p.n) || 0), 0);
+  const now = redfin.map(p => {
+    const had = byId.get(p.id);
+    if (!had) return { id: p.id, n: ++last, url: p.url, thumb: p.thumb, file: '', name: '' };
+    const { old, ...kept } = had;
+    return { ...kept, url: p.url, thumb: p.thumb };
+  });
+  const ids = new Set(redfin.map(p => p.id));
+  return now.concat(saved.filter(p => !ids.has(p.id) && p.file).map(p => ({ ...p, old: true })));
+}
+
+// The home's listing, checked with Redfin first when it's due. → its redfinListings row (null: never checked)
+async function checkHomeListing_(at) {
+  const checked = await withLock('redfinListing ' + at.key, async () => {
+    forgetRows('redfinListings');
+    const r = await homeListingRow_(at.key);
+    const due = c => !r || Date.now() - (Number(r[c]) || 0) >= HOME_CHECK_MS;
+    if (!due('CHECKED AT') && !(at.pulls && due('PHOTOS AT'))) return r;
+    const now = Date.now();
+    const fields = { 'ADDRESS KEY': at.key, 'STREET ADDRESS': at.page['STREET ADDRESS'], 'CITY': at.page['CITY'], 'ZIP': at.page['ZIP'], 'CHECKED AT': now };
+    if (at.pulls) fields['PHOTOS AT'] = now;
+    const got = await redfinListing({ street: at.page['STREET ADDRESS'], city: at.page['CITY'], state: at.page['STATE'], zip: at.page['ZIP'] },
+      { url: r ? String(r['REDFIN URL'] || '') : '', photos: at.pulls });
+    if (got) {
+      Object.assign(fields, { 'REDFIN URL': got.url, 'STATUS': got.status, 'KIND': got.kind });
+      if (got.photos) fields['PHOTOS'] = JSON.stringify(mergeHomePhotos_(homePhotos_(r), got.photos));
+    }
+    if (r) await update('redfinListings', r._id, fields);
+    else await add('redfinListings', fields);
+    forgetRows('redfinListings');
+    return homeListingRow_(at.key);
+  }, { wait: 0, tryOnly: true });
+  // (another check is running: what's saved)
+  return checked === false ? homeListingRow_(at.key) : checked;
+}
+
+// Copies the next few of a home's Redfin photos not yet in Drive. → how many are left (null: another copy is running)
+async function copyHomeListingPhotos_(at) {
+  const left = await withLock('redfinListing ' + at.key, async () => {
+    forgetRows('redfinListings');
+    const r = await homeListingRow_(at.key);
+    const photos = homePhotos_(r);
+    const date = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Phoenix' }).replace(/-/g, '.');
+    for (const p of photos.filter(x => !x.old && !x.file).slice(0, HOME_COPY_AT_ONCE)) {
+      // (a photo that can't be fetched is left for the next try)
+      const res = await fetch(p.url, { signal: AbortSignal.timeout(20000) }).catch(() => null);
+      const type = res && res.ok ? String(res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase() : '';
+      const ext = LISTING_PHOTO_TYPES[type];
+      if (!ext) continue;
+      const bytes = Buffer.from(await res.arrayBuffer());
+      if (!bytes.length || bytes.length > LISTING_PHOTO_MAX) continue;
+      const name = '[' + date + '] ' + listingPhotoName_(at.page['STREET ADDRESS']) + ' (Photo ' + p.n + ').' + ext;
+      const file = await createDriveFile(LISTING_PHOTOS_FOLDER_ID, name, type, bytes);
+      Object.assign(p, { file: file.id, name });
+      // (saved after each one, so a later failure keeps the copies made)
+      await update('redfinListings', r._id, { 'PHOTOS': JSON.stringify(photos) });
+    }
+    return photos.filter(x => !x.old && !x.file).length;
+  }, { wait: 0, tryOnly: true });
+  return left === false ? null : left;
+}
+
+// What the home card shows. → { ok, status, kind, photos: [{ id, src, old, streetView }], copy } (src: Redfin's link; '' for
+// a Drive copy or the Street View, which homePhotoImage gives). A Seller Net's photos are its uploaded Listing Photos; a
+// Flip's too once it has any.
+async function homeListingOut_(at, r) {
+  const out = { ok: true, status: r ? String(r['STATUS'] || '') : '', kind: r ? String(r['KIND'] || '') : '', copy: 0 };
+  const uploaded = at.buyer ? [] : await listingPhotoRows_(at.key);
+  let photos = uploaded.map(p => ({ id: p._id, src: '', old: false }));
+  if (!uploaded.length && (at.buyer || at.flip)) {
+    const saved = homePhotos_(r);
+    const current = saved.filter(p => !p.old);
+    const copied = current.every(p => p.file);
+    out.copy = current.filter(p => !p.file).length;
+    photos = saved.map(p => ({ id: 'r' + p.n, src: p.old || copied ? '' : p.url, old: Boolean(p.old) }));
+  }
+  if (!photos.length && await streetViewPano_(at, r)) photos = [{ id: 'sv', src: '', old: false, streetView: true }];
+  return { ...out, photos };
+}
+
+// The home's Street View panorama ID, looked up with Google's free metadata request (outdoor photos only) the first time
+// it's needed, or an hour after none was found. → the ID, or '' (none, or Google couldn't be asked)
+async function streetViewPano_(at, r) {
+  const key = process.env.MAPS_API_KEY;
+  const saved = r ? String(r['STREET VIEW'] || '') : '';
+  if (!r || !key || (saved === 'none' && Date.now() - (Number(r['STREET VIEW AT']) || 0) < HOME_CHECK_MS)) return '';
+  if (saved && saved !== 'none') return saved;
+  const address = [at.page['STREET ADDRESS'], at.page['CITY'], [at.page['STATE'], at.page['ZIP']].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  const json = await fetch('https://maps.googleapis.com/maps/api/streetview/metadata?source=outdoor&location=' + encodeURIComponent(address) + '&key=' + encodeURIComponent(key),
+    { signal: AbortSignal.timeout(10000) }).then(res => res.json()).catch(() => null);
+  if (!json || !json.status) return '';
+  if (json.status !== 'OK' && json.status !== 'ZERO_RESULTS') console.log(`Street View: ${json.status} for ${at.page['STREET ADDRESS']}`);
+  const pano = json.status === 'OK' && /^[\w-]{10,200}$/.test(String(json.pano_id || '')) ? json.pano_id : '';
+  await update('redfinListings', r._id, { 'STREET VIEW': pano || 'none', 'STREET VIEW AT': Date.now() });
+  return pano;
+}
+
+// body: { pageId } → homeListingOut_, after a check if one is due
+async function homeListing_(id, account, body) {
+  const at = await homePage_(id, account, body);
+  if (at.error) return { ok: false, error: at.error };
+  return homeListingOut_(at, await checkHomeListing_(at));
+}
+
+// A Buyer page's (or a Flip's) next Redfin photos copied to Drive. body: { pageId } → { ok, left } (left: null while another copy runs)
+async function copyHomePhotos_(id, account, body) {
+  const at = await homePage_(id, account, body);
+  if (at.error) return { ok: false, error: at.error };
+  if (!at.buyer && !at.flip) return { ok: false, error: 'not_buyer' };
+  return { ok: true, left: await copyHomeListingPhotos_(at) };
+}
+
+// One of the home card's photos from Drive, resized to width, or its Street View from Google (never kept). body: { pageId,
+// id, width }
+async function homePhotoImage_(id, account, body) {
+  const at = await homePage_(id, account, body);
+  if (at.error) return { ok: false, error: at.error };
+  const want = String(body.id || '');
+  if (want === 'sv') {
+    const pano = String(((await homeListingRow_(at.key)) || {})['STREET VIEW'] || '');
+    if (!pano || pano === 'none' || !process.env.MAPS_API_KEY) return { ok: false, error: 'not_found' };
+    const res = await fetch('https://maps.googleapis.com/maps/api/streetview?size=640x427&return_error_code=true&pano=' + encodeURIComponent(pano)
+      + '&key=' + encodeURIComponent(process.env.MAPS_API_KEY), { signal: AbortSignal.timeout(15000) }).catch(() => null);
+    const type = res && res.ok ? String(res.headers.get('content-type') || '').split(';')[0].trim() : '';
+    if (!/^image\//.test(type)) return { ok: false, error: 'not_found' };
+    return { ok: true, type, data: Buffer.from(await res.arrayBuffer()).toString('base64') };
+  }
+  const fileId = /^r\d+$/.test(want) && (at.buyer || at.flip) ? (homePhotos_(await homeListingRow_(at.key)).find(p => 'r' + p.n === want) || {}).file
+    : ((await listingPhotoRows_(at.key)).find(r => r._id === want) || {})['DRIVE FILE ID'];
+  if (!fileId) return { ok: false, error: 'not_found' };
+  return wholesaleImage_(fileId, Math.min(1600, Math.max(200, Number(body.width) || 1200)));
+}
+
+// Admins, once: every Buyer page's home checked and its photos copied, one step a call (a check, or a few copies).
+// → { ok, left: homes still to do }
+async function homeListingsBackfill_(account) {
+  if (!isAdmin_(account)) return { ok: false, error: 'not_admin' };
+  const seen = new Set(), todo = [];
+  for (const page of await rows('pages')) {
+    const key = addressKey_(page);
+    if (pageTypeOf_(page) !== 'buyer breakdown' || isTrashed_(page) || !key.replace(/\|/g, '') || seen.has(key)) continue;
+    seen.add(key);
+    const r = await homeListingRow_(key);
+    if (!r || !r['PHOTOS AT'] || homePhotos_(r).some(p => !p.old && !p.file)) todo.push({ page, key, buyer: true, pulls: true, r });
+  }
+  const next = todo[0];
+  if (next) {
+    if (!next.r || !next.r['PHOTOS AT']) await checkHomeListing_(next);
+    else if (await copyHomeListingPhotos_(next) === 0) todo.shift();
+  }
+  return { ok: true, left: todo.length };
 }
 
 // --- az-ho.me listing pages ---

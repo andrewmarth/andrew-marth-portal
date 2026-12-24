@@ -908,6 +908,20 @@
   "ORDER",
   "UPLOAD DATE"
  ],
+ "redfinListings": [
+  "ADDRESS KEY",
+  "STREET ADDRESS",
+  "CITY",
+  "ZIP",
+  "REDFIN URL",
+  "STATUS",
+  "KIND",
+  "CHECKED AT",
+  "PHOTOS AT",
+  "PHOTOS",
+  "STREET VIEW",
+  "STREET VIEW AT"
+ ],
  "links": [
   "TITLE",
   "DESCRIPTION",

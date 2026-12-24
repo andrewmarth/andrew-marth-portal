@@ -24,9 +24,7 @@ export class OutOfRequestsError extends Error {}
  * address: { street, city, state, zip } (a unit may be in street as "#12"). Never throws for a lookup problem.
  */
 export async function lookupPropertyFacts(address) {
-  const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
-  const m = clean(address.street).match(/^(.*?)[\s,]*(?:#|\b(?:unit|apt|apartment|ste|suite)\b\.?)\s*#?\s*([\w-]*\d[\w-]*|[a-z])$/i);
-  const a = { street: m ? clean(m[1]) : clean(address.street), unit: m ? m[2] : '', city: clean(address.city), state: clean(address.state), zip: clean(address.zip).slice(0, 5) };
+  const a = parseAddress_(address);
   const empty = { beds: '', baths: '', sqft: '', taxes: '', propertyType: '', yearBuilt: '', hasHoa: '', hoaDues: '', hoaInterval: '', hasMaster: '', masterDues: '', masterInterval: '', pool: '', sewer: '', waterWell: '', county: '', apn: '' };
   if (!process.env.RAPIDAPI_KEY || !a.street || !a.zip) return empty;
 
@@ -97,16 +95,28 @@ function portalPropertyType_(v) {
 
 const toNumber_ = v => { const n = Number(v); return v === null || v === undefined || v === '' || !Number.isFinite(n) || n <= 0 ? '' : n; };
 
+// { street, unit, city, state, zip } from { street (a unit may be in it as "#12"), city, state, zip }
+function parseAddress_(address) {
+  const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
+  const m = clean(address.street).match(/^(.*?)[\s,]*(?:#|\b(?:unit|apt|apartment|ste|suite)\b\.?)\s*#?\s*([\w-]*\d[\w-]*|[a-z])$/i);
+  return { street: m ? clean(m[1]) : clean(address.street), unit: m ? m[2] : '', city: clean(address.city), state: clean(address.state), zip: clean(address.zip).slice(0, 5) };
+}
+
 // --- Redfin.com Data: auto-complete (address -> home URL), then details ---
-async function redfinLookup(a) {
+// The home's Redfin URL (/AZ/Phoenix/...), or '' when auto-complete finds no match
+async function redfinHomeUrl_(a) {
   const ac = await rapidApiGet_('/properties/auto-complete', { query: `${a.street}${a.unit ? ' #' + a.unit : ''}, ${a.city}, ${a.state} ${a.zip}`, limit: 10 });
   const houseNumber = (a.street.match(/^\d+/) || [''])[0];
   const homes = (Array.isArray(ac.data) ? ac.data : []).flatMap(g => g.rows || [])
     .filter(r => r.propertyId && r.url && r.url.includes(`/${houseNumber}-`) && r.url.includes(`-${a.zip}/`));
   const unitSlug = a.unit && `/unit-${String(a.unit).toLowerCase()}/`;
   const home = a.unit ? homes.find(r => r.url.toLowerCase().includes(unitSlug)) : homes.find(r => !/\/unit-/i.test(r.url)) || homes[0];
-  if (!home) return null;
-  const d = (await rapidApiGet_('/properties/details', { url: home.url })).data || {};
+  return home ? home.url : '';
+}
+async function redfinLookup(a) {
+  const url = await redfinHomeUrl_(a);
+  if (!url) return null;
+  const d = (await rapidApiGet_('/properties/details', { url })).data || {};
   const records = (d.belowTheFold && d.belowTheFold.publicRecordsInfo) || {};
   const facts = redfinFacts_((d.aboveTheFold && d.aboveTheFold.addressSectionInfo) || {}, records, d.statsInfo || {});
   facts.county = countyName(records.countyName);
@@ -115,6 +125,39 @@ async function redfinLookup(a) {
   const listing = listingFacts_(amenities);
   return { ...facts, ...listing, pool: listing.pool === '' ? facts.pool : listing.pool };
 }
+
+// The home's listing on Redfin, for the pages' status pill and a Buyer page's photos: { url, status (its listing status, as
+// Redfin words it: Active, Pending, Closed...), kind (active, soon, pending or off), photos: [{ id, url, thumb }] in Redfin's
+// order, or null when they weren't asked for or the home isn't for sale or pending }. url: the home's Redfin URL from an
+// earlier call (saves the auto-complete). null when it can't be looked up (no key, out of requests, not found, a failure).
+export async function redfinListing(address, { url = '', photos = false } = {}) {
+  const a = parseAddress_(address);
+  if (!process.env.RAPIDAPI_KEY || !a.street || !a.zip) return null;
+  try {
+    const status = (await db.collection('wholesaleStatus').doc('REDFIN.COM DATA').get().catch(() => null))?.data();
+    if (skip_(status)) return null;
+    const home = url || await redfinHomeUrl_(a);
+    if (!home) return null;
+    const info = (((await rapidApiGet_('/properties/details', { url: home })).data || {}).aboveTheFold || {}).addressSectionInfo || {};
+    const word = String((info.status && info.status.displayValue) || info.homeStatusLabel || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    const kind = listingKind(word);
+    let list = null;
+    if (photos && kind !== 'off') {
+      const got = (await rapidApiGet_('/property/detail-photos', { url: home })).data;
+      // (only Redfin's own image links: the pages show them as they are)
+      const cdn = v => (/^https:\/\/ssl\.cdn-redfin\.com\/[^\s"'<>]+$/.test(String(v || '')) ? String(v) : '');
+      list = (Array.isArray(got) ? got : []).map(p => ({ id: String(p.photoId || '').slice(0, 40), url: cdn((p.photoUrls || {}).fullScreenPhotoUrl), thumb: cdn((p.photoUrls || {}).nonFullScreenPhotoUrl) }))
+        .filter(p => p.id && p.url).slice(0, 100);
+    }
+    return { url: home, status: word, kind, photos: list };
+  } catch (e) {
+    console.log(`Redfin listing: failed for ${a.street}: ${e.message}`);
+    return null;
+  }
+}
+// A listing status's pill: active (green), soon (Coming Soon: purple), pending (Pending, Contingent, under contract: yellow) or
+// off (anything else, off the market: gray). Every kind but off is a listing whose photos are pulled.
+export const listingKind = word => (/coming soon/i.test(word) ? 'soon' : /pending|contingent|under contract/i.test(word) ? 'pending' : /^active/i.test(word) ? 'active' : 'off');
 
 // "Maricopa County" -> "Maricopa" (Google's and Redfin's county names, as the pages keep them)
 export const countyName = v => String(v || '').replace(/\s+/g, ' ').trim().replace(/\s+county$/i, '').slice(0, 60);

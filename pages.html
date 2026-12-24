@@ -563,17 +563,39 @@
         .house-stats span { padding: 6px 14px; border: 2px solid rgba(14, 42, 59, 0.14); border-radius: 999px; background: #faf7f2; }
         .house-stats b { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.05rem; font-weight: 800; }
         .house-stats i { display: none; }
-        /* Proceeds | sale price, in a raised box */
-        .proceeds-panel {
-            margin-top: 24px; padding: calc(var(--nm-well-y) + 8px) var(--nm-well-x); border-radius: 26px; box-shadow: var(--nm-raise-sm);
-            display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px;
-        }
+        /* Its two numbers (proceeds | sale price, cash to close | monthly payment), each in its own raised box, side by side */
+        .proceeds-panel { margin-top: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .house-num { min-width: 0; padding: calc(var(--nm-well-y) + 4px) clamp(14px, 4vw, var(--nm-well-x)); border-radius: 24px; box-shadow: var(--nm-raise-sm); }
+        .house-num .proceeds-value { font-size: clamp(1.05rem, 4.6vw, 2.4rem); overflow-wrap: anywhere; }
+        /* Its photos: a carousel (tap for full screen; a photo Redfin no longer has is marked), or "No Photos Here" */
+        .home-photos { margin-top: 18px; }
+        .home-photos .lp-carousel { background: rgba(14, 42, 59, 0.08); }
+        .home-photos .lp-carousel img { object-fit: cover; }
+        .hp-open { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+        .hp-open:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }
+        .hp-count { position: absolute; right: 12px; bottom: 10px; padding: 3px 10px; border-radius: 999px; background: rgba(14, 42, 59, 0.6); color: #fff; font-size: 0.75rem; font-weight: 700; pointer-events: none; }
+        .photo-old { position: absolute; left: 12px; bottom: 10px; padding: 3px 10px; border-radius: 999px; background: rgba(14, 42, 59, 0.45); color: #fff; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.5px; pointer-events: none; }
+        .home-photos [hidden], .photo-viewer [hidden] { display: none; }
+        .home-photos-empty { aspect-ratio: 3 / 2; border-radius: 18px; box-shadow: var(--nm-inset-sm); display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--navy); opacity: 0.55; font-size: 0.85rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
+        .home-photos-empty svg { width: 44px; height: 44px; }
+        .home-photos-empty.is-loading > * { visibility: hidden; }
+        .photo-viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgba(8, 14, 18, 0.96); color: #fff; }
+        .photo-viewer::backdrop { background: rgba(0, 0, 0, 0.6); }
+        .photo-viewer img { display: block; width: 100%; height: 100%; object-fit: contain; }
+        .photo-viewer .lp-nav { position: fixed; }
+        .photo-viewer .photo-old { position: fixed; left: 16px; bottom: 18px; }
+        .pv-close { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(233, 226, 216, 0.92); color: var(--navy); cursor: pointer; }
+        .pv-close svg { width: 22px; height: 22px; }
+        .pv-count { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); font-size: 0.85rem; font-weight: 700; opacity: 0.85; }
+        /* Redfin's listing status, the first fact: green for sale, purple coming soon, yellow pending or contingent, gray off the market */
+        .house-stats .status-pill { display: flex; align-items: center; font-weight: 700; }
+        .house-stats .status-pill.is-active { background: #dcefe1; color: #1d5a33; }
+        .house-stats .status-pill.is-soon { background: #ebe2f6; color: #57358a; }
+        .house-stats .status-pill.is-pending { background: #f8edc4; color: #6e5200; }
+        .house-stats .status-pill.is-off { background: #e4e1dc; color: #55514b; }
         .proceeds-label { display: block; font-size: 0.75rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--rust); }
         .proceeds-value { display: block; margin-top: 8px; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: clamp(2.4rem, 8vw, 3.4rem); line-height: 1; color: var(--navy); font-variant-numeric: tabular-nums; }
         .proceeds-value.is-tbd { letter-spacing: 3px; opacity: 0.35; }
-        .house-sale { padding: 10px 18px; border-radius: 16px; box-shadow: var(--nm-inset-sm); font-size: 0.85rem; text-align: right; }
-        .house-sale b { display: block; margin-top: 2px; font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.2rem; font-weight: 800; color: var(--navy); font-variant-numeric: tabular-nums; }
-        .house-sale b.is-tbd { opacity: 0.4; letter-spacing: 2px; }
         /* (Flip: the home card is the Property card, with no numbers) */
         .proceeds-panel[hidden] { display: none; }
         .money-list .v.is-tbd { opacity: 0.55; letter-spacing: 1px; font-weight: bold; }
@@ -631,7 +653,6 @@
             .house-street { padding-right: 40px; }
             .house-stats { font-size: 0.85rem; gap: 6px; }
             .house-stats span { padding: 5px 11px; }
-            .house-sale { text-align: left; width: 100%; }
             .proceeds-label { font-size: 0.68rem; letter-spacing: 1.5px; }
         }
 
@@ -1032,7 +1053,7 @@
 
         /* Version dropdown in Property Details */
         /* Seller Net: the version dropdown in the home card */
-        .house-version { position: relative; max-width: 360px; margin-top: 20px; }
+        .house-version { position: relative; margin-top: 20px; }
         .house-version .field-label { display: block; margin-bottom: 6px; font-size: 0.72rem; letter-spacing: 2px; text-transform: uppercase; color: var(--rust); }
         .version-dialog { max-width: 480px; }
         .version-dialog .dialog-scroll { padding-top: 18px; padding-bottom: 20px; }
@@ -1621,28 +1642,59 @@
             </a>
         </section>
 
-        <!-- 1. The home, with its two main numbers (Seller Net: the proceeds and the sale price; Buyer Breakdown: the cash to
-             close and the monthly payment) -->
+        <!-- 1. The home: its photos, its facts (with Redfin's listing status first), and its two main numbers side by side
+             (Seller Net: the proceeds and the sale price; Buyer Breakdown: the cash to close and the monthly payment), then
+             its versions -->
         <section class="main-card house-card reveal" id="house-card" hidden>
             <div class="house-top">
                 <span class="card-eyebrow">Your Home</span>
                 <h1 class="house-street" id="house-street"></h1>
                 <p class="house-city" id="house-city"></p>
+                <!-- The photos (a Buyer page's from its Redfin listing; a Seller Net's and a Flip's its Listing Photos), as a
+                     carousel that opens full screen, or "No Photos Here" -->
+                <div class="home-photos" id="hp-box">
+                    <div class="home-photos-empty is-loading" id="hp-empty">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.5"/><path d="m3 3 18 18"/></svg>
+                        <span>No Photos Here</span>
+                    </div>
+                    <div id="hp-view" hidden>
+                        <div class="lp-carousel">
+                            <img id="hp-image" alt="" referrerpolicy="no-referrer">
+                            <span class="photo-old" id="hp-tag" hidden></span>
+                            <button type="button" class="hp-open" id="hp-open" aria-label="Open this photo full screen"></button>
+                            <button type="button" class="lp-nav lp-prev" id="hp-prev" aria-label="Previous photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+                            <button type="button" class="lp-nav lp-next" id="hp-next" aria-label="Next photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+                            <span class="hp-count" id="hp-count"></span>
+                        </div>
+                    </div>
+                </div>
                 <p class="house-stats" id="house-stats"></p>
+            </div>
+            <div class="proceeds-panel">
+                <div class="house-num">
+                    <span class="proceeds-label" id="house-main-label">Proceeds From The Sale</span>
+                    <span class="proceeds-value" id="house-proceeds">TBD</span>
+                </div>
+                <div class="house-num">
+                    <span class="proceeds-label" id="house-side-label">Sale Price</span>
+                    <span class="proceeds-value" id="house-price">TBD</span>
+                </div>
             </div>
             <!-- Its versions (shown when there's more than one, or to admins) -->
             <div class="field house-version" id="house-version-field" hidden>
                 <span class="field-label" id="house-version-label">Version</span>
                 <div id="house-version-picker"></div>
             </div>
-            <div class="proceeds-panel">
-                <div class="proceeds-main">
-                    <span class="proceeds-label" id="house-main-label">Proceeds From The Sale</span>
-                    <span class="proceeds-value" id="house-proceeds">TBD</span>
-                </div>
-                <p class="house-sale"><span id="house-side-label">Sale Price</span> <b id="house-price">TBD</b></p>
-            </div>
         </section>
+        <!-- The home card's photos, full screen -->
+        <dialog class="photo-viewer" id="hp-full" aria-label="Photos">
+            <img id="hp-full-image" alt="" referrerpolicy="no-referrer">
+            <span class="photo-old" id="hp-full-tag" hidden></span>
+            <button type="button" class="pv-close" id="hp-full-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+            <button type="button" class="lp-nav lp-prev" id="hp-full-prev" aria-label="Previous photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+            <button type="button" class="lp-nav lp-next" id="hp-full-next" aria-label="Next photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <span class="pv-count" id="hp-full-count"></span>
+        </dialog>
 
         <!-- 1b. Flip: the Proforma (Original, Spent To Date, Projected) -->
         <section class="main-card reveal flip-chain" id="proforma-card" hidden>
@@ -5816,12 +5868,22 @@
         // Seller Net and Buyer Breakdown: the home card. stats: its facts, as chips (HTML). main, side: its two numbers ([label,
         // amount]), "TBD" until they're ready; then (the first time) they count up.
         let houseCounted = false;
+        // Redfin's listing status (loadHomeListing), the home card's first pill: { status, kind, photos, copy }, null until loaded.
+        // Active shows as For Sale; a Flip bought but not yet listed shows its own stage (Building, Prelisting) in Coming Soon's purple.
+        let homeListing = null;
+        const FLIP_STAGES = { Building: 'Rehab In Progress', Prelisting: 'Coming Soon' };
+        const withStatus = stats => {
+            const stage = isFlip() && FLIP_STAGES[text(col(data.page, 'LISTING STATUS'))];
+            const s = stage ? { status: stage, kind: 'soon' } : homeListing && homeListing.status
+                ? { status: homeListing.kind === 'active' ? 'For Sale' : homeListing.status, kind: ['active', 'soon', 'pending'].includes(homeListing.kind) ? homeListing.kind : 'off' } : null;
+            return [s ? '<span class="status-pill is-' + s.kind + '">' + escapeHtml(s.status) + '</span>' : '', ...stats].filter(Boolean).join('<i aria-hidden="true"></i>');
+        };
         const houseStat = (value, one, many) => '<span><b>' + escapeHtml(value || '–') + '</b> ' + (num(value) === 1 ? one : many) + '</span>';
         const houseSqft = page => { const sqft = text(col(page, 'SQFT')); return houseStat(sqft === '' ? '' : withCommas(digits(sqft)), 'Sq Ft', 'Sq Ft'); };
         function renderHouse(page, stats, [mainLabel, main], [sideLabel, side], ready) {
             document.getElementById('house-street').textContent = text(col(page, 'STREET ADDRESS')) || 'Your Home';
             document.getElementById('house-city').textContent = [text(col(page, 'CITY')), [text(col(page, 'STATE')), text(col(page, 'ZIP'))].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-            document.getElementById('house-stats').innerHTML = stats.join('<i aria-hidden="true"></i>');
+            document.getElementById('house-stats').innerHTML = withStatus(stats);
             document.getElementById('house-main-label').textContent = mainLabel;
             document.getElementById('house-side-label').textContent = sideLabel;
             const fmt = n => (n < 0 ? '−' : '') + wholeMoney.format(Math.abs(n));
@@ -5942,7 +6004,7 @@
                 return '<span><b>' + escapeHtml(value || '–') + '</b> ' + (num(changed ? now : was) === 1 ? one : many) + '</span>';
             };
             const sqft = v => (v === '' ? '' : withCommas(digits(v)));
-            document.getElementById('house-stats').innerHTML = [stat('BEDS', 'Bed', 'Beds'), stat('BATHS', 'Bath', 'Baths'), stat('SQFT', 'Sq Ft', 'Sq Ft', sqft)].join('<i aria-hidden="true"></i>');
+            document.getElementById('house-stats').innerHTML = withStatus([stat('BEDS', 'Bed', 'Beds'), stat('BATHS', 'Bath', 'Baths'), stat('SQFT', 'Sq Ft', 'Sq Ft', sqft)]);
         }
 
         // The interest rate's disclaimer: when a credit score or (with quoted rates) the DTI had to be estimated ('' when neither)
@@ -10120,6 +10182,7 @@
             update();
             if (data.isAdmin) rebuildSettings();
             if (data.isAdmin) loadContracts();
+            loadHomeListing();
         }
         // A fresh Settings card for the version now showing
         function rebuildSettings() {
@@ -10172,6 +10235,7 @@
             document.getElementById('escrow-fold').before(document.getElementById('cash-total'));
             // (the payment card shows once update() has the numbers)
             if (!openPurchase()) return;
+            loadHomeListing();
             // (Global Settings, with no listing)
             photosCard.hidden = !data.isAdmin;
             photosCard.classList.add('is-nurturing');
@@ -10183,6 +10247,7 @@
             document.querySelector('#house-card .proceeds-panel').hidden = true;
             document.querySelector('#escrow-card h2').textContent = 'Purchase Escrow Breakdown';
             if (!openPurchase()) return;
+            loadHomeListing();
             saleSettingsCard.hidden = !data.isAdmin;
             buyerSettingsCard.hidden = !data.isAdmin;
             // (the purchase's contracts and the sale's)
@@ -10214,6 +10279,7 @@
             statusCard.hidden = true;
             // The home card takes the hero's place
             document.getElementById('house-card').hidden = false;
+            loadHomeListing();
             [loanCard, buyerSettingsCard, listingContractsCard, receivedCard, document.getElementById('math-card')].forEach(c => { c.hidden = !data.isAdmin; });
             setupDeleteCard();
             initReveal();
@@ -10405,6 +10471,72 @@
             }
         }
 
+        // --- The home card's photos: a carousel (no thumbnails) that opens full screen (homeListing's photos; an older one marked),
+        // the home's Street View when it has none, or "No Photos Here" ---
+        const hp = id => document.getElementById('hp-' + id);
+        let hpIndex = 0;
+        const hpImages = {};
+        // A photo's image: Redfin's link, or its Drive copy (a data URL, kept)
+        const hpSrc = (p, width) => {
+            if (p.src) return Promise.resolve(p.src);
+            const k = pageId + '|' + p.id + '|' + width;
+            hpImages[k] = hpImages[k] || api({ action: 'homePhotoImage', pageId, id: p.id, width })
+                .then(json => { if (!json.ok) throw new Error(json.error); return 'data:' + json.type + ';base64,' + json.data; })
+                .catch(err => { delete hpImages[k]; throw err; });
+            return hpImages[k];
+        };
+        const hpPhotos = () => (homeListing && homeListing.photos) || [];
+        function showHomePhotos() {
+            const photos = hpPhotos();
+            hp('empty').classList.remove('is-loading');
+            hp('empty').hidden = photos.length > 0;
+            hp('view').hidden = !photos.length;
+            if (!photos.length) { if (hp('full').open) hp('full').close(); return; }
+            ['prev', 'next', 'full-prev', 'full-next'].forEach(id => { hp(id).hidden = photos.length < 2; });
+            showHomePhoto(Math.min(hpIndex, photos.length - 1));
+        }
+        function showHomePhoto(index) {
+            const photos = hpPhotos();
+            hpIndex = (index + photos.length) % photos.length;
+            const p = photos[hpIndex];
+            const label = (hpIndex + 1) + ' of ' + photos.length;
+            hp('count').textContent = hp('full-count').textContent = label;
+            // (an older photo, or the Street View, is marked)
+            const tag = p.old ? 'Older Photo' : p.streetView ? 'Street View' : '';
+            hp('tag').textContent = hp('full-tag').textContent = tag;
+            hp('tag').hidden = hp('full-tag').hidden = !tag;
+            const imgs = [hp('image'), hp('full-image')];
+            imgs.forEach(img => { img.removeAttribute('src'); img.alt = 'Photo ' + label; });
+            hpSrc(p, 1600).then(src => { if (hpPhotos()[hpIndex] === p) imgs.forEach(img => { img.src = src; }); })
+                .catch(() => { if (hpPhotos()[hpIndex] === p) imgs.forEach(img => { img.alt = 'This photo couldn’t be loaded.'; }); });
+        }
+        hp('prev').addEventListener('click', () => showHomePhoto(hpIndex - 1));
+        hp('next').addEventListener('click', () => showHomePhoto(hpIndex + 1));
+        hp('full-prev').addEventListener('click', () => showHomePhoto(hpIndex - 1));
+        hp('full-next').addEventListener('click', () => showHomePhoto(hpIndex + 1));
+        hp('open').addEventListener('click', () => { hp('full').showModal(); lockPageScroll(hp('full')); });
+        hp('full-close').addEventListener('click', () => hp('full').close());
+        hp('full').addEventListener('keydown', e => {
+            if (e.key === 'ArrowLeft') showHomePhoto(hpIndex - 1);
+            if (e.key === 'ArrowRight') showHomePhoto(hpIndex + 1);
+        });
+
+        // The home's listing, when the page opens or switches versions (the API checks Redfin at most once an hour). Redfin
+        // photos not yet in Drive (a Buyer page's, or a Flip's) are then copied there in the background, a few at a time, while the page is open
+        // (stopping when another viewer is copying them, or none more get copied); the next visit shows the copies.
+        async function loadHomeListing() {
+            const id = pageId;
+            const json = await api({ action: 'homeListing', pageId: id }).catch(() => null);
+            if (id !== pageId) return;
+            homeListing = json && json.ok ? json : { status: '', kind: '', photos: [], copy: 0 };
+            update();
+            showHomePhotos();
+            for (let left = homeListing.copy; left > 0 && id === pageId;) {
+                const r = await api({ action: 'copyHomePhotos', pageId: id }).catch(() => null);
+                if (!r || !r.ok || r.left === null || r.left >= left) break;
+                left = r.left;
+            }
+        }
         // The editor
         const lpMessage = (msg, kind) => { lp('message').textContent = msg; lp('message').className = 'access-message' + (msg ? ' is-' + kind : ''); };
         const photoType = file => (file.type || '').toLowerCase() || (/\.hei[cf]$/i.test(file.name) ? 'image/heic' : '');
@@ -10516,6 +10648,7 @@
                 if (!json.ok) throw new Error(json.error);
                 forgetPreviews();
                 lpPhotos = json.photos;
+                loadHomeListing();
                 if (lpPhotos.length) showPhotos(0); else editPhotos();
             } catch (err) {
                 console.error(err);
