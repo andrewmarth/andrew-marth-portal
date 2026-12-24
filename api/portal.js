@@ -3079,7 +3079,9 @@ async function listingPhotoImage_(account, body) {
 // (copyHomePhotos, which the page calls in the background), then only the copies; an old photo never copied is dropped.
 // A Flip shows them until its own Listing Photos are uploaded, then only those. With no photos to show, the home's Google
 // Street View: Google's terms allow keeping only its panorama ID (STREET VIEW, found once with Google's free lookup; 'none'
-// when there's none, looked for again an hour after STREET VIEW AT), so the photo is loaded from Google on every view.
+// when there's none, looked for again an hour after STREET VIEW AT), so the photo is loaded from Google on every view, facing
+// the house (STREET VIEW HEADING: degrees from the panorama to the house's geocoded spot, worked out with the lookup; 'none'
+// when the house couldn't be geocoded, Google's own direction then).
 const HOME_CHECK_MS = 60 * 60 * 1000;
 const HOME_COPY_AT_ONCE = 3;
 const FLIP_BUYING = ['', 'Searching', 'Under Contract For Purchase'];
@@ -3183,20 +3185,31 @@ async function homeListingOut_(at, r) {
 }
 
 // The home's Street View panorama ID, looked up with Google's free metadata request (outdoor photos only) the first time
-// it's needed, or an hour after none was found. → the ID, or '' (none, or Google couldn't be asked)
+// it's needed (or found before its heading was kept), or an hour after none was found. → the ID, or '' (none, or Google
+// couldn't be asked)
 async function streetViewPano_(at, r) {
   const key = process.env.MAPS_API_KEY;
   const saved = r ? String(r['STREET VIEW'] || '') : '';
   if (!r || !key || (saved === 'none' && Date.now() - (Number(r['STREET VIEW AT']) || 0) < HOME_CHECK_MS)) return '';
-  if (saved && saved !== 'none') return saved;
+  if (saved && saved !== 'none' && String(r['STREET VIEW HEADING'] || '')) return saved;
   const address = [at.page['STREET ADDRESS'], at.page['CITY'], [at.page['STATE'], at.page['ZIP']].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const json = await fetch('https://maps.googleapis.com/maps/api/streetview/metadata?source=outdoor&location=' + encodeURIComponent(address) + '&key=' + encodeURIComponent(key),
     { signal: AbortSignal.timeout(10000) }).then(res => res.json()).catch(() => null);
   if (!json || !json.status) return '';
   if (json.status !== 'OK' && json.status !== 'ZERO_RESULTS') console.log(`Street View: ${json.status} for ${at.page['STREET ADDRESS']}`);
   const pano = json.status === 'OK' && /^[\w-]{10,200}$/.test(String(json.pano_id || '')) ? json.pano_id : '';
-  await update('redfinListings', r._id, { 'STREET VIEW': pano || 'none', 'STREET VIEW AT': Date.now() });
+  const heading = pano ? await streetViewHeading_(json.location, address) : '';
+  await update('redfinListings', r._id, { 'STREET VIEW': pano || 'none', 'STREET VIEW AT': Date.now(), 'STREET VIEW HEADING': String(heading) });
   return pano;
+}
+
+// Degrees (0 north, clockwise, whole) from a panorama's spot ({ lat, lng }) to the house's geocoded spot, or 'none'
+export async function streetViewHeading_(from, address) {
+  const to = await geocode(address).catch(() => null);
+  if (!from || !to || to.status !== 'OK' || !Number.isFinite(from.lat) || !Number.isFinite(from.lng)) return 'none';
+  const rad = d => d * Math.PI / 180, f1 = rad(from.lat), f2 = rad(to.lat), dl = rad(to.lng - from.lng);
+  const deg = Math.atan2(Math.sin(dl) * Math.cos(f2), Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl)) * 180 / Math.PI;
+  return Math.round((deg + 360) % 360) % 360;
 }
 
 // body: { pageId } → homeListingOut_, after a check if one is due
@@ -3223,8 +3236,9 @@ async function homePhotoImage_(id, account, body) {
   if (want === 'sv') {
     const pano = String(((await homeListingRow_(at.key)) || {})['STREET VIEW'] || '');
     if (!pano || pano === 'none' || !process.env.MAPS_API_KEY) return { ok: false, error: 'not_found' };
+    const heading = String(((await homeListingRow_(at.key)) || {})['STREET VIEW HEADING'] || '');
     const res = await fetch('https://maps.googleapis.com/maps/api/streetview?size=640x427&return_error_code=true&pano=' + encodeURIComponent(pano)
-      + '&key=' + encodeURIComponent(process.env.MAPS_API_KEY), { signal: AbortSignal.timeout(15000) }).catch(() => null);
+      + (/^\d{1,3}$/.test(heading) ? '&heading=' + heading : '') + '&key=' + encodeURIComponent(process.env.MAPS_API_KEY), { signal: AbortSignal.timeout(15000) }).catch(() => null);
     const type = res && res.ok ? String(res.headers.get('content-type') || '').split(';')[0].trim() : '';
     if (!/^image\//.test(type)) return { ok: false, error: 'not_found' };
     return { ok: true, type, data: Buffer.from(await res.arrayBuffer()).toString('base64') };
