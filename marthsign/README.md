@@ -37,7 +37,7 @@ What `marthsign.patch` changes:
   MarthSign Admin page (`marthsign-admin.html`): everything but sign-in, billing, the license, email and the site
   banner (it only showed in the logged-in app). `/stamp` fills a PDF in for the portal's contract templates (the
   Buyer Breakdown's Generate Contract): it unlocks an owner-locked PDF and draws each fill with the signing renderer
-  (the same 8pt blue Arial bold italic and "X" as a signed field), a long text running across its box's lines in
+  (the same 8pt blue Arial bold italic and "X" as a signed field; each text line left, centered or right, as the template's box says), a long text running across its box's lines in
   whole words, dropping every line of that box to 7pt, then 6pt, then cut off. It reads and writes nothing in the
   database. No fills: just the unlocked PDF.
 - **Name:** `marthsign-rebrand.sh` (added by the patch, run by Cloud Build) writes MarthSign wherever the app writes

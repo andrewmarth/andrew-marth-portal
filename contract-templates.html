@@ -1274,7 +1274,9 @@
             }
             if (b.kind === 'CHECK' || b.kind === 'CHECKBOX') return '<div class="fp"><span class="fp-check">X</span></div>';
             const text = isLoanBlock(b) ? (b.line % 2 ? (b.dollar ? '$' : '') + 'Amount ' : 'Label ') + Math.ceil(b.line / 2) : b.kind === 'FILL' ? fillText(headOf(b)) : b.kind === 'NAME' ? signerLabel(b.signer) : b.kind === 'DATE' ? today : 'User input text here';
-            return '<div class="fp"><span class="fp-text">' + escapeHtml(text) + '</span></div>';
+            // (a fill or text line sits left, centered or right, as its Align says)
+            const justify = LINED.includes(b.kind) ? ' style="justify-content:' + ({ left: 'flex-start', right: 'flex-end' }[b.align] || 'center') + '"' : '';
+            return '<div class="fp"' + justify + '><span class="fp-text">' + escapeHtml(text) + '</span></div>';
         }
         function drawBoxes() {
             document.querySelectorAll('.page .field').forEach(el => el.remove());
@@ -1347,10 +1349,14 @@
             const reqText = () => (head.required === false ? 'The signer can leave this blank.' : 'The signer must ' + what + ' before finishing.');
             // (all its text goes in now: the menu is kept on the page by its size when it opens)
             let html = '';
+            // (each line of a fill or text box has its own Align)
+            const alignPart = LINED.includes(b.kind) ? '<div class="fm-part"><span class="fm-head">Align</span><div class="fm-radios">' + [['left', 'Left'], ['center', 'Center'], ['right', 'Right']].map(([value, label]) =>
+                '<label><input type="radio" name="fm-align" value="' + value + '"' + ((b.align || 'center') === value ? ' checked' : '') + '> ' + label + '</label>').join('') + '</div></div>' : '';
             if (b !== head) {
                 html += '<div class="fm-part"><span class="fm-note">' + (isLoanBlock(b) ? (b.line % 2 ? 'Amount ' : 'Label ') + Math.ceil(b.line / 2) + ' of the Loan Breakdown. Its other settings are on Amount 1.'
                     : 'Line ' + b.line + ' of ' + linesOf(b).length + '. The box’s settings are on line 1.') + '</span></div>'
-                    + (isLoanBlock(b) && b.line % 2 ? '<div class="fm-part"><label><input type="checkbox" class="fm-switch" data-key="dollar"' + (b.dollar ? ' checked' : '') + '> Show $</label></div>' : '');
+                    + (isLoanBlock(b) && b.line % 2 ? '<div class="fm-part"><label><input type="checkbox" class="fm-switch" data-key="dollar"' + (b.dollar ? ' checked' : '') + '> Show $</label></div>' : '')
+                    + alignPart;
             } else {
                 if (b.kind === 'FILL') {
                     html += '<div class="fm-part"><span class="fm-head">Value</span><button type="button" class="fm-btn fm-value">' + escapeHtml(v ? v.label : 'Pick a value') + '</button></div>';
@@ -1360,6 +1366,7 @@
                     if (v && v.kind === 'date') html += '<div class="fm-part"><span class="fm-head">Show As</span><div class="fm-radios">' + dateStyles(head).map(d =>
                         '<label><input type="radio" name="fm-date" value="' + d.value + '"' + (head.date === d.value ? ' checked' : '') + '> ' + d.label + '</label>').join('') + '</div></div>';
                 }
+                html += alignPart;
                 if (what) html += '<div class="fm-part"><label><input type="checkbox" class="fm-required"' + (head.required === false ? '' : ' checked') + '> Required</label><span class="fm-note fm-req-note">' + reqText() + '</span></div>';
                 html += '<div class="fm-part"><span class="fm-head">Conditions</span><span class="fm-note">' + escapeHtml(whenText(head.when)) + '</span><div class="fm-actions fm-cond-row"><button type="button" class="fm-btn fm-cond">Conditions…</button></div></div>';
                 html += '<div class="fm-part"><span class="fm-head">Dependent On</span><span class="fm-note fm-dep-note">' + escapeHtml(depsText(head)) + '</span><div class="fm-actions fm-cond-row"><button type="button" class="fm-btn fm-deps">Dependent On…</button></div></div>';
@@ -1377,6 +1384,7 @@
             menu.querySelector('.fm-value')?.addEventListener('click', () => pickValue(head, () => openMenu(b)));
             menu.querySelectorAll('.fm-switch').forEach(input => input.addEventListener('change', () => { b[input.dataset.key] = input.checked; drawBoxes(); }));
             menu.querySelectorAll('[name="fm-date"]').forEach(input => input.addEventListener('change', () => { head.date = input.value; drawBoxes(); }));
+            menu.querySelectorAll('[name="fm-align"]').forEach(input => input.addEventListener('change', () => { if (input.value === 'center') delete b.align; else b.align = input.value; drawBoxes(); }));
             // Dependent On: the other templates, ticked on and off (saved with the template)
             menu.querySelector('.fm-deps')?.addEventListener('click', () => openChoices({
                 title: 'Dependent On', multiple: true,
@@ -1401,7 +1409,7 @@
             menu.querySelector('.fm-add-line')?.addEventListener('click', () => {
                 const below = lineBelow(linesOf(b).pop(), boxKey + 1);
                 if (!below) { setMessage('#editor-message', 'There’s no room for another line below on this page.'); return; }
-                const { value, dollar, percent, date, when, required, ...line } = below; // (only line 1 has the settings)
+                const { value, dollar, percent, date, when, required, align, ...line } = below; // (only line 1 has the settings; a new line starts centered)
                 boxKey++;
                 boxes.push(line);
                 selected = line.key;

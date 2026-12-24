@@ -3874,7 +3874,8 @@ async function signatureRows_() {
 // - signatures, initials and checkboxes are required unless the sender made them optional (required: false)
 // - a checkbox is one box, unchecked to start
 // - a text field holds as many characters as its width fits (the send page works it out); the lines of one text
-//   box (its + button) share a group and are numbered from 1, so the signer's text runs from line to line
+//   box (its + button) share a group and are numbered from 1, so the signer's text runs from line to line; a contract
+//   template's line has its alignment (textAlign; the send page's: left, MarthSign's default)
 function signatureFieldMeta_(type, f) {
   const required = f.required !== false;
   if (type === 'SIGNATURE') return { fieldMeta: { type: 'signature', required } };
@@ -3887,6 +3888,7 @@ function signatureFieldMeta_(type, f) {
   const group = String(f.lineGroup || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
   const index = Math.round(Number(f.lineIndex));
   if (group && index >= 1) Object.assign(meta, { lineGroup: group, lineIndex: index });
+  if (['left', 'center', 'right'].includes(f.textAlign)) meta.textAlign = f.textAlign;
   return { fieldMeta: meta };
 }
 

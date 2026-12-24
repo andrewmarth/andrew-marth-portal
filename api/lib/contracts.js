@@ -11,7 +11,8 @@
 //   checkboxes the signer must fill, as on the send page)
 //
 // FILL and TEXT boxes can have several lines, up to 100 (the text runs from one to the next): each line is a box of its own with
-// the same group (the first line's key) and its line number (1, 2, ...). Only the first line has the box's settings.
+// the same group (the first line's key) and its line number (1, 2, ...). Only the first line has the box's settings, except
+// align: each line's own (left or right; left out: centered), how its text sits in it.
 //
 // deps: the IDs of other templates this box brings in when it applies (Dependent On): generated with the purchase
 // contract and signed in its envelope; a brought-in template's own boxes can bring in more. Left out when none.
@@ -166,6 +167,7 @@ export const TERM_SIDES = ['buyer', 'seller'];
 export const SIGNING_KINDS = ['SIGNATURE', 'INITIALS', 'NAME', 'DATE', 'TEXT', 'CHECKBOX'];
 const KINDS = ['FILL', 'CHECK'].concat(SIGNING_KINDS);
 const LINED = ['FILL', 'TEXT'];
+const ALIGNS = ['left', 'center', 'right'];
 const CAN_BE_OPTIONAL = ['SIGNATURE', 'INITIALS', 'CHECKBOX'];
 const MAX_BOXES = 1000;
 
@@ -219,7 +221,8 @@ export function cleanBoxes(raw, pageCount, others = [], side = SIDES.buyer, adde
     if (LINED.includes(b.kind)) {
       box.group = int(b.group, 1, 1e9);
       box.line = int(b.line, 1, 100);
-      if (box.group === null || box.line === null) return null;
+      if (box.group === null || box.line === null || (b.align !== undefined && !ALIGNS.includes(b.align))) return null;
+      if (b.align === 'left' || b.align === 'right') box.align = b.align;
     }
     // (a signer's text box: every line belongs to the same signer)
     if (SIGNING_KINDS.includes(b.kind)) {
@@ -471,6 +474,8 @@ export function loanRows(snap) {
 }
 
 const rectOf = b => ({ page: b.page, x: b.x, y: b.y, w: b.w, h: b.h });
+// (a text line's: with how its text sits in it)
+const textRectOf = b => ({ ...rectOf(b), align: b.align || 'center' });
 
 // Everything a template uses from a snapshot: every FILL box's value and every condition any box checks. Signing compares
 // these with the ones the contract was generated from.
@@ -510,18 +515,19 @@ export const pastes = (boxes, value, answers) => headsOf(boxes).some(b => b.kind
 export const pastesSeller = (boxes, answers) => pastes(boxes, 'SELLER NAMES', answers);
 
 // What MarthSign pastes in for a snapshot (with nothing missing): [{ kind: 'text', text, lines }, { kind: 'check', lines }],
-// lines being the box's rectangles ({ page, x, y, w, h })
+// lines being the box's rectangles ({ page, x, y, w, h }, a text one's with align: left, center or right)
 export function stampFills(boxes, snap) {
   // (an empty value pastes nothing; '' is one the other side already filled in)
   return headsOf(boxes).filter(b => (b.kind === 'CHECK' || b.value === 'LOAN BREAKDOWN' || (b.kind === 'FILL' && b.value in snap.values && snap.values[b.value] !== '')) && applies(b.when, snap.answers)).flatMap(b => (b.kind === 'CHECK'
     ? { kind: 'check', lines: [rectOf(b)] }
     // (a Loan Breakdown: each amount and label in its own box, from the first row down with no gaps)
     : b.value === 'LOAN BREAKDOWN' ? loanRows(snap).flatMap(([amount, label], i) => linesOf(boxes, b).slice(i * 2, i * 2 + 2)
-      .map((l, j) => ({ kind: 'text', text: j ? label : formatValue({ value: 'LOAN AMOUNT', dollar: l.dollar }, amount), lines: [rectOf(l)] })))
-    : { kind: 'text', text: formatValue(b, snap.values[b.value]), lines: linesOf(boxes, b).map(rectOf) }));
+      .map((l, j) => ({ kind: 'text', text: j ? label : formatValue({ value: 'LOAN AMOUNT', dollar: l.dollar }, amount), lines: [textRectOf(l)] })))
+    : { kind: 'text', text: formatValue(b, snap.values[b.value]), lines: linesOf(boxes, b).map(textRectOf) }));
 }
 
-// The signing fields that apply, for the send: [{ signer, type, page, x, y, w, h, required?, chars?, lineGroup?, lineIndex? }]
+// The signing fields that apply, for the send: [{ signer, type, page, x, y, w, h, required?, chars?, lineGroup?, lineIndex?,
+// textAlign? }]
 // pageWidths: each page's width in points (a text line holds as many characters as its width fits, as on the send page)
 export function signingFields(boxes, answers, pageWidths) {
   const out = [];
@@ -529,7 +535,7 @@ export function signingFields(boxes, answers, pageWidths) {
     linesOf(boxes, b).forEach(l => {
       const f = { signer: b.signer, type: b.kind, doc: 0, ...rectOf(l) };
       if (CAN_BE_OPTIONAL.includes(b.kind)) f.required = b.required;
-      if (b.kind === 'TEXT') Object.assign(f, { chars: Math.max(1, Math.floor((l.w / 100 * pageWidths[l.page - 1] - 12) / 4.8)), lineGroup: 'g' + b.group, lineIndex: l.line });
+      if (b.kind === 'TEXT') Object.assign(f, { chars: Math.max(1, Math.floor((l.w / 100 * pageWidths[l.page - 1] - 12) / 4.8)), lineGroup: 'g' + b.group, lineIndex: l.line, textAlign: l.align || 'center' });
       out.push(f);
     });
   });

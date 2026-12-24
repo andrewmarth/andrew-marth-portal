@@ -4767,10 +4767,10 @@ V%E|vP@<IRr002ovPDHLkV1n#J8IJ$}
 
 diff --git a/apps/remix/server/api/marthsign/route.ts b/apps/remix/server/api/marthsign/route.ts
 new file mode 100644
-index 0000000..95daccd
+index 0000000..2d8f83d
 --- /dev/null
 +++ b/apps/remix/server/api/marthsign/route.ts
-@@ -0,0 +1,399 @@
+@@ -0,0 +1,401 @@
 +// MarthSign: the portal's server-only calls (they carry MARTHSIGN_ADMIN_KEY) and the lookup page's files.
 +//
 +// - POST /verified, /consented: a signer passed the portal's phone check / agreed to the electronic signature consent
@@ -5020,6 +5020,8 @@ index 0000000..95daccd
 +  y: z.number().min(0).max(100),
 +  w: z.number().min(0.1).max(100),
 +  h: z.number().min(0.1).max(100),
++  // (a text line: how its text sits in it; MarthSign's default, left, when not given)
++  align: z.enum(['left', 'center', 'right']).optional(),
 +});
 +
 +const ZStampSchema = z.object({
@@ -10865,10 +10867,10 @@ index 0000000..c57791c
 +};
 diff --git a/packages/lib/server-only/marthsign/stamp.ts b/packages/lib/server-only/marthsign/stamp.ts
 new file mode 100644
-index 0000000..775df34
+index 0000000..89f85fd
 --- /dev/null
 +++ b/packages/lib/server-only/marthsign/stamp.ts
-@@ -0,0 +1,180 @@
+@@ -0,0 +1,185 @@
 +// sort-imports-ignore
 +import '../konva/skia-backend';
 +
@@ -10887,9 +10889,10 @@ index 0000000..775df34
 + * fields are (MarthSign's own renderer: blue Arial bold italic, a blue "X"), before it's sent for signing.
 + *
 + * A text fill runs across its box's lines in whole words at the signing size (8pt); when it doesn't fit, every line
-+ * of that box drops to 7pt, then 6pt, and at 6pt whatever still doesn't fit is cut off.
++ * of that box drops to 7pt, then 6pt, and at 6pt whatever still doesn't fit is cut off. Each line sits left, centered or
++ * right in its box (its align; left when not given).
 + */
-+export type StampRect = { page: number; x: number; y: number; w: number; h: number };
++export type StampRect = { page: number; x: number; y: number; w: number; h: number; align?: 'left' | 'center' | 'right' };
 +export type StampFill = { kind: 'text'; text: string; lines: StampRect[] } | { kind: 'check'; lines: StampRect[] };
 +
 +const SIZES = [8, 7, 6];
@@ -11032,7 +11035,11 @@ index 0000000..775df34
 +
 +    (lines || []).forEach((text, i) => {
 +      if (text) {
-+        field(fill.lines[i], FieldType.TEXT, text, { type: 'text', marthsignFontSize: size });
++        field(fill.lines[i], FieldType.TEXT, text, {
++          type: 'text',
++          marthsignFontSize: size,
++          ...(fill.lines[i].align ? { textAlign: fill.lines[i].align } : {}),
++        });
 +      }
 +    });
 +  }
