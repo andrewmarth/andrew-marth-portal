@@ -1,5 +1,6 @@
 // "New Property" on the home page (and Start A Flip on the flip map): a client adding their own, or an admin adding one for a
-// client. One question at a time, with no summary: the address and the price, and a seller's own loan and HOA questions.
+// client. One question at a time, with no summary: the address and the price (not on a Buyer Breakdown: Redfin's list price or estimate), and a seller's own loan and
+// HOA questions.
 // Everything else comes from the client's preferences, the Default Values and the property lookup (createProperty_ in
 // api/portal.js). Uses the income editor's pop-up styles: a card on wide screens, a swipe-up sheet on phones.
 // Also here: the Google address search's pieces (loadPlaces and its styles), shared with Settings.
@@ -180,12 +181,13 @@ function build() {
     // (until they're answered, for the number of questions)
     const LIKELY = { 'LOAN TYPE': 'Conventional', 'HAS HOA': 'Yes' };
     const isSeller = () => ctx.pageType === 'Seller Net';
+    const isBuyer = () => ctx.pageType === 'Buyer Breakdown';
     const steps = () => [
         ctx.clients && { key: 'client', question: 'Who’s flipping it?', kind: 'client' },
         { key: 'address', question: 'What’s the property address?', hint: 'Add the unit number for a condo, townhome or apartment.', kind: 'address' },
         a.exists && { key: 'exists', question: ctx.client ? nameOf(ctx.client) + ' already has this property' : 'You already have this property', kind: 'note',
-            hint: 'You can make a new version of it: everything stays the same, with a new price.' },
-        { key: 'price', question: isSeller() ? 'What’s your preferred selling price?' : 'What’s the purchase price?', hint: '', kind: 'money', positive: true },
+            hint: isBuyer() ? 'You can make a new version of it: everything stays the same.' : 'You can make a new version of it: everything stays the same, with a new price.' },
+        !isBuyer() && { key: 'price', question: isSeller() ? 'What’s your preferred selling price?' : 'What’s the purchase price?', hint: '', kind: 'money', positive: true },
     ].concat(isSeller() && !a.exists ? SELLER_QUESTIONS.filter(q => !q.when || q.when(c => a[c] || LIKELY[c] || '')) : []).filter(Boolean);
 
     // --- Pieces ---

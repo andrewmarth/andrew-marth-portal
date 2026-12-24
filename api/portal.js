@@ -5655,8 +5655,9 @@ async function createProperty_(account, body) {
   const existing = (await rows('pages')).filter(p => String(p['PAGE ID'] || '').trim() && pageTypeOf_(p) === type.toLowerCase() && !isTrashed_(p)
     && addressKey_(p) === addressKey_(where) && sellerKey_(p).split(',').includes(clientId)).pop();
   if (body.check) return { ok: true, exists: Boolean(existing) };
-  const price = cleanSetting_('money', body.price);
-  if (!(price > 0)) return { ok: false, error: 'missing_price' };
+  // (a Buyer Breakdown isn't asked: its price is Redfin's, below, or a new version's copy of the old one)
+  let price = role === 'BUYER' ? '' : cleanSetting_('money', body.price);
+  if (role !== 'BUYER' && !(price > 0)) return { ok: false, error: 'missing_price' };
   // ('1%' of the price, to the nearest $100, or dollars)
   const dollars = (v, of) => (String(v).endsWith('%') ? (of ? Math.round(of * parseFloat(v) / 1e4) * 100 : '') : v);
   const tellAdmins = async (pageId, what) => {
@@ -5674,8 +5675,9 @@ async function createProperty_(account, body) {
     if (status === 'Closed' || (role === 'FLIPPER' && !FLIP_BEFORE_PURCHASE.includes(status))) return { ok: false, error: 'closed' };
     address.street = String(existing['STREET ADDRESS']);
     const earnest = preferences.values['EARNEST MONEY DEPOSIT'];
-    const pageId = await copyPage_(existing._id, { 'VERSION TITLE': 'Version ' + ((await sellerNetVersions_(existing)).length + 1), 'PURCHASE PRICE': price,
-      ...(earnest ? { 'EARNEST MONEY DEPOSIT': Number(dollars(earnest, price)) } : {}) });
+    // (a Buyer Breakdown's copy keeps the old version's price, and so its earnest money)
+    const pageId = await copyPage_(existing._id, { 'VERSION TITLE': 'Version ' + ((await sellerNetVersions_(existing)).length + 1),
+      ...(role === 'BUYER' ? {} : { 'PURCHASE PRICE': price, ...(earnest ? { 'EARNEST MONEY DEPOSIT': Number(dollars(earnest, price)) } : {}) }) });
     await tellAdmins(pageId, 'made a new version of their ' + type + ' page.');
     return { ok: true, pageId };
   }
@@ -5695,6 +5697,8 @@ async function createProperty_(account, body) {
   const [facts, census] = await Promise.all([lookupPropertyFacts(address), censusDesignation(address)]);
   const known = body.facts || {};
   ['beds', 'sqft'].forEach(k => { if (facts[k] === '') facts[k] = cleanSetting_('int', known[k]) || ''; });
+  // A Buyer Breakdown's price: the list price while it's listed, otherwise the Redfin Estimate to the nearest $1,000; blank without either
+  if (role === 'BUYER') price = Math.round(Number(facts.listPrice) || Math.round(Number(facts.estimate) / 1000) * 1000) || '';
   if (facts.baths === '') facts.baths = cleanSetting_('cents', known.baths) || '';
   const home = {
     'CENSUS DESIGNATION': census, 'PROPERTY TYPE': facts.propertyType, 'SQFT': facts.sqft, 'YEAR BUILT': facts.yearBuilt, 'YEARLY TAXES': facts.taxes,
@@ -5776,7 +5780,7 @@ async function createProperty_(account, body) {
   if (!isAdmin) {
     const blank = [['PROPERTY TYPE', 'Property Type'], ['BEDS', 'Beds'], ['BATHS', 'Baths'], ['SQFT', 'Sqft'], ['YEAR BUILT', 'Year Built'], ['YEARLY TAXES', 'Yearly Taxes'], ['HAS HOA', 'HOA'],
       ['HOA PRIMARY MONTHLY DUES', 'HOA Primary Dues'], ['HOA MASTER MONTHLY DUES', 'HOA Master Dues'], ['HAS POOL', 'Pool'], ['SEWER SYSTEM', 'Sewer'], ['CENSUS DESIGNATION', 'Census Designation']].filter(([c]) => home[c] === '').map(([, label]) => label)
-      .concat(role === 'SELLER' && answered['LOAN TYPE'] !== 'No Loan' ? ['Original Loan Amount', 'Original Loan Date'] : [], role === 'FLIPPER' ? ['Sale Price'] : [],
+      .concat(role === 'SELLER' && answered['LOAN TYPE'] !== 'No Loan' ? ['Original Loan Amount', 'Original Loan Date'] : [], role === 'FLIPPER' ? ['Sale Price'] : [], role === 'BUYER' && !price ? ['Purchase Price'] : [],
         blankFields(fields.filter(f => !f.optional && !f.personal && !(f.key in home)), checkFields(fields, answers, lists).values).map(f => (f.key.startsWith('SALE ') && f.key !== 'SALE TYPE' ? 'Sale: ' : '') + f.label));
     // (a default or generic preference the client's own loan doesn't allow)
     const limits = fields.map(f => [f, limitOf(f, c => answers[c] || '', lists)]).filter(([f, limit]) => limit && limit.broken(answers[f.key] || '')).map(([f, limit]) => f.label + ': ' + limit.text);

@@ -20,12 +20,13 @@ export class OutOfRequestsError extends Error {}
 /**
  * { beds, baths, sqft, taxes, propertyType, yearBuilt, hasHoa (Yes / No), hoaDues, hoaInterval, hasMaster (Yes / No), masterDues,
  * masterInterval, pool (true / false), sewer (Sewer / Septic / Alternate System), waterWell (Yes / No: a private or shared well), county ("Maricopa": no " County"), apn (as Redfin
- * gives it: formatApn adds Maricopa's dashes) }: '' for anything not found.
+ * gives it: formatApn adds Maricopa's dashes), listPrice (while it's listed: For Sale, Coming Soon, Pending, Contingent), estimate (the Redfin Estimate, in dollars and
+ * cents) }: '' for anything not found.
  * address: { street, city, state, zip } (a unit may be in street as "#12"). Never throws for a lookup problem.
  */
 export async function lookupPropertyFacts(address) {
   const a = parseAddress_(address);
-  const empty = { beds: '', baths: '', sqft: '', taxes: '', propertyType: '', yearBuilt: '', hasHoa: '', hoaDues: '', hoaInterval: '', hasMaster: '', masterDues: '', masterInterval: '', pool: '', sewer: '', waterWell: '', county: '', apn: '' };
+  const empty = { beds: '', baths: '', sqft: '', taxes: '', propertyType: '', yearBuilt: '', hasHoa: '', hoaDues: '', hoaInterval: '', hasMaster: '', masterDues: '', masterInterval: '', pool: '', sewer: '', waterWell: '', county: '', apn: '', listPrice: '', estimate: '' };
   if (!process.env.RAPIDAPI_KEY || !a.street || !a.zip) return empty;
 
   let found = null;
@@ -121,6 +122,11 @@ async function redfinLookup(a) {
   const facts = redfinFacts_((d.aboveTheFold && d.aboveTheFold.addressSectionInfo) || {}, records, d.statsInfo || {});
   facts.county = countyName(records.countyName);
   facts.apn = String((records.basicInfo || {}).apn || '').trim().slice(0, 40);
+  // (Redfin's price is the list price while it's listed; off the market it's the Redfin Estimate)
+  const info = (d.aboveTheFold && d.aboveTheFold.addressSectionInfo) || {}, price = info.priceInfo || {};
+  const listed = listingKind(String((info.status && info.status.displayValue) || info.homeStatusLabel || '')) !== 'off' && !/estimate/i.test(String(price.label || ''));
+  facts.listPrice = listed ? toNumber_(price.amount) : '';
+  facts.estimate = toNumber_((info.avmInfo || {}).predictedValue ?? (d.avm || {}).predictedValue);
   const amenities = (((d.belowTheFold && d.belowTheFold.amenitiesInfo) || {}).superGroups || []).flatMap(s => s.amenityGroups || []).flatMap(g => g.amenityEntries || []);
   const listing = listingFacts_(amenities);
   return { ...facts, ...listing, pool: listing.pool === '' ? facts.pool : listing.pool };
