@@ -607,6 +607,12 @@
         .photo-viewer .hp-slide::before { inset: 64px 12px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.12); background-image: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.18) 50%, transparent 70%); }
         .photo-viewer .hp-slide.is-failed::after { color: #fff; }
         .photo-viewer .lp-nav { position: fixed; }
+        /* The home photos' arrows: just the arrow over the photo (white, shadowed to read on any photo); the tap area stays 44px */
+        .home-photos .lp-nav, .photo-viewer .lp-nav { border: 0; border-radius: 0; background: none; color: #fff; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55)); }
+        .home-photos .lp-nav svg, .photo-viewer .lp-nav svg { width: 32px; height: 32px; }
+        .home-photos .lp-prev, .photo-viewer .lp-prev { left: 4px; }
+        .home-photos .lp-next, .photo-viewer .lp-next { right: 4px; }
+        .home-photos .lp-nav:focus-visible, .photo-viewer .lp-nav:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; border-radius: 8px; }
         .photo-viewer .photo-old { left: 16px; bottom: 18px; }
         .pv-close { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(233, 226, 216, 0.92); color: var(--navy); cursor: pointer; }
         .pv-close svg { width: 22px; height: 22px; }
