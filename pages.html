@@ -570,23 +570,47 @@
         /* Its photos: a carousel (tap for full screen; a photo Redfin no longer has is marked), or "No Photos Here" */
         .home-photos { margin-top: 18px; }
         .home-photos .lp-carousel { background: rgba(14, 42, 59, 0.08); }
-        .home-photos .lp-carousel img { object-fit: cover; }
-        .hp-open { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
-        .hp-open:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }
+        /* (a flick carries past as many photos as it goes: no scroll-snap-stop) */
+        .hp-track { display: flex; width: 100%; height: 100%; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+        .hp-track::-webkit-scrollbar { display: none; }
+        .hp-slide { position: relative; flex: 0 0 100%; height: 100%; padding: 0; border: 0; overflow: hidden; background: none; scroll-snap-align: start; cursor: zoom-in; }
+        .hp-slide:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }
+        .hp-slide img, .home-photos .hp-slide img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.25s ease; }
+        .hp-slide.is-loaded img { opacity: 1; }
+        /* Still loading: a shimmer */
+        .hp-slide::before { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%) #ddd5ca; background-size: 250% 100%; animation: photoShine 1.3s linear infinite; }
+        .hp-slide.is-loaded::before { display: none; }
+        .hp-slide.is-failed::before { animation: none; }
+        .hp-slide.is-failed::after { content: 'Photo unavailable'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--navy); font-size: 0.85rem; font-weight: 700; opacity: 0.6; }
+        @keyframes photoShine { from { background-position: 125% 0; } to { background-position: -125% 0; } }
+        @media (prefers-reduced-motion: reduce) { .hp-slide::before { animation: none; } }
         .hp-count { position: absolute; right: 12px; bottom: 10px; padding: 3px 10px; border-radius: 999px; background: rgba(14, 42, 59, 0.6); color: #fff; font-size: 0.75rem; font-weight: 700; pointer-events: none; }
         .photo-old { position: absolute; left: 12px; bottom: 10px; padding: 3px 10px; border-radius: 999px; background: rgba(14, 42, 59, 0.45); color: #fff; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.5px; pointer-events: none; }
         .home-photos [hidden], .photo-viewer [hidden] { display: none; }
         .home-photos-empty { aspect-ratio: 3 / 2; border-radius: 18px; box-shadow: var(--nm-inset-sm); display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--navy); opacity: 0.55; font-size: 0.85rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
         .home-photos-empty svg { width: 44px; height: 44px; }
         .home-photos-empty.is-loading > * { visibility: hidden; }
-        .photo-viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgba(8, 14, 18, 0.96); color: #fff; }
-        .photo-viewer::backdrop { background: rgba(0, 0, 0, 0.6); }
-        .photo-viewer img { display: block; width: 100%; height: 100%; object-fit: contain; }
+        /* Full screen: over the page, blurred; it grows in and shrinks out */
+        .photo-viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgba(14, 22, 28, 0.3); -webkit-backdrop-filter: blur(22px) saturate(1.15); backdrop-filter: blur(22px) saturate(1.15); color: #fff; }
+        .photo-viewer::backdrop { background: transparent; }
+        .photo-viewer[open] { animation: pvFadeIn 0.28s ease-out; }
+        .photo-viewer[open] .hp-track { animation: pvGrow 0.34s cubic-bezier(0.2, 0.8, 0.2, 1); }
+        .photo-viewer.is-closing { animation: pvFadeOut 0.22s ease-in forwards; }
+        .photo-viewer.is-closing .hp-track { animation: pvShrink 0.22s ease-in forwards; }
+        @keyframes pvFadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes pvFadeOut { from { opacity: 1; } to { opacity: 0; } }
+        @keyframes pvGrow { from { transform: scale(0.88); } to { transform: none; } }
+        @keyframes pvShrink { from { transform: none; } to { transform: scale(0.88); } }
+        @media (prefers-reduced-motion: reduce) { .photo-viewer[open], .photo-viewer[open] .hp-track { animation: none; } }
+        .photo-viewer .hp-slide { display: flex; align-items: center; justify-content: center; padding: 64px 12px; cursor: zoom-out; }
+        .photo-viewer .hp-slide img { width: auto; height: auto; max-width: 100%; max-height: 100%; border-radius: 12px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35); cursor: default; }
+        .photo-viewer .hp-slide::before { inset: 64px 12px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.12); background-image: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.18) 50%, transparent 70%); }
+        .photo-viewer .hp-slide.is-failed::after { color: #fff; }
         .photo-viewer .lp-nav { position: fixed; }
-        .photo-viewer .photo-old { position: fixed; left: 16px; bottom: 18px; }
+        .photo-viewer .photo-old { left: 16px; bottom: 18px; }
         .pv-close { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(233, 226, 216, 0.92); color: var(--navy); cursor: pointer; }
         .pv-close svg { width: 22px; height: 22px; }
-        .pv-count { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); font-size: 0.85rem; font-weight: 700; opacity: 0.85; }
+        .pv-count { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; background: rgba(14, 42, 59, 0.6); font-size: 0.85rem; font-weight: 700; }
         /* Redfin's listing status, the first fact: green for sale, purple coming soon, yellow pending or contingent, gray off the market */
         .house-stats .status-pill { display: flex; align-items: center; font-weight: 700; }
         .house-stats .status-pill.is-active { background: #dcefe1; color: #1d5a33; }
@@ -1659,9 +1683,7 @@
                     </div>
                     <div id="hp-view" hidden>
                         <div class="lp-carousel">
-                            <img id="hp-image" alt="" referrerpolicy="no-referrer">
-                            <span class="photo-old" id="hp-tag" hidden></span>
-                            <button type="button" class="hp-open" id="hp-open" aria-label="Open this photo full screen"></button>
+                            <div class="hp-track" id="hp-track"></div>
                             <button type="button" class="lp-nav lp-prev" id="hp-prev" aria-label="Previous photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
                             <button type="button" class="lp-nav lp-next" id="hp-next" aria-label="Next photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
                             <span class="hp-count" id="hp-count"></span>
@@ -1688,8 +1710,7 @@
         </section>
         <!-- The home card's photos, full screen -->
         <dialog class="photo-viewer" id="hp-full" aria-label="Photos">
-            <img id="hp-full-image" alt="" referrerpolicy="no-referrer">
-            <span class="photo-old" id="hp-full-tag" hidden></span>
+            <div class="hp-track" id="hp-full-track"></div>
             <button type="button" class="pv-close" id="hp-full-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
             <button type="button" class="lp-nav lp-prev" id="hp-full-prev" aria-label="Previous photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
             <button type="button" class="lp-nav lp-next" id="hp-full-next" aria-label="Next photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
@@ -10471,55 +10492,122 @@
             }
         }
 
-        // --- The home card's photos: a carousel (no thumbnails) that opens full screen (homeListing's photos; an older one marked),
-        // the home's Street View when it has none, or "No Photos Here" ---
+        // --- The home card's photos: a row that swipes (as fast as a flick goes: no stop at each photo) and slides on the
+        // arrows, opening full screen on a tap (homeListing's photos; an older one marked), the home's Street View when it has
+        // none, or "No Photos Here". Every photo loads, one at a time in order (the one in view jumps ahead), each shimmering
+        // until it's in. ---
         const hp = id => document.getElementById('hp-' + id);
-        let hpIndex = 0;
+        let hpIndex = 0, hpRun = 0, hpLoads = [];
         const hpImages = {};
-        // A photo's image: Redfin's link, or its Drive copy (a data URL, kept)
-        const hpSrc = (p, width) => {
+        // A photo's image: Redfin's link, or its Drive copy or Street View (a data URL, kept)
+        const hpSrc = p => {
             if (p.src) return Promise.resolve(p.src);
-            const k = pageId + '|' + p.id + '|' + width;
-            hpImages[k] = hpImages[k] || api({ action: 'homePhotoImage', pageId, id: p.id, width })
+            const k = pageId + '|' + p.id;
+            hpImages[k] = hpImages[k] || api({ action: 'homePhotoImage', pageId, id: p.id, width: 1600 })
                 .then(json => { if (!json.ok) throw new Error(json.error); return 'data:' + json.type + ';base64,' + json.data; })
                 .catch(err => { delete hpImages[k]; throw err; });
             return hpImages[k];
         };
         const hpPhotos = () => (homeListing && homeListing.photos) || [];
+        const hpTracks = () => [hp('track'), hp('full-track')];
+        const hpSlides = i => hpTracks().map(t => t.children[i]).filter(Boolean);
+        // Photo i into the card's row, then (from the browser's cache, so it downloads once) the full-screen row. → when it's
+        // in, or couldn't be
+        function hpLoad(i) {
+            const p = hpPhotos()[i];
+            if (!p || hpLoads[i]) return hpLoads[i];
+            const run = hpRun;
+            const put = (slide, src) => new Promise(done => {
+                const img = slide.querySelector('img');
+                img.onload = () => { slide.classList.add('is-loaded'); done(true); };
+                img.onerror = () => { slide.classList.add('is-failed'); done(false); };
+                img.src = src;
+            });
+            hpLoads[i] = hpSrc(p).then(async src => {
+                if (run !== hpRun) return;
+                const [card, full] = hpSlides(i);
+                if (await put(card, src) && run === hpRun && full) put(full, src);
+                else if (full) full.classList.add('is-failed');
+            }).catch(() => { if (run === hpRun) hpSlides(i).forEach(s => s.classList.add('is-failed')); });
+            return hpLoads[i];
+        }
         function showHomePhotos() {
             const photos = hpPhotos();
+            const run = ++hpRun;
+            hpLoads = [];
             hp('empty').classList.remove('is-loading');
             hp('empty').hidden = photos.length > 0;
             hp('view').hidden = !photos.length;
-            if (!photos.length) { if (hp('full').open) hp('full').close(); return; }
+            if (!photos.length) { if (hp('full').open) closeHomePhotos(); hpTracks().forEach(t => { t.innerHTML = ''; }); return; }
+            hpTracks().forEach((track, full) => {
+                track.innerHTML = '';
+                photos.forEach((p, i) => {
+                    const slide = document.createElement(full ? 'div' : 'button');
+                    slide.className = 'hp-slide';
+                    if (!full) { slide.type = 'button'; slide.setAttribute('aria-label', 'Open photo ' + (i + 1) + ' of ' + photos.length + ' full screen'); slide.addEventListener('click', () => openHomePhotos(i)); }
+                    const tag = p.old ? 'Older Photo' : p.streetView ? 'Street View' : '';
+                    slide.innerHTML = '<img alt="Photo ' + (i + 1) + ' of ' + photos.length + '" referrerpolicy="no-referrer">' + (tag ? '<span class="photo-old">' + tag + '</span>' : '');
+                    track.append(slide);
+                });
+            });
             ['prev', 'next', 'full-prev', 'full-next'].forEach(id => { hp(id).hidden = photos.length < 2; });
-            showHomePhoto(Math.min(hpIndex, photos.length - 1));
+            hpIndex = Math.min(hpIndex, photos.length - 1);
+            hpTracks().forEach(t => { t.scrollLeft = hpIndex * t.clientWidth; });
+            hpCount();
+            (async () => { for (let i = 0; i < photos.length && run === hpRun; i++) { hpLoad(hpIndex); await hpLoad(i); } })();
         }
-        function showHomePhoto(index) {
-            const photos = hpPhotos();
-            hpIndex = (index + photos.length) % photos.length;
-            const p = photos[hpIndex];
-            const label = (hpIndex + 1) + ' of ' + photos.length;
+        const hpCount = () => {
+            const label = (hpIndex + 1) + ' of ' + hpPhotos().length;
             hp('count').textContent = hp('full-count').textContent = label;
-            // (an older photo, or the Street View, is marked)
-            const tag = p.old ? 'Older Photo' : p.streetView ? 'Street View' : '';
-            hp('tag').textContent = hp('full-tag').textContent = tag;
-            hp('tag').hidden = hp('full-tag').hidden = !tag;
-            const imgs = [hp('image'), hp('full-image')];
-            imgs.forEach(img => { img.removeAttribute('src'); img.alt = 'Photo ' + label; });
-            hpSrc(p, 1600).then(src => { if (hpPhotos()[hpIndex] === p) imgs.forEach(img => { img.src = src; }); })
-                .catch(() => { if (hpPhotos()[hpIndex] === p) imgs.forEach(img => { img.alt = 'This photo couldn’t be loaded.'; }); });
+        };
+        // The arrows: slide to the photo (wrapping around at the ends)
+        function slideHomePhoto(track, index) {
+            const n = hpPhotos().length;
+            if (!n) return;
+            const i = (index + n) % n;
+            track.scrollTo({ left: i * track.clientWidth, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
         }
-        hp('prev').addEventListener('click', () => showHomePhoto(hpIndex - 1));
-        hp('next').addEventListener('click', () => showHomePhoto(hpIndex + 1));
-        hp('full-prev').addEventListener('click', () => showHomePhoto(hpIndex - 1));
-        hp('full-next').addEventListener('click', () => showHomePhoto(hpIndex + 1));
-        hp('open').addEventListener('click', () => { hp('full').showModal(); lockPageScroll(hp('full')); });
-        hp('full-close').addEventListener('click', () => hp('full').close());
+        // The photo in view (swiped or slid to): its count, and loaded first
+        hpTracks().forEach(track => track.addEventListener('scroll', () => {
+            if (!track.clientWidth || (track === hp('full-track') && !hp('full').open)) return;
+            const i = Math.round(track.scrollLeft / track.clientWidth);
+            if (i === hpIndex || i < 0 || i >= hpPhotos().length) return;
+            hpIndex = i;
+            hpCount();
+            hpLoad(i);
+        }, { passive: true }));
+        function openHomePhotos(i) {
+            hpIndex = i;
+            hpCount();
+            hp('full').showModal();
+            lockPageScroll(hp('full'));
+            hp('full-track').scrollLeft = i * hp('full-track').clientWidth;
+        }
+        hp('full').addEventListener('close', () => { hp('track').scrollLeft = hpIndex * hp('track').clientWidth; });
+        // Closing shrinks it away first (the close button, Escape, or a tap on the blur around the photo)
+        function closeHomePhotos() {
+            const d = hp('full');
+            if (!d.open || d.classList.contains('is-closing')) return;
+            if (reduceMotion.matches) { d.close(); return; }
+            d.classList.add('is-closing');
+            let done = false;
+            const finish = () => { if (done) return; done = true; d.classList.remove('is-closing'); d.close(); };
+            d.addEventListener('animationend', finish, { once: true });
+            setTimeout(finish, 400);
+        }
+        hp('full').addEventListener('cancel', e => { e.preventDefault(); closeHomePhotos(); });
+        hp('full').addEventListener('click', e => { if (!e.target.closest('img, button')) closeHomePhotos(); });
+        hp('prev').addEventListener('click', () => slideHomePhoto(hp('track'), hpIndex - 1));
+        hp('next').addEventListener('click', () => slideHomePhoto(hp('track'), hpIndex + 1));
+        hp('full-prev').addEventListener('click', () => slideHomePhoto(hp('full-track'), hpIndex - 1));
+        hp('full-next').addEventListener('click', () => slideHomePhoto(hp('full-track'), hpIndex + 1));
+        hp('full-close').addEventListener('click', closeHomePhotos);
         hp('full').addEventListener('keydown', e => {
-            if (e.key === 'ArrowLeft') showHomePhoto(hpIndex - 1);
-            if (e.key === 'ArrowRight') showHomePhoto(hpIndex + 1);
+            if (e.key === 'ArrowLeft') slideHomePhoto(hp('full-track'), hpIndex - 1);
+            if (e.key === 'ArrowRight') slideHomePhoto(hp('full-track'), hpIndex + 1);
         });
+        // (a resize keeps the photo in view)
+        new ResizeObserver(() => hpTracks().forEach(t => { t.scrollLeft = hpIndex * t.clientWidth; })).observe(hp('track'));
 
         // The home's listing, when the page opens or switches versions (the API checks Redfin at most once an hour). Redfin
         // photos not yet in Drive (a Buyer page's, or a Flip's) are then copied there in the background, a few at a time, while the page is open
