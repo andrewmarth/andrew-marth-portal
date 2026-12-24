@@ -10566,13 +10566,34 @@
             const label = (hpIndex + 1) + ' of ' + hpPhotos().length;
             hp('count').textContent = hp('full-count').textContent = label;
         };
-        // The arrows: slide to the photo (wrapping around at the ends)
+        // The arrows: slide to the photo (wrapping around at the ends) in 260 ms, quicker than the browser's own smooth
+        // scroll. Snapping is off while it slides (it would pull each step back); a touch stops it where it is.
+        const hpSliding = new Map();
+        function stopHomeSlide(track) {
+            const run = hpSliding.get(track);
+            if (!run) return;
+            cancelAnimationFrame(run.frame);
+            hpSliding.delete(track);
+            track.style.scrollSnapType = '';
+        }
         function slideHomePhoto(track, index) {
             const n = hpPhotos().length;
             if (!n) return;
-            const i = (index + n) % n;
-            track.scrollTo({ left: i * track.clientWidth, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+            const to = ((index + n) % n) * track.clientWidth;
+            stopHomeSlide(track);
+            if (reduceMotion.matches) { track.scrollLeft = to; return; }
+            const from = track.scrollLeft, start = performance.now(), run = {};
+            track.style.scrollSnapType = 'none';
+            const step = now => {
+                const t = Math.min(1, (now - start) / 260);
+                track.scrollLeft = from + (to - from) * (1 - Math.pow(1 - t, 3));
+                if (t < 1) run.frame = requestAnimationFrame(step);
+                else stopHomeSlide(track);
+            };
+            hpSliding.set(track, run);
+            run.frame = requestAnimationFrame(step);
         }
+        hpTracks().forEach(track => track.addEventListener('pointerdown', () => stopHomeSlide(track)));
         // The photo in view (swiped or slid to): its count, and loaded first
         hpTracks().forEach(track => track.addEventListener('scroll', () => {
             if (!track.clientWidth || (track === hp('full-track') && !hp('full').open)) return;
