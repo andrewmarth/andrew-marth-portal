@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>We Have Moved | BluChime</title>
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#224d84">
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..700&display=swap" rel="stylesheet">
+    <style>
+        /* The portal's look (bluchime-portal/bluchime.css) */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh;
+            background: #f6f8fa; color: #17212e; font-family: 'Outfit', sans-serif; line-height: 1.5;
+        }
+        header { background: #224d84; padding: calc(env(safe-area-inset-top, 0px) + 14px) 20px 14px 20px; }
+        header img, footer p { display: block; width: 100%; max-width: 720px; margin: 0 auto; }
+        header img { height: 42px; object-fit: contain; object-position: left; }
+        main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 56px 20px; text-align: center; }
+        h1 { font-size: clamp(2.1rem, 8vw, 3.5rem); font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; color: #224d84; }
+        main p { margin-top: 16px; max-width: 460px; font-size: 1.1rem; color: #5a6675; }
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; min-height: 52px; margin-top: 28px; padding: 12px 32px;
+            border-radius: 999px; background: #224d84; color: #fff; font-size: 1.05rem; font-weight: 500; text-decoration: none;
+        }
+        @media (hover: hover) { .btn:hover { background: #193b67; } }
+        .btn:focus-visible { outline: 2px solid #5a8ac6; outline-offset: 2px; }
+        /* Phones and tablets, where the portal is an app on the home screen */
+        main .app-note { display: none; margin-top: 32px; font-size: 0.95rem; }
+        @media (pointer: coarse) { main .app-note { display: block; } }
+        footer { padding: 24px 20px; border-top: 1px solid #e0e5eb; font-size: 0.85rem; color: #5a6675; }
+    </style>
+</head>
+<body>
+    <header><img src="/images/bluchime-combined-white.svg" alt="BluChime, brokered by Compass" width="157" height="42"></header>
+    <main>
+        <h1>We have moved to BluChime</h1>
+        <p>Your portal is now at bluchi.me. Sign in with the same phone number.</p>
+        <a class="btn" id="go" href="https://bluchi.me/">Go to BluChime</a>
+        <p class="app-note">Using the app? Delete the old one from your home screen. BluChime will show you how to add the new one.</p>
+    </main>
+    <footer>
+        <p>BluChime | Real estate services brokered by Compass, a licensed real estate broker that abides by Equal Housing Opportunity laws. All material presented herein is intended for informational purposes only. Property information may come from third parties and is not guaranteed. Prices, payments, loan terms and closing costs shown here are estimates and can change. They are not an appraisal, a loan offer or a commitment to lend, and nothing here is legal, tax or financial advice. This notice does not change the terms of any document you sign.</p>
+    </footer>
+    <script>
+        // An old link (a document to sign, a home's page) opens the same page on bluchi.me. This page is also 404.html,
+        // word for word, which is what GitHub Pages shows for every old address.
+        const RENAMED = { '/roadhouse': '/', '/marthsign-admin': '/bluchimesign-admin' };
+        const path = location.pathname.replace(/\.html$/, '');
+        document.getElementById('go').href = 'https://bluchi.me' + (RENAMED[path] || path) + location.search + location.hash;
+    </script>
+</body>
+</html>
