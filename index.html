@@ -10,7 +10,7 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..700&family=Barlow+Condensed:wght@600&display=swap" rel="stylesheet">
     <style>
         /* The portal's look (bluchime-portal/bluchime.css) */
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -19,8 +19,16 @@
             background: #f6f8fa; color: #17212e; font-family: 'Outfit', sans-serif; line-height: 1.5;
         }
         header { background: #224d84; padding: calc(env(safe-area-inset-top, 0px) + 14px) 20px 14px 20px; }
-        header img, footer p { display: block; width: 100%; max-width: 720px; margin: 0 auto; }
-        header img { height: 42px; object-fit: contain; object-position: left; }
+        header .brand, footer p { max-width: 720px; margin: 0 auto; }
+        /* The logo with the brokerage's name as text under it. Compliance: the text's capitals are exactly 50% of the logo's height, so
+           both come from --logo (the logo file has no empty space around it; this font's capitals are 0.7 of its font size, and a
+           stand-in font, while it loads, gets capitals of the same height). To change the size, change only --logo */
+        .brand { --logo: 24px; display: block; flex: none; width: calc(var(--logo) * 6.25); color: #fff; text-decoration: none; }
+        .brand img { display: block; height: var(--logo); width: auto; }
+        .brand span {
+            display: block; margin: 4px 0 0 -0.054em; white-space: nowrap; letter-spacing: 0.0378em;
+            font: 600 calc(var(--logo) * 0.5 / 0.7)/0.7 'Barlow Condensed', 'Arial Narrow', 'Avenir Next Condensed', sans-serif-condensed, sans-serif; font-size-adjust: cap-height 0.7;
+        }
         main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 56px 20px; text-align: center; }
         h1 { font-size: clamp(2.1rem, 8vw, 3.5rem); font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; color: #224d84; }
         main p { margin-top: 16px; max-width: 460px; font-size: 1.1rem; color: #5a6675; }
@@ -37,7 +45,7 @@
     </style>
 </head>
 <body>
-    <header><img src="/images/bluchime-combined-white.svg" alt="BluChime, brokered by Compass" width="157" height="42"></header>
+    <header><div class="brand"><img src="/images/bluchime-logo-white.svg" alt="BluChime" width="150" height="24"><span>BROKERED BY COMPASS</span></div></header>
     <main>
         <h1>We have moved to BluChime</h1>
         <p>Your portal is now at bluchi.me. Sign in with the same phone number.</p>
